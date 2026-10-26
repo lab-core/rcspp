@@ -15,6 +15,8 @@ option(USE_EXAMPLES "Build the self-contained examples (examples/cpp/custom_stra
 option(USE_COLUMN_GENERATION_EXAMPLE
        "Build the C++ column generation example (examples/column_generation) and, with USE_PYTHON, its bindings"
        OFF)
+option(USE_COLUMN_GENERATION_EXAMPLE_GUROBI
+       "Build the column generation example's Gurobi master solver (needs Gurobi)" OFF)
 
 enable_testing()
 
@@ -95,6 +97,9 @@ endif()
 # python/CMakeLists.txt adds its bindings to the Python module.
 if(USE_COLUMN_GENERATION_EXAMPLE)
   add_subdirectory(examples/column_generation)
+elseif(USE_COLUMN_GENERATION_EXAMPLE_GUROBI)
+  message(FATAL_ERROR "USE_COLUMN_GENERATION_EXAMPLE_GUROBI builds a master solver of the column "
+                      "generation example: it needs USE_COLUMN_GENERATION_EXAMPLE.")
 endif()
 
 # VRP column generation example + benchmarks -----------------------------------
