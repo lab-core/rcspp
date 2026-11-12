@@ -12,6 +12,9 @@ option(USE_PYTHON "Enable Python bindings via pybind11" OFF)
 option(USE_TESTS "Enable tests for RCSPP" ON)
 option(USE_COVERAGE "Instrument C++ targets with gcov-style coverage" OFF)
 option(USE_EXAMPLES "Build the self-contained examples (examples/cpp/custom_strategies)" ON)
+option(USE_COLUMN_GENERATION_EXAMPLE
+       "Build the C++ column generation example (examples/column_generation) into the Python module"
+       OFF)
 
 enable_testing()
 
@@ -82,6 +85,13 @@ add_subdirectory(cpp/rcspp)
 # Built with the library, and run as tests, so that they keep compiling; not in a wheel build.
 if(USE_EXAMPLES AND NOT SKBUILD)
   add_subdirectory(examples/cpp/custom_strategies)
+endif()
+
+# C++ column generation example ------------------------------------------------
+# Not part of the library: its C++ layer, master solvers and tests build from its own folder, and
+# python/CMakeLists.txt adds its bindings to the Python module.
+if(USE_COLUMN_GENERATION_EXAMPLE)
+  add_subdirectory(examples/column_generation)
 endif()
 
 # VRP column generation example + benchmarks -----------------------------------
