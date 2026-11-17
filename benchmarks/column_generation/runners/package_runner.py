@@ -3,8 +3,8 @@
 #  SPDX-License-Identifier: MIT
 """One run of rcspp's column generation package, written to its run folder.
 
-    python package_runner.py --instance C101_25         # into results/<run name>
-    python package_runner.py --file results/<run name>/run.toml --output results/again
+    python runners/package_runner.py --instance C101_25         # into results/<run name>
+    python runners/package_runner.py --file results/<run name>/run.toml --output results/again
 
 The instance gives the pricing graph, the master's rows and its own starting columns; this file
 holds only the column generation calls: a master over a highspy or gurobipy model, a graph pricer
@@ -20,9 +20,17 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
-from column_generation_benchmark import runner
-from column_generation_benchmark.instances import make_instance
-from column_generation_benchmark.options import OptionsError, Run, make_algorithm_params
+
+# The code the runners share is in the folder above.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from column_generation_benchmark import runner  # noqa: E402
+from column_generation_benchmark.instances import make_instance  # noqa: E402
+from column_generation_benchmark.options import (  # noqa: E402
+    OptionsError,
+    Run,
+    make_algorithm_params,
+)
 
 if TYPE_CHECKING:
     from rcspp.column_generation import ColumnGeneration, MasterProblem, MasterSolver
