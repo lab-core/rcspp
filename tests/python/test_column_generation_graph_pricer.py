@@ -185,6 +185,10 @@ def test_a_search_that_is_not_a_proof_proves_nothing(monkeypatch: pytest.MonkeyP
     for status, lost_by in [
         (AlgorithmStatus.Timeout, "timeout"),
         (AlgorithmStatus.Interrupted, "interrupted"),
+        # Stopped by a cap: on solutions, on the search's own limits, on memory.
+        (AlgorithmStatus.MaxSolutions, "max_solutions"),
+        (AlgorithmStatus.Truncated, "truncated"),
+        (AlgorithmStatus.MemoryLimit, "memory_limit"),
         # Complete, but labels were dropped: the search finished and is not a proof.
         (AlgorithmStatus.Complete, "memory_pressure"),
         (AlgorithmStatus.Complete, "relaxed_admission"),
