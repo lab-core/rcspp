@@ -113,14 +113,14 @@ class DepthFirstSchedule {
         /// stay evicted.
         ///
         /// @param context The search's context, which the filter and the key read.
-        /// @param erase   Callable `(const LabelIterator&)` erasing a label from its node.
+        /// @param erase   Callable `(const StoredLabel&)` erasing a label from its node.
         template <typename EraseCallable>
         void place_children(SearchContext<ResourceType>& context, const EraseCallable& erase) {
             rejected_.clear();
             filter_.select(children_, rejected_, context);
             for (const auto& stored : rejected_) {
                 if (!stored.label->dominated) {
-                    erase(stored.position);
+                    erase(stored);
                 }
                 context.pool->release_with_ref_count(stored.label);
             }
