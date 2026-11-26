@@ -215,6 +215,12 @@ void init_graph(py::module_& m) {
                       "made an arc tabu), 'incumbent_prune' (prune_by_incumbent with no valid "
                       "completion bound) or 'memory_pressure'. ('arcs_masked' comes only from "
                       "the C++ arc masks.)")
+        .def_readonly("extended_labels",
+                      &SolveResult::extended_labels,
+                      "How many labels this solve extended (each extension that drew a label), a "
+                      "measure of work that does not depend on the machine. Every algorithm "
+                      "counts, in every direction; a bidirectional solve adds its two searches, "
+                      "not the join's pairs.")
         .def("status_string", &SolveResult::status_string)
         // Sequence protocol — lets existing code treat SolveResult like list[Solution].
         .def("__len__", [](const SolveResult& r) { return r.solutions.size(); })
