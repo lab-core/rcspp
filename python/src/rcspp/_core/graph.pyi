@@ -23,6 +23,7 @@ __all__: list[str] = [
     "BucketAlgorithmParams",
     "Column",
     "Graph",
+    "LabelContainer",
     "Node",
     "ResourceGraph",
     "Row",
@@ -198,6 +199,35 @@ class AdmissionRule:
     KBest: typing.ClassVar[AdmissionRule]
     Relaxed: typing.ClassVar[AdmissionRule]
     __members__: typing.ClassVar[dict[str, AdmissionRule]]
+    def __eq__(self, other: typing.Any) -> bool: ...
+    def __getstate__(self) -> int: ...
+    def __hash__(self) -> int: ...
+    def __index__(self) -> int: ...
+    def __init__(self, value: typing.SupportsInt | typing.SupportsIndex) -> None: ...
+    def __int__(self) -> int: ...
+    def __ne__(self, other: typing.Any) -> bool: ...
+    def __repr__(self) -> str: ...
+    def __setstate__(self, state: typing.SupportsInt | typing.SupportsIndex) -> None: ...
+    def __str__(self) -> str: ...
+    @property
+    def name(self) -> str: ...
+    @property
+    def value(self) -> int: ...
+
+class LabelContainer:
+    """
+    Where a search keeps the labels at each node (AlgorithmParams.label_container): List (LabelList, the default: in the order they were stored) or CostOrdered (LabelList in cost order: sorted by cost). Both find the same paths and keep the same labels. CostOrdered skips the dominance tests the costs rule out when the graph's dominance implies an order on the costs, which the default component-wise dominance does; otherwise it tests every label, as List does, but in cost order. Solutions of equal cost may come in another order. BucketAlgorithmParams use their own container.
+
+    Members:
+
+      List
+
+      CostOrdered
+    """
+
+    CostOrdered: typing.ClassVar[LabelContainer]
+    List: typing.ClassVar[LabelContainer]
+    __members__: typing.ClassVar[dict[str, LabelContainer]]
     def __eq__(self, other: typing.Any) -> bool: ...
     def __getstate__(self) -> int: ...
     def __hash__(self) -> int: ...
@@ -407,6 +437,14 @@ class AlgorithmParams:
 
     @join_after_early_stop.setter
     def join_after_early_stop(self, arg0: bool) -> None: ...
+    @property
+    def label_container(self) -> LabelContainer:
+        """
+        Where the search keeps the labels at each node: LabelContainer.List (the default) or CostOrdered, which skips the dominance tests the costs rule out when the dominance implies an order on the costs, as the default component-wise dominance does. The same paths either way. BucketAlgorithmParams keep LabelBuckets, and solve() raises ValueError for another choice there.
+        """
+
+    @label_container.setter
+    def label_container(self, arg0: LabelContainer) -> None: ...
     @property
     def limit_to_available_ram(self) -> bool:
         """

@@ -325,6 +325,9 @@ New features are summarised, with a pointer to where they are documented.
   `DominanceAlgorithm`'s write-only counters
   (`nb_infeasible_labels_`, `nb_update_non_dom_iter_`, `nb_extend_iter_`, `total_extend_time_`,
   `total_update_non_dom_time_`).
+- **A strategy's parts are checked against the container the search keeps**
+  (`check_strategy<Strategy, R, LabelContainerType>`), not against `LabelList` whatever the params
+  name.
 
 ### Added
 
@@ -360,6 +363,28 @@ New features are summarised, with a pointer to where they are documented.
   returns. The masked and direction-aware dominance of the containers is
   shared in `rcspp/label/label_dominance.hpp`. See "Label lists in cost order" in
   `docs/advanced/algorithms.md`.
+- **The cost order of component-wise dominance is inferred.** `CompositionDominanceFunction`
+  declares `requires_component_dominance()`, and with no tolerance of its own its promise comes
+  from the components and the cost function (`CostFunction::component_wise_cost_order_tolerance`):
+  a zero cost gives 0; a cost that is the value gives its dominance's `value_order_tolerance()`,
+  which `ValueDominanceFunction` declares (machine epsilon for a `double` value, 0 for an integer
+  one) and which a backward dominance that swaps its comparison withholds; `ComponentCostFunction`
+  passes on its component's, and `CompositionCostFunction` that of its one nonzero cost (none when
+  two or more are nonzero, since the sum's rounding could break it). The default model, the VRP
+  example and the Python graphs have it without a line of code, on a `LabelList` in cost order
+  (storing order stays the default). A function derived from
+  `CompositionDominanceFunction` infers nothing unless it overrides
+  `requires_component_dominance()`, and a class derived from `ValueDominanceFunction`,
+  `ComponentCostFunction` or `CompositionCostFunction` passes on no promise; a declaration comes
+  first. `Resource<R>::component_cost_order_tolerance`
+  says what one component's dominance implies for its cost, and the composition's
+  `cost_order_source` names where its promise comes from, as the messages of a `LabelList` in cost
+  order and of `RCSPP_VERIFY_COST_ORDER` now do.
+- **Python chooses the label container**: `AlgorithmParams.label_container`, a
+  `rcspp.graph.LabelContainer` (`List`, the default, or `CostOrdered`: a `LabelList` in storing or
+  in cost order, so the module instantiates the searches once), read by `ResourceGraph.solve` and
+  `ResourceGraph.solver`. `BucketAlgorithmParams` keep `LabelBuckets`,
+  and a solve with them raises `ValueError` for another choice.
 - **How the labelling algorithms are built** (`docs/advanced/algorithms.md`) covers the heuristics,
   drivers, arc masks, the admission rules, the threshold prune and the proof record, with every
   strategy as an assembly of parts; `AGENT.md`'s file map lists the kernel's files.

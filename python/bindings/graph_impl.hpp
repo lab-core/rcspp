@@ -86,7 +86,19 @@ class ActiveCall {
 
 // ─── Python-facing non-template AlgorithmParams ──────────────────────────────
 
+// The per-node label container of a search's plain params: a LabelList in one order or the
+// other, which C++ chooses as its params' container. Append new values at the end: the integer
+// values are exposed to Python.
+enum class LabelContainer : std::uint8_t {
+    List,         // LabelList, the default: a node's labels in storing order
+    CostOrdered,  // LabelList(LabelOrder::Cost): a node's labels in cost order
+};
+
 struct PyAlgorithmParams : AlgorithmBaseParams {
+        // Read by the plain params only: BucketAlgorithmParams keep LabelBuckets, and refuse
+        // another choice rather than ignore it.
+        LabelContainer label_container = LabelContainer::List;
+
         PyAlgorithmParams() = default;
         PyAlgorithmParams(const PyAlgorithmParams&) = default;
         PyAlgorithmParams(PyAlgorithmParams&&) = default;
@@ -352,10 +364,12 @@ void with_resource_type(const std::string& type_name, const char* param_name, Ca
 }
 
 // ─── Params → label container ─────────────────────────────────────────────────
-// Calls with_params(AlgorithmParams<LabelContainerType>) with the container py_p asks for:
-// LabelList, or for a PyBucketAlgorithmParams, LabelBuckets<ResourceType, CostResourceType,
-// CompositionType>, where ResourceType is named by py_p.bucket_resource_type (empty: the cost's
-// type; non-numerical types are skipped).
+// Calls with_params(AlgorithmParams<LabelContainerType>) with the container py_p asks for: a
+// LabelList in the order its label_container names (storing order by default, or cost order: one
+// type, so the searches are instantiated once), or for a
+// PyBucketAlgorithmParams, LabelBuckets<ResourceType, CostResourceType, CompositionType>, where
+// ResourceType is named by py_p.bucket_resource_type (empty: the cost's type; non-numerical types
+// are skipped).
 
 template <typename ResourceGraphType, typename CompositionType, typename CostResourceType,
           typename... ResourceTypes, typename Callback>
@@ -366,10 +380,27 @@ void with_algorithm_params(ResourceGraphType& rg, const PyAlgorithmParams& param
     // bucket settings without a word.
     const auto* bucket_params = dynamic_cast<const PyBucketAlgorithmParams*>(&params);
     if (bucket_params == nullptr) {
-        with_params(params.template to_params<LabelList<CompositionType>>());
+        LabelOrder order = LabelOrder::Storing;
+        switch (params.label_container) {
+            case LabelContainer::List:
+                order = LabelOrder::Storing;
+                break;
+            case LabelContainer::CostOrdered:
+                order = LabelOrder::Cost;
+                break;
+            default:
+                throw py::value_error("unknown label_container");
+        }
+        with_params(params.template to_params<LabelList<CompositionType>>(
+            LabelList<CompositionType>(order)));
         return;
     }
     const auto& py_p = *bucket_params;
+    if (py_p.label_container != LabelContainer::List) {
+        throw py::value_error(
+            "BucketAlgorithmParams keep their labels in LabelBuckets: label_container must be "
+            "LabelContainer.List (the default), or use AlgorithmParams for another container");
+    }
     auto check_index = [&](const char* param, size_t idx, size_t count) {
         if (idx >= count) {
             throw py::value_error(std::string(param) + " " + std::to_string(idx) +
