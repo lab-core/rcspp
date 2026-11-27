@@ -100,9 +100,9 @@ class KeepAtNodes {
         /// @brief Takes a stored label out of its node's container, found through the label's node.
         ///
         /// A container that declares @c erase_label(const StoredLabel&) is handed the stored
-        /// label, which it may find by the label rather than by the position (a container that
-        /// keeps its labels in another order than a list's); the others, as @c LabelList and
-        /// @c LabelBuckets, erase at the position.
+        /// label, which it may find by the label rather than by the position (a @c LabelList in
+        /// cost order, which stores its labels at no position); the others, as @c LabelBuckets,
+        /// erase at the position.
         ///
         /// @param stored The label and its position in its node's container.
         template <typename ResourceType>
@@ -115,8 +115,9 @@ class KeepAtNodes {
             }
         }
 
-        /// @brief The labels stored at node position @p pos.
-        [[nodiscard]] const auto& labels_at(size_t pos) const {
+        /// @brief The labels stored at node position @p pos, as the container gives them (a
+        ///        reference to its list, for a @c LabelList).
+        [[nodiscard]] decltype(auto) labels_at(size_t pos) const {
             return containers_.at(pos).get_labels();
         }
 
