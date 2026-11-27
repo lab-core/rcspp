@@ -135,6 +135,9 @@ for (const Solution& solution : result.solutions) {
 :undoc-members:
 ```
 
+```{doxygenenum} rcspp::LabelOrder
+```
+
 ---
 
 ## Built-in Extension Functions
