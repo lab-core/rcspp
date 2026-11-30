@@ -188,7 +188,8 @@ With `maximum` left unlimited (the default) the budget grows until an attempt is
 - Around a composite: `restart` reruns the whole composite with its limits as the parent's remainder.
 - Nested budgets are allowed (an inner one escalates within the outer one's current attempt); the visitor warns when a
   child's own limit is below the budget's `start` (escalating could never reach it).
-- Under `PricingParallel`, a budget per child escalates that child only.
+- A budget acts on its own subtree only, whatever its parent; a sibling can still end its escalation: under a
+  `PricingParallel` that races (`FoundColumns(1)`), another child's columns stop it (§3.4).
 
 ### 2.7 Outputs and the tuner
 
@@ -198,3 +199,79 @@ With `maximum` left unlimited (the default) the budget grows until an attempt is
   (categories). Label units give reproducible escalations (`D-451`).
 - Several pricers: a budget around one pricer's search escalates even when another pricer found columns this round;
   escalating only when the whole round is empty is a cross-pricer rule, left to step 5 (`Q-86`).
+
+### 2.8 Decided
+
+All of §2.1-§2.7 as proposed (`D-462`). A budget around a phase stays refused: it can wrap the phase's pricing.
+
+## Step 3: parallel (2026-11-30)
+
+`PricingParallel(children, stop=..., merge=..., deterministic=False)`: runs its children at once, stops the others
+when its stop rule says so, merges what they return (`D-458`, `D-459`).
+
+### 3.1 Fields (proposed)
+
+| field | what | default |
+|---|---|---|
+| `children` | at least one (`D-456`); the visitor warns at one | - |
+| `stop` | a stop rule | `WaitForAll()` |
+| `merge` | merge rules, applied in order | `[Deduplicated()]`: parallel searches on one pricer often find the same paths |
+| `deterministic` | wait for all, apply the rules in child order (`D-459`) | `False`; the benchmark and tuner set it |
+| `threads` | most children running at once | the number of children |
+
+`WaitForAll` rather than `FoundColumns(1)` by default: it is deterministic in its columns whatever the timing, and a
+race is one argument away (`stop=FoundColumns(1)`).
+
+### 3.2 Threads
+
+- Python threads: the engine's solve releases the GIL (`D-306`); the Python work around it (reduced costs, columns
+  from solutions, the rules) holds it, and is small next to a search. A hand-written Python `Pricer` runs in parallel
+  only as far as its own code releases the GIL: documented.
+- **A pool per `PricingParallel` position**, kept by the runner for the run (made at first use, closed at the end),
+  sized `threads`. One shared pool would deadlock with nesting: a parent's worker waits on children queued behind it.
+  The visitor counts the threads a schedule can use at once and warns above the machine's cores.
+- Cost: a hand-off to a pool is tens of microseconds per child, against a search each.
+
+### 3.3 Graph copies
+
+- Two leaves running at once on one pricer need two graphs (`F-06`). The runner finds, with a visitor, the leaves that
+  can run at once on the same pricer and gives each slot a graph: the pricer's own for the first, a clone for each
+  other (#115 keeps the clone's sources in order, `F-195`). Clones are made once and kept; a `Pricer.update` that
+  changes the structure makes them again; costs and bounds changes are copied.
+- Each leaf updates its own graph's reduced costs in its own thread, before its search.
+- A hand-written `Pricer` cannot be cloned: the validation visitor refuses one used by two leaves that can run at once.
+- Memory: one graph per slot, plus each kept solver's labels (`max_retained_labels`, #119).
+
+### 3.4 Stopping the others
+
+- New in the engine and the bindings: a per-solve stop flag, an atomic read by `should_stop` in C++ (no GIL), next to
+  Ctrl-C (`F-192`): Python `Solver.stop()` or a stop token given to `solve`. Who writes it: with the label cap (`Q-85`).
+- A stopped search returns what it found so far, status `Interrupted` in the engine; in the package a new
+  `PricingStatus.Stopped`: never a proof, never escalated by a budget, its columns valid.
+- A child not started when the stop comes is not started.
+- A `SearchFunction` or a hand-written `Pricer` sees the stop through the request (`PricingRequest.stop_requested`, a
+  callable it may poll); one that ignores it runs to its end: slower, never wrong.
+- A budget under a parallel that races (`FoundColumns(1)`): a sibling's columns stop its escalation.
+
+### 3.5 What a parallel returns
+
+- Columns: the merge's.
+- Per pricer (step 5 for several): a proof when any exact child finished with nothing (a proof covers the pricing
+  problem whoever found it); the bound the largest of the children's (each is a valid lower bound); dropping columns
+  in a merge keeps both valid.
+- How it ended: columns found; else a proof; else `TimeLimit` or `LabelLimit` when a child stopped on it (a budget
+  around the parallel then escalates); else `Stopped` or `SolverLimit`.
+
+### 3.6 Deterministic mode
+
+- No child is stopped (stopping depends on timing): all run to their end, then the stop rule reads the outcomes in
+  child order and the later ones are dropped; then the merge, in child order.
+- Seconds limits stay wall-clock, so not reproducible: the visitor warns about a seconds limit inside a
+  deterministic parallel; labels are (`D-451`).
+- Off: children are merged as they finish; the docs say a run may differ from the last (`D-459`).
+
+### 3.7 Outputs, tuner, layers
+
+- Search details (`T-2.5`): per child its outcome, its time, whether a sibling stopped it, its wait for a thread.
+- Tuner: `stop` and `merge` by name with their numbers, `threads`; the benchmark sets `deterministic`.
+- The C++ example layer: `std::thread` and the same rules, if it gets parallel at all (`Q-82`).
