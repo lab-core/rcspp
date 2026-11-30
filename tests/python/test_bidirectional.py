@@ -412,10 +412,13 @@ def test_every_labelling_algorithm_runs_in_every_direction(algorithm, direction)
     assert result.solutions[0].cost == pytest.approx(expected, abs=1e-9)
 
 
-@pytest.mark.parametrize("algorithm", ["greedy", "tabu", "bound_guided_greedy"])
+@pytest.mark.parametrize(
+    "algorithm",
+    ["greedy", "tabu", "bound_guided_greedy", "dominance_tabu", "dominance_improving_tabu"],
+)
 def test_greedy_and_tabu_search_backward_but_not_bidirectionally(algorithm):
-    """``greedy`` and ``tabu`` search forward or backward, finding the same cheapest
-    path here; asked for a bidirectional search, they raise ValueError."""
+    """``greedy`` and the tabu searches search forward or backward, finding the same
+    cheapest path here; asked for a bidirectional search, they raise ValueError."""
     params = AlgorithmParams()
     params.max_iterations = 10  # the tabu search refuses to run without a finite budget
     rg = _cost_only_graph([1.0, 2.0])
@@ -436,9 +439,11 @@ def test_a_retired_algorithm_value_is_refused():
 
 
 def test_a_new_algorithm_takes_the_next_value():
-    """``DominanceDive`` takes the value after ``BoundGuidedGreedy``, so ``Algorithm(n)``
-    keeps naming the algorithm it named."""
+    """``DominanceDive``, ``DominanceTabu`` and ``DominanceImprovingTabu`` take the values
+    after ``BoundGuidedGreedy``, so ``Algorithm(n)`` keeps naming the algorithm it named."""
     assert int(Algorithm.DominanceDive) == 8
+    assert int(Algorithm.DominanceTabu) == 9
+    assert int(Algorithm.DominanceImprovingTabu) == 10
     assert Algorithm(8) == Algorithm.DominanceDive
 
 

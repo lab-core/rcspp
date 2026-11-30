@@ -113,8 +113,9 @@
 ///
 /// Greedy, BoundGuidedGreedy, Tabu and ImprovingTabu are heuristics: dives, built from the
 /// depth-first parts; the tabu searches add a driver. They search forward or backward, never
-/// bidirectionally. DominanceDive is Greedy's order with the exact searches' admission and
-/// retention, so it reads the admission rule, and searches in every direction.
+/// bidirectionally. DominanceDive, DominanceTabu and DominanceImprovingTabu are Greedy, Tabu and
+/// ImprovingTabu with the exact searches' admission and retention, so they read the admission
+/// rule; DominanceDive has no driver, and searches in every direction.
 ///
 /// Diversification is not a labelling search: its descriptor names a class of its own,
 /// `template <typename ResourceType, typename LabelContainerType> using algorithm = ...;`, and
@@ -254,6 +255,42 @@ struct ImprovingTabu {
 struct DominanceDive {
         template <typename ResourceType, typename Direction>
         using schedule = parts::DepthFirstSchedule<ResourceType>;
+};
+
+/// @brief Tabu's episodes with dominance: Tabu's dive and driver with the exact searches'
+///        admission and retention, so that it reads @c admission_rule. Forward or backward,
+///        never bidirectionally.
+///
+/// Within an episode, a new label is kept only if no label at its node dominates it, and the
+/// labels stay at their nodes (@c parts::DominanceAdmission, @c parts::KeepAtNodes). Dominance
+/// holds within one episode only: each episode starts again from the start labels, with empty
+/// nodes (@c Driven::reseed). An episode still stops at its first path, but the paths of the
+/// other labels then at the end nodes are returned too, so one episode may return several.
+///
+/// A child reached along a tabu arc is admitted before the tabu filter drops it, so it may evict
+/// a sibling it dominates at the same node: the dive then loses both.
+///
+/// Everything else is as in Tabu: the arcs of the path an episode stopped at are tabu for the
+/// next episodes, and @c max_iterations counts episodes and must be finite.
+struct DominanceTabu {
+        template <typename ResourceType, typename Direction>
+        using schedule =
+            parts::DepthFirstSchedule<ResourceType, parts::CostKey, parts::TabuChildFilter>;
+        using driver = parts::TabuEpisodes;
+};
+
+/// @brief ImprovingTabu with dominance: ImprovingTabu's construction, episodes and adaptive
+///        tenure, with the exact searches' admission and retention, as in DominanceTabu.
+///        Forward or backward, never bidirectionally.
+///
+/// Dominance holds within one episode only, and an episode returns the paths of every label at
+/// the end nodes when it stops (see DominanceTabu). @c max_iterations counts the episodes after
+/// the construction, and must be finite; with 0, only the construction runs.
+struct DominanceImprovingTabu {
+        template <typename ResourceType, typename Direction>
+        using schedule =
+            parts::DepthFirstSchedule<ResourceType, parts::CostKey, parts::TabuChildFilter>;
+        using driver = parts::ImprovingTabuEpisodes;
 };
 
 /// @brief Solves @p Inner again and again, forward only (@ref DiversificationSearch). The arcs

@@ -2,14 +2,19 @@
 // All rights reserved.
 
 // The library strategies that give the dives dominance: strategy::DominanceDive, a dive that keeps
-// its labels at the nodes and compares them there, so that it reads the admission rule.
+// its labels at the nodes and compares them there, so that it reads the admission rule, and
+// strategy::DominanceTabu and strategy::DominanceImprovingTabu, the tabu searches with the same
+// admission and retention.
 //
 // Its own translation unit: these strategies instantiate searches nothing else needs.
 
 #include <gtest/gtest.h>
 
 #include <cstdint>
+#include <memory>
 #include <string>
+#include <tuple>
+#include <vector>
 
 #include "rcspp/rcspp.hpp"
 #include "rcspp/test_support/optimum_problem.hpp"
@@ -57,6 +62,61 @@ std::string first_path_problem(const GraphType& graph, const SolveResult& result
 }
 
 constexpr uint32_t kSeeds = 6;
+
+/// @brief The tabu searches' budget in these tests: episodes, and no noise on the tenure.
+inline AlgorithmParams<List> tabu_params(const Model& m) {
+    auto params = m.params;
+    params.max_iterations = 20;  // NOLINT(readability-magic-numbers)
+    params.tabu_random_noise = false;
+    return params;
+}
+
+/// @brief Two ways from the source to node 1: directly (arc 0, cost -5), or through node 3
+///        (arcs 1 and 2, cost 0 then -3); then one arc to the sink (arc 3, cost 0). At node 1 the
+///        label along arc 0 dominates the one through node 3.
+inline std::unique_ptr<ResourceGraph<RealResource>> make_dominated_second_path_graph() {
+    auto g = std::make_unique<ResourceGraph<RealResource>>();
+    g->add_resource<RealResource>(std::make_unique<AdditionExtensionFunction<RealResource>>(),
+                                  std::make_unique<TrivialFeasibilityFunction<RealResource>>(),
+                                  std::make_unique<ValueCostFunction<RealResource>>(),
+                                  std::make_unique<ValueDominanceFunction<RealResource>>());
+    g->add_node(0, /*source=*/true, /*sink=*/false);
+    g->add_node(1, /*source=*/false, /*sink=*/false);
+    g->add_node(2, /*source=*/false, /*sink=*/true);
+    g->add_node(3, /*source=*/false, /*sink=*/false);
+    g->add_arc<RealResource>(std::make_tuple(-5.0), 0, 1);  // NOLINT(readability-magic-numbers)
+    g->add_arc<RealResource>(std::make_tuple(0.0), 0, 3);
+    g->add_arc<RealResource>(std::make_tuple(-3.0), 3, 1);  // NOLINT(readability-magic-numbers)
+    g->add_arc<RealResource>(std::make_tuple(0.0), 1, 2);
+    return g;
+}
+
+/// @brief Two arcs from the source to node 1, a cheap one (arc 0, cost -5) and a dearer one
+///        (arc 1, cost -3), then one arc to the sink (arc 2, cost 0).
+inline std::unique_ptr<ResourceGraph<RealResource>> make_parallel_arcs_graph() {
+    auto g = std::make_unique<ResourceGraph<RealResource>>();
+    g->add_resource<RealResource>(std::make_unique<AdditionExtensionFunction<RealResource>>(),
+                                  std::make_unique<TrivialFeasibilityFunction<RealResource>>(),
+                                  std::make_unique<ValueCostFunction<RealResource>>(),
+                                  std::make_unique<ValueDominanceFunction<RealResource>>());
+    g->add_node(0, /*source=*/true, /*sink=*/false);
+    g->add_node(1, /*source=*/false, /*sink=*/false);
+    g->add_node(2, /*source=*/false, /*sink=*/true);
+    g->add_arc<RealResource>(std::make_tuple(-5.0), 0, 1);  // NOLINT(readability-magic-numbers)
+    g->add_arc<RealResource>(std::make_tuple(-3.0), 0, 1);  // NOLINT(readability-magic-numbers)
+    g->add_arc<RealResource>(std::make_tuple(0.0), 1, 2);
+    return g;
+}
+
+/// @brief Whether @p result holds the path along @p arc_ids.
+inline bool has_path(const SolveResult& result, const std::vector<size_t>& arc_ids) {
+    for (const auto& solution : result.solutions) {
+        if (solution.path_arc_ids == arc_ids) {
+            return true;
+        }
+    }
+    return false;
+}
 
 }  // namespace dominance_heuristics_test
 
@@ -124,4 +184,94 @@ TEST(DominanceDiveTest, ABudgetLeavesPathsThatReplay) {
         }
     }
     EXPECT_TRUE(found_some) << "no truncated solve returned a path";
+}
+
+/// @brief The dominance tabu searches return paths that replay, forward and backward, and refuse
+///        a bidirectional search, as every driven strategy does.
+TEST(DominanceTabuTest, ItsPathsReplayAndItRefusesBidirectional) {
+    namespace dh = dominance_heuristics_test;
+    for (uint32_t seed = 1; seed <= dh::kSeeds; ++seed) {
+        auto m = dh::model(seed);
+        for (const auto direction : {SearchDirection::Forward, SearchDirection::Backward}) {
+            auto params = dh::tabu_params(m);
+            params.direction = direction;
+            auto tabu = m.built.graph->create_algorithm<strategy::DominanceTabu>(params);
+            EXPECT_EQ(dh::first_path_problem(*m.built.graph, m.built.graph->solve(tabu.get())), "")
+                << "seed " << seed;
+            auto improving =
+                m.built.graph->create_algorithm<strategy::DominanceImprovingTabu>(params);
+            EXPECT_EQ(dh::first_path_problem(*m.built.graph, m.built.graph->solve(improving.get())),
+                      "")
+                << "seed " << seed;
+        }
+    }
+    auto m = dh::model(1);
+    auto params = dh::tabu_params(m);
+    params.direction = SearchDirection::Bidirectional;
+    EXPECT_THROW((void)m.built.graph->create_algorithm<strategy::DominanceTabu>(params),
+                 std::invalid_argument);
+    EXPECT_THROW((void)m.built.graph->create_algorithm<strategy::DominanceImprovingTabu>(params),
+                 std::invalid_argument);
+}
+
+/// @brief DominanceTabu reads the admission rule: under KBest with k = 1 it extends fewer labels
+///        than under the exact rule on some model, which Tabu, keeping every label, never does.
+TEST(DominanceTabuTest, ReadsTheKBestRule) {
+    namespace dh = dominance_heuristics_test;
+    bool fewer_somewhere = false;
+    for (uint32_t seed = 1; seed <= dh::kSeeds; ++seed) {
+        auto m = dh::model(seed);
+        auto exact_params = dh::tabu_params(m);
+        exact_params.release_after_solve = false;
+        auto exact = m.built.graph->create_algorithm<strategy::DominanceTabu>(exact_params);
+        (void)m.built.graph->solve(exact.get());
+
+        auto kbest_params = exact_params;
+        kbest_params.admission_rule = parts::AdmissionRule::KBest;
+        kbest_params.max_admitted_labels_per_node = 1;
+        auto kbest = m.built.graph->create_algorithm<strategy::DominanceTabu>(kbest_params);
+        const SolveResult result = m.built.graph->solve(kbest.get());
+        EXPECT_EQ(dh::first_path_problem(*m.built.graph, result), "") << "seed " << seed;
+        EXPECT_FALSE(result.proven) << "seed " << seed;
+        fewer_somewhere = fewer_somewhere || kbest->get_number_of_extended_labels() <
+                                                 exact->get_number_of_extended_labels();
+    }
+    EXPECT_TRUE(fewer_somewhere) << "KBest never changed the work: the rule was not read";
+}
+
+/// @brief Dominance does not carry over from one episode to the next. The first episode finds the
+///        path along arcs 0 and 3. With those arcs tabu, the second episode reaches node 1 through
+///        node 3: had the first episode's label stayed at node 1, it would have dominated this one,
+///        and the second path would be lost.
+TEST(DominanceTabuTest, DominanceHoldsWithinOneEpisode) {
+    namespace dh = dominance_heuristics_test;
+    auto g = dh::make_dominated_second_path_graph();
+    AlgorithmBaseParams params;
+    params.max_iterations = 2;
+    params.tabu_random_noise = false;
+    const SolveResult tabu = g->solve<strategy::DominanceTabu>(params);
+    EXPECT_TRUE(dh::has_path(tabu, {0, 3}));
+    EXPECT_TRUE(dh::has_path(tabu, {1, 2, 3})) << "the second episode lost its path";
+
+    params.max_iterations = 1;  // the construction, then one episode
+    const SolveResult improving = g->solve<strategy::DominanceImprovingTabu>(params);
+    EXPECT_TRUE(dh::has_path(improving, {0, 3}));
+    EXPECT_TRUE(dh::has_path(improving, {1, 2, 3})) << "the episode lost its path";
+}
+
+/// @brief A child reached along a tabu arc takes part in dominance before the tabu filter drops
+///        it. In the second episode both children of the source reach node 1: the one along tabu
+///        arc 0 dominates, and so evicts, the one along arc 1, and is then dropped, so the episode
+///        finds no path. Tabu, which keeps every label, finds the path along arcs 1 and 2.
+TEST(DominanceTabuTest, ATabuChildStillDominatesItsSiblings) {
+    namespace dh = dominance_heuristics_test;
+    auto g = dh::make_parallel_arcs_graph();
+    AlgorithmBaseParams params;
+    params.max_iterations = 2;
+    params.tabu_random_noise = false;
+    const SolveResult dominance = g->solve<strategy::DominanceTabu>(params);
+    EXPECT_TRUE(dh::has_path(dominance, {0, 2}));
+    EXPECT_FALSE(dh::has_path(dominance, {1, 2}));
+    const SolveResult tabu = g->solve<strategy::Tabu>(params);
+    EXPECT_TRUE(dh::has_path(tabu, {1, 2}));
 }

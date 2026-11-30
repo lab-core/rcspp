@@ -27,6 +27,8 @@ _ALGORITHM_MAP = {
     "astar": lambda: _ext.graph.Algorithm.AStar,
     "bound_guided_greedy": lambda: _ext.graph.Algorithm.BoundGuidedGreedy,
     "dominance_dive": lambda: _ext.graph.Algorithm.DominanceDive,
+    "dominance_tabu": lambda: _ext.graph.Algorithm.DominanceTabu,
+    "dominance_improving_tabu": lambda: _ext.graph.Algorithm.DominanceImprovingTabu,
 }
 
 # Kept for backward compatibility
@@ -555,8 +557,9 @@ class ResourceGraph:
         Args:
             algorithm: an ``Algorithm``, or its name: ``'simple'`` (default),
                 ``'pushing'``, ``'pulling'``, ``'astar'`` (the exact labelling algorithms),
-                ``'greedy'``, ``'bound_guided_greedy'``, ``'tabu'``, ``'dominance_dive'`` (the
-                heuristics, whose budget is ``max_iterations``). See :class:`Algorithm` and
+                ``'greedy'``, ``'bound_guided_greedy'``, ``'tabu'``, ``'dominance_dive'``,
+                ``'dominance_tabu'``, ``'dominance_improving_tabu'`` (the heuristics, whose
+                budget is ``max_iterations``). See :class:`Algorithm` and
                 :doc:`the algorithms guide </advanced/algorithms>`.
             upper_bound: Prune paths with cost ≥ this value.
             params: :class:`AlgorithmParams` (defaults to ``AlgorithmParams()``).
@@ -568,7 +571,8 @@ class ResourceGraph:
                 ``SearchDirection``). The exact labelling algorithms (``'simple'``,
                 ``'pushing'``, ``'pulling'``, ``'astar'``) and ``'dominance_dive'`` search in
                 each; the other heuristics (``'greedy'``, ``'bound_guided_greedy'``,
-                ``'tabu'``) search forward or backward, and raise ``ValueError`` for
+                ``'tabu'``, ``'dominance_tabu'``, ``'dominance_improving_tabu'``) search forward
+                or backward, and raise ``ValueError`` for
                 ``'bidirectional'``. A bidirectional search goes forward from the sources and
                 backward from the sinks, and joins the two halves in the middle: set
                 ``params.critical_resource_index`` (the clock)

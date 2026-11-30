@@ -249,6 +249,15 @@ New features are summarised, with a pointer to where they are documented.
   and the exact rule it finds the optimum, in every direction. On fixed duals, at Greedy's budget
   of 20,000 labels, its best column was never dearer than Greedy's, and cheaper on 18 of 25 pricing
   graphs; it returns far fewer columns.
+- **Tabu searches with dominance**: `strategy::DominanceTabu` and `strategy::DominanceImprovingTabu`
+  (`algorithm="dominance_tabu"` and `"dominance_improving_tabu"` in Python, `Algorithm` values 9
+  and 10) are Tabu and Improving Tabu with the exact searches' admission and retention, so they
+  read `admission_rule`. Dominance holds within one episode; an episode still stops at its first
+  path, and also returns the paths of the other labels then at the end nodes. A child reached
+  along a tabu arc is admitted before the tabu filter drops it, so it can evict a sibling it
+  dominates. On fixed duals, with 100 episodes, each beat its plain counterpart on all 25
+  pricing graphs: a cheaper best column on 3 or 4, the same one with more columns per second on
+  the others.
 - **Bound-guided Greedy**: `strategy::BoundGuidedGreedy` (`algorithm="bound_guided_greedy"` in Python) is
   Greedy's dive with the children taken by cost plus completion bound (`parts::CostPlusBoundKey`),
   meant with `prune_by_threshold`. On fixed duals its best column was never dearer than plain

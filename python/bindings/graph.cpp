@@ -97,7 +97,10 @@ void init_graph(py::module_& m) {
         "episodes and must be set: with no limit, Tabu runs nothing. DominanceDive is Greedy's "
         "order with dominance: it keeps the labels at their nodes and compares them there, so it "
         "reads admission_rule. With no max_iterations and the exact rule it finds the optimum, in "
-        "every direction; under a budget, it returns the paths it found so far.")
+        "every direction; under a budget, it returns the paths it found so far. DominanceTabu is "
+        "Tabu with the same dominance, within each episode, and DominanceImprovingTabu is "
+        "ImprovingTabu (the C++ strategy, with a tenure that adapts) with it; they search forward "
+        "or backward, and their max_iterations counts episodes and must be set.")
         .value("Simple", SolverAlgorithm::Simple)
         .value("Pushing", SolverAlgorithm::Pushing)
         .value("Pulling", SolverAlgorithm::Pulling)
@@ -105,7 +108,9 @@ void init_graph(py::module_& m) {
         .value("Tabu", SolverAlgorithm::Tabu)
         .value("AStar", SolverAlgorithm::AStar)
         .value("BoundGuidedGreedy", SolverAlgorithm::BoundGuidedGreedy)
-        .value("DominanceDive", SolverAlgorithm::DominanceDive);
+        .value("DominanceDive", SolverAlgorithm::DominanceDive)
+        .value("DominanceTabu", SolverAlgorithm::DominanceTabu)
+        .value("DominanceImprovingTabu", SolverAlgorithm::DominanceImprovingTabu);
 
     // ── SearchDirection enum ──────────────────────────────────────────────────
 
@@ -115,7 +120,8 @@ void init_graph(py::module_& m) {
                                "the sinks, or Bidirectional (both at once, joined in the middle). "
                                "The exact labelling algorithms (simple, pushing, pulling, astar) "
                                "and dominance_dive search in all three; the heuristics (greedy, "
-                               "bound_guided_greedy, tabu) search Forward or Backward.")
+                               "bound_guided_greedy, tabu, dominance_tabu, "
+                               "dominance_improving_tabu) search Forward or Backward.")
         .value("Forward", SearchDirection::Forward)
         .value("Backward", SearchDirection::Backward)
         .value("Bidirectional", SearchDirection::Bidirectional);
@@ -282,13 +288,12 @@ void init_graph(py::module_& m) {
                        "a lower bound on the cost still to pay from its node is at or above "
                        "upper_bound. The paths returned are the same; fewer labels are extended. "
                        "With no upper_bound, only labels that cannot reach an end node are "
-                       "dropped. Every algorithm reads it (simple, pushing, pulling, astar, "
-                       "greedy, bound_guided_greedy, tabu, dominance_dive), in every direction; "
-                       "bound_guided_greedy is meant to be used with it. The cost must be "
-                       "additive: every resource the cost reads uses TrivialCostFunction, or "
-                       "ValueCostFunction under an AdditionExtensionFunction with no min_value. "
-                       "Each arc must also add its share whatever the label, which the solve "
-                       "tests. If either fails, solve() raises ValueError when it starts.")
+                       "dropped. Every algorithm reads it, in every direction; bound_guided_greedy "
+                       "is meant to be used with it. The cost must be additive: every resource the "
+                       "cost reads uses TrivialCostFunction, or ValueCostFunction under an "
+                       "AdditionExtensionFunction with no min_value. Each arc must also add its "
+                       "share whatever the label, which the solve tests. If either fails, solve() "
+                       "raises ValueError when it starts.")
         .def_readwrite("max_extended_labels_per_node",
                        &PyAlgorithmParams::max_extended_labels_per_node)
         .def_readwrite("max_phases", &PyAlgorithmParams::max_phases)
@@ -297,10 +302,11 @@ void init_graph(py::module_& m) {
                        "The most iterations of one main loop (default: no limit). For simple, "
                        "pushing, astar, greedy, bound_guided_greedy and dominance_dive, an "
                        "iteration is one label taken; for pulling, one node visited. The count "
-                       "starts again at each phase. For tabu, an iteration is one episode (a dive "
-                       "to a path), and max_iterations must be set: with no limit, or with 0, tabu "
-                       "runs no episode. A solve it stops with labels still waiting ends "
-                       "'truncated'.")
+                       "starts again at each phase. For tabu and dominance_tabu, an iteration is "
+                       "one episode (a dive to a path), and max_iterations must be set: with no "
+                       "limit, or with 0, they run no episode. For dominance_improving_tabu, it "
+                       "counts the episodes after a first dive, which runs alone with 0. A solve "
+                       "it stops with labels still waiting ends 'truncated'.")
         .def_readwrite("timeout_s",
                        &PyAlgorithmParams::timeout_s,
                        "Wall-clock timeout in seconds; solve() returns early when elapsed >= "
@@ -391,8 +397,9 @@ void init_graph(py::module_& m) {
                        "dominance keeps: every path returned is feasible and correctly priced, but "
                        "the optimum may be missed, and result.proven is False (unless the rule is "
                        "at its limit: nothing left out, no limit on k). Read by the exact "
-                       "labelling algorithms (simple, pushing, pulling, astar) and dominance_dive, "
-                       "in every direction; the other heuristics (greedy, bound_guided_greedy, "
+                       "labelling algorithms (simple, pushing, pulling, astar) and by "
+                       "dominance_dive, dominance_tabu and dominance_improving_tabu, in every "
+                       "direction they search; the other heuristics (greedy, bound_guided_greedy, "
                        "tabu) keep every label and ignore it, though solve() still raises "
                        "ValueError for a rule that cannot be honoured (a k of 0, a resource the "
                        "graph does not have).")
