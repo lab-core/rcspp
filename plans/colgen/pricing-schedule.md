@@ -1,7 +1,7 @@
 # Pricing schedule (`T-2.1`)
 
 Design chat started 2026-11-27 (main line, `D-307`). Not implemented; code goes in `../rcspp-dev` when it is.
-Decisions `D-450`-`D-455`, findings `F-190`-`F-196`, questions `Q-80`-`Q-83`. Frame: `phase-2-design.md` §1.
+Decisions `D-450`-`D-457`, findings `F-190`-`F-196`, questions `Q-80`-`Q-84`. Frame: `phase-2-design.md` §1.
 
 ## 1. Why
 
@@ -60,6 +60,47 @@ PricingSchedule([
 - **A sequence need not end exact** (the user): the proof is a property of the whole schedule, checked by the verifier
   (§4), not of each sequence.
 - Today's stages map to `Sequence`, today's loop to the default schedule: defaults change nothing.
+
+### 3.1 The node contract (`D-457`, details in step 1)
+
+| item | what |
+|---|---|
+| in | the duals and a request: the threshold and the limits left from the parents (seconds, labels, columns) |
+| out | the columns, a bound, the work spent (seconds, labels) |
+| how it ended | columns found / finished with nothing (a proof) / time limit / label limit / another limit: splits `SolverLimit`, since a budget must know whether more time or more labels would help |
+| the tree and `Pricer` | the tree drives the pricers; a leaf is a search on one pricer's graph; a hand-written `Pricer` (no stages) is a leaf of its own, so custom pricers keep working |
+
+### 3.2 Shape by construction, meaning by visitors (`D-456`)
+
+- Composite nodes: only `Search` has no child; each composite takes at least one (`Sequence(first, *rest)`); frozen
+  nodes, so a parent takes only children that exist: no cycle, every branch ends at a leaf. Pyright checks the types;
+  each constructor checks again at run time (a tree from TOML or the tuner never meets the type checker).
+- Parse, don't validate: the TOML reader builds through the same constructors, so a bad file fails while read.
+- Whole-schedule properties (ends proven, a child's limit above its parent's, the tuner's space) stay with the
+  visitors (§4): types could carry "proving" (`Sequence(..., last: ProvingNode)`), but parallel stop rules, budget caps,
+  phases and pricers make it unreadable in Python.
+
+### 3.3 Specializing a block: rules (proposed, `Q-84`)
+
+Small rule objects passed in (composition), not subclasses of `Parallel` and not a growing list of flags:
+
+- stop and merge vary independently: subclasses would multiply (stop kinds x merge kinds); flags grow one per idea;
+- the tuner and TOML need each rule as a name and its numbers: built-ins are frozen dataclasses registered by name, as
+  masters and initializations are (`registry.py`, `D-274`); a rule of one's own implements the protocol, and is
+  serializable once registered;
+- **`Sequence` and `Parallel` share them**: they differ only in running children one at a time or together. Today's
+  stages are `Sequence(stop=FoundColumns(1), merge=KeepAll())`;
+- plain code: one method per rule, a handful of built-ins at first, no factories (the user's style).
+
+| rule | asked | built-ins at first |
+|---|---|---|
+| stop | after each child ends, with the outcomes so far: stop the rest? | `FoundColumns(children=n)` (n children found columns), `WaitForAll()` |
+| merge | once, with every child's outcome: which columns go up? | `KeepAll()`, `Deduplicated()` (by node sequence), `BestPerChild(k)`, `BestOverall(k)`, `Filtered(predicate)` (reduced cost below x, length...); a list of merges applies in order |
+
+- Under `Parallel`, a stop rule that reads which child finished first is not deterministic: `D-451`'s default waits for
+  all, then applies the rule as if in child order (`Q-83`).
+- Cost: one call per finished child and one merge per block, against a search each.
+- Budgets and phases may take rules the same way (an escalation rule, a phase's end condition): to see at their steps.
 
 ## 4. Verifier: visitors over the tree (`D-452`)
 

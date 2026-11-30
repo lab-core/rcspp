@@ -29,9 +29,10 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
 ### Chats in progress
 
 - **`T-2.1` design (main line, 2026-11-27):** `pricing-schedule.md`; a schedule tree (search, sequence, parallel,
-  budget, phase), visitors, the tuner in mind, a label cap in the engine (`D-450`-`D-455`); open PRs that help:
-  #120, #119, #83, #85, #86, #43, #115 (`F-190`-`F-196`); open `Q-80`-`Q-83`; idea task `T-2.8`. No code; code
-  goes in `../rcspp-dev`. **Next:** each feature designed alone (§10's order), then the bundle.
+  budget, phase), visitors, the tuner in mind, a label cap in the engine, the node contract, shape by construction
+  (`D-450`-`D-457`); open PRs that help: #120, #119, #83, #85, #86, #43, #115 (`F-190`-`F-196`); open
+  `Q-80`-`Q-84`; idea task `T-2.8`. No code; code goes in `../rcspp-dev`. **Next:** `Q-84` (rules), then step 1
+  (leaves and limits), then the bundle.
 
 ## New chat
 
