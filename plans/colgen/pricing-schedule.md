@@ -1,7 +1,7 @@
 # Pricing schedule (`T-2.1`)
 
 Design chat started 2026-11-27 (main line, `D-307`). Not implemented; code goes in `../rcspp-dev` when it is.
-Decisions `D-450`-`D-462`, findings `F-190`-`F-198`, questions `Q-80`-`Q-87`. Frame: `phase-2-design.md` §1.
+Decisions `D-450`-`D-463`, findings `F-190`-`F-198`, questions `Q-80`-`Q-87`. Frame: `phase-2-design.md` §1.
 Steps: `pricing-schedule-steps.md`.
 
 ## 1. Why

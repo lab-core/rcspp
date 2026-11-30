@@ -219,7 +219,7 @@ All of §2.1-§2.7 as proposed (`D-462`). A budget around a phase stays refused:
 
 ## Step 3: parallel (2026-11-30)
 
-`PricingParallel(children, stop=..., merge=..., deterministic=False)`: runs its children at once, stops the others
+`PricingParallel(children, stop=..., merge=..., ordered=False)`: runs its children at once, stops the others
 when its stop rule says so, merges what they return (`D-458`, `D-459`).
 
 ### 3.1 Fields (proposed)
@@ -229,7 +229,7 @@ when its stop rule says so, merges what they return (`D-458`, `D-459`).
 | `children` | at least one (`D-456`); the visitor warns at one | - |
 | `stop` | a stop rule | `WaitForAll()` |
 | `merge` | merge rules, applied in order | `[Deduplicated()]`: parallel searches on one pricer often find the same paths |
-| `deterministic` | wait for all, apply the rules in child order (`D-459`) | `False`; the benchmark and tuner set it |
+| `ordered` | wait for all, apply the rules in child order (`D-459`, `D-463`) | `False`; the benchmark and tuner set it |
 | `threads` | most children running at once | the number of children |
 
 `WaitForAll` rather than `FoundColumns(1)` by default: it is deterministic in its columns whatever the timing, and a
@@ -275,21 +275,23 @@ race is one argument away (`stop=FoundColumns(1)`).
 - How it ended: columns found; else a proof; else `TimeLimit` or `LabelLimit` when a child stopped on it (a budget
   around the parallel then escalates); else `Stopped` or `SolverLimit`.
 
-### 3.6 Deterministic mode
+### 3.6 The `ordered` flag, and a reproducibility visitor (`D-463`)
 
-- No child is stopped (stopping depends on timing): all run to their end, then the stop rule reads the outcomes in
-  child order and the later ones are dropped; then the merge, in child order.
-- Seconds limits stay wall-clock, so not reproducible: the visitor warns about a seconds limit inside a
-  deterministic parallel; labels are (`D-451`).
-- Seconds stay allowed there (the user asked, 2026-11-30): the run reproduces only when no seconds limit is reached.
-  Idea, not planned: seconds turned into labels by a once-per-machine measure of labels per second (reproducible on
-  one machine, not across machines).
+- The flag covers this parallel only (the user, 2026-11-30); renamed `ordered` (proposed) so that it promises no
+  more: no child is stopped (stopping depends on timing), all run to their end, then the stop rule reads the outcomes
+  in child order and the later ones are dropped; then the merge, in child order.
 - Off: children are merged as they finish; the docs say a run may differ from the last (`D-459`).
+- **Whether the whole run reproduces** is a visitor's answer, whatever the flags: it lists what can make two runs
+  differ: a parallel not `ordered`; any seconds limit (leaves, budgets, the run's `timeout_s`); gates on run time; a
+  `SearchFunction` or hand-written `Pricer` ("unknown"). A seeded tabu is reproducible. The benchmark and the tuner
+  warn, or refuse, on its answer.
+- Seconds stay allowed everywhere: the run reproduces only when no seconds limit is reached. Idea, not planned:
+  seconds turned into labels by a once-per-machine measure of labels per second (reproducible on one machine only).
 
 ### 3.7 Outputs, tuner, layers
 
 - Search details (`T-2.5`): per child its outcome, its time, whether a sibling stopped it, its wait for a thread.
-- Tuner: `stop` and `merge` by name with their numbers, `threads`; the benchmark sets `deterministic`.
+- Tuner: `stop` and `merge` by name with their numbers, `threads`; the benchmark sets `ordered`.
 - The C++ example layer: `std::thread` and the same rules, if it gets parallel at all (`Q-82`).
 
 ## Step 4 (proposed, the user's question): phases as a gate, the schedule as a sequence (`Q-87`)
@@ -324,3 +326,24 @@ PricingSequence([
 - The exactness visitor: guaranteed when, whatever the gates, nothing found leads to a finished exact leaf (e.g.
   an ungated last child that ends exact).
 - Supersedes `D-450`'s phase and `D-462`'s "never around a phase" once accepted.
+
+### 4.1 Budget or gate (the user, 2026-11-30: a non-escalating budget as a phase?)
+
+A budget can end a phase when the phase is **an amount the child spends**; not when it is **the run's state**.
+
+| phase kind | example | by |
+|---|---|---|
+| what the child spent over the run | "at most 10 calls of this tabu", "300 s in this parallel in all", "10M labels in this exact" | a budget's **run total** |
+| the run's state | "the first 10 iterations of the run", "until 300 s of run time", "while the gap is above 1 %", "when the LP stagnates", "columns last round" | a gate |
+
+The child's calls are not the run's iterations (a sibling that found columns means no call that iteration), and the
+run's clock counts the master and the other children. So, proposed (replaces the gate-only text above in `Q-87`):
+
+- **`PricingBudget` = amounts:** per call (growing or not, §2) and a new **run total** (`run_total`, a
+  `PricingLimits` of seconds, labels, calls; never grows). Each call gets at most what is left of the total; once spent,
+  the child is skipped (answers `NotApplicable`) and the sequence goes on. `carry_over` and the total are apart: the
+  total resets only with the problem's changes (§2.5).
+- **`PricingWhile` = the run's state:** conditions on iterations, run time, gap, stagnation, last round's columns.
+- `calls` is a new unit, for run totals only.
+- The user's example: its phases are "first 10 iterations" and "global 300 s", both the run's: gates. "300 s spent in
+  the parallel" would be a run total.
