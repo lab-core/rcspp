@@ -594,7 +594,9 @@ class MyAlgorithm : public Algorithm<ResourceType, LabelContainerType> {
 
 A new *labelling* search, or a new heuristic, needs no loop of its own: it is a descriptor of its
 parts, as every `strategy::` but `Diversification` is (`docs/advanced/algorithms.md`, "How the
-labelling algorithms are built" and "A strategy of one's own"). The kernel's files:
+labelling algorithms are built" and "A strategy of one's own"). That section gives the two
+routes: combining the library's parts (`rcspp::parts`), or writing a part of one's own against its
+concept and the contract, with an example of each kind of part. The kernel's files:
 
 ```text
 cpp/rcspp/algorithm/
