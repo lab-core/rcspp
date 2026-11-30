@@ -1200,7 +1200,10 @@ A search the library does not name is a descriptor of your own, solved as a buil
   combine it with the library's others. A part is a small class with a fixed interface (a
   concept), and a few rules the compiler cannot check (the contract, below).
 
-Start from the first; write a part only for the decision no library part makes:
+For a walkthrough that builds strategies one part at a time on one graph, with what each change
+does to the answer, the work and the proof, see
+[Building a strategy from the kernel's parts](custom-strategies.md). This section is the
+reference. Start from the first route; write a part only for the decision no library part makes:
 
 | To change… | Member | Library parts | Write your own when… |
 |---|---|---|---|

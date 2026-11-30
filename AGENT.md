@@ -596,7 +596,9 @@ A new *labelling* search, or a new heuristic, needs no loop of its own: it is a 
 parts, as every `strategy::` but `Diversification` is (`docs/advanced/algorithms.md`, "How the
 labelling algorithms are built" and "A strategy of one's own"). That section gives the two
 routes: combining the library's parts (`rcspp::parts`), or writing a part of one's own against its
-concept and the contract, with an example of each kind of part. The kernel's files:
+concept and the contract, with an example of each kind of part; `docs/advanced/custom-strategies.md`
+walks through them on one graph, with the program `examples/cpp/custom_strategies/`. The kernel's
+files:
 
 ```text
 cpp/rcspp/algorithm/
