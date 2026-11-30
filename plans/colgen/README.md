@@ -28,11 +28,12 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
 
 ### Chats in progress
 
-- **`T-2.1` design (main line, 2026-11-27):** `pricing-schedule.md`; a schedule tree (search, sequence, parallel,
-  budget, phase), visitors, the tuner in mind, a label cap in the engine, the node contract, shape by construction
-  (`D-450`-`D-457`); open PRs that help: #120, #119, #83, #85, #86, #43, #115 (`F-190`-`F-196`); open
-  `Q-80`-`Q-84`; idea task `T-2.8`. No code; code goes in `../rcspp-dev`. **Next:** `Q-84` (rules), then step 1
-  (leaves and limits), then the bundle.
+- **`T-2.1` design (main line, 2026-11-27):** `pricing-schedule.md`, `pricing-schedule-steps.md`; a schedule tree
+  (search, sequence, parallel, budget, phase), visitors, the tuner in mind, a label cap in the engine, the node
+  contract, shape by construction, rule objects, parallel's randomness accepted (`D-450`-`D-459`); open PRs that help:
+  #120, #119, #83, #85, #86, #43, #115 (`F-190`-`F-196`); open `Q-80`-`Q-82`, `Q-85`; idea task `T-2.8`. No code;
+  code goes in `../rcspp-dev`. **Next:** step 1's open points (`pricing-schedule-steps.md` §1.6), then step 2 (the
+  budget).
 
 ## New chat
 
@@ -130,6 +131,7 @@ Colleague-facing summaries (2026-10-21): French <https://claude.ai/artifact/CZfD
 | `meeting-2026-11-25.md` | the roadmap pass's output: the colleagues' questions, what exists, what Python lacks, the all-features test | before the meeting, `T-1.21` or `T-1.29` |
 | `features-and-options.md` | `T-1.21`'s table: every feature and option of the engine, the bindings, the package, the C++ example layer, the benchmark and the colleague's PRs, with `path:line`, and the decision on each | before adding an option, binding a feature, or `T-1.29` |
 | `phase-2-design.md` | phase 2's frame (three layers, `D-308`), `T-2.3`'s full design (bound, stops, outputs, commits, tests), the other tasks' open questions | before coding or designing a phase 2 task |
+| `pricing-schedule-steps.md` | `T-2.1`'s steps, one section each: step 1 leaves and limits (names, the leaf, limits, statuses, the engine's label cap) | working on a step of `T-2.1` |
 | `pricing-schedule.md` | `T-2.1`: why, what exists, the schedule tree, visitors, limits and the label cap, restart or resume, parallel, the tuner, open PRs that help, the split | working on `T-2.1` or a pricing feature |
 | `statistics-design.md` | `T-2.5`'s whole design: groups and switches, duals and master values, a pricer's details, the label count, the log, the benchmark's records, commits, checks, as built | working on `T-2.5` |
 | `all-features.md` | `T-1.29`: the all-features test's files, runs, checks and commits | working on `T-1.29` or adding a feature |

@@ -1,7 +1,8 @@
 # Pricing schedule (`T-2.1`)
 
 Design chat started 2026-11-27 (main line, `D-307`). Not implemented; code goes in `../rcspp-dev` when it is.
-Decisions `D-450`-`D-457`, findings `F-190`-`F-196`, questions `Q-80`-`Q-84`. Frame: `phase-2-design.md` §1.
+Decisions `D-450`-`D-459`, findings `F-190`-`F-196`, questions `Q-80`-`Q-85`. Frame: `phase-2-design.md` §1.
+Steps: `pricing-schedule-steps.md`.
 
 ## 1. Why
 
@@ -80,7 +81,7 @@ PricingSchedule([
   visitors (§4): types could carry "proving" (`Sequence(..., last: ProvingNode)`), but parallel stop rules, budget caps,
   phases and pricers make it unreadable in Python.
 
-### 3.3 Specializing a block: rules (proposed, `Q-84`)
+### 3.3 Specializing a block: rules (`D-458`)
 
 Small rule objects passed in (composition), not subclasses of `Parallel` and not a growing list of flags:
 
@@ -97,8 +98,8 @@ Small rule objects passed in (composition), not subclasses of `Parallel` and not
 | stop | after each child ends, with the outcomes so far: stop the rest? | `FoundColumns(children=n)` (n children found columns), `WaitForAll()` |
 | merge | once, with every child's outcome: which columns go up? | `KeepAll()`, `Deduplicated()` (by node sequence), `BestPerChild(k)`, `BestOverall(k)`, `Filtered(predicate)` (reduced cost below x, length...); a list of merges applies in order |
 
-- Under `Parallel`, a stop rule that reads which child finished first is not deterministic: `D-451`'s default waits for
-  all, then applies the rule as if in child order (`Q-83`).
+- Under `Parallel`, a stop rule that reads which child finished first is not deterministic: fine in practice and
+  documented; a `deterministic` switch waits for all and applies the rules in child order (`D-459`).
 - Cost: one call per finished child and one merge per block, against a search each.
 - Budgets and phases may take rules the same way (an escalation rule, a phase's end condition): to see at their steps.
 
@@ -153,7 +154,7 @@ Open: a budget around a composite (scale every child's limit, or resume the leaf
   each updated with the duals; #115 makes a clone keep the sources' order (`F-195`).
 - "Stop the others": a stop flag per solve, an atomic in C++ bound to Python; today Python's `should_stop` is only
   Ctrl-C (`F-192`).
-- Proposed default: wait for all, merge in a fixed order (deterministic); "first wins" opt-in (`Q-83`).
+- Children merged as they finish; `deterministic` waits for all, merges in child order; on in the benchmark (`D-459`).
 - Merge rules, each replaceable: duplicates by node sequence, k best per search, a global cap; columns keep their
   pricer's index.
 
@@ -164,7 +165,7 @@ Open: a budget around a composite (scale every child's limit, or resume the leaf
 | named shapes (categorical) with numeric knobs | configurators handle conditional parameters, not trees |
 | one serial format (§4) | a tuned result is a file the runner runs |
 | label limits beside seconds (§5) | time is noisy between machines and runs |
-| deterministic parallel by default (§7) | same knobs, same iterations |
+| deterministic parallel in the tuner's runs (§7, `D-459`) | same knobs, same iterations |
 | cheap strict validation (§4) | sampled nonsense fails before running |
 | unambiguous statuses | the objective: time to a proven LP, unproven and failed runs penalized |
 

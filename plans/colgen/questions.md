@@ -79,8 +79,9 @@ current stance, if any.
 | Q-80 | **The schedule's top-level block** (`D-450`): phases only, or any block (a bare sequence as a one-phase schedule)? | open in the design chat | `T-2.1` | open |
 | Q-81 | **Resume a cut search in the engine** (`pricing-schedule.md` §6): a `resume(limits)` on #120's `Solver` (`F-190`, `F-194`), on top of pamun1's stacks; the budget then has two modes, restart and resume | worth it for the budget and the tuner; the engine part asked of the colleagues | `T-2.1`'s budget | open |
 | Q-82 | **The C++ example layer's share of the schedule** (`D-308`): the whole tree, or a subset (sequence, budget) | decide at the bundle's design | `T-2.1`'s bundle | open |
-| Q-83 | **Parallel's default:** wait for all and merge in a fixed order (deterministic), or first wins | deterministic by default (`D-451`), first wins opt-in | `T-2.1`'s parallel task | open |
-| Q-84 | **How a block's behavior is specialized** (`pricing-schedule.md` §3.3): rule objects passed in (stop, merge), shared by `Sequence` and `Parallel`, built-ins registered by name; or subclasses; or plain parameters first | rule objects, a handful of built-ins | `T-2.1`'s blocks | open |
+| Q-83 | **Parallel's default:** wait for all and merge in a fixed order (deterministic), or first wins | deterministic by default (`D-451`), first wins opt-in | `T-2.1`'s parallel task | → D-459 |
+| Q-84 | **How a block's behavior is specialized** (`pricing-schedule.md` §3.3): rule objects passed in (stop, merge), shared by `Sequence` and `Parallel`, built-ins registered by name; or subclasses; or plain parameters first | rule objects, a handful of built-ins | `T-2.1`'s blocks | → D-458 |
+| Q-85 | **Who writes the engine's label cap** (`pricing-schedule-steps.md` §1.5): a small engine PR on pamun1's #121 (it needs #120's `SolveLimitParams`), ours or pamun1's | ask pamun1 first: the stacks are theirs | `T-2.1`'s step 1 code | open |
 
 ## Q-04: pros and cons
 
