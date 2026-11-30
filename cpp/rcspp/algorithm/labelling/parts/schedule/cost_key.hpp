@@ -20,9 +20,8 @@ struct CostKey {
         static constexpr bool reads_completion_bound = false;
 
         template <typename ResourceType>
-        [[nodiscard]] double operator()(
-            const Label<ResourceType>& label,
-            const detail::SearchContext<ResourceType>& /*context*/) const {
+        [[nodiscard]] double operator()(const Label<ResourceType>& label,
+                                        const SearchContext<ResourceType>& /*context*/) const {
             return label.get_cost();
         }
 };

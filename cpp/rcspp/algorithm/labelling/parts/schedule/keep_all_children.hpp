@@ -17,7 +17,7 @@ struct KeepAllChildren {
         template <typename ResourceType>
         void select(std::vector<StoredLabel<ResourceType>>& /*children*/,
                     std::vector<StoredLabel<ResourceType>>& /*rejected*/,
-                    const detail::SearchContext<ResourceType>& /*context*/) const {}
+                    const SearchContext<ResourceType>& /*context*/) const {}
 };
 
 }  // namespace rcspp::parts

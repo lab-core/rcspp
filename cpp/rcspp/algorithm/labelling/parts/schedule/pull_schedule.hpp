@@ -45,7 +45,7 @@ class PullSchedule {
 
         /// @brief Empties the queues and sizes them for the graph being solved, and starts on the
         ///        first sweep.
-        void initialize(detail::SearchContext<ResourceType>& context) {
+        void initialize(SearchContext<ResourceType>& context) {
             queues_.reset(context.graph->get_number_of_nodes());
             first_sweep_ = true;
         }
@@ -53,8 +53,7 @@ class PullSchedule {
         /// @brief Moves to the next node and pulls into it, calling `extend(label, arc)` for each
         ///        waiting label of each node an in-arc comes from, arc by arc.
         template <typename ExtendCallable>
-        void visit_next_node(detail::SearchContext<ResourceType>& context,
-                             const ExtendCallable& extend) {
+        void visit_next_node(SearchContext<ResourceType>& context, const ExtendCallable& extend) {
             if (queues_.move_to_next_node()) {
                 first_sweep_ = false;  // a new sweep starts
             }
@@ -100,19 +99,19 @@ class PullSchedule {
         void push(const StoredLabel<ResourceType>& stored) { queues_.push(stored); }
 
         /// @brief Starts a new first sweep and queues again what the cuts stored aside.
-        void prepare_next_phase(detail::SearchContext<ResourceType>& /*context*/) {
+        void prepare_next_phase(SearchContext<ResourceType>& /*context*/) {
             first_sweep_ = true;
             queues_.restore_stored_aside();
         }
 
         /// @brief Cuts every node's queue to its @p limit best labels.
-        void trim(detail::SearchContext<ResourceType>& context, size_t limit) {
+        void trim(SearchContext<ResourceType>& context, size_t limit) {
             queues_.trim(context, limit);
         }
 
         /// @brief Erases (through @p erase) and releases what the cuts stored aside.
         template <typename EraseCallable>
-        void release_stored_aside(detail::SearchContext<ResourceType>& context,
+        void release_stored_aside(SearchContext<ResourceType>& context,
                                   const EraseCallable& erase) {
             queues_.release_stored_aside(context.pool, erase);
         }

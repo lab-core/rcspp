@@ -34,7 +34,7 @@ namespace rcspp::parts {
 template <typename FilterType, typename ResourceType>
 concept ChildFilter = requires(FilterType filter, std::vector<StoredLabel<ResourceType>>& children,
                                std::vector<StoredLabel<ResourceType>>& rejected,
-                               const detail::SearchContext<ResourceType>& context) {
+                               const SearchContext<ResourceType>& context) {
     filter.select(children, rejected, context);
 };
 

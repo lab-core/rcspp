@@ -59,7 +59,7 @@ struct SimpleAtMostThree {
 
 /// @brief A schedule that hands out nothing and cannot trim: not a schedule.
 struct NotASchedule {
-        void initialize(detail::SearchContext<Composed>& /*context*/) {}
+        void initialize(parts::SearchContext<Composed>& /*context*/) {}
         void push(const parts::StoredLabel<Composed>& /*stored*/) {}
         [[nodiscard]] size_t size() const { return 0; }
 };

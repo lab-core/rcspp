@@ -22,7 +22,7 @@ struct CostPlusBoundKey {
 
         template <typename ResourceType>
         [[nodiscard]] double operator()(const Label<ResourceType>& label,
-                                        const detail::SearchContext<ResourceType>& context) const {
+                                        const SearchContext<ResourceType>& context) const {
             return label.get_cost() + context.completion_bound->order_term(label);
         }
 };

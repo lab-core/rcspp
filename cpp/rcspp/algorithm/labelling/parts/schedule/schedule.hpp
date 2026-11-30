@@ -65,7 +65,7 @@ struct IgnoreErase {
 /// @tparam ResourceType The resource type carried by labels.
 template <typename ScheduleType, typename ResourceType>
 concept Schedule = requires(ScheduleType schedule, const ScheduleType const_schedule,
-                            detail::SearchContext<ResourceType>& context,
+                            SearchContext<ResourceType>& context,
                             const StoredLabel<ResourceType>& stored, size_t limit) {
     schedule.initialize(context);
     schedule.push(stored);
@@ -84,11 +84,10 @@ concept Schedule = requires(ScheduleType schedule, const ScheduleType const_sche
 /// are pushed back. The schedule no longer holds the label it returned. (To hand out a label is
 /// to take it off the schedule and give it to the step.)
 template <typename ScheduleType, typename ResourceType>
-concept LabelSchedule =
-    Schedule<ScheduleType, ResourceType> &&
-    requires(ScheduleType schedule, detail::SearchContext<ResourceType>& context) {
-        { schedule.next(context) } -> std::same_as<StoredLabel<ResourceType>>;
-    };
+concept LabelSchedule = Schedule<ScheduleType, ResourceType> &&
+                        requires(ScheduleType schedule, SearchContext<ResourceType>& context) {
+                            { schedule.next(context) } -> std::same_as<StoredLabel<ResourceType>>;
+                        };
 
 /// @brief A schedule that pulls: @c visit_next_node moves to the next node and extends into it
 ///        every label waiting at its predecessors. Pulling's schedule.
@@ -101,7 +100,7 @@ concept LabelSchedule =
 template <typename ScheduleType, typename ResourceType>
 concept PullingSchedule =
     Schedule<ScheduleType, ResourceType> &&
-    requires(ScheduleType schedule, detail::SearchContext<ResourceType>& context,
+    requires(ScheduleType schedule, SearchContext<ResourceType>& context,
              void (*extend)(Label<ResourceType>*, const Arc<ResourceType>*),
              typename std::list<StoredLabel<ResourceType>>::iterator position) {
         schedule.visit_next_node(context, extend);
@@ -120,10 +119,9 @@ concept PullingSchedule =
 /// children (a child filter): it erases each dropped child from its node through @p erase,
 /// unless the child was already evicted, and releases it.
 template <typename ScheduleType, typename ResourceType>
-concept PlacesChildren =
-    requires(ScheduleType schedule, detail::SearchContext<ResourceType>& context) {
-        schedule.place_children(context, IgnoreErase<ResourceType>{});
-    };
+concept PlacesChildren = requires(ScheduleType schedule, SearchContext<ResourceType>& context) {
+    schedule.place_children(context, IgnoreErase<ResourceType>{});
+};
 
 /// @brief Whether @p ScheduleType's order reads the search's completion bound: a schedule says so
 ///        with `static constexpr bool reads_completion_bound = true`; one that does not say reads

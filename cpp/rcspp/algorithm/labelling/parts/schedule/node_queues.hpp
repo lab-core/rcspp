@@ -111,12 +111,12 @@ class NodeQueues {
         }
 
         /// @brief Cuts the current labels to the @p limit best.
-        void cut_to(detail::SearchContext<ResourceType>& context, size_t limit) {
+        void cut_to(SearchContext<ResourceType>& context, size_t limit) {
             cut_queue(context, &current_, limit);
         }
 
         /// @brief Cuts every node's queue, the current one included, to its @p limit best.
-        void trim(detail::SearchContext<ResourceType>& context, size_t limit) {
+        void trim(SearchContext<ResourceType>& context, size_t limit) {
             cut_queue(context, &current_, limit);
             for (auto& queue : waiting_) {
                 cut_queue(context, &queue, limit);
@@ -164,8 +164,7 @@ class NodeQueues {
 
         /// @brief Cuts @p queue to its @p limit best; of the excess, a dominated label is
         ///        released and a non-dominated one is stored aside (@ref StoredAsideLabels).
-        void cut_queue(detail::SearchContext<ResourceType>& context, queue_type* queue,
-                       size_t limit) {
+        void cut_queue(SearchContext<ResourceType>& context, queue_type* queue, size_t limit) {
             auto excess = detail::split_off_excess(queue, limit);
             for (const auto& stored : excess) {
                 if (stored.label->dominated) {
