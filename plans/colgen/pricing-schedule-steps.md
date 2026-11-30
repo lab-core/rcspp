@@ -13,7 +13,7 @@ shape (§3.2) and the rules (§3.3) are there. Points marked **proposed** wait f
 | one after another | `Sequential` | `Sequence` would shadow `collections.abc.Sequence`, used across the package |
 | together | `Parallel` | pairs with `Sequential` |
 | budget, phase, the whole | `Budget`, `Phase`, `PricingSchedule` | |
-| limits | `Limits` | one dataclass for every node |
+| limits | `Limits` (`PricingLimits`, `D-460`) | one dataclass for every node |
 
 Other sets, asked by the user (2026-11-30): names that show the blocks as one group. Words taken elsewhere: "node"
 (graph nodes), "block" (a master's block, `pricer.py`'s `Pricer` doc), "stage" (`PricingStage`).
@@ -25,7 +25,7 @@ Other sets, asked by the user (2026-11-30): names that show the blocks as one gr
 | C: `Step` suffix | `SearchStep`, `SequenceStep`, `ParallelStep`, `BudgetStep`, `PhaseStep`, `PricingSchedule`, base `ScheduleStep` | the suffix marks the group | "a parallel step" reads oddly |
 | D: the first set (above) | `Search`, `Sequential`, `Parallel`, `Budget`, `Phase`, `PricingSchedule`, base to name | short | no group mark |
 
-**Proposed: A** (the user's own direction, the package's existing family). Open until the user picks.
+**Decided: A (`D-460`)**; with it `Limits` is `PricingLimits`. The names below in this file: set A.
 
 ### 1.2 The leaf
 
@@ -117,15 +117,84 @@ Other sets, asked by the user (2026-11-30): names that show the blocks as one gr
 - Greedy has no seed: copies of it return the same paths. A randomized greedy (random tie-breaks, noise on the
   children's order) is an engine idea, not planned.
 
-### 1.6 Left for the user
+### 1.6 Decided
 
-| point | proposal |
+All of §1.2-§1.5 as proposed (`D-461`); names set A (`D-460`). Open: `Q-85` (who writes the label cap, and which form).
+
+## Step 2: the budget (2026-11-30)
+
+`PricingBudget(child, ...)`: gives `child` a limit and grows it, on the same duals, when the child stops on that
+limit with no column; #49's rule (`pricing_budget.hpp`) made general.
+
+### 2.1 Fields (proposed)
+
+| field | what | default |
+|---|---|---|
+| `child` | any element but a phase (§2.6) | - |
+| `start` | a `PricingLimits` of seconds and/or labels: the first attempt's | required |
+| `growth` | the factor on every unit of `start` at each escalation; above 1 | 10 (#49) |
+| `maximum` | a `PricingLimits`: the largest attempt, per unit | no limit |
+| `at_maximum` | `"give_up"`, `"fail"` or `"unlimited"` (§2.3) | `"give_up"` |
+| `carry_over` | `"keep"` (the next call starts from the last attempt's budget, #49's `sticky`) or `"reset"` | `"keep"` |
+| `mode` | `"restart"` or `"resume"` (§2.4) | `"restart"` |
+
+Plain fields, not rule objects (`D-458`): one method known (#49's); `at_maximum`, `carry_over`, `mode` are names the
+tuner sees as categories. A rule object if a second growth method appears (additive, adaptive).
+
+### 2.2 When it escalates
+
+- The child returned no column, its status is `TimeLimit` or `LabelLimit`, and **the unit that stopped it is one the
+  budget gives**. A time limit from a parent's remainder, or from the child's own smaller limit, is not the budget's:
+  the attempt ends there, as the child answered (more of the budget's units would not help).
+- Every unit of `start` grows together; each is capped by `maximum` and by the parent's remainder (`D-461`).
+- In the same pricing call, on the same duals: no master solve between attempts (with no column the master would not
+  change).
+- Any other answer goes up as is: columns (the iteration progresses), a proof, `SolverLimit` (more time would not
+  help, #49), `ColumnLimit`.
+
+### 2.3 At the maximum
+
+| `at_maximum` | when an attempt at `maximum` still stops on its limit with no column |
 |---|---|
-| names (§1.1) | `Search`, `Sequential`, `Parallel`, `Budget`, `Phase`, `PricingSchedule`, `Limits`, `SearchFunction` |
-| the run's state outside the tree (§1.2) | yes |
-| one kept solver per leaf position and pricer (§1.2) | yes, once #120 merges |
-| the proof from `SolveResult.proven` (§1.2) | yes, once #83 merges |
-| `columns` on leaves only (§1.3) | yes |
-| labels per child under `Parallel` (§1.3) | yes, documented |
-| the statuses (§1.4) | `TimeLimit`, `LabelLimit`, `ColumnLimit` added; `SolverLimit` kept |
-| who writes the engine cap (§1.5) | `Q-85` |
+| `"give_up"` | answers as the child did: no column, no proof; the schedule goes on (the next sibling, the phase's rules); the run may end `NotProven`, which the exactness visitor reports |
+| `"fail"` | the run stops with a new status, `ColumnGenerationStatus.PricingBudgetLimit` (the user's "fail if reached") |
+| `"unlimited"` | one last attempt with no limit from the budget (the parent's still hold): finishes or is cut by the run's own `timeout_s` |
+
+With `maximum` left unlimited (the default) the budget grows until an attempt is not cut: `at_maximum` never applies.
+
+### 2.4 Restart or resume
+
+- **`restart`:** each attempt runs the child again from the start. Works with any child. The attempts before the
+  last cost up to `1/(growth-1)` of it.
+- **`resume`:** each attempt continues the cut search; attempt k's limit is the same **total** as with restart
+  (`start * growth^k`), so the knobs mean the same in both modes and only the cost differs (nothing repeated; small
+  growth factors become free). Needs a resumable leaf: the engine's resume (`Q-81`) on a kept solver (#120). First
+  version: a leaf only; the validation visitor refuses `resume` around a composite or a leaf that cannot resume
+  (a `SearchFunction`, a hand-written `Pricer`). Composites later, if wanted.
+- A paused search lives only within the call: at the call's end it is released (new duals make it stale).
+
+### 2.5 Between calls
+
+- `carry_over="keep"`: the next call starts from the last attempt's budget (#49: a hard iteration predicts hard ones);
+  `"reset"`: from `start`.
+- Reset to `start` in both modes when the pricing problem changes: an `on_converged` hook that continues the run, or
+  `Pricer.update` (#49 resets on a convergence hook that changes the model).
+- Proposed later, as a growth rule: shrink after a call that used little of its budget (adaptive both ways).
+
+### 2.6 Placement and nesting
+
+- **Not around a phase:** a budget acts within one call; a phase's time or label total over its iterations is a
+  phase condition (step 4). The validation visitor refuses `PricingBudget(PricingPhase(...))` (with `Q-80`).
+- Around a composite: `restart` reruns the whole composite with its limits as the parent's remainder.
+- Nested budgets are allowed (an inner one escalates within the outer one's current attempt); the visitor warns when a
+  child's own limit is below the budget's `start` (escalating could never reach it).
+- Under `PricingParallel`, a budget per child escalates that child only.
+
+### 2.7 Outputs and the tuner
+
+- Per call, in the search details (`T-2.5`): attempts, the last attempt's limits, the time and labels of the cut
+  attempts (the restart cost), whether `at_maximum` applied.
+- Tuner knobs: `start` per unit, `growth`, `maximum` per unit (numbers); `at_maximum`, `carry_over`, `mode`
+  (categories). Label units give reproducible escalations (`D-451`).
+- Several pricers: a budget around one pricer's search escalates even when another pricer found columns this round;
+  escalating only when the whole round is empty is a cross-pricer rule, left to step 5 (`Q-86`).
