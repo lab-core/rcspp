@@ -653,11 +653,18 @@ returns nothing.
 
 ## `Diversification`
 
-Wraps another algorithm (default: `Greedy`) and solves the graph again and again, each time
-leaving out the arcs of the paths found so far for `tabu_tenure` iterations, collecting a pool of
-diverse solutions. The arcs are left out through the inner algorithm's arc mask: the graph is not
-copied or edited, so arc ids, and the order in which a node's arcs are tried, stay the graph's.
-`max_iterations` counts the inner solves, and must be finite.
+Wraps another strategy (default: `Greedy`) and solves the graph again and again, collecting a
+pool of diverse solutions. After each solve, the arcs of the path found are left out of the next
+`tabu_tenure` − 1 solves, plus an adaptive extra, so that each solve looks for a different path.
+The arcs are left out through the inner algorithm's arc mask: the graph is not copied or edited,
+so arc ids, and the order in which a node's arcs are tried, stay the graph's. `max_iterations`
+counts the inner solves, and must be finite.
+
+The inner strategy can be any strategy that searches forward: `Diversification<strategy::AStar>`,
+`<strategy::DominanceDive>` or `<strategy::Tabu>`, for example. Each inner solve keeps one path,
+whatever the params say, and has its own budget: for a labelling search, 20 labels taken per node
+of the graph, and never fewer than 1000; for a search with a driver (the tabu searches), 1000
+episodes. Diversification's result is never a proof: its status is never `complete`.
 
 Diversification is C++ only: Python does not offer it.
 
@@ -667,7 +674,7 @@ Diversification is C++ only: Python does not offer it.
 AlgorithmParams<LabelList<Resources>> params;
 params.max_solutions = 20;    // collect 20 distinct solutions
 params.max_iterations = 100;  // at most 100 inner solves
-params.tabu_tenure = 5;       // a path's arcs stay out for 5 solves
+params.tabu_tenure = 5;       // a path's arcs stay out of the next 4 solves, or more
 params.seed = 42;
 // Greedy by default; strategy::Diversification<strategy::AStar> diversifies another
 const SolveResult result = graph.solve<strategy::Diversification<>>(ub, params);
