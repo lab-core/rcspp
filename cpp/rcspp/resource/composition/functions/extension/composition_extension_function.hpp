@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include <typeinfo>
+
 #include "rcspp/general/clonable.hpp"
 #include "rcspp/resource/composition/extender_composition.hpp"
 #include "rcspp/resource/composition/resource_composition.hpp"
@@ -70,6 +72,15 @@ class CompositionExtensionFunction
                         Resource<ResourceType>* resource) override {
             resource->for_each_component(extender,
                                          [](auto& res, const auto& exp) { exp->start_back(&res); });
+        }
+
+        /// @brief True: each component is extended by its own extender.
+        ///
+        /// For this class only, not for one derived from it, which may extend otherwise.
+        ///
+        /// @return @c true unless @c *this is of a derived class.
+        [[nodiscard]] auto extends_each_component() const -> bool override {
+            return typeid(*this) == typeid(CompositionExtensionFunction);
         }
 };
 }  // namespace rcspp

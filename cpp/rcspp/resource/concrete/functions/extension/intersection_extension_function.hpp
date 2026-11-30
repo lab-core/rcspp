@@ -4,9 +4,12 @@
 
 #pragma once
 
+#include <typeinfo>
+
 #include "rcspp/general/clonable.hpp"
 #include "rcspp/resource/functions/extension/directional_extension_form.hpp"
 #include "rcspp/resource/functions/extension/extension_function.hpp"
+#include "rcspp/resource/resource_traits.hpp"
 
 namespace rcspp {
 
@@ -39,6 +42,17 @@ class IntersectionExtensionFunction
                     ContainerResourceType* extended_resource) override {
             auto intersection_value = resource.get_intersection(extender_value.get_value());
             extended_resource->set_value(intersection_value);
+        }
+
+        /// @brief True: the extension writes the whole value, on a library value type
+        ///        (@c is_library_value_v). For this class only, not for one derived from it, which
+        ///        may extend otherwise.
+        ///
+        /// @return @c true unless the value type is not the library's or @c *this is of a derived
+        ///         class.
+        [[nodiscard]] auto overwrites_value() const -> bool override {
+            return is_library_value_v<ContainerResourceType> &&
+                   typeid(*this) == typeid(IntersectionExtensionFunction);
         }
 };
 }  // namespace rcspp

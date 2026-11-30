@@ -180,7 +180,9 @@ struct Search {
         /// @brief Creates one start label per start node of @p Direction (sources forward, sinks
         ///        backward), in @c Direction::start_nodes order, stores it and queues it.
         ///
-        /// Only start labels need starting values; extension overwrites all others.
+        /// Only start labels need starting values: an extension writes the others, or, when it
+        /// does not declare it writes them whole (@c ExtensionFunction::overwrites_value), they
+        /// are reset to their type's default first.
         void create_start_labels(const Graph<ResourceType>& graph, LabelPool<ResourceType>* pool) {
             for (const size_t start_node_id : Direction::start_nodes(graph)) {
                 auto* start_node = graph.get_node(start_node_id);
@@ -237,7 +239,8 @@ struct Search {
             assert(!Direction::is_start_node(head_node) &&
                    "an arc enters a source or leaves a sink");
 
-            auto& new_label = context.pool->get_next_label(head_node);
+            // The values the arc's extension writes whole are not reset first.
+            auto& new_label = context.pool->get_next_label_for_extension(head_node, *arc);
             Direction::extend(*label, *arc, &new_label);
             if (!Direction::feasible(new_label)) {
                 context.pool->release_label(&new_label);  // never a predecessor: release at once

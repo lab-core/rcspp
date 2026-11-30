@@ -62,6 +62,11 @@ class NgPathExtensionFunction
                       ArcEndpointsExtensionForm<ResourceType, ExtensionFunction<ResourceType>>,
                       ExtensionFunction<ResourceType>> {
     public:
+        /// @brief True: @c apply assigns the whole set (it is final, as the form's steps are).
+        ///
+        /// @return @c true.
+        [[nodiscard]] auto overwrites_value() const -> bool final { return true; }
+
         /// @brief Constructs an NgPathExtensionFunction with the per-node neighborhoods.
         ///
         /// @param ng_neighborhood_by_node_id Map from node id to its ng-neighborhood set. A node

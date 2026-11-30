@@ -157,6 +157,22 @@ class ExtensionFunction {
             extend(resource, extender_value, extended_resource);
         }
 
+        /// @brief Whether @c extend and @c extend_back write the whole extended value, from the
+        ///        current value and the arc's, without reading what it held before.
+        ///
+        /// A label taken from the pool for an extension along an arc then keeps its old value
+        /// instead of having it reset (@c ResourceType::reset): the extension overwrites it. The
+        /// whole value means every field @c reset clears: a value whose @c set_value leaves a field
+        /// as it is must not be declared. False by default, which resets the value first (an
+        /// extension that leaves the value as it is, as @c TrivialExtensionFunction does, relies on
+        /// it). The built-in extensions that write the value declare it on the library's value
+        /// types (@c is_library_value_v), whose @c set_value replaces the whole value; a class
+        /// derived from one that may extend otherwise declares nothing, except below a final
+        /// step (the threshold form's, @c NgPathExtensionFunction's), which it keeps.
+        ///
+        /// @return @c true if every extension writes the whole extended value.
+        [[nodiscard]] virtual auto overwrites_value() const -> bool { return false; }
+
         /// @brief Sets the value a backward label starts with at this arc's destination.
         ///
         /// A backward or bidirectional solve starts its backward labels at the sinks, with the
@@ -234,6 +250,16 @@ class ExtensionFunction<ResourceTypeComposition<ResourceTypes...>> {
             const Resource<ResourceTypeComposition<ResourceTypes...>>& resource,
             const Extender<ResourceTypeComposition<ResourceTypes...>>& extender,
             Resource<ResourceTypeComposition<ResourceTypes...>>* extended_resource) = 0;
+
+        /// @brief Whether @c extend and @c extend_back extend every component through its own
+        ///        extender, as @c CompositionExtensionFunction does.
+        ///
+        /// A label taken from the pool for an extension then keeps the values of the components
+        /// whose extension writes the whole value (@c ExtensionFunction::overwrites_value) instead
+        /// of resetting them. False by default: every component is reset first.
+        ///
+        /// @return @c true if each component is extended by its own extender.
+        [[nodiscard]] virtual auto extends_each_component() const -> bool { return false; }
 
         /// @brief Not read: a composition has no kind of its own. The model checks read
         ///        each component's @c directional_resource_kind() instead.
