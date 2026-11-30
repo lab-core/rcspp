@@ -88,6 +88,29 @@ class LabelFactory {
             label->get_resource().reset(*end_node->resource);
         }
 
+        /// @brief Resets an existing label, as @ref reset_label does, for an extension along
+        ///        @p arc: the values its extension writes whole are kept rather than reset
+        ///        (@c Resource::reset_for_extension).
+        ///
+        /// @param label    Pointer to the label to reset. Must not be @c nullptr.
+        /// @param label_id New numeric identifier to assign to the label.
+        /// @param end_node The node the extension arrives at.
+        /// @param arc      The arc it is extended along.
+        static void reset_label_for_extension(Label<ResourceType>* label, size_t label_id,
+                                              const Node<ResourceType>* end_node,
+                                              const Arc<ResourceType>& arc) {
+            label->id = label_id;
+            label->end_node_ = end_node;
+            label->in_arc_ = nullptr;
+            label->out_arc_ = nullptr;
+            label->dominated = false;
+            label->prev_label = nullptr;
+            label->ref_count = 0;
+            label->pending_release = false;
+
+            label->get_resource().reset_for_extension(*end_node->resource, *arc.extender);
+        }
+
     private:
         ResourceFactory<ResourceType>& resource_factory_;
 };

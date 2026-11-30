@@ -4,6 +4,8 @@
 #pragma once
 
 // #include "resource/resource.hpp"
+#include <typeinfo>
+
 #include "rcspp/general/clonable.hpp"
 #include "rcspp/resource/functions/feasibility/feasibility_function.hpp"
 
@@ -31,6 +33,16 @@ class TrivialFeasibilityFunction
         ///
         /// @return @c JoinRule::AlwaysTrue.
         [[nodiscard]] JoinRule join_rule() const override { return JoinRule::AlwaysTrue; }
+
+        /// @brief True: every value is feasible, so a resource bound to this function skips its
+        ///        tests.
+        ///
+        /// For this class only, not for one derived from it, which may test otherwise.
+        ///
+        /// @return @c true unless @c *this is of a derived class.
+        [[nodiscard]] auto always_feasible() const -> bool override {
+            return typeid(*this) == typeid(TrivialFeasibilityFunction);
+        }
 };
 
 }  // namespace rcspp

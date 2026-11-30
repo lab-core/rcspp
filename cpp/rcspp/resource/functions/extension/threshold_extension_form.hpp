@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "rcspp/resource/functions/extension/directional_extension_form.hpp"
+#include "rcspp/resource/resource_traits.hpp"
 
 namespace rcspp {
 
@@ -114,6 +115,14 @@ class ThresholdExtensionForm
                 }
             }
             extended_resource->set_value(value);
+        }
+
+        /// @brief True on a library value type (@c is_library_value_v): both steps write the
+        ///        whole value (they are final, so a derived class keeps them).
+        ///
+        /// @return Whether the value type is the library's.
+        [[nodiscard]] auto overwrites_value() const -> bool final {
+            return is_library_value_v<ResourceType>;
         }
 
         /// @brief Backward start: the destination's upper bound, which no backward step applies,
