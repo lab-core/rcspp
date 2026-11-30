@@ -34,6 +34,9 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   #120, #119, #83, #85, #86, #43, #115 (`F-190`-`F-198`); open `Q-81`, `Q-82`, `Q-85`, `Q-86`; idea task `T-2.8`, engine
   needs `T-2.9`. No code; code goes in `../rcspp-dev`. **Next:** step 5 review (`pricing-schedule-steps.md` §5), then
   step 6 (the bundle).
+- **`T-1.26` replay (parallel, 2026-11-30):** designed (`replay.md`, `D-500`-`D-512`; IDs `D-500`+, `F-220`+,
+  `I-100`+); code in `C:\dev\rcspp-options`, branch `feature/column-generation-replay` from #132 `97ec7a7e`.
+  **Next:** commit 1, the dual file.
 
 ## New chat
 
@@ -137,6 +140,7 @@ Colleague-facing summaries (2026-10-21): French <https://claude.ai/artifact/CZfD
 | `all-features.md` | `T-1.29`: the all-features test's files, runs, checks and commits | working on `T-1.29` or adding a feature |
 | `analysis-tool.md` | `T-1.23`: the analysis tool's design (topics 1-10), the commands as designed, the drawing, as built | working on the analysis tool or adding a command |
 | `debug-checks.md` (+ `-pr`) | `T-2.7`: setup, commits as built, the overhead, the server run's commands, what is left; the PR description draft | working on `T-2.7` or a check |
+| `replay.md` | `T-1.26`: dual files, a replay run on every layer, what it records, the checks, commits, as built | working on `T-1.26` or a replay |
 | `post-rebase-runs.md` | the server's check after the rebase onto the kernel stack: commands, files, the comparison | before starting or reading those runs |
 | `home-server-runs.md` | the home server's benchmarks and their analysis (`layers-50`), findings for the benchmark | before reading or running a benchmark there |
 
