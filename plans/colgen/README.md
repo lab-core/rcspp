@@ -29,11 +29,11 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
 ### Chats in progress
 
 - **`T-2.1` design (main line, 2026-11-27):** `pricing-schedule.md`, `pricing-schedule-steps.md`; a schedule tree
-  (search, sequence, parallel, budget, phase), visitors, the tuner in mind, a label cap in the engine, the node
-  contract, shape by construction, rule objects, parallel's randomness accepted, names, steps 1-2 (`D-450`-`D-463`);
-  open PRs that help: #120, #119, #83, #85, #86, #43, #115 (`F-190`-`F-198`); open `Q-80`-`Q-82`, `Q-85`-`Q-87`;
-  idea task `T-2.8`, engine needs `T-2.9`. No code; code goes in `../rcspp-dev`. **Next:** step 3's review
-  (§3.1-§3.5) and `Q-87` (`pricing-schedule-steps.md` step 4, §4.1), then step 4 in full.
+  (search, sequence, parallel, budget, gate), visitors, the tuner in mind, a label cap in the engine, the node contract,
+  shape by construction, rule objects, parallel's randomness accepted, names, steps 1-3, no phase class
+  (`D-450`-`D-465`); open PRs that help: #120, #119, #83, #85, #86, #43, #115 (`F-190`-`F-198`); open `Q-81`, `Q-82`,
+  `Q-85`, `Q-86`; idea task `T-2.8`, engine needs `T-2.9`. No code; code goes in `../rcspp-dev`. **Next:** step 4's
+  review (`pricing-schedule-steps.md` §4.3-§4.9), then step 5 (several pricers).
 
 ## New chat
 

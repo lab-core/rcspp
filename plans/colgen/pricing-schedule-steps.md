@@ -302,7 +302,7 @@ The user (2026-11-30): do `PricingPhase` and `PricingSchedule` need to exist?
 - **A phase is not a budget:** a budget acts within one call, its limits per call and growing; a phase's conditions
   read the run across calls (iterations, run time, gap, stagnation) and never grow.
 - **A phase is a gate:** `PricingWhile(condition, child)` runs `child` while `condition` holds; otherwise it is
-  skipped and answers `NotApplicable` (nothing found), so the sequence goes to its next child.
+  skipped and answers `Skipped` (§4.2; first written `NotApplicable`), so the sequence goes to its next child.
 
 ```python
 PricingSequence([
@@ -341,9 +341,102 @@ run's clock counts the master and the other children. So, proposed (replaces the
 
 - **`PricingBudget` = amounts:** per call (growing or not, §2) and a new **run total** (`run_total`, a
   `PricingLimits` of seconds, labels, calls; never grows). Each call gets at most what is left of the total; once spent,
-  the child is skipped (answers `NotApplicable`) and the sequence goes on. `carry_over` and the total are apart: the
+  the child is skipped (answers `Skipped`, §4.2) and the sequence goes on. `carry_over` and the total are apart: the
   total resets only with the problem's changes (§2.5).
 - **`PricingWhile` = the run's state:** conditions on iterations, run time, gap, stagnation, last round's columns.
 - `calls` is a new unit, for run totals only.
 - The user's example: its phases are "first 10 iterations" and "global 300 s", both the run's: gates. "300 s spent in
   the parallel" would be a run total.
+
+### 4.2 Decided, and a correction
+
+- §4.1 as proposed (`D-465`): no `PricingPhase` nor `PricingSchedule`; the root is any element (`Q-80`); a budget's
+  run total for amounts, `PricingWhile` for the run's state; supersedes `D-450`'s phase and `D-462`'s "never around a
+  phase". Step 3 as proposed, the flag named `ordered` (`D-464`).
+- **Correction (found in design): a skipped child answers `Skipped`, not `NotApplicable`.** The loop takes
+  `NotApplicable` as a proof (`column_generation_loop.py:485-486`): a closed gate or a spent run total would end the
+  run "optimal". New `PricingStatus.Skipped`: never a proof, never escalated; a sequence goes on to its next child;
+  a root that answers `Skipped` leaves the pricer unproven (the run may end `NotProven`).
+
+## Step 4 in full: conditions, run totals, visitors (2026-11-30)
+
+### 4.3 What a condition reads
+
+A read-only `PricingRunState`, built by the loop for each call:
+
+| field | what | one-way? |
+|---|---|---|
+| `iteration` | master solves so far | grows |
+| `run_seconds` | since the run started | grows |
+| `objective_values` | the LP value of every iteration so far | the LP value never rises (columns only added) |
+| `best_lower_bound` | the best Lagrangian bound so far (`T-2.3`; the iteration's own is not monotone, `F-186`) | rises |
+| `absolute_gap`, `relative_gap` | from the LP value and the best bound; `inf` while no bound is known | fall |
+| `columns_last_iteration` | columns added at the last iteration, in all and per pricer | no |
+
+### 4.4 Conditions (proposed names, `D-12`)
+
+| condition | true while | one-way |
+|---|---|---|
+| `IterationsBelow(n)` | `iteration < n` | yes |
+| `RunSecondsBelow(s)` | `run_seconds < s` | yes; not reproducible (§3.6) |
+| `AbsoluteGapAbove(g)`, `RelativeGapAbove(g)` | the gap above `g` (an unknown bound counts as an infinite gap) | yes (best bound) |
+| `ObjectiveImproving(iterations=k, relative=r)` | the LP value fell by more than `r` (relative) over the last `k` iterations; true for the first `k` | no |
+| `ColumnsLastIterationAbove(n)` | more than `n` columns added at the last iteration | no |
+| `AllOf([...])`, `AnyOf([...])`, `Not(c)` | combinations; at least one child each (`D-456`) | - |
+
+- Rule objects (`D-458`): frozen dataclasses, one method `holds(state) -> bool`, registered by name; a condition of
+  one's own implements it. No operator sugar (`&`, `|`, `~`): plain and serializable first.
+- Read once per call, when the gate is reached. No latch: the built-ins on iterations, time and gap are one-way
+  already; the others may reopen a gate, documented.
+
+### 4.5 The run total (budget)
+
+- `PricingBudget(child, start=None, run_total=None, ...)`: at least one of `start` (per call, §2) and `run_total`.
+- `run_total`: a `PricingLimits` of `seconds`, `labels` and the new `calls` (the calls that reached the child; a
+  call's escalation attempts count once). It counts every attempt, never grows.
+- Each call's limit is the smaller of the per-call budget and the total left; a call cut by the total is not
+  escalated further (its answer goes up as is). Once spent, the child answers `Skipped`.
+- **Proposed:** the total counts per `run()` (a new run starts again, e.g. a branch-and-price node later), not reset
+  by the convergence hook (replaces §4.1's "resets with the problem's changes"); the per-call budget still resets
+  then (§2.5).
+
+### 4.6 The visitors: plain code
+
+- Every element has `children()`; a visitor is a function that walks the tree with `match` on the element's type
+  (pyright checks every case, `assert_never`), not double-dispatch visitor classes (the user's style).
+- Each answers with a verdict and its reasons, each reason with the element's path (`sequence[2].budget.search`).
+- They run once when `ColumnGeneration` is built; `explain(element)` returns all their answers for the user and the
+  benchmark's records. The loop still decides every proof (`D-452`).
+
+### 4.7 The exactness visitor
+
+Question: when no improving column is left, does every pricer's call surely end with a proof?
+
+| element | surely proves when |
+|---|---|
+| exact `PricingSearch` | no finite seconds or labels limit can cut it (its own or an ancestor's), unless a budget above lifts it (no maximum, or `at_maximum="unlimited"`) |
+| heuristic `PricingSearch` | never |
+| hand-written `Pricer` | unknown (its own business) |
+| `PricingSequence`, `PricingParallel` | one child surely proves (nothing is found, so no stop rule fires early) |
+| `PricingBudget` | its child surely proves under it; a finite `run_total` can be spent before the end: no; `at_maximum="fail"` ends with a status of its own (not silent) |
+| `PricingWhile` | never surely: its gate may be closed at the end |
+
+- Answers `Guaranteed`, `NotGuaranteed` (reasons) or `Unknown` (reasons); per pricer (step 5). The run's own
+  `timeout_s` and `max_iterations` are not counted: they end with statuses of their own.
+- `ColumnGeneration` warns on `NotGuaranteed` (a heuristic-only run is legitimate, so never refused).
+
+### 4.8 The validation visitor
+
+Constructors check each element alone (`D-456`); the visitor checks across elements.
+
+| refuses (error) | warns |
+|---|---|
+| `mode="resume"` around a composite or a leaf that cannot resume (`D-462`) | a child's own limit below its budget's `start` (escalating never reaches it) |
+| a hand-written `Pricer` in two leaves that can run at once (§3.3) | a parallel with one child; threads above the machine's cores |
+| a budget with neither `start` nor `run_total` | a child never reached (after a sibling that always stops the sequence) |
+| a pricer named that the master does not have (step 5) | a seconds limit in an `ordered` parallel (the reproducibility visitor's) |
+
+### 4.9 Left for step 5 (several pricers)
+
+- A proof covers one pricer: a sequence over children on different pricers must not stop on one pricer's proof.
+- Today's loop prices every pricer each iteration: the default tree over pricers, and how leaves name pricers.
