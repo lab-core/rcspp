@@ -439,8 +439,9 @@ def test_a_retired_algorithm_value_is_refused():
 
 
 def test_a_new_algorithm_takes_the_next_value():
-    """``DominanceDive``, ``DominanceTabu`` and ``DominanceImprovingTabu`` take the values
-    after ``BoundGuidedGreedy``, so ``Algorithm(n)`` keeps naming the algorithm it named."""
+    """``DominanceDive``, ``DominanceTabu`` and ``DominanceImprovingTabu`` take the
+    values after ``BoundGuidedGreedy``, so ``Algorithm(n)`` keeps naming the algorithm
+    it named."""
     assert int(Algorithm.DominanceDive) == 8
     assert int(Algorithm.DominanceTabu) == 9
     assert int(Algorithm.DominanceImprovingTabu) == 10
