@@ -275,3 +275,34 @@ TEST(DominanceTabuTest, ATabuChildStillDominatesItsSiblings) {
     const SolveResult tabu = g->solve<strategy::Tabu>(params);
     EXPECT_TRUE(dh::has_path(tabu, {1, 2}));
 }
+
+/// @brief Building a strategy whose admission ignores admission_rule (Greedy) under a rule other
+///        than Exact logs a warning; one that reads the rule (DominanceDive) does not, and neither
+///        does Greedy under the exact rule.
+TEST(AdmissionRuleWarningTest, WarnsWhenTheStrategyIgnoresTheRule) {
+    namespace dh = dominance_heuristics_test;
+    auto m = dh::model(1);
+    auto kbest = m.params;
+    kbest.admission_rule = parts::AdmissionRule::KBest;
+    kbest.max_admitted_labels_per_node = 2;
+    const auto output_of = [&](auto build) {
+        testing::internal::CaptureStdout();
+        build();
+        return testing::internal::GetCapturedStdout();
+    };
+    auto& logger = Logger::instance();
+    const LogLevel level = logger.level();
+    logger.set_level(LogLevel::Warn);
+    const std::string greedy =
+        output_of([&] { (void)m.built.graph->create_algorithm<strategy::Greedy>(kbest); });
+    const std::string dive =
+        output_of([&] { (void)m.built.graph->create_algorithm<strategy::DominanceDive>(kbest); });
+    const std::string exact =
+        output_of([&] { (void)m.built.graph->create_algorithm<strategy::Greedy>(m.params); });
+    logger.set_level(level);
+
+    const std::string warning = "admission_rule is not Exact";
+    EXPECT_NE(greedy.find(warning), std::string::npos) << greedy;
+    EXPECT_EQ(dive.find(warning), std::string::npos) << dive;
+    EXPECT_EQ(exact.find(warning), std::string::npos) << exact;
+}

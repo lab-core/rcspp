@@ -70,4 +70,19 @@ concept Admission = requires(const AdmissionType admission, const Label<Resource
     { AdmissionType::is_exact(context) } -> std::same_as<bool>;
 };
 
+/// @brief Whether the admission part @p AdmissionType reads @c admission_rule.
+///
+/// A part says it does with `static constexpr bool reads_admission_rule = true;`, as
+/// @ref DominanceAdmission does. A part that does not say reads as not reading it. When the rule
+/// is not @c Exact and the strategy's admission does not read it, the algorithm logs a warning
+/// when it is built: the rule would change nothing.
+template <typename AdmissionType>
+inline constexpr bool reads_admission_rule_v = [] {
+    if constexpr (requires { AdmissionType::reads_admission_rule; }) {
+        return static_cast<bool>(AdmissionType::reads_admission_rule);
+    } else {
+        return false;
+    }
+}();
+
 }  // namespace rcspp::parts

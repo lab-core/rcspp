@@ -22,6 +22,9 @@ namespace rcspp::parts {
 ///   takes the place of the costliest (which is evicted, and marked dominated) if it costs
 ///   less, and is dropped otherwise.
 struct DominanceAdmission {
+        /// @brief It reads @c admission_rule (@ref reads_admission_rule_v).
+        static constexpr bool reads_admission_rule = true;
+
         /// @brief True if the rule keeps every label exact dominance keeps. @c Exact always
         ///        does. @c Relaxed does when its mask ignores nothing, and @c KBest when k is
         ///        @c kNoLimit.

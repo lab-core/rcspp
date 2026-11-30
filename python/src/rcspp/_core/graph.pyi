@@ -340,7 +340,7 @@ class AlgorithmParams:
     @property
     def admission_rule(self) -> AdmissionRule:
         """
-        Whether a new label is kept at its node: AdmissionRule.Exact (dominance, the default), Relaxed or KBest. Relaxed and KBest drop labels exact dominance keeps: every path returned is feasible and correctly priced, but the optimum may be missed, and result.proven is False (unless the rule is at its limit: nothing left out, no limit on k). Read by the exact labelling algorithms (simple, pushing, pulling, astar) and by dominance_dive, dominance_tabu and dominance_improving_tabu, in every direction they search; the other heuristics (greedy, bound_guided_greedy, tabu) keep every label and ignore it, though solve() still raises ValueError for a rule that cannot be honoured (a k of 0, a resource the graph does not have).
+        Whether a new label is kept at its node: AdmissionRule.Exact (dominance, the default), Relaxed or KBest. Relaxed and KBest drop labels exact dominance keeps: every path returned is feasible and correctly priced, but the optimum may be missed, and result.proven is False (unless the rule is at its limit: nothing left out, no limit on k). Read by the exact labelling algorithms (simple, pushing, pulling, astar) and by dominance_dive, dominance_tabu and dominance_improving_tabu, in every direction they search; the other heuristics (greedy, bound_guided_greedy, tabu) keep every label and ignore it, and solve() then logs a warning. solve() still raises ValueError for a rule that cannot be honoured (a k of 0, a resource the graph does not have).
         """
 
     @admission_rule.setter

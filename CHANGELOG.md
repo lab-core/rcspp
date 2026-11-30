@@ -258,6 +258,11 @@ New features are summarised, with a pointer to where they are documented.
   dominates. On fixed duals, with 100 episodes, each beat its plain counterpart on all 25
   pricing graphs: a cheaper best column on 3 or 4, the same one with more columns per second on
   the others.
+- **A warning when the admission rule is ignored**: building a strategy whose admission does not
+  read `admission_rule` (Greedy, BoundGuidedGreedy, Tabu, ImprovingTabu: they keep every feasible
+  label) under `Relaxed` or `KBest` logs a warning that names the dives that read it. An admission
+  part says it reads the rule with `static constexpr bool reads_admission_rule = true`
+  (`parts::reads_admission_rule_v`); a part of one's own that does not say reads as not reading it.
 - **Bound-guided Greedy**: `strategy::BoundGuidedGreedy` (`algorithm="bound_guided_greedy"` in Python) is
   Greedy's dive with the children taken by cost plus completion bound (`parts::CostPlusBoundKey`),
   meant with `prune_by_threshold`. On fixed duals its best column was never dearer than plain

@@ -400,9 +400,9 @@ void init_graph(py::module_& m) {
                        "labelling algorithms (simple, pushing, pulling, astar) and by "
                        "dominance_dive, dominance_tabu and dominance_improving_tabu, in every "
                        "direction they search; the other heuristics (greedy, bound_guided_greedy, "
-                       "tabu) keep every label and ignore it, though solve() still raises "
-                       "ValueError for a rule that cannot be honoured (a k of 0, a resource the "
-                       "graph does not have).")
+                       "tabu) keep every label and ignore it, and solve() then logs a warning. "
+                       "solve() still raises ValueError for a rule that cannot be honoured (a k of "
+                       "0, a resource the graph does not have).")
         // A frozenset, not a set: pybind11 returns a copy of a std::set, so .add() on a set read
         // here would change only the copy. On a frozenset it raises AttributeError.
         .def_property(
