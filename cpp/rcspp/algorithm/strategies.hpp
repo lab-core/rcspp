@@ -113,7 +113,8 @@
 ///
 /// Greedy, BoundGuidedGreedy, Tabu and ImprovingTabu are heuristics: dives, built from the
 /// depth-first parts; the tabu searches add a driver. They search forward or backward, never
-/// bidirectionally.
+/// bidirectionally. DominanceDive is Greedy's order with the exact searches' admission and
+/// retention, so it reads the admission rule, and searches in every direction.
 ///
 /// Diversification is not a labelling search: its descriptor names a class of its own,
 /// `template <typename ResourceType, typename LabelContainerType> using algorithm = ...;`, and
@@ -235,6 +236,24 @@ struct ImprovingTabu {
         template <typename ResourceType, typename Direction>
         using retention = parts::Retain<parts::KeepWhileWaiting>;
         using driver = parts::ImprovingTabuEpisodes;
+};
+
+/// @brief A dive with dominance: Greedy's order (depth first, cheapest child first), but the
+///        labels are kept at their nodes and compared there, as in the exact searches.
+///
+/// A new label is kept only if no label at its node dominates it (@c parts::DominanceAdmission),
+/// and the labels kept stay at their nodes until the end of the solve (@c parts::KeepAtNodes).
+/// So, unlike Greedy, it reads @c admission_rule: with @c KBest or @c Relaxed it is a dive that
+/// keeps fewer labels per node. With no budget and the exact rule it is exact, as Simple is: it
+/// finds the optimum, in every direction, bidirectionally included.
+///
+/// Its first paths come early, which makes it useful under a budget. Stopped by
+/// @c max_iterations (labels taken) or the time limit, it returns the paths of the labels then at
+/// the end nodes. As in Simple, a path is read from the end nodes when the search ends, so
+/// @c max_solutions does not stop it early.
+struct DominanceDive {
+        template <typename ResourceType, typename Direction>
+        using schedule = parts::DepthFirstSchedule<ResourceType>;
 };
 
 /// @brief Solves @p Inner again and again, forward only (@ref DiversificationSearch). The arcs

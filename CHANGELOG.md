@@ -242,6 +242,13 @@ New features are summarised, with a pointer to where they are documented.
 - **How the labelling algorithms are built** (`docs/advanced/algorithms.md`) covers the heuristics,
   drivers, arc masks, the admission rules, the threshold prune and the proof record, with every
   strategy as an assembly of parts; `AGENT.md`'s file map lists the kernel's files.
+- **A dive with dominance**: `strategy::DominanceDive` (`algorithm="dominance_dive"` in Python,
+  `Algorithm.DominanceDive` is 8) is Greedy's order with the exact searches' admission and
+  retention: the labels are kept at their nodes and compared there. It is the dive that reads
+  `admission_rule`, so `KBest` or `Relaxed` make it keep fewer labels per node; with no budget
+  and the exact rule it finds the optimum, in every direction. On fixed duals, at Greedy's budget
+  of 20,000 labels, its best column was never dearer than Greedy's, and cheaper on 18 of 25 pricing
+  graphs; it returns far fewer columns.
 - **Bound-guided Greedy**: `strategy::BoundGuidedGreedy` (`algorithm="bound_guided_greedy"` in Python) is
   Greedy's dive with the children taken by cost plus completion bound (`parts::CostPlusBoundKey`),
   meant with `prune_by_threshold`. On fixed duals its best column was never dearer than plain

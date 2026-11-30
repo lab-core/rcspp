@@ -121,6 +121,7 @@ enum class SolverAlgorithm {
     Tabu,
     AStar,
     BoundGuidedGreedy = 7,
+    DominanceDive = 8,
 };
 
 // Dispatch entry: the strategy, searching in params.direction. A strategy that does not search in
@@ -147,7 +148,8 @@ using AlgorithmTable =
                AlgoEntry<SolverAlgorithm::Greedy, strategy::Greedy>,
                AlgoEntry<SolverAlgorithm::Tabu, strategy::Tabu>,
                AlgoEntry<SolverAlgorithm::AStar, strategy::AStar>,
-               AlgoEntry<SolverAlgorithm::BoundGuidedGreedy, strategy::BoundGuidedGreedy>>;
+               AlgoEntry<SolverAlgorithm::BoundGuidedGreedy, strategy::BoundGuidedGreedy>,
+               AlgoEntry<SolverAlgorithm::DominanceDive, strategy::DominanceDive>>;
 
 template <typename ResourceGraphType, typename CostResourceType, typename LabelContainerType,
           typename... Entries>

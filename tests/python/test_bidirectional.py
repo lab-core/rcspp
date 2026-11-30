@@ -394,10 +394,10 @@ def test_simple_runs_in_every_direction(direction):
 
 
 @pytest.mark.parametrize("direction", ["backward", "bidirectional"])
-@pytest.mark.parametrize("algorithm", ["pushing", "pulling", "astar"])
+@pytest.mark.parametrize("algorithm", ["pushing", "pulling", "astar", "dominance_dive"])
 def test_every_labelling_algorithm_runs_in_every_direction(algorithm, direction):
-    """``pushing``, ``pulling`` and ``astar`` search backward and bidirectionally, as
-    ``simple`` does.
+    """``pushing``, ``pulling``, ``astar`` and ``dominance_dive`` search backward and
+    bidirectionally, as ``simple`` does.
 
     They find the forward optimum.
     """
@@ -433,6 +433,13 @@ def test_a_retired_algorithm_value_is_refused():
     assert int(Algorithm.BoundGuidedGreedy) == 7
     with pytest.raises(ValueError, match="unknown algorithm: 6"):
         _cost_only_graph([1.0]).solve(algorithm=Algorithm(6))
+
+
+def test_a_new_algorithm_takes_the_next_value():
+    """``DominanceDive`` takes the value after ``BoundGuidedGreedy``, so ``Algorithm(n)``
+    keeps naming the algorithm it named."""
+    assert int(Algorithm.DominanceDive) == 8
+    assert Algorithm(8) == Algorithm.DominanceDive
 
 
 def test_an_unknown_direction_is_refused():

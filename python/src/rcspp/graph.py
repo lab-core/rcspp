@@ -26,6 +26,7 @@ _ALGORITHM_MAP = {
     "tabu": lambda: _ext.graph.Algorithm.Tabu,
     "astar": lambda: _ext.graph.Algorithm.AStar,
     "bound_guided_greedy": lambda: _ext.graph.Algorithm.BoundGuidedGreedy,
+    "dominance_dive": lambda: _ext.graph.Algorithm.DominanceDive,
 }
 
 # Kept for backward compatibility
@@ -554,8 +555,8 @@ class ResourceGraph:
         Args:
             algorithm: an ``Algorithm``, or its name: ``'simple'`` (default),
                 ``'pushing'``, ``'pulling'``, ``'astar'`` (the exact labelling algorithms),
-                ``'greedy'``, ``'bound_guided_greedy'``, ``'tabu'`` (the heuristics, whose
-                budget is ``max_iterations``). See :class:`Algorithm` and
+                ``'greedy'``, ``'bound_guided_greedy'``, ``'tabu'``, ``'dominance_dive'`` (the
+                heuristics, whose budget is ``max_iterations``). See :class:`Algorithm` and
                 :doc:`the algorithms guide </advanced/algorithms>`.
             upper_bound: Prune paths with cost ≥ this value.
             params: :class:`AlgorithmParams` (defaults to ``AlgorithmParams()``).
@@ -565,12 +566,12 @@ class ResourceGraph:
                 Defaults to 0.
             direction: ``'forward'``, ``'backward'`` or ``'bidirectional'`` (or a
                 ``SearchDirection``). The exact labelling algorithms (``'simple'``,
-                ``'pushing'``, ``'pulling'``, ``'astar'``) search in each; the heuristics
-                (``'greedy'``, ``'bound_guided_greedy'``, ``'tabu'``) search forward or
-                backward, and raise ``ValueError`` for ``'bidirectional'``. A bidirectional
-                search goes forward from the sources and backward from the sinks, and joins the
-                two halves in
-                the middle: set ``params.critical_resource_index`` (the clock)
+                ``'pushing'``, ``'pulling'``, ``'astar'``) and ``'dominance_dive'`` search in
+                each; the other heuristics (``'greedy'``, ``'bound_guided_greedy'``,
+                ``'tabu'``) search forward or backward, and raise ``ValueError`` for
+                ``'bidirectional'``. A bidirectional search goes forward from the sources and
+                backward from the sinks, and joins the two halves in the middle: set
+                ``params.critical_resource_index`` (the clock)
                 and ``params.half_way_point`` (where the halves meet; with 0, the
                 default, the solve is correct but slower than a forward one), and
                 see :doc:`the algorithms guide </advanced/algorithms>`.
