@@ -83,6 +83,7 @@ current stance, if any.
 | Q-84 | **How a block's behavior is specialized** (`pricing-schedule.md` §3.3): rule objects passed in (stop, merge), shared by `Sequence` and `Parallel`, built-ins registered by name; or subclasses; or plain parameters first | rule objects, a handful of built-ins | `T-2.1`'s blocks | → D-458 |
 | Q-85 | **Who writes the engine's label cap** (`pricing-schedule-steps.md` §1.5): a small engine PR on pamun1's #121 (it needs #120's `SolveLimitParams`), ours or pamun1's | ask pamun1 first: the stacks are theirs; the user asked (2026-11-30); also whether the heuristics stack's `max_iterations` (`F-198`) serves instead | `T-2.1`'s step 1 code | open |
 | Q-86 | **A budget with several pricers** (`pricing-schedule-steps.md` §2.7): escalate one pricer's cut search even when another pricer found columns this round, or only when the whole round is empty (a cross-pricer rule) | local first (simple, #49's single-pricer rule); the round rule at step 5 | `T-2.1`'s step 5 | open |
+| Q-87 | **Phases as a gate** (`pricing-schedule-steps.md` step 4): drop `PricingPhase` and `PricingSchedule`; the root is any element, a phase is `PricingWhile(condition, child)` inside a `PricingSequence` | yes: fewer names, the hand-over and the proof fall out of the sequence; closes `Q-80` | `T-2.1`'s step 4 | open |
 
 ## Q-04: pros and cons
 

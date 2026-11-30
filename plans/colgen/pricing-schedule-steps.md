@@ -3,6 +3,19 @@
 Each feature designed alone (`D-454`), in `pricing-schedule.md` §10's order; the frame, the contract (§3.1), the
 shape (§3.2) and the rules (§3.3) are there. Points marked **proposed** wait for the user.
 
+## Engine and binding needs (`T-2.9`)
+
+What the schedule needs from the engine and the bindings, in one place. Who writes them: `Q-85` (the user asked the
+colleague, 2026-11-30); the design assumes they exist.
+
+| ID | need | for | details | depends on |
+|---|---|---|---|---|
+| E1 | a total cap on extended labels per solve; status `LabelLimit`; per-solve override | label limits and budgets, the tuner | §1.5, `D-453`, `F-191`, `F-198` (or `max_iterations` made fit) | #120 |
+| E2 | a per-solve stop flag (an atomic read by `should_stop`, beside Ctrl-C); `Solver.stop()` or a stop token | `PricingParallel`'s stop rules | §3.4, `F-192` | #120 |
+| E3 | resume a cut search: `Solver.resume(limits)`, the solutions kept, the reduced graph kept, the bidirectional join again | `PricingBudget(mode="resume")` | §2.4, `Q-81`, `F-194` | #120, #43 |
+| E4 | merged, not new: #120 (`Solver`), #83 (`SolveResult.proven`), #115 (clone order), #119 (label reuse) | kept solvers, the proof, parallel clones | `F-190`, `F-193`, `F-195` | pamun1's stacks |
+| - | idea, not planned: a randomized greedy (random tie-breaks) | diverse parallel copies | §1.7, `F-197` | - |
+
 ## Step 1: leaves and limits (2026-11-30)
 
 ### 1.1 Names (`D-12`, for the user)
@@ -268,6 +281,9 @@ race is one argument away (`stop=FoundColumns(1)`).
   child order and the later ones are dropped; then the merge, in child order.
 - Seconds limits stay wall-clock, so not reproducible: the visitor warns about a seconds limit inside a
   deterministic parallel; labels are (`D-451`).
+- Seconds stay allowed there (the user asked, 2026-11-30): the run reproduces only when no seconds limit is reached.
+  Idea, not planned: seconds turned into labels by a once-per-machine measure of labels per second (reproducible on
+  one machine, not across machines).
 - Off: children are merged as they finish; the docs say a run may differ from the last (`D-459`).
 
 ### 3.7 Outputs, tuner, layers
@@ -275,3 +291,36 @@ race is one argument away (`stop=FoundColumns(1)`).
 - Search details (`T-2.5`): per child its outcome, its time, whether a sibling stopped it, its wait for a thread.
 - Tuner: `stop` and `merge` by name with their numbers, `threads`; the benchmark sets `deterministic`.
 - The C++ example layer: `std::thread` and the same rules, if it gets parallel at all (`Q-82`).
+
+## Step 4 (proposed, the user's question): phases as a gate, the schedule as a sequence (`Q-87`)
+
+The user (2026-11-30): do `PricingPhase` and `PricingSchedule` need to exist?
+
+- **The schedule is a `PricingSequence`:** the root is any element (closes `Q-80`).
+- **A phase is not a budget:** a budget acts within one call, its limits per call and growing; a phase's conditions
+  read the run across calls (iterations, run time, gap, stagnation) and never grow.
+- **A phase is a gate:** `PricingWhile(condition, child)` runs `child` while `condition` holds; otherwise it is
+  skipped and answers `NotApplicable` (nothing found), so the sequence goes to its next child.
+
+```python
+PricingSequence([
+    PricingWhile(IterationsBelow(10),  PricingSequence([tabu, exact])),
+    PricingWhile(RunSecondsBelow(300), PricingSequence([PricingParallel([tabu, greedy]), exact])),
+    PricingSequence([greedy, tabu, PricingBudget(exact, start=50 s, growth=2, maximum=900 s, at_maximum="fail")]),
+])
+```
+
+| what falls out | how |
+|---|---|
+| past phases skipped | a gate whose condition no longer holds answers nothing found |
+| `D-450`'s hand-over | an active phase without an exact search that finds nothing: the sequence goes on to the next one, in the same call |
+| a proof ends the call whichever phase | the sequence stops on columns or a proof, as today's stages do |
+| fewer names, no exception | `PricingPhase` and `PricingSchedule` gone; a budget may wrap a gated element (all within one call) |
+
+- Conditions are rule objects (`D-458`): `IterationsBelow(n)`, `RunSecondsBelow(s)`, `GapAbove(g)`,
+  `ColumnsLastRoundAbove(n)`, ...; several joined by "and" or "or" (to design).
+- Iterations and run time only grow, so their gates act as one-way phases; a condition that can turn true again (the
+  gap) makes a gate that can open again: more general, documented.
+- The exactness visitor: guaranteed when, whatever the gates, nothing found leads to a finished exact leaf (e.g.
+  an ungated last child that ends exact).
+- Supersedes `D-450`'s phase and `D-462`'s "never around a phase" once accepted.
