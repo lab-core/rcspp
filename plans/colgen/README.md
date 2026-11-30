@@ -31,7 +31,7 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
 - **`T-2.1` design (main line, 2026-11-27):** `pricing-schedule.md`, `pricing-schedule-steps.md`; a schedule tree
   (search, sequence, parallel, budget, phase), visitors, the tuner in mind, a label cap in the engine, the node
   contract, shape by construction, rule objects, parallel's randomness accepted (`D-450`-`D-459`); open PRs that help:
-  #120, #119, #83, #85, #86, #43, #115 (`F-190`-`F-196`); open `Q-80`-`Q-82`, `Q-85`; idea task `T-2.8`. No code;
+  #120, #119, #83, #85, #86, #43, #115 (`F-190`-`F-198`); open `Q-80`-`Q-82`, `Q-85`; idea task `T-2.8`. No code;
   code goes in `../rcspp-dev`. **Next:** step 1's open points (`pricing-schedule-steps.md` §1.6), then step 2 (the
   budget).
 

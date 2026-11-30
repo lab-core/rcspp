@@ -15,6 +15,18 @@ shape (§3.2) and the rules (§3.3) are there. Points marked **proposed** wait f
 | budget, phase, the whole | `Budget`, `Phase`, `PricingSchedule` | |
 | limits | `Limits` | one dataclass for every node |
 
+Other sets, asked by the user (2026-11-30): names that show the blocks as one group. Words taken elsewhere: "node"
+(graph nodes), "block" (a master's block, `pricer.py`'s `Pricer` doc), "stage" (`PricingStage`).
+
+| set | leaf, in order, together, budget, phase, whole, base | for | against |
+|---|---|---|---|
+| A: `Pricing` prefix | `PricingSearch`, `PricingSequence`, `PricingParallel`, `PricingBudget`, `PricingPhase`, `PricingSchedule`, base `PricingElement` | the package's family (`PricingRequest`, `PricingResult`, `PricingStatus`); flat imports; no clash | long; `PricingSearch` next to `PricingStage` (the leaf replaces it) |
+| B: a module as the group | `schedule.Search`, `.Sequence`, `.Parallel`, `.Budget`, `.Phase`, `.Schedule`, base `.Element` | short, reads well (`schedule.Sequence([...])`) | `Sequence` shadows `collections.abc.Sequence` once imported bare |
+| C: `Step` suffix | `SearchStep`, `SequenceStep`, `ParallelStep`, `BudgetStep`, `PhaseStep`, `PricingSchedule`, base `ScheduleStep` | the suffix marks the group | "a parallel step" reads oddly |
+| D: the first set (above) | `Search`, `Sequential`, `Parallel`, `Budget`, `Phase`, `PricingSchedule`, base to name | short | no group mark |
+
+**Proposed: A** (the user's own direction, the package's existing family). Open until the user picks.
+
 ### 1.2 The leaf
 
 | field | what |
@@ -85,7 +97,25 @@ shape (§3.2) and the rules (§3.3) are there. Points marked **proposed** wait f
 - **Heuristics:** on the kernel (#81-#87) greedy and tabu count labels too, so they get the cap (check at coding).
 - **Same count, same labels** on one thread and the same graph: a reproducible budget.
 - **Where:** on top of pamun1's #121 (it needs #120's `SolveLimitParams`); a small engine PR, ours or pamun1's
-  (`Q-85`). With a resume (`Q-81`), the cap counts the labels of the call, not of the whole search.
+  (`Q-85`, the user asked the colleague; the design assumes the cap exists). With a resume (`Q-81`), the cap counts
+  the labels of the call, not of the whole search.
+- **What exists (`F-198`):** on the heuristics stack, `max_iterations` caps labels **taken** in a labelling search
+  (`Simple`, `Pushing`, `AStar`, `Greedy`; both sides of a bidirectional one together), but nodes in `Pulling`,
+  episodes in tabu, inner solves in `DiversificationSearch`; per phase; status `Truncated`, shared with other causes;
+  not a per-solve limit of #120. A label budget could use it for labelling leaves (with a status of its own and a
+  place in `SolveLimitParams`); the new cap gives one unit across every leaf, tabu included. To settle with the
+  colleague (`Q-85`).
+
+### 1.7 Randomness and seeds (`F-197`)
+
+- Only the tabu searches draw random numbers: a `±1` jitter on each new tabu arc's tenure (`tabu_random_noise`, on by
+  default) from `AlgorithmParams.seed` (0 by default; `tabu_list.hpp:34`, `:51`), bound in Python. Every other search
+  is deterministic.
+- So `Parallel` of the same tabu with seeds 1..k works today; a kept solver reseeds at each solve (#119). The jitter
+  is small: the seeds may return mostly the same columns (a `Deduplicated` merge removes them). More diverse
+  children: other directions (backward greedy and tabu, #86), tenures, `bound_guided_greedy`.
+- Greedy has no seed: copies of it return the same paths. A randomized greedy (random tie-breaks, noise on the
+  children's order) is an engine idea, not planned.
 
 ### 1.6 Left for the user
 
