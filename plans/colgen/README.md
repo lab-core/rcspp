@@ -36,7 +36,7 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   step 6 (the bundle).
 - **`T-1.26` replay (parallel, 2026-11-30):** designed (`replay.md`, `D-500`-`D-512`; IDs `D-500`+, `F-220`+,
   `I-100`+); code in `C:\dev\rcspp-options`, branch `feature/column-generation-replay` from #132 `97ec7a7e`.
-  **Next:** commit 1, the dual file.
+  Commit 1 (the dual file, `analysis.py duals`) coded, uncommitted for the user's review. **Next:** commit 2.
 
 ## New chat
 

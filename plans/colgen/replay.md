@@ -118,4 +118,10 @@ Names (`D-512`): block `[replay]` with `duals`, `first`, `last`, `every`; `analy
 
 ## 10. As built
 
-Not started.
+| # | state |
+|---|---|
+| 1 | coded 2026-11-30, **uncommitted, for the user's review**: `column_generation_benchmark/dual_file.py` (write, read and check; no pandas, the runners read it), `Instance.digest()` (Solomon: its file's SHA-256, 12 digits), `analysis.py duals` (`--round`; no `--format`: `add_output_arguments(figures=False)`), `ANALYSIS.md`'s Duals section, `tests/test_analysis_duals.py` (21 tests); pre-commit and pyright clean |
+
+Departures: a dual file is named `<run>.duals.json`, not `<instance>.duals.json` (`D-512`): one file per run, and a
+run's name starts with its instance. `convexity_rows` is empty without `instance.vehicles` (`F-221`). Checked on real
+runs: C101_25 (16 iterations, 26 rows, the last proved) and C101_25 with 25 vehicles (27 rows, convexity row 26).
