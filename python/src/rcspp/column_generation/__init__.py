@@ -14,14 +14,16 @@ A master solver or a pricer written in Python is a subclass of :class:`MasterSol
 :class:`Pricer`. A :class:`GraphPricer` prices a :class:`~rcspp.graph.ResourceGraph`, and a
 :class:`ColumnGeneration` loop runs a :class:`MasterProblem` over its pricers and master
 solver. Tolerances and initializations can also be given by name
-(:mod:`rcspp.column_generation.registry`).
+(:mod:`rcspp.column_generation.registry`). A pricing schedule (:class:`PricingSequence` of
+:class:`PricingSearch` and :class:`PricingDelegate` leaves, :mod:`.pricing_schedule`) says how a
+pricing call runs.
 """
 
 from . import registry
 from .column_generation_loop import ColumnGeneration, ColumnGenerationResult, ColumnGenerationStatus
 from .convergence import ConvergenceAction, ConvergenceContext
 from .debug_checks import DebugCheckError, DebugChecks
-from .graph_pricer import GraphPricer, PricingSearch, SearchFunction, StageRequest
+from .graph_pricer import GraphPricer
 from .master_initialization import ArtificialColumns, MasterInitialization, NoInitialization
 from .master_problem import (
     ColumnTag,
@@ -46,6 +48,24 @@ from .pricer import (
     PricingResult,
     PricingSearchInfo,
     PricingStatus,
+)
+from .pricing_rules import (
+    ChildColumns,
+    Deduplicated,
+    FoundColumns,
+    KeepAll,
+    MergeRule,
+    StopRule,
+    WaitForAll,
+)
+from .pricing_schedule import (
+    PricingDelegate,
+    PricingElement,
+    PricingLimits,
+    PricingSearch,
+    PricingSequence,
+    SearchFunction,
+    StageRequest,
 )
 from .registry import (
     algorithm_names,
@@ -82,6 +102,7 @@ __all__ = [
     "AbsoluteTolerances",
     "ArtificialColumns",
     "Capabilities",
+    "ChildColumns",
     "ColumnBatch",
     "ColumnGeneration",
     "ColumnGenerationParams",
@@ -94,25 +115,33 @@ __all__ = [
     "ConvexityRow",
     "DebugCheckError",
     "DebugChecks",
+    "Deduplicated",
+    "FoundColumns",
     "GraphPricer",
     "GurobipyMasterSolver",
     "HighspyMasterSolver",
     "IntegerParams",
     "IterationInfo",
+    "KeepAll",
     "MasterColumn",
     "MasterInitialization",
     "MasterProblem",
-    "MasterSolverSelfTestReport",
     "MasterSolver",
+    "MasterSolverSelfTestReport",
+    "MergeRule",
     "NoInitialization",
     "Pricer",
     "PricerEntry",
     "PricerIterationInfo",
     "PricingChanges",
+    "PricingDelegate",
+    "PricingElement",
+    "PricingLimits",
     "PricingRequest",
     "PricingResult",
     "PricingSearch",
     "PricingSearchInfo",
+    "PricingSequence",
     "PricingStatus",
     "RelativeTolerances",
     "RelaxationParams",
@@ -124,8 +153,10 @@ __all__ = [
     "StageRequest",
     "Statistics",
     "StatisticsParams",
+    "StopRule",
     "ToleranceContext",
     "Tolerances",
+    "WaitForAll",
     "DEFAULT_FEASIBILITY_TOLERANCE",
     "DEFAULT_OPTIMALITY_GAP",
     "DEFAULT_REDUCED_COST_TOLERANCE",

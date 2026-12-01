@@ -6,16 +6,16 @@
 # The pricer reads the graph's buffers and resolves its stages as ResourceGraph.solve does.
 # pyright: reportPrivateUsage=false
 
-import math
 import operator
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any, TypeAlias, cast
+from typing import Any, cast
 
 from .._core.graph import Algorithm, AlgorithmParams, AlgorithmStatus, SearchDirection, SolveResult
 from ..graph import BucketAlgorithmParams, ResourceGraph, _algorithm, _chosen_direction
 from .pricer import Pricer, PricingRequest, PricingResult, PricingSearchInfo, PricingStatus
+from .pricing_schedule import PricingSearch, SearchFunction, StageRequest
 from .types import FloatArray
 
 # Algorithms that may miss a better path even when they finish: the dives. Greedy and
@@ -37,78 +37,6 @@ _STOPPED_BY = {
     AlgorithmStatus.Timeout: PricingStatus.TimeLimit,
     AlgorithmStatus.MaxSolutions: PricingStatus.ColumnLimit,
 }
-
-
-@dataclass(frozen=True, kw_only=True)
-class StageRequest:
-    """What a pricing stage is asked to search."""
-
-    #: Keep only the paths whose cost (the reduced cost) is below this.
-    upper_bound: float = 0.0
-    #: Wall-clock limit in seconds; caps the stage's own limit.
-    timeout_s: float = math.inf
-    #: Whether the graph is reduced before the search.
-    preprocess: bool = True
-    #: The cost component that holds the reduced costs.
-    cost_index: int = 0
-
-
-#: A stage's own search: ``search(graph, request)`` searches ``graph`` as ``request`` asks.
-SearchFunction: TypeAlias = Callable[[ResourceGraph, StageRequest], SolveResult]
-
-
-@dataclass(frozen=True)
-class PricingSearch:
-    """One way of searching the pricing graph: an algorithm, with the arguments of
-    :meth:`ResourceGraph.solve <rcspp.graph.ResourceGraph.solve>`, or the user's own search.
-
-    Args:
-        algorithm: The algorithm, a name (``"simple"``, ``"greedy"``...) or an ``Algorithm``.
-        params: Its :class:`AlgorithmParams` or :class:`BucketAlgorithmParams`; ``None``
-            for the defaults. Copied when the pricer is built: changing them afterwards
-            changes nothing. The time limit of a pricing call caps ``params.timeout_s``.
-            A tabu stage (``tabu``, ``dominance_tabu``, ``dominance_improving_tabu``) needs a
-            finite ``max_iterations``, which the defaults are not.
-        direction: ``"forward"``, ``"backward"`` or ``"bidirectional"``; ``None`` as in
-            ``solve``.
-        exact: Whether a search that is a proof (``SolveResult.proven``) proves that no
-            better path exists. ``None`` takes it from the algorithm: the dives (``greedy``,
-            ``bound_guided_greedy``, ``dominance_dive``) and the tabu searches (``tabu``,
-            ``dominance_tabu``, ``dominance_improving_tabu``) are heuristics, the others
-            exact. Only an exact stage whose search is a proof and finds nothing lets the
-            loop stop with a proof.
-        search: The user's own search, run instead of an algorithm, e.g. several calls of
-            ``solve``: ``search(graph, request)`` returns a :class:`SolveResult`, whose
-            ``proven`` says whether it is a proof, and must honor every field of the
-            :class:`StageRequest`. It needs ``exact``, and takes no
-            other ``algorithm`` than the default, no ``params`` and no ``direction``.
-
-    Raises:
-        TypeError: When ``search`` is not callable.
-        ValueError: When ``search`` is given without ``exact``, or with an algorithm,
-            ``params`` or ``direction``.
-    """
-
-    algorithm: str | Algorithm = "simple"
-    params: AlgorithmParams | BucketAlgorithmParams | None = None
-    direction: str | SearchDirection | None = None
-    exact: bool | None = None
-    search: SearchFunction | None = None
-
-    def __post_init__(self) -> None:
-        if self.search is None:
-            return
-
-        if not callable(self.search):
-            raise TypeError("PricingSearch: the search must be callable")
-
-        if self.exact is None:
-            raise ValueError("PricingSearch: a stage with its own search must say if it is exact")
-
-        if self.algorithm != "simple" or self.params is not None or self.direction is not None:
-            raise ValueError(
-                "PricingSearch: a stage with its own search takes no algorithm, params or direction"
-            )
 
 
 @dataclass(frozen=True, eq=False)
