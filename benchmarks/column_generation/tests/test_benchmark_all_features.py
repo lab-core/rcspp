@@ -13,11 +13,14 @@ hand, with Gurobi when it has a licence:
 The rules come from each run's options, not from its name: a run with a loop limit ends with
 that limit's status; a run with a stop on the lower bound ends with that stop's status or
 proves its LP; any other run proves its LP, which then equals, per instance and route
-relaxation, the package's forward simple search's and the value recorded below. A new feature
-adds its runs to both files and, when its runs need a rule of their own, the rule here.
+relaxation, the package's forward simple search's and the value recorded below. A replay
+solves no LP: it agrees with its dual file's source, and every layer replays alike. A new
+feature adds its runs to both files and, when its runs need a rule of their own, the rule here.
 """
 
+import json
 import math
+import os
 import tomllib
 from collections import defaultdict
 from dataclasses import dataclass
@@ -27,11 +30,15 @@ from typing import Any
 import benchmark
 import pytest
 from column_generation_benchmark import run_folder, source_tree
+from column_generation_benchmark.dual_file import read_dual_file
 from column_generation_benchmark.instances import SolomonInstance
 from column_generation_benchmark.options.blocks import ColumnGeneration
 from test_benchmark_runners import has_example, has_gurobi
 
 QUICK_FILE = Path(__file__).resolve().parent / "all_features_quick.toml"
+
+#: The benchmark's folder: the files' paths, as a replay's dual file, start there.
+BENCHMARK_FOLDER = Path(__file__).resolve().parents[1]
 
 #: How far two LP values of one problem may be apart, relative to their size.
 TOLERANCE = 1e-6
@@ -80,6 +87,17 @@ class Run:
     options: dict[str, Any]
     result: dict[str, Any]
     log: str
+    folder: Path
+
+    @property
+    def is_replay(self) -> bool:
+        """Whether the run replays a dual file: it solves no LP."""
+        return "replay" in self.options
+
+    def lines(self) -> list[dict[str, Any]]:
+        """Its ``iterations.jsonl``."""
+        text = (self.folder / run_folder.ITERATIONS_FILE).read_text(encoding="utf-8")
+        return [json.loads(line) for line in text.splitlines()]
 
     @property
     def instance(self) -> str:
@@ -124,7 +142,8 @@ class Run:
         """Whether the run is its problem's reference: the package's forward simple
         search, nothing else set."""
         return (
-            self.options["layer"] == "package"
+            not self.is_replay
+            and self.options["layer"] == "package"
             and self.stages
             in ([{"algorithm": "simple"}], [{"algorithm": "simple", "direction": "forward"}])
             and self.options["pricing"].get("preprocess", True)
@@ -171,7 +190,15 @@ def runs(
         pytest.skip("the file has Gurobi runs, and gurobipy is not installed or has no licence")
 
     output = tmp_path_factory.mktemp("all_features")
-    assert benchmark.main([str(file), "--build", str(build), "--output", str(output)]) == 0
+    # From the benchmark's folder, where the files' paths start; its runs inherit it.
+    previous = Path.cwd()
+    os.chdir(BENCHMARK_FOLDER)
+
+    try:
+        assert benchmark.main([str(file), "--build", str(build), "--output", str(output)]) == 0
+    finally:
+        os.chdir(previous)
+
     found: list[Run] = []
 
     for folder in sorted((output / run_folder.RUNS_FOLDER).iterdir()):
@@ -180,7 +207,7 @@ def runs(
         options = tomllib.loads((folder / run_folder.RUN_FILE).read_text(encoding="utf-8"))
         log_path = folder / run_folder.LOG_FILE
         log = log_path.read_text(encoding="utf-8", errors="replace") if log_path.exists() else ""
-        found.append(Run(folder.name, options, result, log))
+        found.append(Run(folder.name, options, result, log, folder))
 
     return found
 
@@ -195,7 +222,7 @@ def references(runs: list[Run]) -> dict[tuple[str, str], float]:
             assert run.result["status"] == "Optimal", run.name
             found[run.problem] = run.result["objective"]
 
-    missing = {run.problem for run in runs} - set(found)
+    missing = {run.problem for run in runs if not run.is_replay} - set(found)
     message = "problems without a reference run (the package's forward simple search)"
     assert not missing, f"{message}: {missing}"
     return found
@@ -210,7 +237,9 @@ def test_every_run_ends_with_the_status_its_options_give(runs: list[Run]):
     for run in runs:
         status = run.result["status"]
 
-        if run.limit is not None:
+        if run.is_replay:
+            expected = {run_folder.REPLAYED}
+        elif run.limit is not None:
             expected = {run.limit}
         else:
             expected = run.stops | {"Optimal"}
@@ -338,7 +367,11 @@ def test_every_run_made_every_debug_check(runs: list[Run]):
     # A failed check crashes its run, which fails the benchmark above; here, that no matrix's
     # own column_generation table dropped the checks of the file's defaults.
     every_check = list(ColumnGeneration.DEBUG_CHECKS)
-    wrong = [run.name for run in runs if run.settings.get("debug_checks") != every_check]
+    wrong = [
+        run.name
+        for run in runs
+        if not run.is_replay and run.settings.get("debug_checks") != every_check
+    ]
 
     assert not wrong, f"runs without every debug check: {wrong}"
 
@@ -354,3 +387,48 @@ def test_a_half_way_point_is_used(runs: list[Run]):
     ]
 
     assert not wrong, f"half-way point off: {wrong}"
+
+
+def test_a_replay_agrees_with_its_source(runs: list[Run]):
+    """Exact stages on the source's duals: columns where the source found some with its
+    relaxation, never a column where it proved there is none, whatever the relaxation (a
+    tighter one prices fewer paths); the last call proves it."""
+    replays = [run for run in runs if run.is_replay]
+    assert replays, "no replay"
+
+    for run in replays:
+        dual_file = read_dual_file(BENCHMARK_FOLDER / run.options["replay"]["duals"])
+        source = {iteration.iteration: iteration for iteration in dual_file.iterations}
+        same_relaxation = run.options.get("graph", {}) == dual_file.source["options"]["graph"]
+
+        for line in run.lines():
+            iteration = source[line["iteration"]]
+
+            if iteration.proved:
+                assert line["new_columns"] == 0, (run.name, line["iteration"])
+
+            if same_relaxation:
+                found = line["new_columns"] > 0
+                assert found == (iteration.new_columns > 0), (run.name, line["iteration"])
+
+        assert run.result["proven"], run.name
+
+
+def test_every_layer_replays_alike(runs: list[Run]):
+    """Replays that differ only in their layer find as many columns, with the same
+    bound, at every iteration."""
+    by_options: dict[str, dict[str, list[tuple[int, Any]]]] = defaultdict(dict)
+
+    for run in runs:
+        if run.is_replay:
+            options = {name: value for name, value in run.options.items() if name != "layer"}
+            found = [(line["new_columns"], line["lower_bound"]) for line in run.lines()]
+            by_options[json.dumps(options, sort_keys=True)][run.options["layer"]] = found
+
+    assert any(len(layers) > 1 for layers in by_options.values()), "no replay on two layers"
+
+    for layers in by_options.values():
+        first = next(iter(layers.values()))
+
+        for layer, found in layers.items():
+            assert found == first, layer
