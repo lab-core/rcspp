@@ -382,7 +382,8 @@ A replay records as any run, each field with its replay meaning:
 (the calls), `proved_iterations` (the calls that proved it), `columns` (found by every call), `pricing_seconds`,
 `solve_seconds`, `objective` (the source's LP value at the last call), `duals_file` and `duals_digest` (the first 12
 hexadecimal digits of the file's SHA-256); the master's and the integer solve's fields are null. A replay writes no
-`solution.json`.
+`solution.json`. `analysis.py replay` checks replays against their source and against each other, and compares their
+times; record the `pricers` group for its checks of calls that found no column.
 
 ## A benchmark file
 

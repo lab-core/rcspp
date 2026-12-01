@@ -14,7 +14,7 @@ The rules come from each run's options, not from its name: a run with a loop lim
 that limit's status; a run with a stop on the lower bound ends with that stop's status or
 proves its LP; any other run proves its LP, which then equals, per instance and route
 relaxation, the package's forward simple search's and the value recorded below. A replay
-solves no LP: it agrees with its dual file's source, and every layer replays alike. A new
+solves no LP: ``analysis.py replay`` flags none, and every layer replays alike. A new
 feature adds its runs to both files and, when its runs need a rule of their own, the rule here.
 """
 
@@ -27,10 +27,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import analysis
 import benchmark
 import pytest
 from column_generation_benchmark import run_folder, source_tree
-from column_generation_benchmark.dual_file import read_dual_file
 from column_generation_benchmark.instances import SolomonInstance
 from column_generation_benchmark.options.blocks import ColumnGeneration
 from test_benchmark_runners import has_example, has_gurobi
@@ -389,29 +389,21 @@ def test_a_half_way_point_is_used(runs: list[Run]):
     assert not wrong, f"half-way point off: {wrong}"
 
 
-def test_a_replay_agrees_with_its_source(runs: list[Run]):
-    """Exact stages on the source's duals: columns where the source found some with its
-    relaxation, never a column where it proved there is none, whatever the relaxation (a
-    tighter one prices fewer paths); the last call proves it."""
+def test_analysis_flags_no_replay(runs: list[Run], tmp_path: Path):
+    """``analysis.py replay``'s checks, from the benchmark's folder where the dual files'
+    paths start: against the source, and across replays."""
     replays = [run for run in runs if run.is_replay]
     assert replays, "no replay"
+    assert all(run.result["proven"] for run in replays)
+    benchmark_output = replays[0].folder.parents[1]
+    previous = Path.cwd()
+    os.chdir(BENCHMARK_FOLDER)
 
-    for run in replays:
-        dual_file = read_dual_file(BENCHMARK_FOLDER / run.options["replay"]["duals"])
-        source = {iteration.iteration: iteration for iteration in dual_file.iterations}
-        same_relaxation = run.options.get("graph", {}) == dual_file.source["options"]["graph"]
-
-        for line in run.lines():
-            iteration = source[line["iteration"]]
-
-            if iteration.proved:
-                assert line["new_columns"] == 0, (run.name, line["iteration"])
-
-            if same_relaxation:
-                found = line["new_columns"] > 0
-                assert found == (iteration.new_columns > 0), (run.name, line["iteration"])
-
-        assert run.result["proven"], run.name
+    try:
+        arguments = ["replay", str(benchmark_output), "--output-folder", str(tmp_path / "replay")]
+        assert analysis.main(arguments) == 0
+    finally:
+        os.chdir(previous)
 
 
 def test_every_layer_replays_alike(runs: list[Run]):
