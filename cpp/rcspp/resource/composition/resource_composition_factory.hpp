@@ -4,6 +4,7 @@
 #pragma once
 
 #include <memory>
+#include <string>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -14,6 +15,7 @@
 #include "rcspp/resource/composition/functions/extension/composition_extension_function.hpp"
 #include "rcspp/resource/composition/functions/feasibility/composition_feasibility_function.hpp"
 #include "rcspp/resource/composition/resource_type_composition.hpp"
+#include "rcspp/utils/utils.hpp"
 
 namespace rcspp {
 
@@ -66,6 +68,25 @@ class ResourceCompositionFactory
 
         /// @brief Move assignment operator (explicitly defaulted).
         ResourceCompositionFactory& operator=(ResourceCompositionFactory&&) = default;
+
+        /// @brief Whether the whole-label extension passes on its components' penalties
+        ///        (@c ExtensionFunction::handles_penalties): read by @c ResourceGraph::add_resource
+        ///        before it accepts a penalising component.
+        ///
+        /// @return @c true if the extension function handles penalties.
+        [[nodiscard]] auto extension_handles_penalties() const -> bool {
+            return this->extension_function_ != nullptr &&
+                   this->extension_function_->handles_penalties();
+        }
+
+        /// @brief The class name of the whole-label extension function, for messages.
+        ///
+        /// @return Its demangled dynamic type, without the `rcspp::` qualifiers.
+        [[nodiscard]] auto extension_function_name() const -> std::string {
+            return this->extension_function_ != nullptr
+                       ? short_type_name(*this->extension_function_)
+                       : "no extension function";
+        }
 
         /// @brief Creates a new composed resource for the given node using the stored prototype.
         ///

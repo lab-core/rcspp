@@ -27,7 +27,8 @@ struct Row {
 /// by row index (Row::coefficient values are summed per Row::index across all arcs
 /// of the path).
 struct Column {
-        /// @brief Sum of original arc costs along the path (no dual contribution).
+        /// @brief Sum of original arc costs along the path, plus the penalties its extensions
+        ///        charged (@c ExtensionFunction::adds_penalty); no dual contribution.
         double cost = 0.0;
 
         /// @brief Aggregated LP constraint coefficients for this column.

@@ -94,7 +94,8 @@ struct AlgorithmBaseParams {
         ///
         /// Exact when the completion bound is valid: one Bellman–Ford run per solve computes it. It
         /// is valid when the cost is additive (@c Resource::is_cost_additive, false under a
-        /// declared clamp such as @c AdditionExtensionFunction's floor) and no arc adds less than
+        /// declared clamp such as @c AdditionExtensionFunction's floor, and for a model whose
+        /// extensions add penalties, @c ExtensionFunction::adds_penalty) and no arc adds less than
         /// its share of the cost, whatever the label it extends, which the solve tests at the start
         /// by running the extension on the model's arcs (an undeclared floor or ceiling, or a
         /// maximum, in a priced extension fails it). Otherwise the label's cost alone is compared,
@@ -126,7 +127,8 @@ struct AlgorithmBaseParams {
         ///
         /// The bound needs an additive cost: every component the cost reads has a zero cost or a
         /// value cost under an @c Accumulate extension that does not clamp
-        /// (@c Resource::is_cost_additive; @c AdditionExtensionFunction's floor clamps). It also
+        /// (@c Resource::is_cost_additive; @c AdditionExtensionFunction's floor clamps), and no
+        /// extension adds a penalty (@c ExtensionFunction::adds_penalty). It also
         /// needs every arc to add at least its share of the cost, whatever the label it extends,
         /// which the solve tests at the start by running the extension on pairs of the model's
         /// arcs: a floor or a ceiling the extension does not declare

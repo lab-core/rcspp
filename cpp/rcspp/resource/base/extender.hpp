@@ -4,6 +4,7 @@
 #pragma once
 
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -87,6 +88,34 @@ class Extender : public ExtenderPrototype<Extender<ResourceType>, ResourceType> 
             this->extension_function_->extend(resource.get_value(),
                                               this->value_,
                                               &extended_resource->get_value());
+        }
+
+        /// @brief Extends a label forward along the arc, as @ref extend does, and returns the
+        ///        penalty the step adds to the label's cost
+        ///        (@c ExtensionFunction::extend_with_penalty).
+        ///
+        /// Called by a whole-label extension that handles penalties
+        /// (@c ExtensionFunction::handles_penalties) for a component whose extension adds one
+        /// (@c adds_penalty).
+        ///
+        /// @param resource          The label resource before extension.
+        /// @param extended_resource Output resource that receives the extended value.
+        /// @return The penalty, 0 or more.
+        /// @throws std::logic_error when the extension returns a negative penalty or a NaN.
+        [[nodiscard]] auto extend_with_penalty(const Resource<ResourceType>& resource,
+                                               Resource<ResourceType>* extended_resource) const
+            -> double {
+            const double penalty =
+                this->extension_function_->extend_with_penalty(resource.get_value(),
+                                                               this->value_,
+                                                               &extended_resource->get_value());
+            if (!(penalty >= 0.0)) {
+                throw std::logic_error("the extension function " + this->extension_function_name() +
+                                       " returned the penalty " + std::to_string(penalty) +
+                                       " on arc " + std::to_string(this->get_arc_id()) +
+                                       ": a penalty is a cost to pay, 0 or more");
+            }
+            return penalty;
         }
 
         /// @brief Extends a label in the backward direction along the arc.
