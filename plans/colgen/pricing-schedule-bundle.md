@@ -141,8 +141,9 @@ Points decided with the list (`D-479`):
 - Until `T-2.14`, the C++ layers still answer `SolverLimit` where the package answers `TimeLimit`: the analysis tool's
   comparisons of statuses across layers show it.
 
-As built (2026-12-01): 1 `069dce38e`, 2 `568604e99`, 3 `9ae2725b2` (rules in `pricing_rules.py`, elements in
-`pricing_schedule.py`; `children` and `limits` are properties; benchmark tests skipped at 3: no behavior change). Checks
-per commit: the package's column generation tests (two Gurobi tests need `scipy`, missing from the venv: unrelated), the
-benchmark's tests (613 passed), pyright on the changed files. The C++ layer's old names stay off the retired-names hook
-until `T-2.14` renames them.
+As built (2026-12-01): 1 `069dce38e`, 2 `568604e99`; 3 in the working tree, for the user's review and commit (the user,
+2026-12-01: code left uncommitted from then on; no quoted annotations, `from __future__ import annotations` instead). 3:
+rules in `pricing_rules.py`, elements in `pricing_schedule.py`; `children` and `limits` are properties; benchmark tests
+skipped at 3 (no behavior change). Checks per commit: the package's column generation tests (two Gurobi tests need
+`scipy`, missing from the venv: unrelated), the benchmark's tests (613 passed), pyright on the changed files. The C++
+layer's old names stay off the retired-names hook until `T-2.14` renames them.
