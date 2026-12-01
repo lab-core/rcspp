@@ -870,23 +870,22 @@ start = ["artificial", "single-customer"]
     assert len(expand(text).runs) == 1
 
 
-def test_a_matrix_drops_the_replays_a_layer_or_an_option_refuses():
+def test_a_matrix_drops_the_replays_an_option_refuses():
     text = f"""
 [defaults]
 instance = "C101_25"
 {REPLAY}
 [[matrix]]
-layer = ["package", "cpp-native"]
+layer = ["package", "cpp-bindings", "cpp-native"]
 "column_generation.threads" = [0]
 [[matrix]]
-layer = ["package", "cpp-bindings", "cpp-native"]
+layer = ["cpp-native"]
 """
     expansion = expand(text)
 
-    assert [run.layer for run in expansion.runs] == ["package", "cpp-bindings"]
+    assert [run.layer for run in expansion.runs] == ["cpp-native"]
     assert len(expansion.dropped) == 3
-    assert sum("has no replay" in reason for reason in expansion.dropped) == 2
-    assert sum("is not one of its options" in reason for reason in expansion.dropped) == 1
+    assert all("is not one of its options" in reason for reason in expansion.dropped)
 
 
 @pytest.mark.parametrize(
@@ -896,7 +895,6 @@ layer = ["package", "cpp-bindings", "cpp-native"]
         ('"column_generation.debug_checks" = ["dual_signs"]', "column_generation.debug_checks"),
         ('"statistics.iterations" = ["duals"]', "the duals group"),
         ('"statistics.iterations" = ["master_values"]', "the master_values group"),
-        ('layer = "cpp-native"', "layer cpp-native has no replay"),
     ],
 )
 def test_a_replay_refuses_what_comes_from_a_master(option: str, reason: str):
