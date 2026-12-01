@@ -39,9 +39,9 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   `987c48e1` (the dual file, `analysis.py duals`; reviewed, pushed 2026-12-01; benchmark 634 tests). The plan block
   still sits on `97ec7a7e`: its move onto the replay branch's head (`D-370`) waits for the user's force-push.
   Commit 2 `ef532dd9` (`D-513`-`D-515`, pushed 2026-12-01; worktree on the laptop as `F-223`, C++ hooks `F-224`);
-  commit 3 `73737a7d` (the `cpp-native` replay, pushed); a fix (`F-226`) and commit 4 (the tests) coded, uncommitted
-  for review (`replay.md` §10; elementary replays `F-225`). **Next:** the user reviews them; then commit 5,
-  `analysis.py replay`.
+  commit 3 `73737a7d` (the `cpp-native` replay, pushed); the fix `167ca454` (`F-226`) and commit 4 `a0d6dc35` (the
+  tests) pushed; commit 5 (`analysis.py replay`) coded, uncommitted for review (`replay.md` §10; elementary replays
+  `F-225`). **Next:** the user reviews commit 5; then commit 6, the changelog.
 
 ## New chat
 
