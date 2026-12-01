@@ -129,6 +129,8 @@ class StageRequest:
     preprocess: bool = True
     #: The cost component that holds the reduced costs.
     cost_index: int = 0
+    #: The most paths to return; ``None`` for no limit.
+    max_columns: int | None = None
 
 
 #: A stage's own search: ``search(graph, request)`` searches ``graph`` as ``request`` asks.

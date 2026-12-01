@@ -6,25 +6,19 @@
 # pyright: reportPrivateUsage=false
 
 import operator
-import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, cast
 
-from .._core.graph import Algorithm, AlgorithmParams, AlgorithmStatus, SearchDirection, SolveResult
+from .._core.graph import Algorithm, AlgorithmParams, SearchDirection, SolveResult
 from ..graph import BucketAlgorithmParams, ResourceGraph, _algorithm, _chosen_direction
-from .pricer import Pricer, PricingRequest, PricingResult, PricingSearchInfo, PricingStatus
-from .pricing_schedule import PricingSearch, SearchFunction, StageRequest
+from .pricer import Pricer, PricingRequest, PricingResult
+from .pricing_runner import ScheduleRunner, SearchHost
+from .pricing_schedule import PricingSearch, PricingSequence, SearchFunction, StageRequest
 from .types import FloatArray
 
 # Algorithms that may miss a better path even when they finish.
 _HEURISTICS = (Algorithm.Greedy, Algorithm.Tabu)
-
-# The limits a pricing status names; any other early stop is a SolverLimit.
-_STOPPED_BY = {
-    AlgorithmStatus.Timeout: PricingStatus.TimeLimit,
-    AlgorithmStatus.MaxSolutions: PricingStatus.ColumnLimit,
-}
 
 
 @dataclass(frozen=True, eq=False)
@@ -58,12 +52,18 @@ def _copied(params: Any) -> Any:
 def _algorithm_search(
     algorithm: Algorithm, params: Any, direction: SearchDirection
 ) -> SearchFunction:
-    """The search of an algorithm stage: ``solve`` with ``params``, its time limit capped by
-    the request's."""
+    """The search of an algorithm stage: ``solve`` with ``params``, its time limit and its
+    number of solutions capped by the request's."""
     timeout_s = params.timeout_s
+    max_solutions = params.max_solutions
 
     def search(graph: ResourceGraph, request: StageRequest) -> SolveResult:
         params.timeout_s = min(timeout_s, request.timeout_s)
+        params.max_solutions = (
+            max_solutions
+            if request.max_columns is None
+            else min(max_solutions, request.max_columns)
+        )
         return graph.solve(
             algorithm,
             request.upper_bound,
@@ -98,9 +98,9 @@ class GraphPricer(Pricer):
     Each call writes the reduced costs into the graph (an arc's cost minus the duals of its
     rows, in the cost component ``cost_index``), then runs the stages from the first: it
     stops at the first stage that finds a path below the threshold, or whose search proves
-    that none exists, or when the request's time is up. A call proves that no improving path
-    exists only when an exact stage finished. :attr:`last_stage_index` tells which stage the
-    last call ended with.
+    that none exists, or when the request's time is up: a :class:`PricingSequence` of the
+    stages. A call proves that no improving path exists only when an exact stage finished.
+    :attr:`last_stage_index` tells which stage the last call ended with.
 
     The pricer keeps the graph alive; do not solve the graph elsewhere during a run.
 
@@ -152,10 +152,22 @@ class GraphPricer(Pricer):
         self._internals._flush()
         self._graph = graph
         self._cost_index = cost_index
-        self._preprocess = preprocess
         self._stages = tuple(cast(list[PricingSearch], given))
-        self._resolved_stages = [self._resolved(stage) for stage in self._stages]
+
+        # Each leaf resolved once, by identity: a leaf holds the copy of its params.
+        self._resolved: dict[int, tuple[PricingSearch, _ResolvedStage]] = {}
+
+        for stage in self._stages:
+            self._resolved_leaf(stage)
+
         self._last_stage_index: int | None = None
+        self._host = SearchHost(
+            prepare=self._prepare,
+            search=self._search_leaf,
+            preprocess=preprocess,
+            cost_index=cost_index,
+        )
+        self._runner = ScheduleRunner(PricingSequence(*self._stages), self, self._host)
 
     @property
     def graph(self) -> ResourceGraph:
@@ -178,7 +190,7 @@ class GraphPricer(Pricer):
 
         Args:
             duals: The duals.
-            request: The threshold and the time limit.
+            request: The threshold, the time limit and the most columns.
 
         Returns:
             The paths below the threshold as columns, each with its original cost and
@@ -193,6 +205,17 @@ class GraphPricer(Pricer):
             RuntimeError: When the graph has no source or no sink.
             IndexError: When the cost index is not a cost component of the graph.
         """
+        return self._runner.run(duals, request)
+
+    def cost_scale(self) -> float:
+        """The largest absolute arc cost (original costs, not reduced ones)."""
+        self._internals._flush()
+        graph = self._internals._graph
+        return max((abs(graph.get_arc(arc_id).cost) for arc_id in graph.arc_ids()), default=0.0)
+
+    def _prepare(self, duals: FloatArray) -> None:
+        """Checks the graph can be searched, and writes the duals' reduced costs into
+        it."""
         graph = self._graph
 
         # A search that cannot start returns nothing, which would read as a proof.
@@ -207,68 +230,25 @@ class GraphPricer(Pricer):
 
         graph.update_reduced_costs(duals, self._cost_index)
 
-        start = time.perf_counter()
-        *first, last = self._resolved_stages
-        details: list[PricingSearchInfo] = []
+    def _search_leaf(
+        self, stage: int, leaf: PricingSearch, request: StageRequest
+    ) -> tuple[SolveResult, bool]:
+        """Runs one leaf on the graph: its result, and whether its search is exact."""
+        self._last_stage_index = stage
+        resolved = self._resolved_leaf(leaf)
+        return resolved.search(self._graph, request), resolved.exact
 
-        for index, stage in enumerate(first):
-            self._last_stage_index = index
-            result = self._search(index, stage, request, start, details)
+    def _resolved_leaf(self, leaf: PricingSearch) -> _ResolvedStage:
+        """The leaf as a search, resolved on its first call."""
+        known = self._resolved.get(id(leaf))
 
-            # Only an exact stage that finished is optimal.
-            proven = result.status == PricingStatus.Optimal
-            out_of_time = time.perf_counter() - start >= request.timeout_s
+        if known is None or known[0] is not leaf:
+            known = (leaf, self._resolve(leaf))
+            self._resolved[id(leaf)] = known
 
-            if result.columns or proven or out_of_time:
-                result.search_details = tuple(details)
-                return result
+        return known[1]
 
-        self._last_stage_index = len(first)
-        result = self._search(len(first), last, request, start, details)
-        result.search_details = tuple(details)
-        return result
-
-    def cost_scale(self) -> float:
-        """The largest absolute arc cost (original costs, not reduced ones)."""
-        self._internals._flush()
-        graph = self._internals._graph
-        return max((abs(graph.get_arc(arc_id).cost) for arc_id in graph.arc_ids()), default=0.0)
-
-    def _search(
-        self,
-        index: int,
-        stage: _ResolvedStage,
-        request: PricingRequest,
-        start: float,
-        details: list[PricingSearchInfo],
-    ) -> PricingResult:
-        """Runs one stage within what is left of the request's time; adds what it did to
-        ``details`` when the request asks for them."""
-        stage_start = time.perf_counter()
-        stage_request = StageRequest(
-            upper_bound=request.reduced_cost_threshold,
-            timeout_s=max(0.0, request.timeout_s - (stage_start - start)),
-            preprocess=self._preprocess,
-            cost_index=self._cost_index,
-        )
-        searched = stage.search(self._graph, stage_request)
-        result = _to_pricing_result(searched, stage.exact, request.reduced_cost_threshold)
-
-        if request.search_details:
-            details.append(
-                PricingSearchInfo(
-                    stage=index,
-                    status=searched.status,
-                    new_columns=len(result.columns),
-                    seconds=time.perf_counter() - stage_start,
-                    extended_labels=searched.extended_labels,
-                    bidirectional=searched.bidirectional,
-                )
-            )
-
-        return result
-
-    def _resolved(self, stage: PricingSearch) -> _ResolvedStage:
+    def _resolve(self, stage: PricingSearch) -> _ResolvedStage:
         """The stage as a search: its own, or its algorithm's (as ``ResourceGraph.solve``
         resolves it)."""
         if stage.search is not None:
@@ -296,33 +276,3 @@ class GraphPricer(Pricer):
         direction = _chosen_direction(params, stage.direction)
         exact = stage.exact if stage.exact is not None else algorithm not in _HEURISTICS
         return _ResolvedStage(_algorithm_search(algorithm, params, direction), exact)
-
-
-def _to_pricing_result(searched: SolveResult, exact: bool, threshold: float) -> PricingResult:
-    """Keeps the paths below the threshold, and proves only when an exact search
-    finished (a complete search that memory pressure did not trim).
-
-    A search that did not prove says which limit stopped it, when it was its time or its
-    number of solutions.
-    """
-    result = PricingResult(
-        exact_stage=exact, status=_STOPPED_BY.get(searched.status, PricingStatus.SolverLimit)
-    )
-
-    best = threshold
-
-    for solution in searched.solutions:
-        best = min(best, solution.cost)
-
-        if solution.cost < threshold:
-            result.columns.append(solution)
-
-    finished = (
-        searched.status == AlgorithmStatus.Complete and not searched.memory_pressure_triggered
-    )
-
-    if exact and finished:
-        result.status = PricingStatus.Optimal
-        result.min_reduced_cost_bound = best
-
-    return result

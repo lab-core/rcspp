@@ -52,14 +52,21 @@ class PricingRequest:
     #: Whether the run reads :attr:`PricingResult.search_details`; a pricer may skip them
     #: otherwise.
     search_details: bool = False
+    #: The most columns the call returns; ``None`` for no limit. A pricer honors it if it can;
+    #: a pricing schedule keeps the cheapest when a pricer returns more.
+    max_columns: int | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
 class PricingSearchInfo:
     """What one stage of a pricing call did, in :attr:`PricingResult.search_details`."""
 
-    #: The stage's position in the pricer's stages, from 0.
+    #: The stage's position in the pricer's stages, from 0: the leaf's among the leaves of the
+    #: pricing schedule, depth first.
     stage: int
+    #: The leaf's place in the pricing schedule, e.g. ``"sequence[1].search"``; empty from a
+    #: pricer that does not say.
+    path: str = ""
     #: How the stage's search ended.
     status: AlgorithmStatus
     #: Columns the stage returned (below the threshold).
