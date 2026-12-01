@@ -15,7 +15,13 @@ from .._core.graph import Algorithm, AlgorithmParams, SearchDirection, SolveResu
 from ..graph import BucketAlgorithmParams, ResourceGraph, _algorithm, _chosen_direction
 from .pricer import Pricer, PricingRequest, PricingResult
 from .pricing_runner import ScheduleRunner, SearchHost
-from .pricing_schedule import PricingSearch, PricingSequence, SearchFunction, StageRequest
+from .pricing_schedule import (
+    PricingElement,
+    PricingSearch,
+    PricingSequence,
+    SearchFunction,
+    StageRequest,
+)
 from .types import FloatArray
 
 # Algorithms that may miss a better path even when they finish: the dives. Greedy and
@@ -285,3 +291,29 @@ class GraphPricer(Pricer):
         direction = _chosen_direction(params, stage.direction)
         exact = stage.exact if stage.exact is not None else algorithm not in _HEURISTICS
         return _ResolvedStage(_algorithm_search(algorithm, params, direction), exact)
+
+
+def schedule_runner(schedule: PricingElement, pricer: Pricer) -> ScheduleRunner:
+    """The runner of ``schedule`` for ``pricer``; a graph pricer lends its graph to the
+    schedule's searches, each resolved here, so that a leaf the graph refuses fails now.
+
+    Raises:
+        TypeError: When the schedule has a :class:`PricingSearch` and the pricer is not a
+            :class:`GraphPricer`.
+        ValueError: When the graph refuses a search's algorithm or direction.
+    """
+    if not isinstance(pricer, GraphPricer):
+        return ScheduleRunner(schedule, pricer, None)
+
+    for leaf in _searches(schedule):
+        pricer._resolved_leaf(leaf)
+
+    return ScheduleRunner(schedule, pricer, pricer._host)
+
+
+def _searches(element: PricingElement) -> list[PricingSearch]:
+    """The schedule's searches, depth first."""
+    if isinstance(element, PricingSearch):
+        return [element]
+
+    return [leaf for child in element.children for leaf in _searches(child)]

@@ -33,6 +33,7 @@ from rcspp.column_generation import (  # noqa: E402
     ColumnGenerationResult,
     ColumnGenerationStatus,
     ConvexityRow,
+    Deduplicated,
     GraphPricer,
     GurobipyMasterSolver,
     HighspyMasterSolver,
@@ -41,8 +42,10 @@ from rcspp.column_generation import (  # noqa: E402
     MasterProblem,
     MasterSolver,
     PricingSearch,
+    PricingSequence,
     RelaxationParams,
     SolverStatus,
+    WaitForAll,
 )
 from rcspp.graph import ResourceGraph  # noqa: E402
 
@@ -362,6 +365,27 @@ def test_a_heuristic_stage_before_the_exact_one_gives_the_same_lp(
     assert pricer.last_stage_index == 0
 
     result = ColumnGeneration(master).run()
+    assert result.status == ColumnGenerationStatus.Optimal
+    assert result.objective == pytest.approx(Toy.lp, abs=TOLERANCE)
+
+
+def test_a_pricing_schedule_of_searches_gives_the_same_lp(
+    make_model: Callable[[], UserModel],
+) -> None:
+    graph = routing_graph(Toy.capacity, Toy.demands, Toy.distances)
+    tabu = AlgorithmParams()
+    tabu.max_iterations = 1000
+
+    # Both searches run on every call; a route both find goes up once.
+    schedule = PricingSequence(
+        PricingSearch("tabu", tabu),
+        PricingSearch("simple"),
+        stop=WaitForAll(),
+        merge=[Deduplicated()],
+    )
+    master = master_from_scratch(make_model(), graph, Toy.customers)
+    result = ColumnGeneration(master, ColumnGenerationParams(pricing_schedule=schedule)).run()
+
     assert result.status == ColumnGenerationStatus.Optimal
     assert result.objective == pytest.approx(Toy.lp, abs=TOLERANCE)
 

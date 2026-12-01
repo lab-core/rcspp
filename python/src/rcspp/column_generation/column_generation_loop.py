@@ -22,10 +22,12 @@ from .debug_checks import (
     check_pricer_reduced_costs,
     keep_new_columns,
 )
+from .graph_pricer import schedule_runner
 from .master_initialization import MasterInitialization
 from .master_problem import ColumnTag, MasterProblem
 from .params import ColumnGenerationParams
-from .pricer import PricingRequest, PricingResult, PricingStatus
+from .pricer import Pricer, PricingRequest, PricingResult
+from .pricing_runner import ScheduleRunner, proves
 from .registry import make_initialization, make_tolerances
 from .statistics import IterationInfo, PricerIterationInfo, Statistics, StatisticsParams
 from .tolerances import ToleranceContext, Tolerances
@@ -147,6 +149,9 @@ class ColumnGeneration:
         TypeError: When ``params.tolerances`` or ``params.initialization`` is neither an
             object of its kind nor a name.
         ValueError: For an unknown tolerances or initialization name.
+        TypeError: When ``params.pricing_schedule`` has a :class:`PricingSearch` and a
+            pricer is not a :class:`GraphPricer`.
+        ValueError: When a pricer's graph refuses a search of ``params.pricing_schedule``.
     """
 
     def __init__(
@@ -196,6 +201,11 @@ class ColumnGeneration:
         self._kept_columns = KeptColumns()
         self._row_bounds: tuple[FloatArray, FloatArray] | None = None
         self._user_cost: float | None = None
+
+        # The pricing schedule's runner of each pricer, by position: a schedule a pricer
+        # cannot run fails here.
+        self._runners: list[tuple[Pricer, ScheduleRunner]] = []
+        self._pricing_runners()
 
     def run(self) -> ColumnGenerationResult:
         """Runs column generation until convergence or a limit, then has the master
@@ -434,6 +444,26 @@ class ColumnGeneration:
 
         self._initialized = True
 
+    def _pricing_runners(self) -> list[tuple[Pricer, ScheduleRunner]]:
+        """The schedule's runner of each pricer, built again for a pricer added or
+        replaced since the last call."""
+        pricers = [entry.pricer for entry in self._master.pricers]
+        runners = self._runners[: len(pricers)]
+
+        for index, pricer in enumerate(pricers):
+            if index < len(runners) and runners[index][0] is pricer:
+                continue
+
+            runner = (pricer, schedule_runner(self._params.pricing_schedule, pricer))
+
+            if index < len(runners):
+                runners[index] = runner
+            else:
+                runners.append(runner)
+
+        self._runners = runners
+        return runners
+
     def _price(
         self,
         duals: FloatArray,
@@ -462,7 +492,9 @@ class ColumnGeneration:
         proven = True
         bound_terms = 0.0
 
-        for index, entry in enumerate(master.pricers):
+        for index, (entry, (_, runner)) in enumerate(
+            zip(master.pricers, self._pricing_runners(), strict=True)
+        ):
             # A column improves when its reduced cost, convexity dual included, is negative.
             convexity = entry.convexity_row
             convexity_dual = float(duals[convexity]) if convexity is not None else 0.0
@@ -473,7 +505,7 @@ class ColumnGeneration:
                 search_details=collect,
             )
 
-            priced = entry.pricer.price(duals, request)
+            priced = runner.run(duals, request)
 
             if collect:
                 seconds = time.perf_counter() - pricing_start
@@ -482,9 +514,7 @@ class ColumnGeneration:
             # Only an exact stage that finished proves there is no improving column. No path at
             # all (Infeasible) proves it too: no column of any cost exists. A pricer with
             # nothing to price holds no improving column.
-            finished = priced.status in (PricingStatus.Optimal, PricingStatus.Infeasible)
-            nothing_to_price = priced.status == PricingStatus.NotApplicable
-            proved = nothing_to_price or (priced.exact_stage and finished)
+            proved = proves(priced)
             proven = proven and proved
 
             if check_columns:

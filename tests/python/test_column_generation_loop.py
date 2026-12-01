@@ -46,8 +46,12 @@ from rcspp.column_generation import (  # noqa: E402
     MasterProblem,
     NoInitialization,
     PricingChanges,
+    PricingDelegate,
+    PricingLimits,
     PricingRequest,
     PricingResult,
+    PricingSearch,
+    PricingSequence,
     PricingStatus,
     RelativeTolerances,
     RelaxationParams,
@@ -1278,9 +1282,9 @@ def two_path_graph() -> ResourceGraph:
     return graph
 
 
-def test_column_generation_from_scratch_with_a_graph_pricer() -> None:
-    # Rows "cover row 0 >= 1" and "cover row 1 >= 1"; the master starts from two artificial
-    # columns, ids 0 and 1, one per row.
+def two_row_master() -> tuple[MasterProblem, ScriptedMasterSolver]:
+    """Rows "cover row 0 >= 1" and "cover row 1 >= 1", priced over the two-path graph;
+    the master starts from two artificial columns, ids 0 and 1, one per row."""
     solver = ScriptedMasterSolver()
     master = MasterProblem(solver)
     master.add_rows(2, RowSense.GreaterEqual, 1.0)
@@ -1297,6 +1301,11 @@ def test_column_generation_from_scratch_with_a_graph_pricer() -> None:
 
     solver.on_solve = solve
     master.add_pricer(GraphPricer(two_path_graph()))
+    return master, solver
+
+
+def test_column_generation_from_scratch_with_a_graph_pricer() -> None:
+    master, solver = two_row_master()
     result = ColumnGeneration(master).run()
 
     # A first (it dominates B while both duals are artificial), then B, then the proof.
@@ -1316,3 +1325,72 @@ def test_components_that_are_neither_objects_nor_names_are_refused() -> None:
 
     with pytest.raises(TypeError, match="^ColumnGeneration: initialization must be a Master"):
         ColumnGeneration(master, ColumnGenerationParams(initialization=nothing))
+
+
+# MARK: The pricing schedule
+
+
+def test_the_default_schedule_hands_each_call_to_the_pricer() -> None:
+    assert ColumnGenerationParams().pricing_schedule == PricingDelegate()
+    toy = CoverOneRow()
+    ColumnGeneration(toy.master).run()
+
+    assert toy.pricer.requests[0] == PricingRequest(
+        reduced_cost_threshold=-DEFAULT_REDUCED_COST_TOLERANCE
+    )
+
+
+def test_a_delegate_s_limits_reach_the_pricer() -> None:
+    toy = CoverOneRow()
+    schedule = PricingDelegate(limits=PricingLimits(seconds=3.0, columns=2))
+    ColumnGeneration(toy.master, ColumnGenerationParams(pricing_schedule=schedule)).run()
+
+    assert toy.pricer.requests[0].timeout_s == 3.0
+    assert toy.pricer.requests[0].max_columns == 2
+
+
+def test_a_schedule_of_searches_prices_a_graph_pricer() -> None:
+    master, solver = two_row_master()
+    schedule = PricingSequence(PricingSearch("greedy"), PricingSearch())
+    seen: list[IterationInfo] = []
+    params = ColumnGenerationParams(
+        pricing_schedule=schedule,
+        statistics=StatisticsParams(pricers=True),
+        on_iteration=seen.append,
+    )
+    result = ColumnGeneration(master, params).run()
+
+    assert result.status == ColumnGenerationStatus.Optimal
+    assert result.objective == COST_A + COST_B
+    assert [column.cost for column in solver.columns[2:]] == [COST_A, COST_B]
+
+    # The last call: nothing found by the greedy search, the exact one proves it.
+    pricers = seen[-1].pricers
+    assert pricers is not None
+    (last,) = pricers
+    assert [info.path for info in last.search_details] == [
+        "sequence[0].search",
+        "sequence[1].search",
+    ]
+
+
+def test_a_schedule_with_a_search_needs_graph_pricers() -> None:
+    params = ColumnGenerationParams(pricing_schedule=PricingSearch())
+
+    with pytest.raises(TypeError, match="needs a GraphPricer"):
+        ColumnGeneration(CoverOneRow().master, params)
+
+
+def test_a_schedule_s_search_the_graph_refuses_fails_when_the_loop_is_built() -> None:
+    master, _ = two_row_master()
+    params = ColumnGenerationParams(pricing_schedule=PricingSearch("tabu"))
+
+    with pytest.raises(ValueError, match="tabu stage needs a finite"):
+        ColumnGeneration(master, params)
+
+
+def test_the_schedule_must_be_a_pricing_element() -> None:
+    nothing: Any = "simple"
+
+    with pytest.raises(TypeError, match="pricing_schedule must be a PricingElement"):
+        ColumnGenerationParams(pricing_schedule=nothing)

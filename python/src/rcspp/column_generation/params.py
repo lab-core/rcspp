@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from .convergence import ConvergenceAction, ConvergenceContext
 from .debug_checks import DebugChecks
 from .master_initialization import ArtificialColumns, MasterInitialization
+from .pricing_schedule import PricingDelegate, PricingElement
 from .statistics import IterationInfo, StatisticsParams
 from .tolerances import AbsoluteTolerances, Tolerances
 from .types import RelaxationParams
@@ -47,6 +48,9 @@ class ColumnGenerationParams:
             :class:`ConvergenceContext`; returns a :class:`ConvergenceAction`.
         debug_checks: Which checks of the master solver and the pricers to make, all off by
             default; a failed one raises :class:`DebugCheckError`.
+        pricing_schedule: How each pricing call runs, the same for every pricer; by default
+            a :class:`PricingDelegate` alone: the pricer's own ``price``. A schedule with a
+            :class:`PricingSearch` needs every pricer to be a :class:`GraphPricer`.
 
     The stops on the gap and the cutoff are checked after an iteration that added columns
     and has a lower bound, in this order: the cutoff, the absolute gap, the relative gap, the
@@ -55,7 +59,8 @@ class ColumnGenerationParams:
 
     Raises:
         ValueError: When a gap is negative or not a number, or ``log_frequency`` negative.
-        TypeError: When ``log_frequency`` is not an integer.
+        TypeError: When ``log_frequency`` is not an integer, or ``pricing_schedule`` not a
+            :class:`PricingElement`.
     """
 
     max_iterations: float = math.inf
@@ -72,6 +77,7 @@ class ColumnGenerationParams:
     on_iteration: Callable[[IterationInfo], None] | None = None
     on_converged: Callable[[ConvergenceContext], ConvergenceAction] | None = None
     debug_checks: DebugChecks = field(default_factory=DebugChecks)
+    pricing_schedule: PricingElement = field(default_factory=PricingDelegate)
 
     def __post_init__(self) -> None:
         # A negative gap would silently never stop the run.
@@ -89,3 +95,8 @@ class ColumnGenerationParams:
 
         if self.log_frequency < 0:
             raise ValueError("ColumnGenerationParams: log_frequency must be at least 0")
+
+        if not isinstance(
+            self.pricing_schedule, PricingElement  # pyright: ignore[reportUnnecessaryIsInstance]
+        ):
+            raise TypeError("ColumnGenerationParams: pricing_schedule must be a PricingElement")
