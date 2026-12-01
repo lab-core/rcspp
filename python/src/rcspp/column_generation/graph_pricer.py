@@ -27,13 +27,22 @@ from .types import FloatArray
 _HEURISTICS = (Algorithm.Greedy, Algorithm.Tabu)
 
 
+def search_is_exact(leaf: PricingSearch) -> bool:
+    """Whether a finished search of ``leaf`` proves: its ``exact``, else its
+    algorithm's."""
+    if leaf.exact is not None:
+        return leaf.exact
+
+    return _algorithm(leaf.algorithm) not in _HEURISTICS
+
+
 @dataclass(frozen=True, eq=False)
 class _ResolvedStage:
     search: SearchFunction
     exact: bool
 
 
-def _copied(params: Any) -> Any:
+def copied_params(params: Any) -> Any:
     """A copy of search parameters: their classes have no copy of their own.
 
     Only the attributes that can be set are copied; a read-only property is computed.
@@ -266,7 +275,7 @@ class GraphPricer(Pricer):
         if isinstance(params, BucketAlgorithmParams):
             params = params._to_cpp(self._internals._full_registration_order)
 
-        params = _copied(params)
+        params = copied_params(params)
 
         # The tabu search refuses the default number of iterations: it logs an error and
         # searches nothing, so the stage would hand every call over to the next one.
@@ -280,7 +289,7 @@ class GraphPricer(Pricer):
             )
 
         direction = _chosen_direction(params, stage.direction)
-        exact = stage.exact if stage.exact is not None else algorithm not in _HEURISTICS
+        exact = search_is_exact(stage)
         return _ResolvedStage(_algorithm_search(algorithm, params, direction), exact)
 
 

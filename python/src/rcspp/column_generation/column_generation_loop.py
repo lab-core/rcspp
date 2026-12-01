@@ -5,6 +5,7 @@
 import logging
 import math
 import time
+import warnings
 from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
@@ -26,6 +27,12 @@ from .master_initialization import MasterInitialization
 from .master_problem import ColumnTag, MasterProblem
 from .params import ColumnGenerationParams
 from .pricer import Pricer, PricingRequest, PricingResult
+from .pricing_checks import (
+    Exactness,
+    PricingScheduleReport,
+    PricingScheduleWarning,
+    check_schedule,
+)
 from .pricing_runner import ScheduleRunner, proves
 from .registry import make_initialization, make_tolerances
 from .statistics import IterationInfo, PricerIterationInfo, Statistics, StatisticsParams
@@ -151,6 +158,11 @@ class ColumnGeneration:
         TypeError: When ``params.pricing_schedule`` has a :class:`PricingSearch` and a
             pricer is not a :class:`GraphPricer`.
         ValueError: When a pricer's graph refuses a search of ``params.pricing_schedule``.
+
+    Warns:
+        PricingScheduleWarning: When the pricing schedule may not prove a pricer
+            (:class:`Exactness` ``NotGuaranteed``, e.g. heuristic searches only), or looks
+            wrong; :func:`explain` gives the checks' answers.
     """
 
     def __init__(
@@ -205,6 +217,7 @@ class ColumnGeneration:
         # cannot run fails here.
         self._runners: list[tuple[Pricer, ScheduleRunner]] = []
         self._pricing_runners()
+        _warn_on(explain(self))
 
     def run(self) -> ColumnGenerationResult:
         """Runs column generation until convergence or a limit, then has the master
@@ -674,6 +687,45 @@ class ColumnGeneration:
 
         values = np.asarray(self._master.solver.primal(ids), dtype=np.float64)
         return bool((values > self._tolerances.feasibility(self._context)).any())
+
+
+# MARK: The pricing schedule's checks
+
+
+def explain(column_generation: ColumnGeneration) -> tuple[PricingScheduleReport, ...]:
+    """The checks on the pricing schedule, one report per pricer of the master, in
+    order:
+
+    whether it surely proves when no improving column is left, why not, and what looks
+    wrong. The loop warns on them when built.
+    """
+    schedule = column_generation.params.pricing_schedule
+    # The loop's own module: the master is the loop's.
+    pricers = column_generation._master.pricers  # pyright: ignore[reportPrivateUsage]
+    return tuple(
+        check_schedule(schedule, entry.pricer, index) for index, entry in enumerate(pricers)
+    )
+
+
+def _warn_on(reports: tuple[PricingScheduleReport, ...]) -> None:
+    """A warning per pricer whose schedule may not prove or looks wrong; from the loop's
+    constructor, so that it points at the user's line."""
+    for report in reports:
+        if report.exactness == Exactness.NotGuaranteed:
+            reasons = "; ".join(str(reason) for reason in report.reasons)
+            warnings.warn(
+                f"ColumnGeneration: pricer {report.pricer}'s pricing schedule may end the run "
+                f"unproven ({reasons})",
+                PricingScheduleWarning,
+                stacklevel=3,
+            )
+
+        for note in report.warnings:
+            warnings.warn(
+                f"ColumnGeneration: pricer {report.pricer}'s pricing schedule: {note}",
+                PricingScheduleWarning,
+                stacklevel=3,
+            )
 
 
 # MARK: Statistics and the log
