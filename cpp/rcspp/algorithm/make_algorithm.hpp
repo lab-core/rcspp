@@ -34,6 +34,7 @@
 #include "rcspp/algorithm/solve_result.hpp"
 #include "rcspp/label/label_list.hpp"
 #include "rcspp/resource/concrete/numerical_resource.hpp"
+#include "rcspp/utils/logger.hpp"
 #include "rcspp/utils/utils.hpp"
 
 namespace rcspp::detail {
@@ -273,6 +274,32 @@ template <typename LabelContainerType>
            "container must declare its own with_direction<TargetDirection>()";
 }
 
+/// @brief Logs a warning when `params.admission_rule` is not @c Exact but the admission part of
+///        @p Strategy in @p direction does not read it (@c parts::reads_admission_rule_v), so
+///        that the rule would change nothing: Greedy with @c KBest, for example.
+template <typename Strategy, typename ResourceType>
+void warn_if_admission_rule_is_ignored(const AlgorithmBaseParams& params,
+                                       SearchDirection direction) {
+    if (params.admission_rule == parts::AdmissionRule::Exact) {
+        return;
+    }
+    using ForwardAdmission =
+        typename search_parts_t<Strategy, ResourceType, ForwardDirection>::admission;
+    using BackwardAdmission =
+        typename search_parts_t<Strategy, ResourceType, BackwardDirection>::admission;
+    constexpr bool kForwardReads = parts::reads_admission_rule_v<ForwardAdmission>;
+    constexpr bool kBackwardReads = parts::reads_admission_rule_v<BackwardAdmission>;
+    const bool reads = direction == SearchDirection::Forward    ? kForwardReads
+                       : direction == SearchDirection::Backward ? kBackwardReads
+                                                                : kForwardReads || kBackwardReads;
+    if (!reads) {
+        LOG_WARN(template_name<Strategy>(),
+                 ": admission_rule is not Exact, but this strategy's admission does not read it "
+                 "(it keeps every feasible label), so the rule has no effect. The dives that read "
+                 "it are strategy::DominanceDive, DominanceTabu and DominanceImprovingTabu.\n");
+    }
+}
+
 /// @brief Builds the algorithm that searches for @p Strategy in `params.direction`.
 ///
 /// A labelling strategy becomes a @ref LabellingAlgorithm forward or backward, run by its driver
@@ -315,6 +342,7 @@ std::unique_ptr<Algorithm<ResourceType, LabelContainerType>> make_algorithm(
         return std::make_unique<Class>(resource_factory, std::move(params));
     } else {
         check_strategy<Strategy, R>();
+        warn_if_admission_rule_is_ignored<Strategy, R>(params, direction);
         using Forward = search_parts_t<Strategy, R, ForwardDirection>;
         switch (direction) {
             case SearchDirection::Forward:

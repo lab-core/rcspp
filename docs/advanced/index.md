@@ -9,5 +9,6 @@ title: Advanced Topics
 :hidden:
 
 algorithms
+custom-strategies
 column-generation
 :::

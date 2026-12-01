@@ -121,6 +121,9 @@ enum class SolverAlgorithm {
     Tabu,
     AStar,
     BoundGuidedGreedy = 7,
+    DominanceDive = 8,
+    DominanceTabu = 9,
+    DominanceImprovingTabu = 10,
 };
 
 // Dispatch entry: the strategy, searching in params.direction. A strategy that does not search in
@@ -140,14 +143,17 @@ struct AlgoEntry {
         }
 };
 
-using AlgorithmTable =
-    std::tuple<AlgoEntry<SolverAlgorithm::Simple, strategy::Simple>,
-               AlgoEntry<SolverAlgorithm::Pushing, strategy::Pushing>,
-               AlgoEntry<SolverAlgorithm::Pulling, strategy::Pulling>,
-               AlgoEntry<SolverAlgorithm::Greedy, strategy::Greedy>,
-               AlgoEntry<SolverAlgorithm::Tabu, strategy::Tabu>,
-               AlgoEntry<SolverAlgorithm::AStar, strategy::AStar>,
-               AlgoEntry<SolverAlgorithm::BoundGuidedGreedy, strategy::BoundGuidedGreedy>>;
+using AlgorithmTable = std::tuple<
+    AlgoEntry<SolverAlgorithm::Simple, strategy::Simple>,
+    AlgoEntry<SolverAlgorithm::Pushing, strategy::Pushing>,
+    AlgoEntry<SolverAlgorithm::Pulling, strategy::Pulling>,
+    AlgoEntry<SolverAlgorithm::Greedy, strategy::Greedy>,
+    AlgoEntry<SolverAlgorithm::Tabu, strategy::Tabu>,
+    AlgoEntry<SolverAlgorithm::AStar, strategy::AStar>,
+    AlgoEntry<SolverAlgorithm::BoundGuidedGreedy, strategy::BoundGuidedGreedy>,
+    AlgoEntry<SolverAlgorithm::DominanceDive, strategy::DominanceDive>,
+    AlgoEntry<SolverAlgorithm::DominanceTabu, strategy::DominanceTabu>,
+    AlgoEntry<SolverAlgorithm::DominanceImprovingTabu, strategy::DominanceImprovingTabu>>;
 
 template <typename ResourceGraphType, typename CostResourceType, typename LabelContainerType,
           typename... Entries>

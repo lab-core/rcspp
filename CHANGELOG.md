@@ -242,6 +242,27 @@ New features are summarised, with a pointer to where they are documented.
 - **How the labelling algorithms are built** (`docs/advanced/algorithms.md`) covers the heuristics,
   drivers, arc masks, the admission rules, the threshold prune and the proof record, with every
   strategy as an assembly of parts; `AGENT.md`'s file map lists the kernel's files.
+- **A dive with dominance**: `strategy::DominanceDive` (`algorithm="dominance_dive"` in Python,
+  `Algorithm.DominanceDive` is 8) is Greedy's order with the exact searches' admission and
+  retention: the labels are kept at their nodes and compared there. It is the dive that reads
+  `admission_rule`, so `KBest` or `Relaxed` make it keep fewer labels per node; with no budget
+  and the exact rule it finds the optimum, in every direction. On fixed duals, at Greedy's budget
+  of 20,000 labels, its best column was never dearer than Greedy's, and cheaper on 18 of 25 pricing
+  graphs; it returns far fewer columns.
+- **Tabu searches with dominance**: `strategy::DominanceTabu` and `strategy::DominanceImprovingTabu`
+  (`algorithm="dominance_tabu"` and `"dominance_improving_tabu"` in Python, `Algorithm` values 9
+  and 10) are Tabu and Improving Tabu with the exact searches' admission and retention, so they
+  read `admission_rule`. Dominance holds within one episode; an episode still stops at its first
+  path, and also returns the paths of the other labels then at the end nodes. A child reached
+  along a tabu arc is admitted before the tabu filter drops it, so it can evict a sibling it
+  dominates. On fixed duals, with 100 episodes, each beat its plain counterpart on all 25
+  pricing graphs: a cheaper best column on 3 or 4, the same one with more columns per second on
+  the others.
+- **A warning when the admission rule is ignored**: building a strategy whose admission does not
+  read `admission_rule` (Greedy, BoundGuidedGreedy, Tabu, ImprovingTabu: they keep every feasible
+  label) under `Relaxed` or `KBest` logs a warning that names the dives that read it. An admission
+  part says it reads the rule with `static constexpr bool reads_admission_rule = true`
+  (`parts::reads_admission_rule_v`); a part of one's own that does not say reads as not reading it.
 - **Bound-guided Greedy**: `strategy::BoundGuidedGreedy` (`algorithm="bound_guided_greedy"` in Python) is
   Greedy's dive with the children taken by cost plus completion bound (`parts::CostPlusBoundKey`),
   meant with `prune_by_threshold`. On fixed duals its best column was never dearer than plain

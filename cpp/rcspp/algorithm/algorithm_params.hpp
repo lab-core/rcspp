@@ -280,11 +280,13 @@ struct AlgorithmBaseParams {
         /// limit (no component left out, no limit on k) is exact.
         ///
         /// The exact labelling searches (`Simple`, `Pushing`, `Pulling`, `AStar`) read the rule
-        /// in every direction, and so do both sides of a bidirectional search. Greedy and the
-        /// tabu searches keep every feasible label (@c parts::AdmitAll) and ignore it. Every
-        /// algorithm still throws when the solve starts if the rule cannot be honoured
-        /// (@ref max_admitted_labels_per_node 0, or an unknown component in
-        /// @ref dominance_ignored_components).
+        /// in every direction, and so do both sides of a bidirectional search, and the dives
+        /// with dominance (`DominanceDive`, `DominanceTabu`, `DominanceImprovingTabu`). Greedy,
+        /// BoundGuidedGreedy and the tabu searches keep every feasible label
+        /// (@c parts::AdmitAll) and ignore it: building one of them under a rule other than
+        /// @c Exact logs a warning. Every algorithm still throws when the solve starts if the
+        /// rule cannot be honoured (@ref max_admitted_labels_per_node 0, or an unknown component
+        /// in @ref dominance_ignored_components).
         parts::AdmissionRule admission_rule = parts::AdmissionRule::Exact;
 
         /// @brief The components (resources of the model) that the `Relaxed` rule leaves out of

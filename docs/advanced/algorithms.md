@@ -22,6 +22,8 @@ containers). Last, how the algorithms are built from parts, and how to write one
 | `BoundGuidedGreedy` | ✗ | fast | Greedy guided by a lower bound on the cost still to pay; with `prune_by_threshold` and a tight `upper_bound` |
 | `Tabu` | ✗ | medium | Metaheuristic diversity |
 | `ImprovingTabu` (C++) | ✗ | medium | Tabu that counts the episodes that do not improve |
+| `DominanceDive` | ✓ with no budget | fast–medium | Greedy's order with dominance: early paths under a budget; the dive that reads `admission_rule` |
+| `DominanceTabu`, `DominanceImprovingTabu` | ✗ | medium | Tabu and ImprovingTabu with dominance within each episode: more columns per episode |
 | `Diversification` (C++) | ✗ | configurable | Generate a diverse pool of solutions |
 
 ✗: no guarantee within a budget (`max_iterations`). With no budget, a heuristic tries every path,
@@ -651,13 +653,62 @@ still stops at its first path, whatever it costs; only the count reads the best 
 `max_iterations = 0`, ImprovingTabu returns its construction; Tabu, which has no construction,
 returns nothing.
 
+## The heuristics with dominance
+
+Greedy and the tabu searches keep every feasible label (`AdmitAll`) and store none at the nodes.
+Three strategies use the same orders with the exact searches' admission and retention instead: a
+new label is kept only if no label at its node dominates it, and the labels stay at their nodes.
+So they read `admission_rule`, which Greedy and the tabu searches ignore (building one of those
+under `Relaxed` or `KBest` logs a warning).
+
+- **`DominanceDive`** (`algorithm="dominance_dive"`): Greedy's order, depth first and cheapest
+  child first. With no budget and the exact rule it finds the optimum, in every direction,
+  bidirectionally included. Its first paths come early: stopped by `max_iterations` (labels
+  taken) or `timeout_s`, it returns the paths of the labels then at the end nodes. As in `Simple`,
+  a path is read from the end nodes when the search ends, so `max_solutions` does not stop it
+  early. With `KBest` it is a dive that keeps at most k labels per node.
+- **`DominanceTabu`** (`algorithm="dominance_tabu"`) and **`DominanceImprovingTabu`**
+  (`algorithm="dominance_improving_tabu"`): Tabu's and ImprovingTabu's episodes with dominance.
+  Dominance holds within one episode: each episode starts again from the start labels, with empty
+  nodes. An episode still stops at its first path, and also returns the paths of the other labels
+  then at the end nodes, so it may return several. They search forward or backward, and
+  `max_iterations` counts episodes, as for Tabu.
+
+A child reached along a tabu arc is admitted before the tabu filter drops it, so in
+`DominanceTabu` it can evict a sibling it dominates at the same node, and the dive then loses
+both. Tabu, which keeps every label, does not.
+
+On fixed duals with upper bound 0, on 25 pricing graphs (the 20 Solomon instances with 25 or 50
+customers, and R101 at five column-generation iterations), forward:
+
+| Strategy | Against, same budget | Beats it on | How |
+|---|---|---|---|
+| `DominanceDive` | `Greedy`, 20,000 labels | 18 of 25 | a cheaper best column each time; never a dearer one, but far fewer columns |
+| `DominanceTabu` | `Tabu`, 100 episodes | 25 of 25 | a cheaper best column on 4; the same one with more columns per second on 21 |
+| `DominanceImprovingTabu` | `ImprovingTabu`, 100 episodes | 25 of 25 | a cheaper best column on 3; the same one with more columns per second on 22 |
+
+```python
+params = AlgorithmParams()
+params.max_iterations = 20_000           # labels taken
+params.admission_rule = AdmissionRule.KBest
+params.max_admitted_labels_per_node = 3  # a dive that keeps at most 3 labels per node
+result = rg.solve(algorithm="dominance_dive", params=params)
+```
+
 ## `Diversification`
 
-Wraps another algorithm (default: `Greedy`) and solves the graph again and again, each time
-leaving out the arcs of the paths found so far for `tabu_tenure` iterations, collecting a pool of
-diverse solutions. The arcs are left out through the inner algorithm's arc mask: the graph is not
-copied or edited, so arc ids, and the order in which a node's arcs are tried, stay the graph's.
-`max_iterations` counts the inner solves, and must be finite.
+Wraps another strategy (default: `Greedy`) and solves the graph again and again, collecting a
+pool of diverse solutions. After each solve, the arcs of the path found are left out of the next
+`tabu_tenure` − 1 solves, plus an adaptive extra, so that each solve looks for a different path.
+The arcs are left out through the inner algorithm's arc mask: the graph is not copied or edited,
+so arc ids, and the order in which a node's arcs are tried, stay the graph's. `max_iterations`
+counts the inner solves, and must be finite.
+
+The inner strategy can be any strategy that searches forward: `Diversification<strategy::AStar>`,
+`<strategy::DominanceDive>` or `<strategy::Tabu>`, for example. Each inner solve keeps one path,
+whatever the params say, and has its own budget: for a labelling search, 20 labels taken per node
+of the graph, and never fewer than 1000; for a search with a driver (the tabu searches), 1000
+episodes. Diversification's result is never a proof: its status is never `complete`.
 
 Diversification is C++ only: Python does not offer it.
 
@@ -667,7 +718,7 @@ Diversification is C++ only: Python does not offer it.
 AlgorithmParams<LabelList<Resources>> params;
 params.max_solutions = 20;    // collect 20 distinct solutions
 params.max_iterations = 100;  // at most 100 inner solves
-params.tabu_tenure = 5;       // a path's arcs stay out for 5 solves
+params.tabu_tenure = 5;       // a path's arcs stay out of the next 4 solves, or more
 params.seed = 42;
 // Greedy by default; strategy::Diversification<strategy::AStar> diversifies another
 const SolveResult result = graph.solve<strategy::Diversification<>>(ub, params);
@@ -811,8 +862,8 @@ In Python, it is an argument of `solve`, and a direction the algorithm does not 
 result = rg.solve(algorithm="simple", direction="backward")  # "forward" (default), "bidirectional"
 ```
 
-With `direction="bidirectional"`, `simple`, `astar`, `pushing` and `pulling` each run their own
-order on both halves.
+With `direction="bidirectional"`, `simple`, `astar`, `pushing`, `pulling` and `dominance_dive` each
+run their own order on both halves.
 
 Whatever its direction, a search returns the same kind of paths, in forward order: each starts at a
 source and ends at a sink.
@@ -822,8 +873,8 @@ A bidirectional search also reads `critical_resource_index` and `half_way_point`
 | Direction | Searched by |
 |---|---|
 | Forward | every algorithm |
-| Backward | `Simple`, `AStar`, `Pushing`, `Pulling`, and the heuristics: `Greedy`, `BoundGuidedGreedy`, `Tabu`, `ImprovingTabu` |
-| Bidirectional | `Simple`, `AStar`, `Pushing`, `Pulling` |
+| Backward | `Simple`, `AStar`, `Pushing`, `Pulling`, and the heuristics: `Greedy`, `BoundGuidedGreedy`, `Tabu`, `ImprovingTabu`, `DominanceDive`, `DominanceTabu`, `DominanceImprovingTabu` |
+| Bidirectional | `Simple`, `AStar`, `Pushing`, `Pulling`, `DominanceDive` |
 
 Backward, each labelling algorithm runs as it does forward, on the graph read in reverse. `Pushing`
 and `Pulling` sweep the nodes in descending position order, and `Pulling` pulls into a node from
@@ -1029,8 +1080,9 @@ auto result = graph.solve<strategy::Simple, Buckets>(ub, params);
 ## How the labelling algorithms are built
 
 Every exact labelling search (`Simple`, `AStar`, `Pushing` and `Pulling`, in every direction) and
-every heuristic (`Greedy`, `BoundGuidedGreedy`, `Tabu` and `ImprovingTabu`, forward or backward) runs on one
-kernel, in `cpp/rcspp/algorithm/labelling/`. A strategy is not a class with its own loop but a
+every heuristic (`Greedy`, `BoundGuidedGreedy`, `Tabu`, `ImprovingTabu`, `DominanceDive`,
+`DominanceTabu` and `DominanceImprovingTabu`, forward or backward; `DominanceDive` bidirectionally
+too) runs on one kernel, in `cpp/rcspp/algorithm/labelling/`. A strategy is not a class with its own loop but a
 *descriptor*: a struct in `rcspp::strategy` that names its parts. The parts a descriptor may name
 are public, in `rcspp::parts`; the code that runs them is internal (`rcspp::detail`). Only
 `Diversification` keeps a class of its own, which solves an inner strategy again and again.
@@ -1114,6 +1166,9 @@ are public, in `rcspp::parts`; the code that runs them is internal (`rcspp::deta
 | `BoundGuidedGreedy` | forward, backward | `DepthFirstSchedule` (`CostPlusBoundKey`, `KeepAllChildren`) | `AdmitAll` | `KeepWhileWaiting` | none | as `Greedy` |
 | `Tabu` | forward, backward | `DepthFirstSchedule` (`CostKey`, `TabuChildFilter`) | `AdmitAll` | `KeepWhileWaiting` | `TabuEpisodes` | no arc was ever tabu: no path exists |
 | `ImprovingTabu` | forward, backward | the same | `AdmitAll` | `KeepWhileWaiting` | `ImprovingTabuEpisodes` | its first dive found no path |
+| `DominanceDive` | all three | `DepthFirstSchedule` (`CostKey`, `KeepAllChildren`) | `DominanceAdmission` | `KeepAtNodes` | none | nothing was lost |
+| `DominanceTabu` | forward, backward | `DepthFirstSchedule` (`CostKey`, `TabuChildFilter`) | `DominanceAdmission` | `KeepAtNodes` | `TabuEpisodes` | as `Tabu`, and nothing else was lost |
+| `DominanceImprovingTabu` | forward, backward | the same | `DominanceAdmission` | `KeepAtNodes` | `ImprovingTabuEpisodes` | as `ImprovingTabu`, and nothing else was lost |
 | `Diversification<Inner>` | forward | its own loop, solving `Inner` under a hard mask | `Inner`'s | `Inner`'s | its loop | `is_optimal()` answers `false`, and `proven` is always false: its status is never `Complete` |
 
 A bidirectional search runs the strategy's parts on each side, with the admission rule read on
@@ -1135,13 +1190,37 @@ struct Simple {
 
 ## A strategy of one's own
 
-A search the library does not name is a descriptor of your own, from the library's parts or from
-parts of your own, solved as a built-in strategy is: `graph.solve<MyStrategy>(params)`. Every member
-but the schedule is optional. The member templates (`schedule`, `admission`, `retention`,
-`observer`) are given the resource type and the direction, so a strategy can choose a different
-part forward and backward, and a bidirectional search gets a different part on each side;
-`interleave` is a plain type. A plain `using admission = ...;` (or retention, observer) is refused
-at compile time: it would not be read.
+A search the library does not name is a descriptor of your own, solved as a built-in strategy is:
+`graph.solve<MyStrategy>(params)`. There are two ways to make one:
+
+- **Combine the library's parts.** Most new searches are a new combination of the parts that
+  exist: another schedule, another admission rule, a driver. Nothing new is written but the
+  descriptor, and every part keeps the guarantees it was written and tested for.
+- **Write a part of your own.** When no library part does what you need, write that part, and
+  combine it with the library's others. A part is a small class with a fixed interface (a
+  concept), and a few rules the compiler cannot check (the contract, below).
+
+For a walkthrough that builds strategies one part at a time on one graph, with what each change
+does to the answer, the work and the proof, see
+[Building a strategy from the kernel's parts](custom-strategies.md). This section is the
+reference. Start from the first route; write a part only for the decision no library part makes:
+
+| To change… | Member | Library parts | Write your own when… |
+|---|---|---|---|
+| the order labels are taken in | `schedule` (or its key) | `FifoSchedule`, `BestFirstSchedule<R, Key>`, `SweepSchedule`, `PullSchedule`, `DepthFirstSchedule<R, Key, Filter>`; keys `CostKey`, `CostPlusBoundKey` | the order is none of these: often a key is enough |
+| which children a dive keeps | the depth-first schedule's filter | `KeepAllChildren`, `TabuChildFilter` | a dive should skip some children for another reason |
+| which labels a node keeps | `admission` | `DominanceAdmission` (reads `admission_rule`), `AdmitAll` | the rule is not dominance, `Relaxed` or `KBest` |
+| where labels live | `retention` | `KeepAtNodes`, `KeepWhileWaiting` | rarely: these two cover storing and not storing |
+| several runs in one solve | `driver` | `TabuEpisodes`, `ImprovingTabuEpisodes` | the runs change the search in another way |
+| watching the extensions | `observer` | `NoObserver` | you want to count or log them |
+
+### Combining the library's parts
+
+Every member but the schedule is optional. The member templates (`schedule`, `admission`,
+`retention`, `observer`) are given the resource type and the direction, so a strategy can choose a
+different part forward and backward, and a bidirectional search gets a different part on each
+side; `interleave` and `driver` are plain types. A plain `using admission = ...;` (or retention,
+observer) is refused at compile time: it would not be read.
 
 | Member | What it decides | Built in (`rcspp::parts`) | Concept |
 |---|---|---|---|
@@ -1152,6 +1231,31 @@ at compile time: it would not be read.
 | `interleave` | which side of a bidirectional search works next | `LeastWorkFirst` (default) | `Interleave` |
 | `driver` | runs the search several times in one solve, changing it between runs (forward or backward; not bidirectionally) | none (default: one run, of up to `max_phases` phases), `TabuEpisodes`, `ImprovingTabuEpisodes` | `Driver` |
 | `backward`, `bidirectional` | whether the strategy searches in that direction | `true` (default) | |
+
+**What each part reads, and needs from the others.** The concepts check each part alone. These
+rules are about how they combine:
+
+- `DominanceAdmission` reads `admission_rule`; `AdmitAll` ignores it, and building such a strategy
+  under `Relaxed` or `KBest` logs a warning. A dive reads `KBest` or `Relaxed` only with
+  `DominanceAdmission`, as `DominanceDive` does.
+- Only `TabuChildFilter` reads soft arcs. A tabu driver makes arcs soft, so it needs that filter:
+  with another schedule, each episode would find the same path.
+- `KeepWhileWaiting` records a path when its end-node label is taken and stores nothing at the
+  nodes, so a bidirectional search has nothing to join: such a strategy declares
+  `bidirectional = false`. `KeepAtNodes` reads the paths from the end nodes when a run ends, so
+  `max_solutions` stops such a search only at the end.
+- A strategy with a driver never searches bidirectionally. `reseed()` empties the nodes, so
+  dominance holds within one run only.
+- With `DominanceAdmission`, a child is admitted before a depth-first schedule's filter sees it:
+  a child the filter then drops may already have evicted a sibling it dominates.
+- `CostPlusBoundKey` makes the search compute the completion bound. With a negative-cost cycle in
+  the graph with the resource constraints dropped, the bound is −∞, its term in the key is 0,
+  and the order is by cost alone.
+- `AdmitAll` with a first-in, first-out or best-first schedule and no budget tries every path.
+- `DepthFirstSchedule` works with `KeepAtNodes`: a child its filter drops is erased from its node.
+- What each part costs the proof: `AdmitAll` nothing (it keeps every label dominance keeps); an
+  admission rule that is not exact, a mask with any arc masked, and a driver that calls
+  `lose_proof` make the result not a proof (`ProofLoss`).
 
 This strategy takes labels best first forward and first in, first out backward; a bidirectional
 solve then runs a best-first forward side and a FIFO backward side:
@@ -1166,13 +1270,133 @@ struct BestFirstForward {
 };
 ```
 
-This one keeps Simple's order and replaces the admission rule with a rule that keeps at most three
-labels per node. It is not exact, and says so:
+Swapping a schedule's key changes its order. With `CostKey`, the best-first schedule takes the
+cheapest label first (uniform-cost search). It is exact, as every order is with dominance and no
+budget; under a time limit it stops with other paths than FIFO or A\* would:
+
+<!-- docs-check: file-scope -->
+
+```cpp
+struct UniformCost {
+        template <typename ResourceType, typename Direction>
+        using schedule = rcspp::parts::BestFirstSchedule<ResourceType, rcspp::parts::CostKey>;
+};
+```
+
+This one is a dive: depth first, keeping every feasible label until it is extended, and storing
+none at the nodes. It is `strategy::Greedy`, written out:
+
+<!-- docs-check: file-scope -->
+
+```cpp
+struct Dive {
+        template <typename ResourceType, typename Direction>
+        using schedule = rcspp::parts::DepthFirstSchedule<ResourceType>;
+        template <typename ResourceType, typename Direction>
+        using admission = rcspp::parts::AdmitAll;
+        template <typename ResourceType, typename Direction>
+        using retention = rcspp::parts::Retain<rcspp::parts::KeepWhileWaiting>;
+        static constexpr bool bidirectional = false;
+};
+```
+
+With `max_solutions = k`, this one returns the k cheapest feasible paths, including paths
+dominance would discard. Best first by cost plus completion bound, with no dominance, it takes the
+end-node labels in order of cost, as long as the bound is finite (no negative-cost cycle in the
+graph with the resource constraints dropped) and the cost is additive. Without
+`prune_by_threshold` and a tight `upper_bound`, its memory grows with the number of paths:
+
+<!-- docs-check: file-scope -->
+
+```cpp
+struct KCheapest {
+        template <typename ResourceType, typename Direction>
+        using schedule = rcspp::parts::BestFirstSchedule<ResourceType, rcspp::parts::CostPlusBoundKey>;
+        template <typename ResourceType, typename Direction>
+        using admission = rcspp::parts::AdmitAll;
+        template <typename ResourceType, typename Direction>
+        using retention = rcspp::parts::Retain<rcspp::parts::KeepWhileWaiting>;
+        static constexpr bool bidirectional = false;
+};
+```
+
+`Tabu`'s parts with `BoundGuidedGreedy`'s key give a bound-guided tabu search, meant with
+`prune_by_threshold`. It is not a library strategy: on fixed duals (25 pricing graphs, 100
+episodes) it found a cheaper best column than Tabu on 8 graphs, and the same one, a little more
+slowly, on the others. Swap the driver for `ImprovingTabuEpisodes` to guide ImprovingTabu:
+
+<!-- docs-check: file-scope -->
+
+```cpp
+struct BoundGuidedTabu {
+        template <typename ResourceType, typename Direction>
+        using schedule = rcspp::parts::DepthFirstSchedule<ResourceType, rcspp::parts::CostPlusBoundKey,
+                                                          rcspp::parts::TabuChildFilter>;
+        template <typename ResourceType, typename Direction>
+        using admission = rcspp::parts::AdmitAll;
+        template <typename ResourceType, typename Direction>
+        using retention = rcspp::parts::Retain<rcspp::parts::KeepWhileWaiting>;
+        using driver = rcspp::parts::TabuEpisodes;
+};
+```
+
+`strategy::Diversification<Inner>` takes any strategy that searches forward as its inner one, a
+strategy of one's own included:
+
+<!-- docs-check: file-scope -->
+
+```cpp
+using DiverseDives = rcspp::strategy::Diversification<rcspp::strategy::DominanceDive>;
+using DiverseTabuSearches = rcspp::strategy::Diversification<rcspp::strategy::Tabu>;
+```
+
+### Writing a part of one's own
+
+**What a part is given.** The parts that run during a search take the search's context,
+`rcspp::parts::SearchContext<ResourceType>`. A part reads its fields and changes none of them:
+
+| Field | What it holds |
+|---|---|
+| `graph` | the graph being solved |
+| `params` | the algorithm's params (`seed` included) |
+| `upper_bound` | the cost upper bound the solve was given; it does not change |
+| `incumbent` | the cost of the cheapest path found so far (the take rule lowers it) |
+| `quota` | the per-node quota, `max_extended_labels_per_node` (memory pressure lowers it) |
+| `completion_bound` | the completion bound; read it only if the schedule says `reads_completion_bound` (its key does), since the search computes it only then |
+| `arc_mask` | the arc mask, or null: every arc open |
+| `pool` | the label pool: a schedule releases a label through `pool->release_with_ref_count(label)`, and nothing else |
+
+**The contract.** `create_algorithm` checks every part of a descriptor against its concept before
+it builds anything, and names the first that fails. These rules the concepts cannot check are part
+of the contract:
+
+- **An admission rule says whether it is exact.** `is_exact(context)` answers `true` only for a
+  rule that keeps every label exact dominance keeps; a search whose rule is not exact is not a
+  proof. It says whether it reads `admission_rule`, with
+  `static constexpr bool reads_admission_rule`.
+- **A schedule loses no label without a trace.** Every label pushed is handed out; released
+  because it was found dominated, or evicted; stored aside through `parts::StoredAsideLabels`, so
+  that it waits again in the next phase and the status reads it (or, on a bidirectional side,
+  abandoned and counted); or released under memory pressure, which the solve reports.
+- **A part touches only what its interface gives it.** An admission rule reads and evicts through
+  the node view (`is_dominated`, `evict_dominated_by`, `size`); a schedule releases through the
+  pool and erases through the callable it is handed. The reference counts depend on it.
+- **A child filter that drops children loses the proof, and nothing records it.** The library's
+  filters are safe: `KeepAllChildren` drops nothing, and `TabuChildFilter` drops only children
+  reached along a soft arc, which already marks the result as not a proof. Pair a filter of your
+  own with a driver that calls `lose_proof`, or the result of a complete solve reads as a proof.
+- **A part that draws random numbers seeds from `params.seed`** and does not use the standard
+  distributions (`std::uniform_int_distribution` and the others), which draw differently on each
+  standard library: a solve must give the same result on every platform.
+
+**An admission rule** decides whether a new label is kept at its node (concept `Admission`). This
+one keeps Simple's order and keeps at most three labels per node. It is not exact, and says so:
 
 <!-- docs-check: file-scope -->
 
 ```cpp
 struct AtMostThree {
+        static constexpr bool reads_admission_rule = false;
         static bool is_exact(const rcspp::parts::AdmissionContext& /*context*/) { return false; }
 
         template <typename ResourceType, typename NodeView>
@@ -1195,34 +1419,184 @@ struct SimpleAtMostThree {
 };
 ```
 
-This one is a dive: depth first, keeping every feasible label until it is extended, and storing
-none at the nodes. `DepthFirstSchedule` places a label's children together once it is extended,
-and hands them out next, cheapest first
-(its key), each child's subtree before its next sibling; its filter (`KeepAllChildren` by default)
-may drop some first. `AdmitAll` keeps every label without comparing it, and `KeepWhileWaiting`
-stores none at the nodes: a solution is recorded when its label at the sink is taken, and each
-label is released once extended, living on while a label extended from it waits. A heuristic searches
-forward or backward; this one, like Greedy, says it does not search bidirectionally:
+**A key** orders a best-first or depth-first schedule: lowest first. It is a function of the label
+and the context, and says whether it reads the completion bound. This one weights the bound
+twice, as weighted A\* does, to head for the end nodes faster. A bound weighted twice is no longer
+a lower bound on the cost still to pay, but nothing the search proves reads the key: with
+dominance and no budget the search stays exact, only its order (and so the paths a budget stops
+at) changes. Use the bound's `order_term`, which is 0 where the bound is −∞:
 
 <!-- docs-check: file-scope -->
 
 ```cpp
-struct Dive {
+struct CostPlusTwiceBound {
+        static constexpr bool reads_completion_bound = true;
+
+        template <typename ResourceType>
+        double operator()(const rcspp::Label<ResourceType>& label,
+                          const rcspp::parts::SearchContext<ResourceType>& context) const {
+            return label.get_cost() + 2.0 * context.completion_bound->order_term(label);
+        }
+};
+
+struct WeightedAStar {
         template <typename ResourceType, typename Direction>
-        using schedule = rcspp::parts::DepthFirstSchedule<ResourceType>;
+        using schedule = rcspp::parts::BestFirstSchedule<ResourceType, CostPlusTwiceBound>;
+};
+```
+
+**A child filter** decides which of a label's children a depth-first schedule keeps (concept
+`ChildFilter`). The schedule calls `select(children, rejected, context)` once the label has been
+extended along every arc, with the children the admission rule kept, in the order of their arcs;
+`select` moves those to drop to `rejected`, and leaves the others in order. A dropped child is
+erased and released: it is lost for the rest of the run. This one keeps the two cheapest
+children. It drops children for a reason of its own, so its strategy names a driver that records
+the loss of proof:
+
+<!-- docs-check: file-scope -->
+
+```cpp
+#include <algorithm>
+
+struct TwoCheapestChildren {
+        template <typename ResourceType>
+        void select(std::vector<rcspp::parts::StoredLabel<ResourceType>>& children,
+                    std::vector<rcspp::parts::StoredLabel<ResourceType>>& rejected,
+                    const rcspp::parts::SearchContext<ResourceType>& /*context*/) const {
+            if (children.size() <= 2) {
+                return;
+            }
+            std::vector<double> costs;
+            for (const auto& child : children) {
+                costs.push_back(child.label->get_cost());
+            }
+            std::nth_element(costs.begin(), costs.begin() + 1, costs.end());
+            const double second_cheapest = costs[1];
+            std::vector<rcspp::parts::StoredLabel<ResourceType>> kept;
+            for (const auto& child : children) {
+                if (kept.size() < 2 && child.label->get_cost() <= second_cheapest) {
+                    kept.push_back(child);
+                } else {
+                    rejected.push_back(child);
+                }
+            }
+            children = std::move(kept);
+        }
+};
+
+struct RecordsTheLossOfProof {
+        explicit RecordsTheLossOfProof(const rcspp::AlgorithmBaseParams& /*params*/) {}
+
+        template <typename SearchType>
+        bool begin(SearchType& search) {
+            search.lose_proof(rcspp::ProofLoss::HeuristicDriver);
+            return true;
+        }
+
+        template <typename SearchType>
+        bool after_run(SearchType& /*search*/, size_t /*number_of_runs*/) {
+            return false;  // one run
+        }
+};
+
+struct NarrowDive {
+        template <typename ResourceType, typename Direction>
+        using schedule = rcspp::parts::DepthFirstSchedule<ResourceType, rcspp::parts::CostKey,
+                                                          TwoCheapestChildren>;
         template <typename ResourceType, typename Direction>
         using admission = rcspp::parts::AdmitAll;
         template <typename ResourceType, typename Direction>
         using retention = rcspp::parts::Retain<rcspp::parts::KeepWhileWaiting>;
-        static constexpr bool bidirectional = false;
+        using driver = RecordsTheLossOfProof;
 };
 ```
 
-A **driver** runs the search several times in one solve, each run up to `max_phases` phases. It
-is built from the params. `begin(search)` is called at the start of each solve and returns
-whether to run at all; `after_run(search, number_of_runs)` is called after each run and returns
-whether to run again. Between them it reads how the run ended (`search.last_run()`, a
-`parts::RunEnd`):
+**A schedule** hands the step the labels in its order (concepts `Schedule` and `LabelSchedule`).
+The step calls `initialize` at the start of each solve, `push` for each label kept, and `next`
+for the next label to extend; `size` is how many wait. The per-node quota, the phases and the trim
+under memory pressure are the schedule's too, and `parts::PerNodeQuota` and
+`parts::StoredAsideLabels` do most of that work. This one takes labels last in, first out. It
+hands each label out as it comes, so it does not place children together (`PlacesChildren`, which
+is for schedules that order a label's children with each other, such as `DepthFirstSchedule`):
+
+<!-- docs-check: file-scope -->
+
+```cpp
+#include <deque>
+
+template <typename ResourceType>
+class LastInFirstOut {
+    public:
+        using Stored = rcspp::parts::StoredLabel<ResourceType>;
+        using Context = rcspp::parts::SearchContext<ResourceType>;
+
+        void initialize(Context& context) { taken_.reset(context.graph->get_number_of_nodes()); }
+
+        void push(const Stored& stored) { stack_.push_back(stored); }
+
+        [[nodiscard]] size_t size() const { return stack_.size(); }
+
+        Stored next(Context& context) {
+            while (!stack_.empty()) {
+                const Stored stored = stack_.back();
+                stack_.pop_back();
+                if (stored.label->dominated) {  // evicted since it was pushed
+                    context.pool->release_with_ref_count(stored.label);
+                    continue;
+                }
+                if (taken_.try_take(stored.label->get_end_node()->pos(), *context.quota)) {
+                    return stored;
+                }
+                stored_aside_.store_aside(context, stored);  // over the per-node quota
+            }
+            return {};  // none left
+        }
+
+        void prepare_next_phase(Context& /*context*/) {
+            taken_.restart();
+            stored_aside_.restore_into([this](const Stored& stored) { push(stored); });
+        }
+
+        void trim(Context& context, size_t limit) {  // under memory pressure
+            const size_t keep = limit * context.graph->get_number_of_nodes();
+            while (stack_.size() > keep) {  // the oldest first
+                const Stored stored = stack_.front();
+                stack_.pop_front();
+                if (stored.label->dominated) {
+                    context.pool->release_with_ref_count(stored.label);
+                } else {
+                    stored_aside_.store_aside(context, stored);
+                }
+            }
+        }
+
+        template <typename EraseCallable>
+        void release_stored_aside(Context& context, const EraseCallable& erase) {
+            stored_aside_.release(context.pool, erase);
+        }
+
+        void clear() {
+            stack_.clear();
+            stored_aside_.clear();
+            taken_.restart();
+        }
+
+    private:
+        std::deque<Stored> stack_;
+        rcspp::parts::StoredAsideLabels<ResourceType> stored_aside_;
+        rcspp::parts::PerNodeQuota taken_;
+};
+
+struct LastInFirstOutSearch {
+        template <typename ResourceType, typename Direction>
+        using schedule = LastInFirstOut<ResourceType>;
+};
+```
+
+**A driver** runs the search several times in one solve (concept `Driver`). It is built from the
+params. `begin(search)` is called at the start of each solve and returns whether to run at all;
+`after_run(search, number_of_runs)` is called after each run and returns whether to run again.
+Between them it reads how the run ended (`search.last_run()`, a `parts::RunEnd`):
 
 - whether it recorded a path (`recorded`), with the path's cost and arcs, and whether the path
   was new;
@@ -1230,9 +1604,9 @@ whether to run again. Between them it reads how the run ended (`search.last_run(
 - whether labels the per-node quota or memory pressure stored aside were left after the last
   phase (`ended_with_stored_aside`).
 
-A run with none of these was stopped by the time limit, an interrupt or the memory limit. The driver
-may change the search: use an arc mask of its own (`use_arc_mask`, which replaces the mask
-`Algorithm::set_arc_mask` set; merge `get_arc_mask()` into it to keep the caller's hard arcs), end
+A run with none of these was stopped by the time limit, an interrupt or the memory limit. The
+driver may change the search: use an arc mask of its own (`use_arc_mask`, which replaces the mask
+`Algorithm::set_arc_mask` set; copy `get_arc_mask()` into it to keep the caller's hard arcs), end
 each run at its first path (`end_runs_at_end_node`), or start the next run from the start labels
 (`reseed`). A driver that changes the search loses the proof, and says so with
 `lose_proof(rcspp::ProofLoss::HeuristicDriver)`. A run counts no iterations: a driver that reads
@@ -1282,25 +1656,43 @@ struct DiveEachPathOnce {
 ```
 
 `strategy::Tabu` is such a strategy: Greedy's parts, with `parts::TabuChildFilter` as the
-schedule's filter (it drops a child reached along a soft arc unless every child is) and
-`parts::TabuEpisodes` as its driver, which makes each path's arcs soft between episodes.
-`strategy::ImprovingTabu` names `parts::ImprovingTabuEpisodes` instead.
+schedule's filter and `parts::TabuEpisodes` as its driver, which makes each path's arcs soft
+between episodes. `strategy::ImprovingTabu` names `parts::ImprovingTabuEpisodes` instead.
 
-**The contract.** `create_algorithm` checks every part of a descriptor against its concept before it
-builds anything, and names the first that fails. Three rules the concepts cannot check are part of
-the contract:
+**An observer** is told of every extension, with its outcome (concept `Observer`): masked,
+unreachable, infeasible, rejected by the admission rule, or accepted. It changes nothing. This one
+logs the extensions the admission rule rejects:
 
-- **An admission rule says whether it is exact.** `is_exact(context)` answers `true` only for a rule that
-  keeps every label exact dominance keeps; a search whose rule is not exact is not a proof.
-- **A schedule loses no label without a trace.** Every label pushed is handed out; released
-  because it was found dominated, or evicted; stored aside through `parts::StoredAsideLabels`, so
-  that it waits again in the next phase and the status reads it (or, on a bidirectional side,
-  abandoned and counted); or released under memory pressure, which the solve reports.
-- **A part touches only what its interface gives it.** An admission rule reads and evicts through
-  the node view (`is_dominated`, `evict_dominated_by`, `size`); a schedule releases through the pool
-  and erases through the callable it is handed. The reference counts depend on it.
+<!-- docs-check: file-scope -->
 
-**Testing a strategy.** `rcspp::test_support::optimum_problem<Strategy>(graph, params)`
+```cpp
+struct LogRejections {
+        template <typename ResourceType>
+        void on_extension(const rcspp::Label<ResourceType>& /*label*/, const rcspp::Arc<ResourceType>& arc,
+                          rcspp::parts::ExtensionOutcome outcome) {
+            if (outcome == rcspp::parts::ExtensionOutcome::Rejected) {
+                LOG_DEBUG("an extension along arc ", arc.id, " was rejected\n");
+            }
+        }
+};
+
+struct SimpleLoggingRejections {
+        template <typename ResourceType, typename Direction>
+        using schedule = rcspp::parts::FifoSchedule<ResourceType>;
+        template <typename ResourceType, typename Direction>
+        using observer = LogRejections;
+};
+```
+
+**A retention** decides where kept labels live (concept `Retention`). `KeepAtNodes` and
+`KeepWhileWaiting` cover the two cases a search needs, storing the labels at their nodes or
+storing none, so a strategy rarely needs another; one that does says when it records a path
+(`records_at_take`) and whether the step releases each label it takes (`releases_taken_labels`,
+which needs `records_at_take`).
+
+### Testing a strategy
+
+**An exact strategy.** `rcspp::test_support::optimum_problem<Strategy>(graph, params)`
 (`rcspp/test_support/optimum_problem.hpp`) solves `graph` with the strategy in every direction it
 searches, and returns `""` when each finds forward Simple's optimum (or, like it, nothing) along
 paths that replay through the model, and otherwise what went wrong first. An exact strategy must
@@ -1312,10 +1704,39 @@ pass on every model:
 EXPECT_EQ(rcspp::test_support::optimum_problem<BestFirstForward>(graph, params), "");
 ```
 
-**What stays internal.** The take rule, the step, the classes that run the searches, the completion
-bound, the half-way point and its checks, and the join are the same for every strategy, and are
-where correctness lives; they are not parts, and a strategy cannot replace them.
+**A heuristic.** It may miss the optimum, so test what it promises instead:
+
+- every path it returns replays through the model (`rcspp::test_support::path_problem(graph,
+  solution)` returns `""`);
+- `result.proven` is false whenever it lost something (a rule that is not exact, a driver that
+  changed the search, a filter that dropped children);
+- under a budget, the status is `truncated` and the paths still replay;
+- a direction it refuses throws `std::invalid_argument` when the algorithm is built.
+
+### Naming a strategy in the library
+
+A strategy that belongs in the library is one more descriptor in
+`cpp/rcspp/algorithm/strategies.hpp`, and these places:
+
+- its doc comment there: what it is, the directions it searches, its budget, when its result is a
+  proof;
+- tests: `optimum_problem` for an exact one, the heuristic checks above for a heuristic, and, for a
+  heuristic, a measurement against the strategy it would replace, with its pass condition written
+  down first;
+- this page: "Choosing an algorithm", the direction table under "Search directions", "Every
+  strategy as an assembly", and a short section;
+- `CHANGELOG.md`;
+- in Python, if it should be reachable from there: a `SolverAlgorithm` value and its entry in the
+  dispatch table (`python/bindings/graph_impl.hpp`); the enum's `.value(...)` and the docstrings
+  that list the algorithms (`python/bindings/graph.cpp`); the name in `_ALGORITHM_MAP`
+  (`python/src/rcspp/graph.py`); the stub (`python/src/rcspp/_core/graph.pyi`); and a test in
+  `tests/python/`. A new value goes at the end, and a retired one is never reused.
+
+### What stays internal
+
+The take rule, the step, the classes that run the searches, the completion bound, the half-way
+point and its checks, and the join are the same for every strategy, and are where correctness
+lives; they are not parts, and a strategy cannot replace them.
 
 **From Python.** A descriptor is a C++ type, so a strategy of your own is a C++ strategy. Python
-offers the built-in strategies by name; one that should be reachable from Python is a line of the
-bindings' dispatch table.
+offers the library's strategies by name.

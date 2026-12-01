@@ -28,13 +28,13 @@ template <typename ResourceType>
 class FifoSchedule {
     public:
         /// @brief Sizes the per-node counts for the graph being solved.
-        void initialize(detail::SearchContext<ResourceType>& context) {
+        void initialize(SearchContext<ResourceType>& context) {
             taken_.reset(context.graph->get_number_of_nodes());
         }
 
         /// @brief The next label to extend and its position in its node's container; a null
         ///        label when none is left.
-        StoredLabel<ResourceType> next(detail::SearchContext<ResourceType>& context) {
+        StoredLabel<ResourceType> next(SearchContext<ResourceType>& context) {
             while (!queue_.empty()) {
                 const StoredLabel<ResourceType> stored = queue_.front();
                 queue_.pop_front();
@@ -62,7 +62,7 @@ class FifoSchedule {
         void push(const StoredLabel<ResourceType>& stored) { queue_.push_back(stored); }
 
         /// @brief Resets the per-node counts and queues again what the quota stored aside.
-        void prepare_next_phase(detail::SearchContext<ResourceType>& /*context*/) {
+        void prepare_next_phase(SearchContext<ResourceType>& /*context*/) {
             taken_.restart();
             stored_aside_.restore_into(
                 [this](const StoredLabel<ResourceType>& stored) { push(stored); });
@@ -74,7 +74,7 @@ class FifoSchedule {
         ///        non-dominated one is stored aside for the next phase, until a later
         ///        memory-pressure event releases it (@ref StoredAsideLabels); worst first, so the
         ///        next phase queues them worst first.
-        void trim(detail::SearchContext<ResourceType>& context, size_t limit) {
+        void trim(SearchContext<ResourceType>& context, size_t limit) {
             const size_t max_total = limit * context.graph->get_number_of_nodes();
             auto excess = detail::split_off_excess(&queue_, max_total);
             // Worst first, as they come off the back of the queue: the base's Simple did the
@@ -90,7 +90,7 @@ class FifoSchedule {
 
         /// @brief Erases (through @p erase) and releases what the cuts stored aside.
         template <typename EraseCallable>
-        void release_stored_aside(detail::SearchContext<ResourceType>& context,
+        void release_stored_aside(SearchContext<ResourceType>& context,
                                   const EraseCallable& erase) {
             stored_aside_.release(context.pool, erase);
         }

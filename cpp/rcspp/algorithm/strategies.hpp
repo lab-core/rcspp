@@ -113,7 +113,9 @@
 ///
 /// Greedy, BoundGuidedGreedy, Tabu and ImprovingTabu are heuristics: dives, built from the
 /// depth-first parts; the tabu searches add a driver. They search forward or backward, never
-/// bidirectionally.
+/// bidirectionally. DominanceDive, DominanceTabu and DominanceImprovingTabu are Greedy, Tabu and
+/// ImprovingTabu with the exact searches' admission and retention, so they read the admission
+/// rule; DominanceDive has no driver, and searches in every direction.
 ///
 /// Diversification is not a labelling search: its descriptor names a class of its own,
 /// `template <typename ResourceType, typename LabelContainerType> using algorithm = ...;`, and
@@ -234,6 +236,60 @@ struct ImprovingTabu {
         using admission = parts::AdmitAll;
         template <typename ResourceType, typename Direction>
         using retention = parts::Retain<parts::KeepWhileWaiting>;
+        using driver = parts::ImprovingTabuEpisodes;
+};
+
+/// @brief A dive with dominance: Greedy's order (depth first, cheapest child first), but the
+///        labels are kept at their nodes and compared there, as in the exact searches.
+///
+/// A new label is kept only if no label at its node dominates it (@c parts::DominanceAdmission),
+/// and the labels kept stay at their nodes until the end of the solve (@c parts::KeepAtNodes).
+/// So, unlike Greedy, it reads @c admission_rule: with @c KBest or @c Relaxed it is a dive that
+/// keeps fewer labels per node. With no budget and the exact rule it is exact, as Simple is: it
+/// finds the optimum, in every direction, bidirectionally included.
+///
+/// Its first paths come early, which makes it useful under a budget. Stopped by
+/// @c max_iterations (labels taken) or the time limit, it returns the paths of the labels then at
+/// the end nodes. As in Simple, a path is read from the end nodes when the search ends, so
+/// @c max_solutions does not stop it early.
+struct DominanceDive {
+        template <typename ResourceType, typename Direction>
+        using schedule = parts::DepthFirstSchedule<ResourceType>;
+};
+
+/// @brief Tabu's episodes with dominance: Tabu's dive and driver with the exact searches'
+///        admission and retention, so that it reads @c admission_rule. Forward or backward,
+///        never bidirectionally.
+///
+/// Within an episode, a new label is kept only if no label at its node dominates it, and the
+/// labels stay at their nodes (@c parts::DominanceAdmission, @c parts::KeepAtNodes). Dominance
+/// holds within one episode only: each episode starts again from the start labels, with empty
+/// nodes (@c Driven::reseed). An episode still stops at its first path, but the paths of the
+/// other labels then at the end nodes are returned too, so one episode may return several.
+///
+/// A child reached along a tabu arc is admitted before the tabu filter drops it, so it may evict
+/// a sibling it dominates at the same node: the dive then loses both.
+///
+/// Everything else is as in Tabu: the arcs of the path an episode stopped at are tabu for the
+/// next episodes, and @c max_iterations counts episodes and must be finite.
+struct DominanceTabu {
+        template <typename ResourceType, typename Direction>
+        using schedule =
+            parts::DepthFirstSchedule<ResourceType, parts::CostKey, parts::TabuChildFilter>;
+        using driver = parts::TabuEpisodes;
+};
+
+/// @brief ImprovingTabu with dominance: ImprovingTabu's construction, episodes and adaptive
+///        tenure, with the exact searches' admission and retention, as in DominanceTabu.
+///        Forward or backward, never bidirectionally.
+///
+/// Dominance holds within one episode only, and an episode returns the paths of every label at
+/// the end nodes when it stops (see DominanceTabu). @c max_iterations counts the episodes after
+/// the construction, and must be finite; with 0, only the construction runs.
+struct DominanceImprovingTabu {
+        template <typename ResourceType, typename Direction>
+        using schedule =
+            parts::DepthFirstSchedule<ResourceType, parts::CostKey, parts::TabuChildFilter>;
         using driver = parts::ImprovingTabuEpisodes;
 };
 

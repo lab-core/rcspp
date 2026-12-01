@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="420" viewBox="0 0 820 420" font-family="Helvetica, Arial, sans-serif" font-size="13">
+  <title>How a labelling search runs: the step, the phases, the runs</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#444"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="820" height="420" rx="10" fill="#ffffff"/>
+
+  <!-- the run, framed: one call of the search's loop -->
+  <rect x="20" y="20" width="780" height="300" rx="10" fill="none" stroke="#9aa5b1" stroke-dasharray="6 4"/>
+  <text x="34" y="40" fill="#52606d" font-size="12">one run: steps until no label waits (or a limit is reached)</text>
+
+  <!-- start labels -->
+  <rect x="40" y="70" width="120" height="56" rx="8" fill="#eef2f7" stroke="#52606d"/>
+  <text x="100" y="94" text-anchor="middle" fill="#1f2933">start labels</text>
+  <text x="100" y="112" text-anchor="middle" fill="#52606d" font-size="11">at the sources</text>
+
+  <!-- schedule -->
+  <rect x="210" y="70" width="150" height="56" rx="8" fill="#e3f0ff" stroke="#2b6cb0"/>
+  <text x="285" y="94" text-anchor="middle" fill="#1f2933">waiting labels</text>
+  <text x="285" y="112" text-anchor="middle" fill="#2b6cb0" font-size="11">schedule: picks the next</text>
+
+  <!-- take rule -->
+  <rect x="420" y="70" width="150" height="56" rx="8" fill="#fff4e0" stroke="#b7791f"/>
+  <text x="495" y="94" text-anchor="middle" fill="#1f2933">take rule</text>
+  <text x="495" y="112" text-anchor="middle" fill="#b7791f" font-size="11">checks the label taken</text>
+
+  <!-- extend -->
+  <rect x="630" y="70" width="150" height="56" rx="8" fill="#eef2f7" stroke="#52606d"/>
+  <text x="705" y="94" text-anchor="middle" fill="#1f2933">extend</text>
+  <text x="705" y="112" text-anchor="middle" fill="#52606d" font-size="11">along each arc; feasible?</text>
+
+  <!-- admission -->
+  <rect x="630" y="200" width="150" height="56" rx="8" fill="#e6f6ec" stroke="#2f855a"/>
+  <text x="705" y="224" text-anchor="middle" fill="#1f2933">admission</text>
+  <text x="705" y="242" text-anchor="middle" fill="#2f855a" font-size="11">keep the new label?</text>
+
+  <!-- retention -->
+  <rect x="420" y="200" width="150" height="56" rx="8" fill="#f3e8ff" stroke="#6b46c1"/>
+  <text x="495" y="224" text-anchor="middle" fill="#1f2933">retention</text>
+  <text x="495" y="242" text-anchor="middle" fill="#6b46c1" font-size="11">store it at its node?</text>
+
+  <!-- arrows of the step -->
+  <line x1="160" y1="98" x2="208" y2="98" stroke="#444" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="360" y1="98" x2="418" y2="98" stroke="#444" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="389" y="90" text-anchor="middle" fill="#444" font-size="11">take</text>
+  <line x1="570" y1="98" x2="628" y2="98" stroke="#444" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="599" y="90" text-anchor="middle" fill="#444" font-size="11">extend</text>
+  <line x1="705" y1="126" x2="705" y2="198" stroke="#444" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="712" y="167" fill="#444" font-size="11">each new label</text>
+  <line x1="630" y1="228" x2="572" y2="228" stroke="#444" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="601" y="220" text-anchor="middle" fill="#444" font-size="11">kept</text>
+  <path d="M 420 228 L 285 228 L 285 128" fill="none" stroke="#444" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="350" y="220" text-anchor="middle" fill="#444" font-size="11">waits</text>
+
+  <!-- side results -->
+  <line x1="495" y1="70" x2="495" y2="52" stroke="#b7791f" stroke-width="1.2"/>
+  <text x="503" y="58" fill="#b7791f" font-size="11">at an end node: a path; dominated or pruned: dropped</text>
+  <line x1="705" y1="256" x2="705" y2="286" stroke="#2f855a" stroke-width="1.2"/>
+  <text x="560" y="300" fill="#2f855a" font-size="11">dominated (or over k): released</text>
+
+  <!-- phases -->
+  <rect x="40" y="200" width="200" height="90" rx="8" fill="#f7f7f7" stroke="#9aa5b1"/>
+  <text x="140" y="222" text-anchor="middle" fill="#1f2933">phase</text>
+  <text x="140" y="242" text-anchor="middle" fill="#52606d" font-size="11">labels over the per-node quota</text>
+  <text x="140" y="258" text-anchor="middle" fill="#52606d" font-size="11">are stored aside, and put back</text>
+  <text x="140" y="274" text-anchor="middle" fill="#52606d" font-size="11">when none waits (max_phases)</text>
+  <path d="M 240 245 L 262 245 L 262 128" fill="none" stroke="#9aa5b1" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrow)"/>
+
+  <!-- driver -->
+  <rect x="40" y="345" width="740" height="56" rx="8" fill="#fff0f0" stroke="#c53030"/>
+  <text x="410" y="368" text-anchor="middle" fill="#1f2933">driver (optional): runs the search again and again</text>
+  <text x="410" y="386" text-anchor="middle" fill="#c53030" font-size="11">after each run, reads how it ended, may change the search (an arc mask, as the tabu searches do), and starts again from the start labels</text>
+  <line x1="410" y1="345" x2="410" y2="322" stroke="#c53030" stroke-width="1.5" marker-end="url(#arrow)"/>
+</svg>

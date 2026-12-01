@@ -56,7 +56,7 @@ class DepthFirstSchedule {
         static constexpr bool reads_completion_bound = KeyType::reads_completion_bound;
 
         /// @brief Sizes the per-node counts for the graph being solved, and empties the stack.
-        void initialize(detail::SearchContext<ResourceType>& context) {
+        void initialize(SearchContext<ResourceType>& context) {
             taken_.reset(context.graph->get_number_of_nodes());
             stack_.clear();
             children_.clear();
@@ -65,7 +65,7 @@ class DepthFirstSchedule {
 
         /// @brief The next label in depth-first order and its position in its node's container; a
         ///        null label when none is left.
-        StoredLabel<ResourceType> next(detail::SearchContext<ResourceType>& context) {
+        StoredLabel<ResourceType> next(SearchContext<ResourceType>& context) {
             // Labels pushed and never placed are the start labels: handed out in the order
             // pushed.
             stack_.insert(stack_.end(), children_.rbegin(), children_.rend());
@@ -114,8 +114,7 @@ class DepthFirstSchedule {
         /// @param context The search's context, which the filter and the key read.
         /// @param erase   Callable `(const LabelIterator&)` erasing a label from its node.
         template <typename EraseCallable>
-        void place_children(detail::SearchContext<ResourceType>& context,
-                            const EraseCallable& erase) {
+        void place_children(SearchContext<ResourceType>& context, const EraseCallable& erase) {
             rejected_.clear();
             filter_.select(children_, rejected_, context);
             for (const auto& stored : rejected_) {
@@ -134,7 +133,7 @@ class DepthFirstSchedule {
 
         /// @brief Starts the per-node counts again, and puts the labels stored aside on top of
         ///        the stack, to be handed out next in the order they were stored aside.
-        void prepare_next_phase(detail::SearchContext<ResourceType>& /*context*/) {
+        void prepare_next_phase(SearchContext<ResourceType>& /*context*/) {
             taken_.restart();
             std::vector<StoredLabel<ResourceType>> restored;
             stored_aside_.restore_into([&restored](const StoredLabel<ResourceType>& stored) {
@@ -147,7 +146,7 @@ class DepthFirstSchedule {
         ///        dive would reach last, a dominated label is released and a non-dominated one is
         ///        stored aside for the next phase, until a later memory-pressure event releases it
         ///        (@ref StoredAsideLabels).
-        void trim(detail::SearchContext<ResourceType>& context, size_t limit) {
+        void trim(SearchContext<ResourceType>& context, size_t limit) {
             const size_t max_total = limit * context.graph->get_number_of_nodes();
             stack_.insert(stack_.end(), children_.rbegin(), children_.rend());
             children_.clear();
@@ -168,7 +167,7 @@ class DepthFirstSchedule {
 
         /// @brief Erases (through @p erase) and releases what the cuts stored aside.
         template <typename EraseCallable>
-        void release_stored_aside(detail::SearchContext<ResourceType>& context,
+        void release_stored_aside(SearchContext<ResourceType>& context,
                                   const EraseCallable& erase) {
             stored_aside_.release(context.pool, erase);
         }

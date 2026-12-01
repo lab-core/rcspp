@@ -30,7 +30,7 @@ struct TabuChildFilter {
         template <typename ResourceType>
         void select(std::vector<StoredLabel<ResourceType>>& children,
                     std::vector<StoredLabel<ResourceType>>& rejected,
-                    const detail::SearchContext<ResourceType>& context) const {
+                    const SearchContext<ResourceType>& context) const {
             const ArcMask* mask = context.arc_mask;
             if (mask == nullptr || mask->empty()) {
                 return;

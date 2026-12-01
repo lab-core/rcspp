@@ -98,7 +98,7 @@ class Arc:
 
 class Algorithm:
     """
-    The algorithm ResourceGraph.solve runs; solve also accepts its name in snake_case. Simple, Pushing, Pulling and AStar are the exact labelling algorithms, and search in every direction. Simple takes labels first in, first out. Pushing goes node by node, in sweep order. Pulling visits node by node, pulling labels from the neighbours. AStar takes first the label with the lowest cost plus a lower bound on the cost still to pay. Greedy, BoundGuidedGreedy and Tabu are heuristics, which search forward or backward. Greedy dives depth first, cheapest child first; with no max_iterations, it tries every path. BoundGuidedGreedy is Greedy's dive with the children taken by cost plus that lower bound; use it with prune_by_threshold. Tabu repeats Greedy's dive in episodes, each stopping at its first path, whose arcs are then tabu for the next episodes. Its max_iterations counts episodes and must be set: with no limit, Tabu runs nothing.
+    The algorithm ResourceGraph.solve runs; solve also accepts its name in snake_case. Simple, Pushing, Pulling and AStar are the exact labelling algorithms, and search in every direction. Simple takes labels first in, first out. Pushing goes node by node, in sweep order. Pulling visits node by node, pulling labels from the neighbours. AStar takes first the label with the lowest cost plus a lower bound on the cost still to pay. Greedy, BoundGuidedGreedy and Tabu are heuristics, which search forward or backward. Greedy dives depth first, cheapest child first; with no max_iterations, it tries every path. BoundGuidedGreedy is Greedy's dive with the children taken by cost plus that lower bound; use it with prune_by_threshold. Tabu repeats Greedy's dive in episodes, each stopping at its first path, whose arcs are then tabu for the next episodes. Its max_iterations counts episodes and must be set: with no limit, Tabu runs nothing. DominanceDive is Greedy's order with dominance: it keeps the labels at their nodes and compares them there, so it reads admission_rule. With no max_iterations and the exact rule it finds the optimum, in every direction; under a budget, it returns the paths it found so far. DominanceTabu is Tabu with the same dominance, within each episode, and DominanceImprovingTabu is ImprovingTabu (the C++ strategy, with a tenure that adapts) with it; they search forward or backward, and their max_iterations counts episodes and must be set.
 
     Members:
 
@@ -115,10 +115,19 @@ class Algorithm:
       AStar
 
       BoundGuidedGreedy
+
+      DominanceDive
+
+      DominanceTabu
+
+      DominanceImprovingTabu
     """
 
     AStar: typing.ClassVar[Algorithm]
     BoundGuidedGreedy: typing.ClassVar[Algorithm]
+    DominanceDive: typing.ClassVar[Algorithm]
+    DominanceImprovingTabu: typing.ClassVar[Algorithm]
+    DominanceTabu: typing.ClassVar[Algorithm]
     Greedy: typing.ClassVar[Algorithm]
     Pulling: typing.ClassVar[Algorithm]
     Pushing: typing.ClassVar[Algorithm]
@@ -142,7 +151,7 @@ class Algorithm:
 
 class SearchDirection:
     """
-    Which way a search runs: Forward from the sources, Backward from the sinks, or Bidirectional (both at once, joined in the middle). The exact labelling algorithms (simple, pushing, pulling, astar) search in all three; the heuristics (greedy, bound_guided_greedy, tabu) search Forward or Backward.
+    Which way a search runs: Forward from the sources, Backward from the sinks, or Bidirectional (both at once, joined in the middle). The exact labelling algorithms (simple, pushing, pulling, astar) and dominance_dive search in all three; the heuristics (greedy, bound_guided_greedy, tabu, dominance_tabu, dominance_improving_tabu) search Forward or Backward.
 
     Members:
 
@@ -331,7 +340,7 @@ class AlgorithmParams:
     @property
     def admission_rule(self) -> AdmissionRule:
         """
-        Whether a new label is kept at its node: AdmissionRule.Exact (dominance, the default), Relaxed or KBest. Relaxed and KBest drop labels exact dominance keeps: every path returned is feasible and correctly priced, but the optimum may be missed, and result.proven is False (unless the rule is at its limit: nothing left out, no limit on k). Read by the exact labelling algorithms (simple, pushing, pulling, astar), in every direction; the heuristics (greedy, bound_guided_greedy, tabu) keep every label and ignore it, though solve() still raises ValueError for a rule that cannot be honoured (a k of 0, a resource the graph does not have).
+        Whether a new label is kept at its node: AdmissionRule.Exact (dominance, the default), Relaxed or KBest. Relaxed and KBest drop labels exact dominance keeps: every path returned is feasible and correctly priced, but the optimum may be missed, and result.proven is False (unless the rule is at its limit: nothing left out, no limit on k). Read by the exact labelling algorithms (simple, pushing, pulling, astar) and by dominance_dive, dominance_tabu and dominance_improving_tabu, in every direction they search; the other heuristics (greedy, bound_guided_greedy, tabu) keep every label and ignore it, and solve() then logs a warning. solve() still raises ValueError for a rule that cannot be honoured (a k of 0, a resource the graph does not have).
         """
 
     @admission_rule.setter
@@ -413,7 +422,7 @@ class AlgorithmParams:
     @property
     def max_iterations(self) -> int:
         """
-        The most iterations of one main loop (default: no limit). For simple, pushing, astar, greedy and bound_guided_greedy, an iteration is one label taken; for pulling, one node visited. The count starts again at each phase. For tabu, an iteration is one episode (a dive to a path), and max_iterations must be set: with no limit, or with 0, tabu runs no episode. A solve it stops with labels still waiting ends 'truncated'.
+        The most iterations of one main loop (default: no limit). For simple, pushing, astar, greedy, bound_guided_greedy and dominance_dive, an iteration is one label taken; for pulling, one node visited. The count starts again at each phase. For tabu and dominance_tabu, an iteration is one episode (a dive to a path), and max_iterations must be set: with no limit, or with 0, they run no episode. For dominance_improving_tabu, it counts the episodes after a first dive, which runs alone with 0. A solve it stops with labels still waiting ends 'truncated'.
         """
 
     @max_iterations.setter
@@ -481,7 +490,7 @@ class AlgorithmParams:
     @property
     def prune_by_threshold(self) -> bool:
         """
-        Whether a search drops a label that cannot lead to a path cheaper than the solve's upper_bound (default False). A label is dropped when its cost plus a lower bound on the cost still to pay from its node is at or above upper_bound. The paths returned are the same; fewer labels are extended. With no upper_bound, only labels that cannot reach an end node are dropped. Every algorithm reads it (simple, pushing, pulling, astar, greedy, bound_guided_greedy, tabu), in every direction; bound_guided_greedy is meant to be used with it. The cost must be additive: every resource the cost reads uses TrivialCostFunction, or ValueCostFunction under an AdditionExtensionFunction with no min_value. Each arc must also add its share whatever the label, which the solve tests. If either fails, solve() raises ValueError when it starts.
+        Whether a search drops a label that cannot lead to a path cheaper than the solve's upper_bound (default False). A label is dropped when its cost plus a lower bound on the cost still to pay from its node is at or above upper_bound. The paths returned are the same; fewer labels are extended. With no upper_bound, only labels that cannot reach an end node are dropped. Every algorithm reads it, in every direction; bound_guided_greedy is meant to be used with it. The cost must be additive: every resource the cost reads uses TrivialCostFunction, or ValueCostFunction under an AdditionExtensionFunction with no min_value. Each arc must also add its share whatever the label, which the solve tests. If either fails, solve() raises ValueError when it starts.
         """
 
     @prune_by_threshold.setter

@@ -10,11 +10,15 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstdint>
+#include <deque>
 #include <string>
 #include <type_traits>
+#include <vector>
 
 #include "rcspp/rcspp.hpp"
+#include "rcspp/test_support/optimum_problem.hpp"
 #include "util/random_instance.hpp"
 
 using namespace rcspp;  // NOLINT(google-build-using-namespace)
@@ -59,7 +63,7 @@ struct SimpleAtMostThree {
 
 /// @brief A schedule that hands out nothing and cannot trim: not a schedule.
 struct NotASchedule {
-        void initialize(detail::SearchContext<Composed>& /*context*/) {}
+        void initialize(parts::SearchContext<Composed>& /*context*/) {}
         void push(const parts::StoredLabel<Composed>& /*stored*/) {}
         [[nodiscard]] size_t size() const { return 0; }
 };
@@ -93,6 +97,160 @@ inline Model model(uint32_t seed) {
     m.params.half_way_point = m.built.clock_is_usable ? m.built.clock_upper_bound / 2.0 : 0.0;
     return m;
 }
+
+/// @brief Best first by cost plus completion bound, keeping every feasible label and storing none
+///        at the nodes: with @c max_solutions = k, the k cheapest feasible paths (the docs'
+///        example).
+struct KCheapest {
+        template <typename ResourceType, typename Direction>
+        using schedule = parts::BestFirstSchedule<ResourceType, parts::CostPlusBoundKey>;
+        template <typename ResourceType, typename Direction>
+        using admission = parts::AdmitAll;
+        template <typename ResourceType, typename Direction>
+        using retention = parts::Retain<parts::KeepWhileWaiting>;
+        static constexpr bool bidirectional = false;
+};
+
+/// @brief The parts and strategies of the docs' "A strategy of one's own", as written there.
+struct UniformCost {
+        template <typename ResourceType, typename Direction>
+        using schedule = parts::BestFirstSchedule<ResourceType, parts::CostKey>;
+};
+
+struct CostPlusTwiceBound {
+        static constexpr bool reads_completion_bound = true;
+
+        template <typename ResourceType>
+        double operator()(const Label<ResourceType>& label,
+                          const parts::SearchContext<ResourceType>& context) const {
+            return label.get_cost() + 2.0 * context.completion_bound->order_term(label);
+        }
+};
+
+struct WeightedAStar {
+        template <typename ResourceType, typename Direction>
+        using schedule = parts::BestFirstSchedule<ResourceType, CostPlusTwiceBound>;
+};
+
+struct TwoCheapestChildren {
+        template <typename ResourceType>
+        void select(std::vector<parts::StoredLabel<ResourceType>>& children,
+                    std::vector<parts::StoredLabel<ResourceType>>& rejected,
+                    const parts::SearchContext<ResourceType>& /*context*/) const {
+            if (children.size() <= 2) {
+                return;
+            }
+            std::vector<double> costs;
+            for (const auto& child : children) {
+                costs.push_back(child.label->get_cost());
+            }
+            std::nth_element(costs.begin(), costs.begin() + 1, costs.end());
+            const double second_cheapest = costs[1];
+            std::vector<parts::StoredLabel<ResourceType>> kept;
+            for (const auto& child : children) {
+                if (kept.size() < 2 && child.label->get_cost() <= second_cheapest) {
+                    kept.push_back(child);
+                } else {
+                    rejected.push_back(child);
+                }
+            }
+            children = std::move(kept);
+        }
+};
+
+struct RecordsTheLossOfProof {
+        explicit RecordsTheLossOfProof(const AlgorithmBaseParams& /*params*/) {}
+
+        template <typename SearchType>
+        bool begin(SearchType& search) {
+            search.lose_proof(ProofLoss::HeuristicDriver);
+            return true;
+        }
+
+        template <typename SearchType>
+        bool after_run(SearchType& /*search*/, size_t /*number_of_runs*/) {
+            return false;  // one run
+        }
+};
+
+struct NarrowDive {
+        template <typename ResourceType, typename Direction>
+        using schedule =
+            parts::DepthFirstSchedule<ResourceType, parts::CostKey, TwoCheapestChildren>;
+        template <typename ResourceType, typename Direction>
+        using admission = parts::AdmitAll;
+        template <typename ResourceType, typename Direction>
+        using retention = parts::Retain<parts::KeepWhileWaiting>;
+        using driver = RecordsTheLossOfProof;
+};
+
+template <typename ResourceType>
+class LastInFirstOut {
+    public:
+        using Stored = parts::StoredLabel<ResourceType>;
+        using Context = parts::SearchContext<ResourceType>;
+
+        void initialize(Context& context) { taken_.reset(context.graph->get_number_of_nodes()); }
+
+        void push(const Stored& stored) { stack_.push_back(stored); }
+
+        [[nodiscard]] size_t size() const { return stack_.size(); }
+
+        Stored next(Context& context) {
+            while (!stack_.empty()) {
+                const Stored stored = stack_.back();
+                stack_.pop_back();
+                if (stored.label->dominated) {  // evicted since it was pushed
+                    context.pool->release_with_ref_count(stored.label);
+                    continue;
+                }
+                if (taken_.try_take(stored.label->get_end_node()->pos(), *context.quota)) {
+                    return stored;
+                }
+                stored_aside_.store_aside(context, stored);  // over the per-node quota
+            }
+            return {};  // none left
+        }
+
+        void prepare_next_phase(Context& /*context*/) {
+            taken_.restart();
+            stored_aside_.restore_into([this](const Stored& stored) { push(stored); });
+        }
+
+        void trim(Context& context, size_t limit) {  // under memory pressure
+            const size_t keep = limit * context.graph->get_number_of_nodes();
+            while (stack_.size() > keep) {  // the oldest first
+                const Stored stored = stack_.front();
+                stack_.pop_front();
+                if (stored.label->dominated) {
+                    context.pool->release_with_ref_count(stored.label);
+                } else {
+                    stored_aside_.store_aside(context, stored);
+                }
+            }
+        }
+
+        template <typename EraseCallable>
+        void release_stored_aside(Context& context, const EraseCallable& erase) {
+            stored_aside_.release(context.pool, erase);
+        }
+
+        void clear() {
+            stack_.clear();
+            stored_aside_.clear();
+            taken_.restart();
+        }
+
+    private:
+        std::deque<Stored> stack_;
+        parts::StoredAsideLabels<ResourceType> stored_aside_;
+        parts::PerNodeQuota taken_;
+};
+
+struct LastInFirstOutSearch {
+        template <typename ResourceType, typename Direction>
+        using schedule = LastInFirstOut<ResourceType>;
+};
 
 /// @brief A descriptor that names its admission rule as a plain type, which would be ignored.
 struct PlainAdmission {
@@ -215,5 +373,66 @@ TEST(Strategies, ARefusedDirectionAndAnAdmissionOfOnesOwn) {
     if (!result.solutions.empty()) {
         EXPECT_GE(result.solutions.front().cost, exact.solutions.front().cost - 1e-9)
             << "an inexact rule never beats the exact optimum";
+    }
+}
+
+/// @brief On a model whose completion bound is finite (an acyclic one), KCheapest with
+///        max_solutions = k returns the k cheapest feasible paths: the first k costs of every
+///        feasible path, which Greedy with no budget enumerates.
+TEST(Strategies, KCheapestReturnsTheKCheapestPaths) {
+    namespace st = strategies_test;
+    constexpr size_t kPaths = 5;
+    for (const uint32_t seed : {1U, 2U, 3U, 4U}) {
+        auto m = st::model(seed);
+        const SolveResult every = m.built.graph->solve<strategy::Greedy>(m.params);
+        ASSERT_EQ(every.status, AlgorithmStatus::Complete) << "seed " << seed;
+        std::vector<double> costs;
+        for (const auto& solution : every.solutions) {
+            costs.push_back(solution.cost);
+        }
+        std::sort(costs.begin(), costs.end());
+
+        auto params = m.params;
+        params.max_solutions = kPaths;
+        auto algorithm = m.built.graph->create_algorithm<st::KCheapest>(params);
+        const SolveResult cheapest = m.built.graph->solve(algorithm.get());
+        ASSERT_EQ(cheapest.solutions.size(), std::min(kPaths, costs.size())) << "seed " << seed;
+        for (size_t i = 0; i < cheapest.solutions.size(); ++i) {
+            EXPECT_NEAR(cheapest.solutions[i].cost, costs[i], 1e-9)
+                << "seed " << seed << ", path " << i;
+            EXPECT_EQ(test_support::path_problem(*m.built.graph, cheapest.solutions[i]), "")
+                << "seed " << seed;
+        }
+    }
+}
+
+/// @brief The docs' exact strategies of one's own (a key, a schedule, a schedule's key swapped)
+///        find forward Simple's optimum in every direction they search.
+TEST(Strategies, TheDocsExactStrategiesFindTheOptimum) {
+    namespace st = strategies_test;
+    for (const uint32_t seed : {1U, 2U, 3U}) {
+        auto m = st::model(seed);
+        EXPECT_EQ(test_support::optimum_problem<st::UniformCost>(*m.built.graph, m.params), "")
+            << "seed " << seed;
+        EXPECT_EQ(test_support::optimum_problem<st::WeightedAStar>(*m.built.graph, m.params), "")
+            << "seed " << seed;
+        EXPECT_EQ(test_support::optimum_problem<st::LastInFirstOutSearch>(*m.built.graph, m.params),
+                  "")
+            << "seed " << seed;
+    }
+}
+
+/// @brief The docs' narrow dive (a child filter of one's own, and a driver that records the loss
+///        of proof) returns paths that replay, and never a proof, even when it completes.
+TEST(Strategies, TheDocsNarrowDiveIsNeverAProof) {
+    namespace st = strategies_test;
+    for (const uint32_t seed : {1U, 2U, 3U}) {
+        auto m = st::model(seed);
+        auto algorithm = m.built.graph->create_algorithm<st::NarrowDive>(m.params);
+        const SolveResult result = m.built.graph->solve(algorithm.get());
+        for (const auto& solution : result.solutions) {
+            EXPECT_EQ(test_support::path_problem(*m.built.graph, solution), "") << "seed " << seed;
+        }
+        EXPECT_FALSE(result.proven) << "seed " << seed;
     }
 }

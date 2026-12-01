@@ -38,7 +38,7 @@ class BestFirstSchedule {
         /// returned. Label ids come from the pool's counter, so they are unique and follow
         /// creation order.
         struct Comparator {
-                const detail::SearchContext<ResourceType>* context = nullptr;
+                const SearchContext<ResourceType>* context = nullptr;
                 KeyType key;
 
                 bool operator()(const StoredLabel<ResourceType>& a,
@@ -66,7 +66,7 @@ class BestFirstSchedule {
         ///
         /// The heap keeps a pointer to @p context: the context must stay at the same address until
         /// the next @c initialize (the algorithm's member, @c context_, does).
-        void initialize(detail::SearchContext<ResourceType>& context) {
+        void initialize(SearchContext<ResourceType>& context) {
             context_ = &context;
             taken_.reset(context.graph->get_number_of_nodes());
             heap_ = heap_type(Comparator{.context = context_, .key = {}});
@@ -75,7 +75,7 @@ class BestFirstSchedule {
 
         /// @brief The label of lowest key and its position in its node's container; a null label
         ///        when none is left.
-        StoredLabel<ResourceType> next(detail::SearchContext<ResourceType>& context) {
+        StoredLabel<ResourceType> next(SearchContext<ResourceType>& context) {
             while (!heap_.empty()) {
                 const StoredLabel<ResourceType> stored = heap_.top();
                 heap_.pop();
@@ -103,7 +103,7 @@ class BestFirstSchedule {
         void push(const StoredLabel<ResourceType>& stored) { heap_.push(stored); }
 
         /// @brief Resets the per-node counts and queues again what the quota stored aside.
-        void prepare_next_phase(detail::SearchContext<ResourceType>& /*context*/) {
+        void prepare_next_phase(SearchContext<ResourceType>& /*context*/) {
             taken_.restart();
             stored_aside_.restore_into(
                 [this](const StoredLabel<ResourceType>& stored) { push(stored); });
@@ -113,7 +113,7 @@ class BestFirstSchedule {
         ///        best (non-dominated first, then lowest key). Of the rest, best first, a dominated
         ///        label is released and a non-dominated one is stored aside for the next phase,
         ///        until a later memory-pressure event releases it (@ref StoredAsideLabels).
-        void trim(detail::SearchContext<ResourceType>& context, size_t limit) {
+        void trim(SearchContext<ResourceType>& context, size_t limit) {
             const size_t max_total = limit * context.graph->get_number_of_nodes();
             if (heap_.size() <= max_total) {
                 return;
@@ -151,7 +151,7 @@ class BestFirstSchedule {
 
         /// @brief Erases (through @p erase) and releases what the cuts stored aside.
         template <typename EraseCallable>
-        void release_stored_aside(detail::SearchContext<ResourceType>& context,
+        void release_stored_aside(SearchContext<ResourceType>& context,
                                   const EraseCallable& erase) {
             stored_aside_.release(context.pool, erase);
         }
@@ -164,7 +164,7 @@ class BestFirstSchedule {
         }
 
     private:
-        const detail::SearchContext<ResourceType>* context_ = nullptr;
+        const SearchContext<ResourceType>* context_ = nullptr;
         heap_type heap_{Comparator{}};
         StoredAsideLabels<ResourceType> stored_aside_;
         PerNodeQuota taken_;

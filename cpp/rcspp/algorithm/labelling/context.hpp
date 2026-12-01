@@ -93,3 +93,21 @@ struct SearchContext {
 };
 
 }  // namespace rcspp::detail
+
+namespace rcspp::parts {
+
+/// @brief What a part of a search reads of its solve (@c detail::SearchContext), under the name
+///        the parts use.
+///
+/// The parts a strategy of one's own may write take it: a schedule's @c initialize and @c next,
+/// a key, a child filter's @c select. A part reads its fields; it changes none of them, except
+/// through the members it is handed for that (it releases labels through @c pool, with
+/// @c LabelPool::release_with_ref_count). It reads @c completion_bound only if its schedule says
+/// so (`static constexpr bool reads_completion_bound`, which a depth-first or best-first schedule
+/// takes from its key), since the search computes the bound only when something reads it.
+///
+/// @tparam ResourceType The resource type carried by labels.
+template <typename ResourceType>
+using SearchContext = detail::SearchContext<ResourceType>;
+
+}  // namespace rcspp::parts
