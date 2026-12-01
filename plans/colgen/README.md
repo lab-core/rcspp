@@ -40,8 +40,8 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   still sits on `97ec7a7e`: its move onto the replay branch's head (`D-370`) waits for the user's force-push.
   Commit 2 `ef532dd9` (`D-513`-`D-515`, pushed 2026-12-01; worktree on the laptop as `F-223`, C++ hooks `F-224`);
   commit 3 `73737a7d` (the `cpp-native` replay, pushed); the fix `167ca454` (`F-226`) and commit 4 `a0d6dc35` (the
-  tests) pushed; commit 5 (`analysis.py replay`) coded, uncommitted for review (`replay.md` §10; elementary replays
-  `F-225`). **Next:** the user reviews commit 5; then commit 6, the changelog.
+  tests) pushed; commit 5 `80fff576` (`analysis.py replay`) pushed; commit 6 (the changelog) coded, uncommitted for review
+  (`replay.md` §10; elementary replays `F-225`). **Next:** the user reviews commit 6; then `D-507`'s done-when.
 
 ## New chat
 
