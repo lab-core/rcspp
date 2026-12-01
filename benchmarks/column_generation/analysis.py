@@ -7,6 +7,7 @@
     python analysis.py sweep results/my_benchmark --option graph.ng_size
     python analysis.py draw --instance C101_25
     python analysis.py duals results/my_benchmark:R201_25
+    python analysis.py replay results/my_replays
 
 ``python analysis.py <command> --help`` lists a command's options. A command reads run folders
 and instances, never runs a solve; what it writes goes into an analysis folder, with
@@ -26,6 +27,7 @@ from column_generation_analysis.commands import (  # noqa: E402
     convergence,
     draw,
     duals,
+    replay,
     sweep,
 )
 
@@ -43,6 +45,7 @@ COMMANDS: list[
     (sweep.NAME, sweep.HELP, sweep.add_arguments, sweep.run),
     (draw.NAME, draw.HELP, draw.add_arguments, draw.run),
     (duals.NAME, duals.HELP, duals.add_arguments, duals.run),
+    (replay.NAME, replay.HELP, replay.add_arguments, replay.run),
 ]
 
 
