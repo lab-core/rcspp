@@ -36,16 +36,17 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   schedule to and from plain tables (`D-481`), left uncommitted for the user's review (the user commits each one, then
   asks for the next). Open `Q-81` (resume), `Q-85` (who writes PR E). **Next:** commit 8, the benchmark's
   `[runs.pricing] schedule` and `elements`.
-- **`T-1.26` replay (parallel, 2026-11-30):** designed (`replay.md`, `D-500`-`D-512`; IDs `D-500`+, `F-220`+,
-  `I-100`+); code in `C:\dev\rcspp-options`, branch `feature/column-generation-replay` from #132 `97ec7a7e`. Commit 1
-  `987c48e1` (the dual file, `analysis.py duals`; reviewed, pushed 2026-12-01; benchmark 634 tests). The plan block
-  still sits on `97ec7a7e`: its move onto the replay branch's head (`D-370`) waits for the user's force-push.
-  Commit 2 `ef532dd9` (`D-513`-`D-515`, pushed 2026-12-01; worktree on the laptop as `F-223`, C++ hooks `F-224`);
-  commit 3 `73737a7d` (the `cpp-native` replay, pushed); the fix `167ca454` (`F-226`) and commit 4 `a0d6dc35` (the
-  tests) pushed; commit 5 `80fff576` (`analysis.py replay`) and
-  commit 6 `c0da6420` (the changelog) pushed; PR description `replay-pr.md` (`replay.md` §10; elementary replays
-  `F-225`, greedy `F-227`). PR #137 (draft, on #132). **Next:** `D-507`'s done-when.
-- **Colleagues' meeting 2026-12-02:** outline of the work since 2026-11-25 given in chat (no file); no task row.
+- **`T-1.26` replay: done (the user, 2026-12-01), PR #137 (draft, on #132).** Designed in `replay.md`
+  (`D-500`-`D-515`; IDs `D-500`+, `F-220`+, `I-100`+); code in `C:\dev\rcspp-options`, branch
+  `feature/column-generation-replay` from #132 `97ec7a7e`: 1 `987c48e1` (the dual file, `analysis.py duals`),
+  2 `ef532dd9` (`D-513`-`D-515`; `F-223`, `F-224`), 3 `73737a7d` (`cpp-native`), the fix `167ca454` (`F-226`),
+  4 `a0d6dc35` (tests), 5 `80fff576` (`analysis.py replay`), 6 `c0da6420` (changelog), all pushed; PR description
+  `replay-pr.md` (`replay.md` §10; elementary replays `F-225`, greedy `F-227`); `D-507`'s done-when not recorded.
+  Example output: `benchmarks/column_generation/results/replay-example/` there (R201_25, 4 algorithms x 4
+  relaxations x 3 layers). The plan block still sits on `97ec7a7e`: its move onto `c0da6420` (`D-370`) waits.
+- **Colleagues' meeting 2026-12-02:** outline given in chat (no file, no task row); the user's focus: analysis outputs
+  and the schedule's plan. Examples in `C:\devcspp-optionsenchmarks\column_generationesults\meeting\` (8 runs,
+  `convergence`, `duals`, dual figures by `plot_duals.py` there, not a command of the tool).
 
 ## New chat
 
