@@ -542,6 +542,18 @@ New features are summarised, with a pointer to where they are documented.
   generation benchmark takes `column_generation.debug_checks`, a list of the checks' names, in its
   three layers. See "Checking a master solver or a pricer" in
   `docs/advanced/column-generation.md`.
+- **Replays of a run's duals in the column generation benchmark**, to compare pricing setups on
+  the same duals. `analysis.py duals` writes the duals a run recorded (the `duals` group), iteration
+  after iteration, into a dual file, `<run>.duals.json`, with the instance's digest and the source
+  run's options. A run with a `[replay]` block (`duals`, the file; `first`, `last`, `every`, the
+  iterations it keeps) builds its pricer as any run, then calls it once per dual vector with the
+  request the loop would have sent, with no master, on every layer. It records a line per call
+  (the columns found, the call's bound) and ends with the status `Replayed`. `analysis.py replay`
+  checks replays against their source and against each other, from their route relaxations
+  (no column where an exact search proved none, the same best reduced cost with the same
+  relaxation), and gives their pricing times with a ratio to a reference. See "replay" in
+  `benchmarks/column_generation/OPTIONS.md` and "Duals" and "Replay" in
+  `benchmarks/column_generation/ANALYSIS.md`.
 
 ### Fixed
 
