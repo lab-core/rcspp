@@ -81,8 +81,7 @@ python analysis.py replay results/replays --reference package-exact-ng8 --output
   - the reference and the output files.
 - **All features:** both all-features files replay the committed dual file. The quick file has 21 replays and the large file 84; their elementary replays start at iteration 13. Their test runs `analysis.py replay` over the benchmark and expects exit code 0.
 - **Suite results:**
-  - The benchmark's suite passed at the tests commit (712 passed, 1 skipped for the `cpp-native` Gurobi master).
-  - The analysis tests and the quick all-features file passed after the checks commit (167 passed).
+  - The benchmark's full suite passes on the branch's head: 739 passed, 1 skipped (the `cpp-native` Gurobi master, no licence on this machine), in 7 min 20 s.
   - pre-commit and Pyright are clean on the changed files. `cppcheck` was skipped because it is not installed on the machine.
 - **By hand, C101_25:** 15 replays (simple and backward pulling; no relaxation, ng 8 and elementary; three layers). No flag.
 - **By hand, R201_25 with 25 vehicles:** the source is one exact `package` run with ng 8 and the single-customer start (14 iterations, the last one proving). It was replayed 61 times: simple, backward pulling, bidirectional buckets and A*, each with no relaxation, ng 4, ng 8, ng 16 and elementary, on the three layers, plus a greedy search.
