@@ -31,6 +31,7 @@ from rcspp.column_generation import (  # noqa: E402
     PricingStatus,
     StageRequest,
 )
+from rcspp.column_generation.pricing_runner import ScheduleRunner  # noqa: E402
 from rcspp.graph import BucketAlgorithmParams, ResourceGraph  # noqa: E402
 from rcspp.resource import (  # noqa: E402
     AdditionExtensionFunction,
@@ -256,7 +257,8 @@ def test_a_stage_gets_the_time_the_stages_before_left(monkeypatch: pytest.Monkey
         clock[0] += 10.0
         return searches(algorithm, *arguments)
 
-    module = sys.modules[GraphPricer.__module__]
+    # The pricing schedule's runner reads the clock.
+    module = sys.modules[ScheduleRunner.__module__]
     monkeypatch.setattr(module, "time", SimpleNamespace(perf_counter=lambda: clock[0]))
     stages = [PricingSearch("greedy"), PricingSearch("greedy"), PricingSearch("simple")]
     pricer = GraphPricer(two_path_graph(), stages)
@@ -325,6 +327,41 @@ def test_an_interruption_reaches_the_caller(monkeypatch: pytest.MonkeyPatch) -> 
 
     with pytest.raises(KeyboardInterrupt):
         pricer.price(np.array([1.0, 1.0]), threshold(-0.5))
+
+
+# MARK: Columns
+
+
+def test_the_most_columns_of_a_call_reach_the_search(monkeypatch: pytest.MonkeyPatch) -> None:
+    caps: list[int] = []
+    searches = Searches()
+
+    def search(algorithm: Algorithm, *arguments: Any) -> Any:
+        caps.append(arguments[1].max_solutions)
+        return searches(algorithm, *arguments)
+
+    params = AlgorithmParams()
+    params.max_solutions = 5
+    pricer = GraphPricer(two_path_graph(), [PricingSearch("simple", params)])
+    monkeypatch.setattr(pricer.graph, "solve", search)
+
+    for most in (2, 9, None):
+        pricer.price(np.array([1.0, 1.0]), PricingRequest(max_columns=most))
+
+    # Capped by the stage's own number, and back to it on the next call.
+    assert caps == [2, 5, 5]
+
+
+def test_a_call_keeps_its_cheapest_columns_when_a_search_returns_more() -> None:
+    def both(graph: ResourceGraph, request: StageRequest) -> SolveResult:
+        return graph.solve("simple", request.upper_bound)
+
+    # Both paths below the threshold: A at 3 - 10, B at 5 - 10.
+    pricer = GraphPricer(two_path_graph(), [PricingSearch(search=both, exact=True)])
+    result = pricer.price(np.array([10.0, 10.0]), PricingRequest(max_columns=1))
+
+    assert [path.column.cost for path in result.columns] == [COST_A]
+    assert result.status == PricingStatus.Optimal
 
 
 # MARK: The pricer itself
@@ -448,7 +485,7 @@ def test_the_stages_are_one_exact_simple_stage_by_default(monkeypatch: pytest.Mo
 def test_a_stage_request_has_the_defaults_of_a_search() -> None:
     request = StageRequest()
     assert (request.upper_bound, request.timeout_s) == (0.0, math.inf)
-    assert request.preprocess and request.cost_index == 0
+    assert request.preprocess and request.cost_index == 0 and request.max_columns is None
 
 
 def test_a_stage_with_its_own_search_is_asked_what_the_call_asks() -> None:
@@ -554,6 +591,7 @@ def test_the_details_list_the_stages_run_when_asked() -> None:
     greedy, simple = pricer.price(np.array([1.0, 1.0]), asked).search_details
 
     assert (greedy.stage, simple.stage) == (0, 1)
+    assert (greedy.path, simple.path) == ("sequence[0].search", "sequence[1].search")
     assert greedy.status == simple.status == AlgorithmStatus.Complete
     assert greedy.new_columns == simple.new_columns == 0
     assert greedy.seconds >= 0.0 and simple.seconds >= 0.0
