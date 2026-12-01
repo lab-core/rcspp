@@ -20,12 +20,19 @@ class PricingStatus(Enum):
     early, proves nothing. The loop adds the columns returned and solves the master again;
     when no pricer returns a column, the run is optimal only if every pricer proved it, and
     ends ``NotProven`` otherwise (``TimeLimit`` when its time is up). A pricer that stopped
-    before the end of its search answers ``SolverLimit``, never ``Optimal``.
+    before the end of its search never answers ``Optimal``: it answers ``TimeLimit`` when
+    its time was up, ``ColumnLimit`` when it returned as many columns as it was allowed, and
+    ``SolverLimit`` otherwise. Telling them apart says whether more time would have helped.
     """
 
     #: The search finished: no column better than those returned exists.
     Optimal = auto()
-    #: The search stopped early, on a time, label or solution limit.
+    #: The search stopped early: its time was up.
+    TimeLimit = auto()
+    #: The search stopped early: it found as many columns as it was allowed.
+    ColumnLimit = auto()
+    #: The search stopped early for another reason (a heuristic that ended, a cap on the
+    #: search's own work, memory, Ctrl-C), or a pricer that does not say why.
     SolverLimit = auto()
     #: The pricing problem has no path at all, so no column of any cost.
     Infeasible = auto()

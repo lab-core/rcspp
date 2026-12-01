@@ -177,22 +177,32 @@ def test_a_bucket_stage_and_its_params() -> None:
 
 
 def test_a_search_that_did_not_finish_proves_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
-    for status, trimmed in [
-        (AlgorithmStatus.Timeout, False),
-        (AlgorithmStatus.Interrupted, False),
+    for status, trimmed, expected in [
+        (AlgorithmStatus.Timeout, False, PricingStatus.TimeLimit),
+        (AlgorithmStatus.Interrupted, False, PricingStatus.SolverLimit),
         # Stopped by a cap: on solutions, on the search's own limits, on memory.
-        (AlgorithmStatus.MaxSolutions, False),
-        (AlgorithmStatus.Truncated, False),
-        (AlgorithmStatus.MemoryLimit, False),
+        (AlgorithmStatus.MaxSolutions, False, PricingStatus.ColumnLimit),
+        (AlgorithmStatus.Truncated, False, PricingStatus.SolverLimit),
+        (AlgorithmStatus.MemoryLimit, False, PricingStatus.SolverLimit),
         # Complete, but memory pressure dropped labels.
-        (AlgorithmStatus.Complete, True),
+        (AlgorithmStatus.Complete, True, PricingStatus.SolverLimit),
     ]:
         pricer = GraphPricer(two_path_graph())
         answer = SimpleNamespace(solutions=[], status=status, memory_pressure_triggered=trimmed)
         monkeypatch.setattr(pricer.graph, "solve", Searches(answer))
         result = pricer.price(np.array([1.0, 1.0]), threshold(-0.5))
-        assert result.status == PricingStatus.SolverLimit
+        assert result.status == expected
         assert result.exact_stage and result.min_reduced_cost_bound == -math.inf
+
+
+def test_a_heuristic_out_of_time_says_so(monkeypatch: pytest.MonkeyPatch) -> None:
+    pricer = GraphPricer(two_path_graph(), [PricingSearch("greedy")])
+    answer = SimpleNamespace(
+        solutions=[], status=AlgorithmStatus.Timeout, memory_pressure_triggered=False
+    )
+    monkeypatch.setattr(pricer.graph, "solve", Searches(answer))
+    result = pricer.price(np.array([1.0, 1.0]), threshold(-0.5))
+    assert result.status == PricingStatus.TimeLimit and not result.exact_stage
 
 
 def test_a_path_at_the_threshold_is_not_a_column_but_bounds_the_best() -> None:
@@ -256,7 +266,7 @@ def test_a_call_out_of_time_does_not_run_the_next_stage(monkeypatch: pytest.Monk
 
 def test_a_real_search_with_no_time_left_proves_nothing() -> None:
     result = GraphPricer(two_path_graph()).price(np.array([1.0, 1.0]), threshold(-0.5, 0.0))
-    assert result.status == PricingStatus.SolverLimit
+    assert result.status == PricingStatus.TimeLimit
 
 
 def test_the_params_are_copied_when_the_pricer_is_built(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -53,6 +53,8 @@ def test_enum_values() -> None:
     assert list(layer.ColumnType.__members__) == ["Integer", "Binary"]
     assert list(layer.PricingStatus.__members__) == [
         "Optimal",
+        "TimeLimit",
+        "ColumnLimit",
         "SolverLimit",
         "Infeasible",
         "NotApplicable",

@@ -20,6 +20,12 @@ from .types import FloatArray
 # Algorithms that may miss a better path even when they finish.
 _HEURISTICS = (Algorithm.Greedy, Algorithm.Tabu)
 
+# The limits a pricing status names; any other early stop is a SolverLimit.
+_STOPPED_BY = {
+    AlgorithmStatus.Timeout: PricingStatus.TimeLimit,
+    AlgorithmStatus.MaxSolutions: PricingStatus.ColumnLimit,
+}
+
 
 @dataclass(frozen=True, kw_only=True)
 class StageRequest:
@@ -245,7 +251,9 @@ class GraphPricer(Pricer):
             The paths below the threshold as columns, each with its original cost and
             rows. The status is ``Optimal`` and ``min_reduced_cost_bound`` the best path
             found (the threshold when there is none) only after an exact stage
-            finished; otherwise ``SolverLimit`` and ``-inf``. When the request asks for
+            finished; otherwise ``-inf``, and the status says how the last search stopped:
+            ``TimeLimit`` on its time, ``ColumnLimit`` on its number of solutions,
+            ``SolverLimit`` for anything else. When the request asks for
             ``search_details``, one :class:`PricingSearchInfo` per stage run.
 
         Raises:
@@ -359,8 +367,14 @@ class GraphPricer(Pricer):
 
 def _to_pricing_result(searched: SolveResult, exact: bool, threshold: float) -> PricingResult:
     """Keeps the paths below the threshold, and proves only when an exact search
-    finished (a complete search that memory pressure did not trim)."""
-    result = PricingResult(exact_stage=exact, status=PricingStatus.SolverLimit)
+    finished (a complete search that memory pressure did not trim).
+
+    A search that did not prove says which limit stopped it, when it was its time or its
+    number of solutions.
+    """
+    result = PricingResult(
+        exact_stage=exact, status=_STOPPED_BY.get(searched.status, PricingStatus.SolverLimit)
+    )
 
     best = threshold
 
