@@ -1432,7 +1432,8 @@ std::vector<ReplayIteration> read_replay(const std::string& path, size_t rows) {
     return iterations;
 }
 
-// Whether a pricing call proved that no improving column exists, as the loop decides it.
+// Whether a pricing call's answer is exact, as the loop decides it: an exact stage that finished,
+// or nothing to price. Without a column, it proves that no improving column exists.
 bool proved(const cg::PricingResult& priced) {
     if (priced.status == cg::PricingStatus::NotApplicable) {
         return true;
@@ -1751,7 +1752,8 @@ std::string replay_on(const Options& options) {
         const cg::PricingResult priced = model.pricer->price(source.duals, request);
         const double seconds = seconds_since(call_start);
         const double bound = call_bound(source.objective, priced, convexity_dual, paths_allowed);
-        last_proved = proved(priced);
+        // As the loop converges: a call that proved its answer, and found no column.
+        last_proved = proved(priced) && priced.columns.empty();
         if (iterations_file.is_open()) {
             iterations_file << replay_json(source,
                                            priced,
