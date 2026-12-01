@@ -11,6 +11,7 @@ means. An instance block's ``type`` picks the class in :data:`INSTANCE_TYPES`.
 
 from __future__ import annotations
 
+import hashlib
 import math
 from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
@@ -53,6 +54,11 @@ class Instance(ABC):
     @abstractmethod
     def row_bounds(self) -> tuple[list[float], list[float]]:
         """The lower and upper bound of every master row, by row index."""
+
+    @abstractmethod
+    def digest(self) -> str:
+        """A digest of what the instance is made of, which changes when the instance
+        does: a dual file records it, and a replay checks it."""
 
     @abstractmethod
     def starting_columns(self, start: str) -> list[Solution]:
@@ -264,6 +270,10 @@ class SolomonInstance(Instance):
                 graph.add_arc(consumption, origin.number, node, length, rows)
 
         return graph
+
+    def digest(self) -> str:
+        """The first 12 hexadecimal digits of the file's SHA-256."""
+        return hashlib.sha256(self.path.read_bytes()).hexdigest()[:12]
 
     def row_bounds(self) -> tuple[list[float], list[float]]:
         lower = [-math.inf] + [1.0] * (len(self.customers) - 1)

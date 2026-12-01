@@ -11,6 +11,7 @@ commands, `python analysis.py <command> --help` a command's options.
 | `convergence` | the objective and the best bound of runs, iteration after iteration |
 | `sweep`       | one option swept: result fields against its values, a line per instance |
 | `draw`        | an instance, alone or with a run's solution and its time windows       |
+| `duals`       | the duals each run priced, in a dual file a replay reads               |
 
 The commands but `compare` take the same runs and output options:
 
@@ -20,7 +21,7 @@ The commands but `compare` take the same runs and output options:
 | `--where OPTION=VALUE` | keep the runs whose dotted option has that value (`graph.ng_size=8`, `master.type=highspy`); the value is read as TOML, else as text; may be given more than once. An option no run has is an error |
 | `--output-folder FOLDER` | the analysis folder; by default `results/analysis/<command>-<date>-<time>` |
 | `--overwrite` | replace the analysis the folder already holds |
-| `--format FORMAT` | a figure's format, `png`, `pdf` or `svg`; may be given more than once (default `png` and `pdf`) |
+| `--format FORMAT` | a figure's format, `png`, `pdf` or `svg`; may be given more than once (default `png` and `pdf`); not taken by `duals`, which draws nothing |
 
 A command that writes files writes them into an analysis folder, with two files that say how
 they were made:
@@ -199,3 +200,32 @@ as is an instance file that cannot be read.
 The drawing is the instance, then overlays drawn on it, each a function of
 `column_generation_analysis/vrp/drawing.py` with its own data (`draw_paths`, `draw_arc_values`, `draw_node_marks`):
 a new view, such as the columns an iteration added, is new data for one of them or one more such function.
+
+## Duals
+
+`python analysis.py duals RUNS` writes the duals each run priced, iteration after iteration, into a dual file,
+`<run>.duals.json`: a file to keep, move or share, which a replay reads. A run gives its duals when it recorded the
+`duals` group (`statistics.iterations = ["duals"]`), from its first round that recorded them, or from `--round`.
+
+```bash
+python analysis.py duals results/my_benchmark:R201_25
+python analysis.py duals results/my_benchmark --where master.type=highspy --round 2
+```
+
+| option | what |
+| --- | --- |
+| `--round NUMBER` | the round whose duals are taken; by default each run's first that recorded them |
+
+A dual file is one JSON object (`column_generation_benchmark/dual_file.py` writes and reads it):
+
+| key | what |
+| --- | --- |
+| `format` | the format's version, 1 |
+| `instance` | the run's instance block (`type`, `name`, `vehicles` when set) and `digest`, a digest of the instance's file |
+| `rows` | the number of master rows: every dual vector's length |
+| `convexity_rows` | the convexity rows' indices: none without `instance.vehicles`, else one after the instance's rows |
+| `source` | the run: `run`, `round`, `folder`, its `options` as `run.toml` holds them, `status`, `outcome`, and its `metadata.json`'s `source` (commit, branch), `machine` and `versions` |
+| `iterations` | per iteration: `iteration`, `objective` (the LP value), `new_columns` (the columns pricing found), `proved` (pricing proved that no improving column exists: only the last iteration of an `Optimal` run, when it found none) and `duals` |
+
+A run killed at its timeout gives the iterations it wrote, none of them proved. A run without duals is left out with a
+warning; none at all is an error (exit code 2), as are duals of another length than the master's rows.
