@@ -102,7 +102,8 @@ def option_kind(value: Any) -> str:
 
 
 def program_arguments(run: Run, instance: SolomonInstance) -> list[str]:
-    """The program's flags for the run."""
+    """The program's flags for the run (not a replay: the layer has none)."""
+    assert run.master is not None and run.start is not None and run.integer is not None
     arguments = ["--instance", str(instance.path), "--master", run.master.type]
 
     for name, value in run.master.parameters.items():

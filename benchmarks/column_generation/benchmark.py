@@ -441,11 +441,16 @@ def check_options(expansion: Expansion) -> None:
 
     for run in expansion.runs:
         instance = run.instance.to_table()
-        start = run.start.type
 
         if run.instance.name not in read:
             make_instance(instance)
             read.add(run.instance.name)
+
+        # A replay has no start.
+        if run.start is None:
+            continue
+
+        start = run.start.type
 
         if start not in LAYER_STARTS and start not in INSTANCE_TYPES[run.instance.type].STARTS:
             raise OptionsError(
@@ -471,7 +476,7 @@ def benchmark_table(expansion: Expansion) -> dict[str, Any]:
 def benchmark_record(expansion: Expansion, build: Path) -> dict[str, Any]:
     """The record the benchmark's runs share: their master solvers' packages imported
     first, for their versions."""
-    masters = {run.master.type for run in expansion.runs}
+    masters = {run.master.type for run in expansion.runs if run.master is not None}
 
     for package in ("highspy", "gurobipy"):
         if package in masters:

@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from .blocks import BLOCKS, OptionsError, boolean, number, string
-from .run import MasterNotOnLayerError, Names, Run, RunOptions, digest
+from .run import MasterNotOnLayerError, Names, ReplayRefusedError, Run, RunOptions, digest
 
 #: The presets shipped with the benchmark.
 PRESETS_FILE = Path(__file__).parent.parent / "presets.toml"
@@ -105,12 +105,13 @@ class Benchmark:
         the defaults, the command line over all (without either, one run of the
         defaults).
 
-        A matrix point whose layer has not its master, wherever the master comes from
-        (the command line included), is dropped and listed; a ``[[runs]]`` entry or the
-        defaults alone giving one are refused, and so is a matrix with every point dropped.
-        Runs that come out the same are kept once. With more than one process, a run that
-        leaves ``column_generation.threads`` unset gets 1, before it is named: runs side by
-        side must not share the cores.
+        A matrix point whose layer has not its master, or a replay with an option it
+        cannot use, wherever the option comes from (the command line included), is dropped
+        and listed; a ``[[runs]]`` entry or the defaults alone giving one are refused, and
+        so is a matrix with every point dropped. Runs that come out the same are kept once.
+        With more than one process, a run that leaves ``column_generation.threads`` unset
+        gets 1, before it is named: runs side by side must not share the cores (a replay
+        has no master, whose solves the threads are for).
 
         Raises:
             OptionsError: For a run that cannot be made, or no run left.
@@ -126,14 +127,14 @@ class Benchmark:
 
             try:
                 run = command_line.over(entry.over(self.defaults)).complete(where)
-            except MasterNotOnLayerError as error:
+            except (MasterNotOnLayerError, ReplayRefusedError) as error:
                 if not from_matrix:
                     raise
 
                 dropped.append(str(error))
                 continue
 
-            if self.processes > 1 and run.column_generation.threads is None:
+            if self.processes > 1 and run.replay is None and run.column_generation.threads is None:
                 run = replace(run, column_generation=replace(run.column_generation, threads=1))
 
             if run not in runs:

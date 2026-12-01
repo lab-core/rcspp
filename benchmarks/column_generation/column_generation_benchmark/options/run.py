@@ -20,6 +20,7 @@ from typing import Any, cast
 from ..instances import INSTANCE_TYPES
 from .blocks import (
     BLOCKS,
+    OPTIONAL_BLOCKS,
     ColumnGeneration,
     Graph,
     Instance,
@@ -27,6 +28,7 @@ from .blocks import (
     Master,
     OptionsError,
     Pricing,
+    Replay,
     Start,
     Statistics,
     merge_tables,
@@ -38,6 +40,9 @@ LAYERS: dict[str, tuple[str, ...]] = {
     "cpp-bindings": ("highs", "highspy", "gurobipy"),
     "cpp-native": ("highs", "gurobi"),
 }
+
+#: The layers whose runners replay recorded duals (a ``[replay]`` block).
+REPLAY_LAYERS = ("package", "cpp-bindings")
 
 #: Every option of a run, in the order a run file lists them.
 RUN_OPTIONS = ("instance", "layer", *(option for option in BLOCKS if option != "instance"))
@@ -53,29 +58,38 @@ class MasterNotOnLayerError(OptionsError):
     """A master the run's layer has not: dropped from a matrix, refused elsewhere."""
 
 
+class ReplayRefusedError(OptionsError):
+    """An option a replay cannot use: dropped from a matrix, refused elsewhere."""
+
+
 # MARK: Run
 
 
 @dataclass(frozen=True)
 class Run:
-    """A complete run: what a runner reads."""
+    """A complete run: what a runner reads.
+
+    A replay (`replay` set) has no `master`, `start` nor `integer`: they are None.
+    """
 
     instance: Instance
     layer: str
-    master: Master
+    master: Master | None
     pricing: Pricing
-    start: Start
+    start: Start | None
     graph: Graph
     column_generation: ColumnGeneration
-    integer: Integer
+    integer: Integer | None
     statistics: Statistics
+    replay: Replay | None = None
     name: str = field(default="", compare=False)
 
     def to_table(self) -> dict[str, Any]:
-        """The run's options, as its ``run.toml`` holds them."""
+        """The run's options, as its ``run.toml`` holds them: those it has."""
         return {
             option: self.layer if option == "layer" else getattr(self, option).to_table()
             for option in RUN_OPTIONS
+            if getattr(self, option) is not None
         }
 
     def named(self, names: Names, defaults: dict[str, Any]) -> Run:
@@ -90,17 +104,19 @@ class Run:
         parts = [
             name_part(option, getattr(self, option), names, instance_type)
             for option in NAMED_OPTIONS
+            if getattr(self, option) is not None
         ]
 
         for option in RUN_OPTIONS:
             default = defaults.get(option)
+            value = getattr(self, option)
 
             # The integer block's defaults depend on the run's instance type.
             if isinstance(default, Integer):
                 default = default.for_instance(integer_defaults(instance_type))
 
-            if option not in NAMED_OPTIONS and getattr(self, option) != default:
-                parts.append(name_part(option, getattr(self, option), names, instance_type))
+            if option not in NAMED_OPTIONS and value is not None and value != default:
+                parts.append(name_part(option, value, names, instance_type))
 
         return replace(self, name="-".join(parts))
 
@@ -256,25 +272,38 @@ class RunOptions:
     def complete(self, where: str | None = None) -> Run:
         """The run these options make: every block built and checked.
 
+        A replay leaves out the blocks it ignores (:attr:`Replay.IGNORED`), and is not
+        checked against its layer's masters.
+
         Raises:
             OptionsError: For a missing option or a wrong block.
             MasterNotOnLayerError: For a master the run's layer has not.
+            ReplayRefusedError: For an option a replay cannot use.
         """
         where = where or self.where or "run"
 
         if self.layer is None:
             raise OptionsError(f"{where}: layer is missing")
 
+        replay = self.blocks.get("replay")
+
         for option in BLOCKS:
+            if option in OPTIONAL_BLOCKS or (replay is not None and option in Replay.IGNORED):
+                continue
+
             if option not in self.blocks:
                 raise OptionsError(f"{where}: {option} is missing")
 
+        if replay is not None:
+            return self.complete_replay(Replay.from_table(replay, where), where)
+
         instance = Instance.from_table(self.blocks["instance"], where)
         integer = Integer.from_table(self.blocks["integer"], where)
+        master = Master.from_table(self.blocks["master"], where)
         run = Run(
             instance=instance,
             layer=self.layer,
-            master=Master.from_table(self.blocks["master"], where),
+            master=master,
             pricing=Pricing.from_table(self.blocks["pricing"], where),
             start=Start.from_table(self.blocks["start"], where),
             graph=Graph.from_table(self.blocks["graph"], where),
@@ -283,13 +312,55 @@ class RunOptions:
             statistics=Statistics.from_table(self.blocks["statistics"], where),
         )
 
-        if run.master.type not in LAYERS[run.layer]:
+        if master.type not in LAYERS[run.layer]:
             raise MasterNotOnLayerError(
-                f"{where}: layer {run.layer} has no master {run.master.type} "
+                f"{where}: layer {run.layer} has no master {master.type} "
                 f"(it has {', '.join(LAYERS[run.layer])})"
             )
 
         return run
+
+    def complete_replay(self, replay: Replay, where: str) -> Run:
+        """The replay these options make, its refused options checked.
+
+        Raises:
+            OptionsError: For a wrong block.
+            ReplayRefusedError: For an option a replay cannot use.
+        """
+        if self.layer not in REPLAY_LAYERS:
+            raise ReplayRefusedError(
+                f"{where}: layer {self.layer} has no replay (the layers that have: "
+                f"{', '.join(REPLAY_LAYERS)})"
+            )
+
+        column_generation = ColumnGeneration.from_table(self.blocks["column_generation"], where)
+        statistics = Statistics.from_table(self.blocks["statistics"], where)
+
+        for name in column_generation.to_table():
+            if name not in Replay.COLUMN_GENERATION:
+                raise ReplayRefusedError(
+                    f"{where}: a replay has no master: column_generation.{name} is not one of "
+                    f"its options ({', '.join(Replay.COLUMN_GENERATION)})"
+                )
+
+        for group in statistics.iterations:
+            if group in Replay.REFUSED_GROUPS:
+                raise ReplayRefusedError(
+                    f"{where}: a replay has no master: it cannot record the {group} group"
+                )
+
+        return Run(
+            instance=Instance.from_table(self.blocks["instance"], where),
+            layer=cast(str, self.layer),
+            master=None,
+            pricing=Pricing.from_table(self.blocks["pricing"], where),
+            start=None,
+            graph=Graph.from_table(self.blocks["graph"], where),
+            column_generation=column_generation,
+            integer=None,
+            statistics=statistics,
+            replay=replay,
+        )
 
     def complete_blocks(self) -> dict[str, Any]:
         """Each block that is complete on its own, by option: what a run's name is
