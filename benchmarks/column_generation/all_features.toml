@@ -258,3 +258,42 @@ graph = [{ relaxation = "ng", ng_size = 8 }]
 ]]
 column_generation = [{ relative_gap = 1e-3, tolerances = "relative" }]
 integer = [{ solve = true }]
+
+# Replays of a recorded run's duals (tests/data: C101_25, the package's exact run from the artificial
+# start) on every layer: every exact algorithm in each direction, with label buckets, with no
+# relaxation and ng-routes; elementary routes from iteration 13 on, as the first iterations' large
+# duals take minutes on 25 customers. A replay has no master, so no debug check.
+[[matrix]]
+layer = ["package", "cpp-bindings", "cpp-native"]
+instance = ["C101_25"]
+"column_generation.debug_checks" = [[]]
+"statistics.iterations" = [["pricers"]]
+replay = [{ duals = "tests/data/C101_25-package-highspy-exact-artificial.duals.json" }]
+graph = [{}, { relaxation = "ng", ng_size = 8 }]
+"pricing.stages" = [
+  [{ algorithm = "simple", direction = "forward" }],
+  [{ algorithm = "simple", direction = "backward" }],
+  [{ algorithm = "simple", direction = "bidirectional" }],
+  [{ algorithm = "pushing", direction = "forward" }],
+  [{ algorithm = "pushing", direction = "backward" }],
+  [{ algorithm = "pushing", direction = "bidirectional" }],
+  [{ algorithm = "pulling", direction = "forward" }],
+  [{ algorithm = "pulling", direction = "backward" }],
+  [{ algorithm = "pulling", direction = "bidirectional" }],
+  [{ algorithm = "astar", direction = "forward" }],
+  [{ algorithm = "astar", direction = "backward" }],
+  [{ algorithm = "astar", direction = "bidirectional" }],
+  [{ algorithm = "simple", bucket_width = 20, bucket_resource = "time" }],
+]
+
+[[matrix]]
+layer = ["package", "cpp-bindings", "cpp-native"]
+instance = ["C101_25"]
+"column_generation.debug_checks" = [[]]
+"statistics.iterations" = [["pricers"]]
+replay = [{ duals = "tests/data/C101_25-package-highspy-exact-artificial.duals.json", first = 13 }]
+graph = [{ relaxation = "elementary" }]
+"pricing.stages" = [
+  [{ algorithm = "simple" }],
+  [{ algorithm = "simple", direction = "bidirectional" }],
+]
