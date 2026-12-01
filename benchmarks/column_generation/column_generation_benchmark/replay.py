@@ -11,7 +11,8 @@ run's ``timeout_s``. The columns found are counted, then dropped.
 
 The package's and the C++ example's bindings' runners build their pricer, then call
 :func:`read_source` and :func:`replay`; :func:`reduced_cost_tolerance` gives the tolerance
-from the layer's own.
+from the layer's own. The cpp-native layer's program makes the same calls in C++, from the
+iterations its runner gives it; :func:`replay_result` shapes both results.
 """
 
 from __future__ import annotations
@@ -261,13 +262,36 @@ def replay(
         proved_calls += last_proved
 
     solve_seconds = time.perf_counter() - started
+    return replay_result(
+        source,
+        proven=last_proved,
+        lower_bound=None if math.isinf(lower_bound) else lower_bound,
+        proved_iterations=proved_calls,
+        columns=columns,
+        pricing_seconds=pricing_seconds,
+        solve_seconds=solve_seconds,
+    )
+
+
+def replay_result(
+    source: ReplaySource,
+    *,
+    proven: bool,
+    lower_bound: float | None,
+    proved_iterations: int,
+    columns: int,
+    pricing_seconds: float,
+    solve_seconds: float,
+) -> dict[str, Any]:
+    """A replay's fields of ``result.json``, from what its calls gave: ``objective`` is
+    the source's LP value at the last call, the master's fields are null."""
     return {
         "status": REPLAYED,
-        "proven": last_proved,
+        "proven": proven,
         "objective": source.iterations[-1].objective,
-        "lower_bound": None if math.isinf(lower_bound) else lower_bound,
+        "lower_bound": lower_bound,
         "iterations": len(source.iterations),
-        "proved_iterations": proved_calls,
+        "proved_iterations": proved_iterations,
         "columns": columns,
         "artificial_columns": None,
         "master_seconds": None,

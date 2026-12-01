@@ -41,9 +41,6 @@ LAYERS: dict[str, tuple[str, ...]] = {
     "cpp-native": ("highs", "gurobi"),
 }
 
-#: The layers whose runners replay recorded duals (a ``[replay]`` block).
-REPLAY_LAYERS = ("package", "cpp-bindings")
-
 #: Every option of a run, in the order a run file lists them.
 RUN_OPTIONS = ("instance", "layer", *(option for option in BLOCKS if option != "instance"))
 
@@ -327,12 +324,6 @@ class RunOptions:
             OptionsError: For a wrong block.
             ReplayRefusedError: For an option a replay cannot use.
         """
-        if self.layer not in REPLAY_LAYERS:
-            raise ReplayRefusedError(
-                f"{where}: layer {self.layer} has no replay (the layers that have: "
-                f"{', '.join(REPLAY_LAYERS)})"
-            )
-
         column_generation = ColumnGeneration.from_table(self.blocks["column_generation"], where)
         statistics = Statistics.from_table(self.blocks["statistics"], where)
 
