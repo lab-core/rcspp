@@ -1,0 +1,113 @@
+# Pricing schedule: step 6, the bundle (`T-2.1`)
+
+Proposed 2026-12-01, for the user's review. Steps 1-5: `pricing-schedule-steps.md` (`D-460`-`D-471`). Everything
+here is **proposed** until a `D-` says otherwise.
+
+## 6.1 The API in one place (the package)
+
+Flat imports from `rcspp.column_generation`, set A names (`D-460`), full words (`D-12`).
+
+| group | names |
+|---|---|
+| elements | `PricingSearch`, `PricingDelegate` (`Q-89`), `PricingSequence`, `PricingParallel`, `PricingBudget`, `PricingWhile`; base `PricingElement` |
+| limits | `PricingLimits(seconds, labels, columns)` |
+| stop rules (one protocol for sequences, parallels and the round) | `FoundColumns(children=n)`, `WaitForAll()`, `ColumnsAtLeast(n)` |
+| merge rules | `KeepAll()`, `Deduplicated()`, `BestPerChild(k)`, `BestOverall(k)`, `Filtered(predicate)` |
+| conditions | `IterationsBelow`, `RunSecondsBelow`, `AbsoluteGapAbove`, `RelativeGapAbove`, `ObjectiveImproving`, `ColumnsLastIterationAbove`, `EveryNthIteration`, `AllOf`, `AnyOf`, `Not` |
+| the round | `PricerRound(order, stop, threads, stop_early_while)`; orders `FixedOrder`, `RotatingOrder`, `BySuccess` |
+| statuses | `PricingStatus` + `TimeLimit`, `LabelLimit`, `ColumnLimit`, `Stopped`, `Skipped`; `ColumnGenerationStatus.PricingBudgetLimit` |
+| entry | `ColumnGeneration(..., pricing_schedule=None, pricing_schedules=None, pricer_round=None)`; `add_pricer(pricer, name=None)` |
+| visitors | `explain(column_generation)`: validation, exactness per pricer, reproducibility; `parameters(element)`, `with_parameters(element, values)` |
+| one's own | `register_stop_rule`, `register_merge_rule`, `register_condition`, `register_order` (`registry.py`, `D-274`) |
+
+- **One stop protocol** (new): the parallel's, the sequence's and the round's stop rules all read "the outcomes so
+  far"; `WaitForAll` is one class, `ColumnsAtLeast` also works in a parallel.
+- **`GraphPricer(stages=[...])` stays, as a shorthand:** its `price()` runs `PricingSequence` of those searches;
+  `PricingStage` is renamed `PricingSearch` (the package is unreleased: no alias). Today's examples and TOML files
+  keep working; the delegate leaf (the default schedule) runs them.
+- The tree is frozen; the runner (private) holds the state per pricer and position (`D-461`, `D-467`).
+
+## 6.2 The TOML format
+
+Tables cannot nest freely in TOML 1.0 (`tomllib`: inline tables on one line), so a deep tree inline is unreadable.
+**Proposed: named elements, referenced by name.**
+
+```toml
+[runs.pricing]
+schedule = "main"                    # the default for every pricer
+schedules = { truck = "truck_main" } # overrides, by pricer name or index
+round = { order = { type = "rotating" }, stop = { type = "columns_at_least", columns = 50 } }
+
+[runs.pricing.elements.main]
+type = "sequence"
+children = ["tabu", "exact_budget"]
+
+[runs.pricing.elements.tabu]
+type = "search"
+algorithm = "tabu"
+params = { max_iterations = 50 }
+
+[runs.pricing.elements.exact_budget]
+type = "budget"
+child = "exact"
+start = { labels = 1_000_000 }
+growth = 10
+
+[runs.pricing.elements.exact]
+type = "search"
+algorithm = "simple"
+```
+
+- One table per element, multi-line; rules and conditions stay inline (shallow).
+- Read through the constructors (`D-456`, parse, don't validate): unknown names, cycles and unused elements fail
+  while read, with the element's name.
+- `stages = [...]` stays valid as the shorthand (a sequence of searches); `stages` and `schedule` together refused.
+- Type names: the class without `Pricing`, snake_case (`search`, `delegate`, `sequence`, `parallel`, `budget`,
+  `while`); rules by their registered names.
+- Python writes the same form back (`to_toml`), naming elements by path when the user gave none (`main.children.1`).
+
+## 6.3 The tuner's view (`T-1.37`, `D-451`)
+
+- The schedule offers: `parameters(element)` → a flat dict, keys `element_name.field` (`exact_budget.growth`,
+  `exact_budget.start.labels`), each with its kind (number, integer, category); `with_parameters` returns a new tree.
+- The tuner does not edit tree shapes: the user gives a few named shapes (a category), each with its own knobs
+  (conditional parameters, which irace, SMAC3 and Optuna handle).
+- Ranges (`growth` in [2, 20], log scale) belong to `T-1.37`'s input file, not to the schedule.
+- Tuned runs must reproduce: the reproducibility visitor refuses seconds limits and unordered parallels there; label
+  limits instead. The objective: time to a proven LP; unproven and failed runs penalized.
+
+## 6.4 The three layers (`D-308`, `Q-82`)
+
+| layer | gets |
+|---|---|
+| package | everything above |
+| C++ example layer (`pricing_strategy.hpp` has stages today) | **proposed subset:** search, sequence, budget (restart, per-call and run total), the round (fixed and rotating order, `ColumnsAtLeast`), one thread; no parallel, gates, conditions, merge rules or visitors beyond an exactness warning |
+| benchmark | the three runners read the same TOML; `cpp-bindings` and `cpp-native` refuse an element outside the subset by name, so a comparison runs on the shared subset |
+
+Why a subset: the C++ layer is an example to copy (`D-142`); the budget is what its users hit (#49 came from
+`examples/cpp/vrp/pricing_budget.hpp`); parallel in C++ needs pools and the stop flag for little teaching value.
+
+## 6.5 Statistics (`T-2.5`)
+
+Per iteration and pricer: the leaves run (by path), each status, a budget's attempts and limits, skipped leaves; per
+iteration: the pricers the round did not run. Switched with the existing `pricing` group.
+
+## 6.6 Tasks and PRs (`D-454`, `Q-88`)
+
+On our stack, each PR on the previous one; each feature adds itself to the all-features tests (`D-372`).
+
+| PR | contents | task |
+|---|---|---|
+| E | engine on `main`: label cap (E1), stop flag (E2), bindings | `T-2.9` (`Q-85`) |
+| 1 | the core: search, delegate, sequence, limits, the split statuses, the runner, the default schedule = today, `stages` shorthand, validation and exactness visitors, TOML named elements, the benchmark's package layer | `T-2.1` |
+| 2 | the budget: restart, run totals, `PricingBudgetLimit` | `T-2.10` |
+| 3 | gates and conditions: `PricingWhile`, `PricingRunState` | `T-2.11` |
+| 4 | several pricers: names, per-pricer schedules, `PricerRound`, the budget's flag | `T-2.12` |
+| 5 | parallel: pools, clones, merges, `ordered`, the reproducibility visitor; racing stops need E | `T-2.13` |
+| 6 | the C++ example layer's subset and its two runners | `T-2.14` |
+
+- Order: the budget first after the core (#49's real failure), parallel last (largest, needs E).
+- The tuner's `parameters` visitor: in PR 1 (small), used by `T-1.37`.
+- Follow-ups once pamun1's stacks merge (no API change): kept solvers (#120), `mode="resume"` (E3), #83's proof,
+  #85/#86's searches as leaf kinds.
+- Each PR: the default schedule costs nothing measurable against today's loop (checked on the benchmark).
