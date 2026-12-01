@@ -45,6 +45,7 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   tests) pushed; commit 5 `80fff576` (`analysis.py replay`) and
   commit 6 `c0da6420` (the changelog) pushed; PR description `replay-pr.md` (`replay.md` §10; elementary replays
   `F-225`, greedy `F-227`). PR #137 (draft, on #132). **Next:** `D-507`'s done-when.
+- **Colleagues' meeting 2026-12-02:** outline of the work since 2026-11-25 given in chat (no file); no task row.
 
 ## New chat
 
