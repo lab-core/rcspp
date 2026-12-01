@@ -40,7 +40,9 @@ def add_run_arguments(parser: argparse.ArgumentParser, required: bool = True) ->
     )
 
 
-def add_output_arguments(parser: argparse.ArgumentParser) -> None:
+def add_output_arguments(parser: argparse.ArgumentParser, figures: bool = True) -> None:
+    """The output folder's options, and ``--format`` when the command draws
+    `figures`."""
     parser.add_argument(
         "--output-folder",
         metavar="FOLDER",
@@ -51,6 +53,10 @@ def add_output_arguments(parser: argparse.ArgumentParser) -> None:
         action="store_true",
         help="replace the analysis the output folder already holds",
     )
+
+    if not figures:
+        return
+
     parser.add_argument(
         "--format",
         action="append",
