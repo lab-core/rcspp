@@ -71,7 +71,8 @@ through `on_iteration`); `T-2.6` folded into `T-2.1` (`D-306`). Each task's deta
 | T-2.11 | **The schedule's gates (`T-2.1` PR 3, `D-465`, `D-466`):** `PricingWhile`, `PricingRunState`, the conditions | todo, after `T-2.10` | a phased schedule runs from TOML; the exactness visitor's answers tested |
 | T-2.12 | **Several pricers (`T-2.1` PR 4, `D-467`-`D-471`):** pricer names, a schedule per pricer, `PricerRound`, the budget's flag | todo, after `T-2.11` | partial pricing never ends a run unproven; the default round equals today's loop |
 | T-2.13 | **Parallel pricing (`T-2.1` PR 5, `D-463`, `D-464`):** pools, clones, merges, `ordered`, the reproducibility visitor; racing stops need `T-2.9` | todo, last | an ordered parallel reproduces; a speed-up measured on R2 |
-| T-2.14 | **The C++ example layer's schedule subset (`T-2.1` PR 6, `D-475`):** search, sequence, budget, the round; the C++ runners | todo, after `T-2.12` | the three layers agree on the shared subset in the benchmark |
+| T-2.14 | **The C++ example layer's pricing schedule (`T-2.1` PR 6, `D-480`):** every element and built-in rule but parallel, the round, the validation and exactness checks; bindings, stubs, the native program's flags | todo, after `T-2.12` | the three layers agree on every shared schedule in the benchmark |
+| T-2.15 | **Parallel pricing in the C++ example layer (`D-480`):** pools, graph copies, the stop flag, merges, `ordered` | to decide after `T-2.13`'s measurement of the package's parallel | a speed-up over the package's parallel on R2 |
 
 Done or closed: `T-2.3` Lagrangian bound and gap, cutoff stops (#124, `phase-2-design.md` §2.6, `D-309`-`D-317`);
 `T-2.6` parallel pricers (folded into `T-2.1`, `D-306`).

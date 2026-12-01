@@ -76,7 +76,7 @@ algorithm = "simple"
 - Tuned runs must reproduce: the reproducibility visitor refuses seconds limits and unordered parallels there; label
   limits instead. The objective: time to a proven LP; unproven and failed runs penalized.
 
-## 6.4 The three layers (`D-308`, `Q-82`)
+## 6.4 The three layers (`D-308`, `Q-82`; the C++ subset below superseded by `D-480`)
 
 | layer | gets |
 |---|---|
