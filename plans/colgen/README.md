@@ -33,10 +33,12 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   shape by construction, rule objects, names, steps 1-4 decided, no phase class (`D-450`-`D-466`); open PRs that help:
   #120, #119, #83, #85, #86, #43, #115 (`F-190`-`F-198`); open `Q-81`, `Q-82`, `Q-85`, `Q-86`, `Q-88` (our stack, not
   pamun1's); idea task `T-2.8`, engine needs `T-2.9`. No code; code goes in `../rcspp-dev`. **Next:** step 5 review
-  (`pricing-schedule-steps.md` §5), then step 6 (the bundle). - **`T-1.26` replay (parallel, 2026-11-30):** designed
-  (`replay.md`, `D-500`-`D-512`; IDs `D-500`+, `F-220`+, `I-100`+); code in `C:\dev\rcspp-options`, branch
-  `feature/column-generation-replay` from #132 `97ec7a7e`. Commit 1 (the dual file, `analysis.py duals`) coded,
-  uncommitted for the user's review. **Next:** commit 2.
+  (`pricing-schedule-steps.md` §5), then step 6 (the bundle).
+- **`T-1.26` replay (parallel, 2026-11-30):** designed (`replay.md`, `D-500`-`D-512`; IDs `D-500`+, `F-220`+,
+  `I-100`+); code in `C:\dev\rcspp-options`, branch `feature/column-generation-replay` from #132 `97ec7a7e`. Commit 1
+  `987c48e1` (the dual file, `analysis.py duals`; reviewed, pushed 2026-12-01; benchmark 634 tests). The plan block
+  still sits on `97ec7a7e`: its move onto the replay branch's head (`D-370`) waits for the user's force-push.
+  **Next:** commit 2, the `[replay]` block and the Python replay (`replay.md` §3, §9).
 
 ## New chat
 
