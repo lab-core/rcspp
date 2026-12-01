@@ -99,7 +99,8 @@ struct AlgorithmBaseParams {
         /// The prune never drops the cheapest path when the completion bound is valid, that is
         /// when both hold:
         /// - the cost is additive (@c Resource::is_cost_additive). A declared clamp, such as
-        ///   @c AdditionExtensionFunction's floor, makes it not additive;
+        ///   @c AdditionExtensionFunction's floor, makes it not additive, and so does an extension
+        ///   that adds a penalty (@c ExtensionFunction::adds_penalty);
         /// - no arc adds less than its share of the cost, whatever the label it extends. The solve
         ///   tests this when it starts, by running the extension on the model's arcs. An
         ///   undeclared floor or ceiling, or a maximum, in a priced extension fails the test.
@@ -140,7 +141,8 @@ struct AlgorithmBaseParams {
         /// that is unless both hold:
         /// - the cost is additive: every component the cost reads has a zero cost, or a value
         ///   cost under an @c Accumulate extension that does not clamp
-        ///   (@c Resource::is_cost_additive; @c AdditionExtensionFunction's floor clamps);
+        ///   (@c Resource::is_cost_additive; @c AdditionExtensionFunction's floor clamps), and no
+        ///   extension adds a penalty (@c ExtensionFunction::adds_penalty);
         /// - every arc adds at least its share of the cost, whatever the label it extends. The
         ///   solve tests this by running the extension on pairs of the model's arcs. A floor or a
         ///   ceiling the extension does not declare (@c ExtensionFunction::is_clamped), or a

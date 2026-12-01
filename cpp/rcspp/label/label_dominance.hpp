@@ -27,6 +27,10 @@ template <class Direction, class ResourceType>
 ///        @p Direction, as `CompositionDominanceFunction` does, whatever composition dominance
 ///        function the model uses. A resource that is not a composition has one component.
 ///
+/// Forward, a composition's penalties (@c Resource::get_penalty) are compared first, as
+/// `CompositionDominanceFunction` compares them: @p lhs must have been charged no more. Both are 0
+/// without a penalising component.
+///
 /// @tparam Direction    The direction policy supplying the dominance order.
 /// @tparam ResourceType The resource type carried by labels.
 /// @param lhs  The candidate dominating label.
@@ -37,6 +41,13 @@ template <class Direction, class ResourceType>
 [[nodiscard]] bool label_dominates(const Label<ResourceType>& lhs, const Label<ResourceType>& rhs,
                                    const DominanceMask& mask) {
     if constexpr (requires { lhs.get_resource().get_components(); }) {
+        // The penalties, as CompositionDominanceFunction compares them (forward only: a
+        // penalising model is refused backward).
+        if constexpr (!Direction::backward) {
+            if (lhs.get_resource().get_penalty() > rhs.get_resource().get_penalty()) {
+                return false;
+            }
+        }
         size_t component = 0;
         return lhs.get_resource().for_each_component_and(
             rhs.get_resource(),

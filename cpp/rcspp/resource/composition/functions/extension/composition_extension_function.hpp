@@ -31,17 +31,30 @@ class CompositionExtensionFunction
         /// @brief Extends @p resource in the forward direction using @p extender.
         ///
         /// For each component triple `(ext_res, res, exp)` from @p extended_resource,
-        /// @p resource, and @p extender respectively, calls `exp.extend(res, &ext_res)`.
+        /// @p resource, and @p extender respectively, calls `exp.extend(res, &ext_res)`, or
+        /// `exp.extend_with_penalty(res, &ext_res)` when the component's extension adds a penalty
+        /// (@c ExtensionFunction::adds_penalty); the penalties are added to @p extended_resource
+        /// (@c Resource::add_penalty).
         ///
         /// @param resource          The current composed resource state.
         /// @param extender          The composed extender describing arc consumption.
         /// @param extended_resource Output pointer to the resulting composed resource.
         void extend(const Resource<ResourceType>& resource, const Extender<ResourceType>& extender,
                     Resource<ResourceType>* extended_resource) override {
+            double penalty = 0.0;
             extended_resource->for_each_component(
                 resource,
                 extender,
-                [](auto& ext_res, const auto& res, const auto& exp) { exp.extend(res, &ext_res); });
+                [&penalty](auto& ext_res, const auto& res, const auto& exp) {
+                    if (exp.adds_penalty()) {
+                        penalty += exp.extend_with_penalty(res, &ext_res);
+                    } else {
+                        exp.extend(res, &ext_res);
+                    }
+                });
+            if (penalty != 0.0) {
+                extended_resource->add_penalty(penalty);
+            }
         }
 
         /// @brief Extends @p resource in the backward direction using @p extender.
@@ -80,6 +93,16 @@ class CompositionExtensionFunction
         ///
         /// @return @c true unless @c *this is of a derived class.
         [[nodiscard]] auto extends_each_component() const -> bool override {
+            return typeid(*this) == typeid(CompositionExtensionFunction);
+        }
+
+        /// @brief True: @ref extend adds the penalties of the components whose extension adds
+        ///        one.
+        ///
+        /// For this class only, not for one derived from it, which may extend otherwise.
+        ///
+        /// @return @c true unless @c *this is of a derived class.
+        [[nodiscard]] auto handles_penalties() const -> bool override {
             return typeid(*this) == typeid(CompositionExtensionFunction);
         }
 };

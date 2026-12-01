@@ -106,6 +106,33 @@ neither does a class derived from one of them unless it declares it itself (one 
 their steps are final). A function that declares it must write the whole value, every field the
 value's `reset` clears, in `extend` and `extend_back`.
 
+An extension may also charge a **penalty** as it extends: a cost that depends on the value it
+extends, such as a fee for every working day beyond a limit. Instead of keeping it in a field of
+the value for the cost function to sum, the function overrides `bool adds_penalty() const` to
+return `true` and `double extend_with_penalty(current, arc_value, extended)` to extend and return
+the step's penalty, 0 or more (a negative one, or a NaN, throws `std::logic_error`). `extend` must
+still be defined; it extends without the penalty. The label keeps the penalties of its path
+(`get_penalty()`), and its cost is the cost function's plus them, so the cost function, which
+reads the components only, can be a component's alone (the graph's default `ComponentCostFunction`).
+
+- The whole-label extension passes the penalties on: `CompositionExtensionFunction` does, and
+  declares it (`handles_penalties()`). `add_resource` refuses a penalising component under a
+  whole-label extension that does not declare it. One of your own adds what
+  `Extender::extend_with_penalty` returns to the label with `Resource::add_penalty`; the label
+  already holds its path's penalties before the arc when its `extend` is called.
+- The dominance must compare the penalties. `CompositionDominanceFunction` does, beside the
+  components; a dominance function of your own that compares the labels' costs (`get_cost()`) does
+  too. The component's own dominance must make sure that a value it says dominates is not charged
+  more penalties later (in the example, a smaller count of working days).
+- A penalising model is forward only: a penalty depends on the path before the arc, which a backward
+  search does not have, so the model checks refuse a backward or bidirectional search. For the
+  same reason the cost is not additive (`Resource::is_cost_additive`): an arc's share of the cost,
+  which the completion bound measures from a start value, need not bound what the arc charges
+  later, so `prune_by_incumbent` compares the cost alone (the result is then not a proof), and
+  `prune_by_threshold` refuses the model.
+- A solution's column cost (`Column::cost`, the sum of the arcs' original costs) includes the
+  penalties of its path, as the master problem of a column generation needs.
+
 ### Feasibility function
 
 Returns `true` when a label's resource value is still within bounds.

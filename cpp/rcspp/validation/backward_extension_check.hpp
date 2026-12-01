@@ -133,7 +133,17 @@ class BackwardExtensionCheck final : public ModelCheck<ResourceType> {
             // adds it to a forward label's cost, a backward label reaching a source is a complete
             // path at that cost, and the cost-bound prune counts it as part of the path's cost.
             // This holds only for an additive cost.
-            if (!node->resource->is_cost_additive()) {
+            bool adds_penalties = false;
+            if constexpr (requires { node->resource->adds_penalties(); }) {
+                adds_penalties = node->resource->adds_penalties();
+            }
+            if (adds_penalties) {
+                problems->emplace_back(
+                    "a component's extension adds a penalty to the cost "
+                    "(ExtensionFunction::adds_penalty): penalties are charged forward only, as the "
+                    "path is extended from a source, so a backward label cannot charge them and "
+                    "the join cannot add them; solve the model forward");
+            } else if (!node->resource->is_cost_additive()) {
                 problems->emplace_back(
                     "the model's cost function is not additive: the join adds the two halves' "
                     "costs, which is exact only when every component the cost reads has a "
