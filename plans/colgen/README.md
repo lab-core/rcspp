@@ -28,12 +28,12 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
 
 ### Chats in progress
 
-- **`T-2.1` design (main line, 2026-11-27):** `pricing-schedule.md`, `pricing-schedule-steps.md`; a schedule tree
-  (search, sequence, parallel, budget, gate), visitors, the tuner in mind, a label cap in the engine, the node contract,
-  shape by construction, rule objects, names, steps 1-5 decided: no phase class, one schedule per pricer, a round over
-  pricers (`D-450`-`D-471`); open PRs that help: #120, #119, #83, #85, #86, #43, #115 (`F-190`-`F-198`); open `Q-81`,
-  `Q-82`, `Q-85`, `Q-88` (our stack, not pamun1's), `Q-89` (step 5's names); idea task `T-2.8`, engine needs `T-2.9`. No
-  code; code goes in `../rcspp-dev`. **Next:** step 6's review (`pricing-schedule-bundle.md`, proposed 2026-12-01).
+- **`T-2.1` design (main line, 2026-11-27, done 2026-12-01):** `pricing-schedule.md`, `pricing-schedule-steps.md`,
+  `pricing-schedule-bundle.md`; a schedule tree per pricer (search, delegate, sequence, parallel, budget, gate), a round
+  over pricers, visitors, TOML named elements, the tuner's knobs, a C++ subset (`D-450`-`D-478`); split into PRs E, 1-6
+  on our stack (`D-477`; tasks `T-2.9`-`T-2.14`); open PRs that help: #120, #119, #83, #85, #86, #43, #115
+  (`F-190`-`F-198`); open `Q-81` (resume), `Q-85` (who writes PR E). **Next:** the code, PR 1 (the core, `T-2.1`) in
+  `../rcspp-dev` (on this machine it sits on an older branch: check it out first), PR E once `Q-85` is answered.
 - **`T-1.26` replay (parallel, 2026-11-30):** designed (`replay.md`, `D-500`-`D-512`; IDs `D-500`+, `F-220`+,
   `I-100`+); code in `C:\dev\rcspp-options`, branch `feature/column-generation-replay` from #132 `97ec7a7e`. Commit 1
   `987c48e1` (the dual file, `analysis.py duals`; reviewed, pushed 2026-12-01; benchmark 634 tests). The plan block

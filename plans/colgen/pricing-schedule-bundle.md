@@ -1,7 +1,7 @@
 # Pricing schedule: step 6, the bundle (`T-2.1`)
 
-Proposed 2026-12-01, for the user's review. Steps 1-5: `pricing-schedule-steps.md` (`D-460`-`D-471`). Everything
-here is **proposed** until a `D-` says otherwise.
+Proposed 2026-12-01; **decided the same day (`D-472`-`D-478`)**. Steps 1-5: `pricing-schedule-steps.md`
+(`D-460`-`D-471`). The text below keeps its "proposed" wording; the decisions are in `decisions.md`.
 
 ## 6.1 The API in one place (the package)
 
