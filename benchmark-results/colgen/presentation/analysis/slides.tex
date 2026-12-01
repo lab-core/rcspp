@@ -1,0 +1,456 @@
+% Column generation: what the analysis shows, and the pricing schedule's plan. For the colleagues, 2026-12-02.
+% Build: latexmk -pdf slides.tex
+% The figures come from analysis.py (draw, convergence) on the runs of the benchmark's results/meeting folder
+% (convergence.toml, draw.toml); the two dual figures from plot_duals.py over its dual files.
+\documentclass[aspectratio=169]{beamer}
+
+\usetheme{Boadilla}
+\usecolortheme{default}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit}
+
+\definecolor{GLBlue}{RGB}{22,63,95}
+\definecolor{GLGray}{RGB}{96,104,114}
+\definecolor{GLLight}{RGB}{232,240,248}
+\definecolor{GLOrange}{RGB}{214,110,30}
+\definecolor{GLRed}{RGB}{190,40,40}
+\definecolor{GLGreen}{RGB}{40,120,60}
+
+\setbeamercolor{normal text}{fg=black,bg=white}
+\setbeamercolor{title}{fg=GLBlue}
+\setbeamercolor{subtitle}{fg=GLGray}
+\setbeamercolor{frametitle}{fg=GLBlue,bg=GLBlue!6}
+\setbeamercolor{titlelike}{fg=GLBlue}
+\setbeamercolor{author}{fg=GLGray}
+\setbeamercolor{date}{fg=GLGray}
+\setbeamercolor{structure}{fg=GLBlue}
+\setbeamercolor{itemize item}{fg=GLBlue}
+\setbeamercolor{itemize subitem}{fg=GLGray}
+\setbeamercolor{block title}{fg=white,bg=GLBlue}
+\setbeamercolor{block body}{fg=black,bg=GLLight}
+
+\setbeamerfont{title}{size=\LARGE,series=\bfseries}
+\setbeamerfont{subtitle}{size=\normalsize}
+\setbeamerfont{frametitle}{size=\Large,series=\bfseries}
+
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{headline}{}
+\setbeamertemplate{footline}[frame number]
+\setbeamertemplate{itemize subitem}[triangle]
+
+\tikzset{
+  box/.style={draw=GLBlue, fill=GLLight, rounded corners=2pt, align=center, font=\small,
+    minimum height=2.2em, inner sep=4pt},
+  later/.style={box, dashed, draw=GLGray, fill=white, text=GLGray},
+  flow/.style={-{Stealth[length=5pt]}, GLBlue, thick},
+}
+
+\newcommand{\done}{\textcolor{GLGreen}{\textbf{done}}}
+\newcommand{\todo}{\textcolor{GLGray}{next}}
+\newcommand{\bignum}[1]{{\Large\bfseries\textcolor{GLOrange}{#1}}}
+\newcommand{\cmd}[1]{{\footnotesize\texttt{#1}}}
+% A figure on the left, its reading on the right.
+\newcommand{\figheight}{0.80\textheight}
+
+\title{Column generation: what the analysis shows}
+\subtitle{Real outputs of the analysis tool, and the plan for the pricing schedule}
+\author{Leo Marbehan}
+\date{2 December 2026}
+
+\begin{document}
+
+\begin{frame}[plain]
+  \titlepage
+\end{frame}
+
+%--------------------------------------------------------------
+\begin{frame}{Since last week: six new draft PRs, all green}
+  \footnotesize
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.07\textwidth}>{\raggedright\arraybackslash}p{0.46\textwidth}
+      >{\raggedright\arraybackslash}p{0.40\textwidth}@{}}
+    \toprule
+    PR & adds & checked by \\
+    \midrule
+    \#124 & Lagrangian bound, gap and cutoff stops & the three layers stop on the same bound \\
+    \#125 & ng and elementary routes, buckets, preprocessing & 276 acceptance runs \\
+    \#127 & per-iteration statistics, each group a switch & no measurable cost when off \\
+    \#128 & the all-features test across the layers & quick file in CI; 664 runs with Gurobi \\
+    \#131 & debug checks, off by default & off: no cost; on: $+19$ to $+34$\,\% \\
+    \#132 & the analysis tool, \texttt{analysis.py} & the outputs in this talk \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{0.6em}
+  \begin{itemize}\small
+    \item Also \done: \textbf{replay}, one run's duals priced by any algorithm on any layer.
+    \item The whole stack rebased onto \texttt{main}: every CI check from \#61 to \#132 passes.
+  \end{itemize}
+\end{frame}
+
+%--------------------------------------------------------------
+\begin{frame}{An instance: R201\_25}
+  \begin{columns}[T]
+    \begin{column}{0.50\textwidth}
+      \centering
+      \includegraphics[height=\figheight]{figures/instance.pdf}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \small
+      \begin{itemize}
+        \item 25 customers placed at random, wide time windows
+        \item the depot as a square; a dot's area is the customer's demand
+        \item drawn from the instance file alone, before any run
+      \end{itemize}
+
+      \vspace{0.8em}
+      \cmd{python analysis.py draw -{}-instance R201\_25}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%--------------------------------------------------------------
+\begin{frame}{Its LP solution: the flow on each arc}
+  \begin{columns}[T]
+    \begin{column}{0.50\textwidth}
+      \centering
+      \includegraphics[height=\figheight]{figures/lp.pdf}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \bignum{461.30}\ \ {\small LP value, proven, in 14 iterations}
+
+      \vspace{0.6em}
+      \small
+      \begin{itemize}
+        \item width and shade are the arc's flow: the summed values of the columns that use it
+        \item the lighter arcs, bottom left, are fractional
+        \item 1,397 columns, 0.39\,s
+      \end{itemize}
+
+      \vspace{0.6em}
+      \cmd{python analysis.py draw RUNS -{}-solution lp}
+
+      \vspace{0.6em}
+      \scriptsize\textcolor{GLGray}{Package layer, highspy, exact pricing, ng-routes of 8, a route per customer to
+      start.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%--------------------------------------------------------------
+\begin{frame}{Its integer solution: four routes}
+  \begin{columns}[T]
+    \begin{column}{0.50\textwidth}
+      \centering
+      \includegraphics[height=\figheight]{figures/integer.pdf}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \bignum{464.38}\ \ {\small integer master, 0.66\,\% above the LP}
+
+      \vspace{0.6em}
+      \small
+      \begin{itemize}
+        \item the master over the generated columns, made binary: a feasible solution and an upper bound, not the
+          optimum (no branching yet)
+        \item the solution check passed; a customer left uncovered would show as a red cross
+        \item on C101\_25 the LP is already integral (191.81)
+      \end{itemize}
+
+      \vspace{0.6em}
+      \cmd{python analysis.py draw RUNS -{}-solution integer}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%--------------------------------------------------------------
+\begin{frame}{The same routes against their time windows}
+  \centering
+  \includegraphics[width=\textwidth]{figures/windows.pdf}
+
+  \vspace{0.4em}
+  \raggedright\small
+  Per route: each window light, each service dark from its start, each arrival a dot (before its window: the vehicle
+  waits). The depot's due time dashed. The times are the solution check's; a CSV of every visit comes with the figure.
+\end{frame}
+
+%--------------------------------------------------------------
+\begin{frame}{Convergence: four setups on R201\_25}
+  \begin{columns}[T]
+    \begin{column}{0.50\textwidth}
+      \centering
+      \includegraphics[height=\figheight]{figures/convergence-r201.pdf}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \small
+      Solid: the LP value. Dashed: the best bound so far. Below: the gap, log scale.
+      \begin{itemize}
+        \item exact pricing, a route per customer: about \textbf{13 iterations}
+        \item heuristics first, artificial start: about \textbf{28}
+        \item heuristics-first runs get a bound only when the exact stage runs
+        \item every curve ends at the same LP, 461.30
+      \end{itemize}
+
+      \vspace{0.6em}
+      \cmd{python analysis.py convergence RUNS -{}-gap -{}-x iteration}
+
+      \vspace{0.6em}
+      \scriptsize\textcolor{GLGray}{Heuristics first: tabu (20 solutions, 1000 iterations), then exact. The gap's
+      spike is the big-M start.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%--------------------------------------------------------------
+\begin{frame}{Convergence over time: C101\_25}
+  \begin{columns}[T]
+    \begin{column}{0.50\textwidth}
+      \centering
+      \includegraphics[height=\figheight]{figures/convergence-c101.pdf}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \bignum{$\sim$0.15\,s}\ \ {\small exact pricing}\\[0.3em]
+      \bignum{$\sim$1.1\,s}\ \ {\small heuristics first}
+
+      \vspace{0.8em}
+      \small
+      \begin{itemize}
+        \item on this easy instance the tabu stage costs more than it saves: up to 56 iterations, no bound until the
+          end
+        \item which stage pays off depends on the instance: the \textbf{pricing schedule's} job
+      \end{itemize}
+
+      \vspace{0.6em}
+      \scriptsize\textcolor{GLGray}{Times for illustration: the runs recorded every iteration and ran two at a
+      time.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%--------------------------------------------------------------
+\begin{frame}{Duals: what pricing saw, iteration by iteration}
+  \begin{columns}[T]
+    \begin{column}{0.54\textwidth}
+      \centering
+      \includegraphics[height=\figheight]{figures/duals-r201.pdf}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \small
+      \begin{itemize}
+        \item top: each customer's dual per iteration; bottom: how much they moved since the previous one
+        \item R201\_25, exact pricing: the duals settle steadily, a total move from about 600 to about 35
+      \end{itemize}
+
+      \vspace{0.6em}
+      \cmd{python analysis.py duals RUNS}
+
+      \vspace{0.3em}
+      writes a \textbf{dual file} per run: kept, shared, and read by a replay (instance digest, options, machine,
+      per iteration the LP value, columns found and the proof).
+
+      \vspace{0.6em}
+      \scriptsize\textcolor{GLGray}{Figure drawn from the dual file for this talk; not yet a command of the tool.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%--------------------------------------------------------------
+\begin{frame}{Duals that oscillate}
+  \begin{columns}[T]
+    \begin{column}{0.54\textwidth}
+      \centering
+      \includegraphics[height=\figheight]{figures/duals-c101.pdf}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \small
+      C101\_25 with heuristics first: 56 iterations, and the duals keep jumping. The move between two iterations
+      swings by about ten times.
+
+      \vspace{0.8em}
+      \begin{block}{So}
+        \small This is what \textbf{stabilization} smooths: the next design after the pricing schedule and the
+        column pool. Done when: the same LP, fewer iterations on R2.
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%--------------------------------------------------------------
+\begin{frame}{Replay: one run's duals, every algorithm, every layer}
+  \small Seconds to price R201\_25's 14 dual vectors (ng-routes of 8), with no master: the runs compare on pricing
+  alone.
+
+  \vspace{0.4em}
+  \begin{columns}[T]
+    \begin{column}{0.58\textwidth}
+      \footnotesize
+      \begin{tabular}{@{}lrrr@{}}
+        \toprule
+        algorithm & package & C++ bindings & C++ native \\
+        \midrule
+        forward & 0.76 & 0.93 & 0.47 \\
+        pulling, backward & 2.86 & 1.66 & 1.57 \\
+        bidirectional, buckets & 6.00 & 3.40 & 3.24 \\
+        A* & 4.60 & 2.31 & 2.36 \\
+        \bottomrule
+      \end{tabular}
+
+      \vspace{0.8em}
+      \cmd{python analysis.py replay RESULTS -{}-reference package-exact-ng8}
+    \end{column}
+    \begin{column}{0.38\textwidth}
+      \bignum{48} {\small replays: 4 algorithms $\times$ 4 relaxations $\times$ 3 layers}\\[0.4em]
+      \bignum{0} {\small flags: the exact algorithms agree}
+
+      \vspace{0.6em}
+      \small
+      \begin{itemize}
+        \item ng 16: 13 to 154\,s for almost the same columns; ng 8 is the sweet spot here
+        \item no relaxation, buckets: 338,890 columns at the first iteration
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%--------------------------------------------------------------
+\begin{frame}{The pricing schedule: only the last call has to be exact}
+  \begin{columns}[T]
+    \begin{column}{0.31\textwidth}
+      \begin{block}{Pricing is the run}
+        \small On R2 nearly all the time goes to pricing; the master LP is cheap next to it.
+      \end{block}
+    \end{column}
+    \begin{column}{0.31\textwidth}
+      \begin{block}{Any column will do}
+        \small Before the end, any negative reduced cost column helps: heuristics, caps and time limits are fine.
+      \end{block}
+    \end{column}
+    \begin{column}{0.31\textwidth}
+      \begin{block}{But never a false proof}
+        \small A capped or heuristic call that finds nothing proves nothing. Counted as a proof, it stops at a
+        wrong LP.
+      \end{block}
+    \end{column}
+  \end{columns}
+
+  \vspace{1.2em}
+  \centering
+  \bignum{1,860.45}\ {\small where \#49's RC201\_50 stopped}\qquad
+  {\Large\bfseries\textcolor{GLBlue}{535.29}}\ {\small its real LP value}
+
+  \vspace{1.0em}
+  \raggedright\small
+  One design for three asks: \#49's budget escalation, several pricers per round, and parallel pricing (your ask
+  last week).
+\end{frame}
+
+%--------------------------------------------------------------
+\begin{frame}[fragile]{A schedule is a tree of elements}
+  \begin{columns}[T]
+    \begin{column}{0.50\textwidth}
+      \small
+      \begin{tabular}{@{}>{\ttfamily\color{GLBlue}}l>{\raggedright\arraybackslash}p{0.68\textwidth}@{}}
+        search & one algorithm on a pricer's graph: the only leaf \\[0.3em]
+        sequence & children in order, the next only when nothing was found \\[0.3em]
+        parallel & children at once, with stop and merge rules \\[0.3em]
+        budget & grows a limit when a call ends empty, as \#49 does \\[0.3em]
+        while & a gate: a block runs while a condition holds (iterations, gap, time) \\
+      \end{tabular}
+
+      \vspace{0.6em}
+      Limits at every level: seconds, labels, columns. A round orders several pricers.
+    \end{column}
+    \begin{column}{0.46\textwidth}
+\begin{block}{The same tree in TOML}
+\scriptsize
+\begin{verbatim}
+[runs.pricing]
+schedule = "main"
+
+[runs.pricing.elements.main]
+type = "sequence"
+children = ["tabu", "exact_budget"]
+
+[runs.pricing.elements.exact_budget]
+type = "budget"
+child = "exact"
+start = { labels = 1_000_000 }
+growth = 10
+\end{verbatim}
+\end{block}
+      \footnotesize Also in Python, and for the tuner. Today's stages stay valid: a sequence of searches.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%--------------------------------------------------------------
+\begin{frame}[fragile]{The schedule checks itself before the run}
+  \small \texttt{explain(loop)} reads each pricer's schedule: is an exact search that nothing can cut always reached
+  when nothing is found?
+
+  \vspace{0.5em}
+  \begin{center}
+    \begin{tabular}{@{}lll@{}}
+      \toprule
+      \textcolor{GLGreen}{\textbf{Guaranteed}} & \textcolor{GLOrange}{\textbf{NotGuaranteed}} &
+      \textcolor{GLGray}{\textbf{Unknown}} \\
+      the last call can prove & may end unproven: a warning & code the checks cannot read \\
+      \bottomrule
+    \end{tabular}
+  \end{center}
+
+\begin{block}{When the loop is built}
+\scriptsize
+\begin{verbatim}
+PricingScheduleWarning: ColumnGeneration: pricer 1's pricing schedule may end the run unproven
+(delegate.stages[0]: a heuristic search never proves)
+\end{verbatim}
+\end{block}
+
+  \begin{itemize}\small
+    \item it also flags likely mistakes, such as a child's time limit above its parent's
+    \item \texttt{parameters()} gives a tuner the knobs as a flat list; the tuner does not change the tree's shape
+  \end{itemize}
+\end{frame}
+
+%--------------------------------------------------------------
+\begin{frame}{Seven PRs: the budget first, parallel last}
+  \footnotesize
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.06\textwidth}>{\raggedright\arraybackslash}p{0.58\textwidth}
+      >{\raggedright\arraybackslash}p{0.28\textwidth}@{}}
+    \toprule
+    PR & contents & status \\
+    \midrule
+    1 & the core: elements, runner, checks, TOML, the benchmark & 6 of 9 commits in, the 7th in review \\
+    2 & the budget: fixes \#49's RC201\_50 & \todo \\
+    3 & gates and conditions & planned \\
+    4 & several pricers, the round & planned \\
+    5 & parallel pricing & planned, needs E \\
+    6 & the C++ example layer & planned \\
+    E & engine on \texttt{main}: a total label cap, a stop flag per solve & \textcolor{GLRed}{\textbf{who writes
+      it?}} \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{0.8em}
+  \small Each PR: the default schedule costs nothing measurable against today's loop, checked on the benchmark.
+\end{frame}
+
+%--------------------------------------------------------------
+\begin{frame}{Questions for you}
+  \begin{enumerate}
+    \item Who writes the engine PR: the label cap and the stop flag per solve?
+    \item Which benchmark presets should ship besides \texttt{exact}?
+    \item In what order do we review and merge the stack?
+  \end{enumerate}
+
+  \vspace{1.0em}
+  \small\textcolor{GLGray}{Next: the pricing schedule's PRs, then the column pool and stabilization. In parallel:
+  the tuner, a profiling pass on the package, Boost's solver in the benchmark, regression pages.}
+\end{frame}
+
+\end{document}
