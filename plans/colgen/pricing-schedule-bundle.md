@@ -112,7 +112,7 @@ On our stack, each PR on the previous one; each feature adds itself to the all-f
   #85/#86's searches as leaf kinds.
 - Each PR: the default schedule costs nothing measurable against today's loop (checked on the benchmark).
 
-## 6.7 PR 1's commits (proposed 2026-12-01)
+## 6.7 PR 1's commits (decided 2026-12-01, `D-479`)
 
 Branch `feature/column-generation-pricing-schedule` from #132's head `97ec7a7e3`, in `../rcspp-dev`; a sibling of
 the replay branch (`T-1.26`): the second to finish rebases onto the other (`D-373`). Tests in every commit.
@@ -129,7 +129,7 @@ the replay branch (`T-1.26`): the second to finish rebases onto the other (`D-37
 | 8 | `feat(benchmark): a pricing schedule in a run's options` | `[runs.pricing] schedule` and `elements`, beside `stages`; the package runner; the C++ runners refuse it by name until `T-2.14`; `OPTIONS.md`; the all-features runs (`D-372`) |
 | 9 | `docs(column_generation): the pricing schedule` | the package's docs page; the docs test |
 
-Points for the user (proposed):
+Points decided with the list (`D-479`):
 
 - `pricing_schedule` goes in `ColumnGenerationParams`, beside `tolerances` and `initialization` (components by
   object), not as a `ColumnGeneration` argument as `D-469` wrote; `pricing_schedules` (per pricer) comes with
