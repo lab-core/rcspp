@@ -8,7 +8,8 @@ A line always has ``iteration``, ``objective``, ``lower_bound`` (null when unkno
 ``new_columns``, ``total_columns`` and ``elapsed_seconds``; then the fields of each group the
 run's ``statistics.iterations`` lists (:data:`GROUPS`). The package and the C++ example's
 bindings give the same iteration objects, so both Python runners write their lines here;
-``cpp_native/cpp_native_solver.cpp`` writes the same keys in C++.
+``cpp_native/cpp_native_solver.cpp`` writes the same keys in C++. A replay writes a line per
+pricing call (:func:`replay_record`), with the same keys.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from __future__ import annotations
 import json
 import math
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, TextIO
 
@@ -65,6 +67,34 @@ def stage_record(stage: Any, search: bool) -> dict[str, Any]:
     return record
 
 
+def pricer_record(
+    priced: Any, convexity_dual: float, seconds: float, search: bool
+) -> dict[str, Any]:
+    """What a pricing call did, from its ``PricingResult``, as the loop's
+    ``PricerIterationInfo`` gives it."""
+    columns = priced.columns
+    return {
+        "status": priced.status.name,
+        "new_columns": len(columns),
+        "min_reduced_cost": (
+            min(column.cost for column in columns) - convexity_dual if columns else None
+        ),
+        "seconds": seconds,
+        "stages": [stage_record(stage, search) for stage in priced.search_details],
+    }
+
+
+def column_record(column_id: int | None, solution: Any) -> dict[str, Any]:
+    """A column of the ``columns`` group: its id in the master (None in a replay, which
+    has no master), cost, path and rows."""
+    return {
+        "id": column_id,
+        "cost": solution.column.cost,
+        "path": list(solution.path_node_ids),
+        "rows": [[row.index, row.coefficient] for row in solution.column.rows],
+    }
+
+
 def iteration_record(info: Any, groups: Sequence[str]) -> dict[str, Any]:
     """One line of ``iterations.jsonl``: the layer's ``IterationInfo`` with the groups
     the run records."""
@@ -105,14 +135,52 @@ def iteration_record(info: Any, groups: Sequence[str]) -> dict[str, Any]:
 
     if "columns" in groups:
         record["added_columns"] = [
-            {
-                "id": column.id,
-                "cost": column.solution.column.cost,
-                "path": list(column.solution.path_node_ids),
-                "rows": [[row.index, row.coefficient] for row in column.solution.column.rows],
-            }
-            for column in info.added_columns
+            column_record(column.id, column.solution) for column in info.added_columns
         ]
+
+    return record
+
+
+@dataclass(frozen=True)
+class ReplayCall:
+    """What a replay's line holds besides the pricer's answer: the source's iteration
+    and LP value, the call's bound and times."""
+
+    iteration: int
+    objective: float
+    lower_bound: float
+    seconds: float
+    elapsed_seconds: float
+
+
+def replay_record(
+    call: ReplayCall, priced: Any, convexity_dual: float, groups: Sequence[str]
+) -> dict[str, Any]:
+    """One line of a replay's ``iterations.jsonl``: a pricing call on the duals of the
+    source's iteration, with the groups the run records.
+
+    ``objective`` is the source's LP value; ``total_columns`` and ``relaxation_seconds``
+    are null: no master holds the columns, none is solved.
+    """
+    record: dict[str, Any] = {
+        "iteration": call.iteration,
+        "objective": call.objective,
+        "lower_bound": finite(call.lower_bound),
+        "new_columns": len(priced.columns),
+        "total_columns": None,
+        "elapsed_seconds": call.elapsed_seconds,
+    }
+
+    if "times" in groups:
+        record["relaxation_seconds"] = None
+        record["pricing_seconds"] = call.seconds
+
+    if "pricers" in groups:
+        search = "search" in groups
+        record["pricers"] = [pricer_record(priced, convexity_dual, call.seconds, search)]
+
+    if "columns" in groups:
+        record["added_columns"] = [column_record(None, column) for column in priced.columns]
 
     return record
 
@@ -132,10 +200,14 @@ class IterationFile:
 
     def write(self, info: Any) -> None:
         """Writes the line of an iteration, and flushes it."""
+        self.write_line(iteration_record(info, self.groups))
+
+    def write_line(self, record: dict[str, Any]) -> None:
+        """Writes a line already made, and flushes it."""
         if self.file is None:
             return
 
-        self.file.write(json.dumps(iteration_record(info, self.groups)) + "\n")
+        self.file.write(json.dumps(record) + "\n")
         self.file.flush()
 
     def close(self) -> None:

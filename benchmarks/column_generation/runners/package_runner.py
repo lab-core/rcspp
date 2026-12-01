@@ -8,8 +8,9 @@
 The instance gives the pricing graph, the master's rows and its own starting columns; this file
 holds only the column generation calls: a master over a highspy or gurobipy model, a graph pricer
 with the run's stages, the start, the loop, then the integer master over the generated columns.
-:func:`main` runs them in order. ``cpp_bindings_runner.py`` is its twin over the C++ example: a
-change to one is made to the other.
+:func:`main` runs them in order. A replay builds only the graph pricer (:func:`build_replay`).
+``cpp_bindings_runner.py`` is its twin over the C++ example: a change to one is made to the
+other.
 """
 
 from __future__ import annotations
@@ -27,7 +28,7 @@ import numpy as np
 # The code the runners share is in the folder above.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from column_generation_benchmark import runner  # noqa: E402
+from column_generation_benchmark import replay, runner  # noqa: E402
 from column_generation_benchmark.instances import Instance, make_instance  # noqa: E402
 from column_generation_benchmark.iterations import (  # noqa: E402
     IterationFile,
@@ -63,6 +64,7 @@ def make_master_solver(run: Run, lower: list[float], upper: list[float]) -> Mast
 
     Its log stays off: every solve sets it.
     """
+    assert run.master is not None
     from rcspp.column_generation import GurobipyMasterSolver, HighspyMasterSolver
 
     solver: MasterSolver
@@ -124,6 +126,8 @@ def build(
     pricer = master.add_pricer(graph_pricer, convexity)
     initialization: MasterInitialization
 
+    assert run.start is not None
+
     if run.start.type == "artificial":
         # One artificial column per row, costing the factor times the largest arc cost.
         assert run.start.cost_factor is not None
@@ -174,6 +178,40 @@ def build(
         **given,
     )
     return instance, master, ColumnGeneration(master, params)
+
+
+def build_replay(run: Run) -> runner.ReplayParts:
+    """What a replay prices with: the instance, the dual file, a call to the run's graph
+    pricer with the request the loop would send, and the loop's reduced-cost tolerance."""
+    from rcspp.column_generation import (
+        GraphPricer,
+        PricingRequest,
+        PricingStage,
+        ToleranceContext,
+        make_tolerances,
+    )
+
+    instance = make_instance(run.instance.to_table())
+    graph = instance.build_graph(run.graph.to_table())
+    stages = [PricingStage(*make_algorithm_params(stage)) for stage in run.pricing.stages]
+    # Absent, preprocessing is on, as every layer has it.
+    graph_pricer = GraphPricer(graph, stages, preprocess=run.pricing.preprocess is not False)
+    source = replay.read_source(run, instance)
+    # The layer's default tolerances are the absolute ones.
+    tolerances = dict(run.column_generation.tolerances or {"type": "absolute"})
+    made = make_tolerances(tolerances.pop("type"), **tolerances)
+    scale = replay.cost_scale(instance, source.dual_file, graph_pricer.cost_scale())
+    tolerance = replay.reduced_cost_tolerance(
+        made.reduced_cost(ToleranceContext(cost_scale=scale)), source.dual_file
+    )
+
+    def price(duals: Any, threshold: float, timeout_s: float, details: bool) -> Any:
+        request = PricingRequest(
+            reduced_cost_threshold=threshold, timeout_s=timeout_s, search_details=details
+        )
+        return graph_pricer.price(duals, request)
+
+    return instance, source, price, tolerance
 
 
 # MARK: Solving
@@ -281,6 +319,7 @@ def solve_lp_again(master: MasterProblem, run: Run) -> tuple[dict[str, Any], flo
 def solve_integer(loop: ColumnGeneration, master: MasterProblem, run: Run) -> dict[str, Any]:
     """Solves the integer master over the generated columns; its status, seconds,
     objective and columns (None and empty without a solution)."""
+    assert run.master is not None and run.integer is not None
     from rcspp.column_generation import ColumnType, IntegerParams
 
     settings = run.integer
@@ -341,6 +380,10 @@ def main(arguments: list[str] | None = None) -> int:
     try:
         run, build_folder = runner.read_run(parsed, LAYER)
 
+        if run.replay is not None:
+            command = [str(script.resolve()), *arguments]
+            return runner.run_replay(script, parsed, command, run, build_folder, build_replay)
+
         # Built first: wrong options stop the runner before its folder is touched. The
         # iterations' file opens once the folder exists.
         iterations = IterationFile(run.statistics.iterations)
@@ -373,6 +416,7 @@ def main(arguments: list[str] | None = None) -> int:
             else:
                 solution, result["lp_solved_again_seconds"] = solve_lp_again(master, run)
 
+        assert run.integer is not None
         integer = solve_integer(loop, master, run) if run.integer.solve else None
         fields, parts = runner.integer_results(instance, result, integer)
         result.update(fields)

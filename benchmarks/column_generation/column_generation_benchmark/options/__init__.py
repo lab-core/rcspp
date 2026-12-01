@@ -19,9 +19,11 @@ from .command_line import (
 )
 from .run import (
     LAYERS,
+    REPLAY_LAYERS,
     RUN_OPTIONS,
     STOPS_WITHOUT_FLEET,
     MasterNotOnLayerError,
+    ReplayRefusedError,
     Run,
     RunOptions,
     stops_without_fleet,
@@ -30,12 +32,14 @@ from .run import (
 __all__ = [
     "BLOCKS",
     "LAYERS",
+    "REPLAY_LAYERS",
     "RUN_OPTIONS",
     "STOPS_WITHOUT_FLEET",
     "Benchmark",
     "Expansion",
     "MasterNotOnLayerError",
     "OptionsError",
+    "ReplayRefusedError",
     "Run",
     "RunOptions",
     "add_benchmark_options",

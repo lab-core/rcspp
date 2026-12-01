@@ -14,6 +14,9 @@ makes of the integer solution (:func:`integer_results`), then say how the run en
 - ``--build``: a build of this tree to import rcspp from, when it has several;
 - ``--machine``: the machine's label, for the record;
 - ``--check build``: build the run's objects without solving, and write nothing.
+
+A replay (the run's ``[replay]`` block) runs :func:`run_replay` instead of the layer's
+calls, with the layer's pricer.
 """
 
 from __future__ import annotations
@@ -21,15 +24,17 @@ from __future__ import annotations
 import argparse
 import math
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from . import run_folder, source_tree
+from . import replay, run_folder, source_tree
 from .collectors import collect
+from .dual_file import DualFileError
 from .instances import Instance, InstanceError
+from .iterations import IterationFile
 from .options import (
     STOPS_WITHOUT_FLEET,
     OptionsError,
@@ -49,7 +54,13 @@ if TYPE_CHECKING:
 RESULTS = Path(__file__).resolve().parents[1] / "results"
 
 #: What stops a runner with a message instead of a traceback.
-ERRORS = (OptionsError, InstanceError, source_tree.SourceTreeError, run_folder.RunFolderError)
+ERRORS = (
+    OptionsError,
+    InstanceError,
+    source_tree.SourceTreeError,
+    run_folder.RunFolderError,
+    DualFileError,
+)
 
 #: The statuses after which the master solver still holds the last LP's solution: that LP
 #: finished, and pricing then found no column. After any other (a limit, a failed solve),
@@ -167,6 +178,10 @@ def read_run(arguments: argparse.Namespace, layer: str) -> tuple[Run, Path]:
     if stops:
         print(f"warning: {', '.join(stops)}: {STOPS_WITHOUT_FLEET}", file=sys.stderr)
 
+    # A replay has no master.
+    if run.master is None or run.integer is None:
+        return run, build
+
     lp_threads = run.column_generation.threads or 0
     integer_threads = run.integer.threads
 
@@ -278,7 +293,9 @@ def finish_folder(
     """
     fields = {**result, **collect(run.statistics.to_table(), solution)}
     lp_threads = run.column_generation.threads
-    integer_threads = lp_threads if run.integer.threads is None else run.integer.threads
+    integer_threads = (
+        lp_threads if run.integer is None or run.integer.threads is None else run.integer.threads
+    )
     record = make_record(
         build, arguments.machine, solver_threads=lp_threads, integer_threads=integer_threads
     )
@@ -329,3 +346,54 @@ def stop(script: str, error: Exception, folder: Path | None) -> int:
 
     print(f"{script}: the run stopped after its folder was started: {error}", file=sys.stderr)
     return 1
+
+
+# MARK: A replay
+
+#: What a runner builds for a replay: the instance, the dual file, the pricing call over
+#: the layer's pricer, and the reduced-cost tolerance.
+ReplayParts = tuple[Instance, replay.ReplaySource, replay.Price, float]
+
+
+def run_replay(
+    script: Path,
+    arguments: argparse.Namespace,
+    command: Sequence[str],
+    run: Run,
+    build: Path,
+    make_parts: Callable[[Run], ReplayParts],
+) -> int:
+    """A replay run, from its parts built (`make_parts`, the layer's) to its folder
+    written; the runner's exit code, as :func:`report` and :func:`stop` give it.
+
+    Its folder has no ``solution.json``: no master holds a solution.
+    """
+    folder = None
+
+    try:
+        # Built first: wrong options or a wrong dual file stop the runner before its
+        # folder is touched.
+        instance, source, price, tolerance = make_parts(run)
+
+        if arguments.check:
+            print(f"{run.name}: built")
+            return 0
+
+        folder = start_folder(arguments, run, command)
+        iterations = IterationFile(run.statistics.iterations)
+
+        if iterations.groups:
+            iterations.open(folder)
+
+        try:
+            result = replay.replay(run, source, price, tolerance, iterations)
+        finally:
+            iterations.close()
+
+        fields, parts = integer_results(instance, result, None)
+        result.update(fields)
+        finish_folder(folder, arguments, run, build, result, None)
+    except ERRORS as error:
+        return stop(script.name, error, folder)
+
+    return report(script.name, run, result, parts)
