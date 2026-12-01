@@ -140,3 +140,7 @@ Points decided with the list (`D-479`):
 - Merge rules in PR 1: `KeepAll`, `Deduplicated`; `BestPerChild`, `BestOverall`, `Filtered` with parallel (PR 5).
 - Until `T-2.14`, the C++ layers still answer `SolverLimit` where the package answers `TimeLimit`: the analysis tool's
   comparisons of statuses across layers show it.
+
+As built (2026-12-01): 1 `069dce38e`, 2 `568604e99`. Checks per commit: the package's column generation tests
+(two Gurobi tests need `scipy`, missing from the venv: unrelated), the benchmark's tests (613 passed), pyright on the
+changed files. The C++ layer's old names stay off the retired-names hook until `T-2.14` renames them.
