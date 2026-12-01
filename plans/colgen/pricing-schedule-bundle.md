@@ -111,3 +111,32 @@ On our stack, each PR on the previous one; each feature adds itself to the all-f
 - Follow-ups once pamun1's stacks merge (no API change): kept solvers (#120), `mode="resume"` (E3), #83's proof,
   #85/#86's searches as leaf kinds.
 - Each PR: the default schedule costs nothing measurable against today's loop (checked on the benchmark).
+
+## 6.7 PR 1's commits (proposed 2026-12-01)
+
+Branch `feature/column-generation-pricing-schedule` from #132's head `97ec7a7e3`, in `../rcspp-dev`; a sibling of
+the replay branch (`T-1.26`): the second to finish rebases onto the other (`D-373`). Tests in every commit.
+
+| # | commit | contents |
+|---|---|---|
+| 1 | `refactor(column_generation): a pricing stage is a pricing search` | `PricingStage` → `PricingSearch`, `Search` → `SearchFunction`, `PricingStageInfo` → `PricingSearchInfo`; runners, tests, docs, examples; no behavior change |
+| 2 | `feat(column_generation): time and column limits told apart from other limits` | `PricingStatus.TimeLimit` (engine `Timeout`), `ColumnLimit` (`MaxSolutions`); `SolverLimit` for the rest; records and statistics |
+| 3 | `feat(column_generation): the pricing schedule's elements` | `PricingElement`, `PricingSearch` with `limits`, `PricingDelegate`, `PricingSequence(first, *rest, stop, merge)`, `PricingLimits(seconds, columns)`, `FoundColumns`, `WaitForAll`, `KeepAll`, `Deduplicated`; frozen, checked in the constructors; nothing runs yet |
+| 4 | `feat(column_generation): a pricing schedule runs for one pricer` | the private runner: limits capped by the parent's remainder, one answer per element, search details with the leaf's path; `GraphPricer.price` runs `PricingSequence(stages)` through it (same columns, statuses, details) |
+| 5 | `feat(column_generation): the loop prices through a schedule` | `ColumnGenerationParams.pricing_schedule` (default `PricingDelegate()`), the loop runs it per pricer; the proof unchanged; the default checked against today's loop on the benchmark (time and iterations) |
+| 6 | `feat(column_generation): checks on a pricing schedule` | validation and exactness visitors, `explain`, the warning on `NotGuaranteed`; `parameters`, `with_parameters` |
+| 7 | `feat(column_generation): pricing schedules to and from plain tables` | named elements (`D-473`), `register_stop_rule`, `register_merge_rule`; round trip tested |
+| 8 | `feat(benchmark): a pricing schedule in a run's options` | `[runs.pricing] schedule` and `elements`, beside `stages`; the package runner; the C++ runners refuse it by name until `T-2.14`; `OPTIONS.md`; the all-features runs (`D-372`) |
+| 9 | `docs(column_generation): the pricing schedule` | the package's docs page; the docs test |
+
+Points for the user (proposed):
+
+- `pricing_schedule` goes in `ColumnGenerationParams`, beside `tolerances` and `initialization` (components by
+  object), not as a `ColumnGeneration` argument as `D-469` wrote; `pricing_schedules` (per pricer) comes with
+  `T-2.12`.
+- `labels` in `PricingLimits` comes with PR E (the engine cap); PR 1 has seconds and columns. Adding a field later
+  changes no API.
+- Records keep `stage` (the C++ layers fill it, cross-layer comparisons read it) and add `path` (the leaf in the tree).
+- Merge rules in PR 1: `KeepAll`, `Deduplicated`; `BestPerChild`, `BestOverall`, `Filtered` with parallel (PR 5).
+- Until `T-2.14`, the C++ layers still answer `SolverLimit` where the package answers `TimeLimit`: the analysis tool's
+  comparisons of statuses across layers show it.
