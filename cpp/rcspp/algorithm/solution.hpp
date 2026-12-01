@@ -53,8 +53,8 @@ static std::uint64_t fnv1a_mix_uint64(std::uint64_t v, std::uint64_t h = FNV_OFF
 
 /// @brief Represents a feasible solution (path) found by the RCSPP algorithm.
 ///
-/// A @c Solution records the path's cost (the cost resource's value at the end of the path: its
-/// reduced cost after @c ResourceGraph::update_reduced_costs, see @ref Solution::cost), the ordered
+/// A @c Solution records the path's cost (its end label's cost: its reduced cost after
+/// @c ResourceGraph::update_reduced_costs, see @ref Solution::cost), the ordered
 /// sequence of node IDs, the ordered sequence of arc IDs, and an optional master-LP @c Column. It
 /// maintains an FNV-1a hash of the arc-ID sequence for fast equality testing
 /// inside @c std::unordered_set.
@@ -66,8 +66,8 @@ struct Solution {
 
         /// @brief Constructs a fully specified solution.
         ///
-        /// @param _cost          The cost resource's value at the end of the path: its reduced
-        ///                       cost after @c ResourceGraph::update_reduced_costs (see @ref cost).
+        /// @param _cost          The end label's cost: its reduced cost after
+        ///                       @c ResourceGraph::update_reduced_costs (see @ref cost).
         /// @param _path_node_ids Ordered sequence of node IDs along the path.
         /// @param _path_arc_ids  Ordered sequence of arc IDs along the path.
         /// @param _column        Optional master-LP column associated with this solution.
@@ -103,11 +103,13 @@ struct Solution {
         /// @c path_arc_ids is modified directly (e.g., via the Python setter).
         void rehash() noexcept { init_hash(); }
 
-        /// @brief Cost of the path: the cost resource's value at the end of the path.
+        /// @brief Cost of the path: its end label's cost, as the model's cost function computes it.
         ///
-        /// After @c ResourceGraph::update_reduced_costs, the cost resource holds each arc's
-        /// reduced cost, so this is the path's reduced cost, while @c column.cost stays the sum
-        /// of the arcs' original costs, with no dual. Without duals the two are normally equal.
+        /// Distinct from @c column.cost, the sum of the arcs' original costs, with no dual. After
+        /// @c ResourceGraph::update_reduced_costs, the cost resource holds each arc's reduced cost,
+        /// so this is the path's reduced cost; and a cost carried in resource values (the
+        /// penalties of a @c PenalizedResource) is in this cost, not in @c column.cost. Without
+        /// either, the two are normally equal.
         /// Defaults to @c +infinity (the RCSPP infeasible/unset sentinel).
         double cost = std::numeric_limits<double>::infinity();
 

@@ -331,6 +331,21 @@ New features are summarised, with a pointer to where they are documented.
 
 ### Added
 
+- **A numerical resource that carries its penalties.** `PenalizedResource<R, Tag>` derives from
+  the numerical resource `R` and adds `penalty()`, the penalties paid for it
+  (`PenalizedIntResource`, `PenalizedRealResource`, `PenalizedUIntResource`), and
+  `PenaltyCostFunction<ResourceType>` returns that penalty as the component's cost, so that a
+  `CompositionCostFunction` adds the penalties of soft constraints to the label's cost. It is a
+  numerical resource (`is_numerical_resource_v`): today's functions work on it unchanged and leave
+  the penalty at 0, so a hard constraint on it solves as on `R`, backward and bidirectionally. Arcs
+  and nodes give the value only (`std::tuple<T>`). A tag makes a type of its own with the same
+  layout. The cost is not additive
+  (`CostKind::Unspecified`): a model whose cost reads it is solved forward only, and gets no
+  completion bound and no inferred cost order. A penalty must be at least 0: preprocessing and the
+  pruning bounds read the other cost components only. A solution's cost includes the penalties,
+  its column's (`Column::cost`, the sum of the arc costs) does not; in column generation the
+  column's true cost is the solution's cost plus the duals of its rows. C++ only. See "Built-in
+  resource types" in `docs/cpp/concepts.md`.
 - **`LabelList` in cost order, and a cost order a dominance function can declare.** A
   composition dominance function may declare `cost_order_tolerance()` (and
   `back_cost_order_tolerance()` for backward labels): an `eps >= 0` such that a dominance implies

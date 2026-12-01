@@ -71,7 +71,10 @@ first three; the two container shapes are C++-only:
 | `CostFunction<R>` | `get_cost(resource) → double` | Resource's contribution to objective |
 
 Built-in resource types: `RealResource` (double), `IntResource` (int),
-`UIntResource`, `SetResource<T>`, `BitsetResource`.
+`UIntResource`, `SetResource<T>`, `BitsetResource`, and `PenalizedResource<R, Tag>`
+(`PenalizedIntResource`, `PenalizedRealResource`, `PenalizedUIntResource`: the numerical
+resource `R` plus `penalty()`, the penalties paid for it; C++ only; today's functions work on it
+and leave the penalty at 0, and a cost that reads the penalty is forward only).
 
 ### Labels
 
@@ -368,6 +371,7 @@ meets by collecting more) overrides it to leave the minimum out, as `MinMax`, `S
 |---|---|
 | `TrivialCostFunction<T>` | 0 |
 | `ValueCostFunction<T>` | `double(value)` |
+| `PenaltyCostFunction<T>` | the penalty of a `PenalizedResource` (not additive: forward only) |
 
 ---
 
