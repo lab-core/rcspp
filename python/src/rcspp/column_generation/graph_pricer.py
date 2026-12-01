@@ -13,7 +13,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, TypeAlias, cast
 
-from .._core.graph import Algorithm, AlgorithmParams, SearchDirection, SolveResult
+from .._core.graph import Algorithm, AlgorithmParams, AlgorithmStatus, SearchDirection, SolveResult
 from ..graph import BucketAlgorithmParams, ResourceGraph, _algorithm, _chosen_direction
 from .pricer import Pricer, PricingRequest, PricingResult, PricingSearchInfo, PricingStatus
 from .types import FloatArray
@@ -31,6 +31,12 @@ _HEURISTICS = (
 
 # Algorithms whose max_iterations counts episodes, and must be finite.
 _EPISODIC = (Algorithm.Tabu, Algorithm.DominanceTabu, Algorithm.DominanceImprovingTabu)
+
+# The limits a pricing status names; any other early stop is a SolverLimit.
+_STOPPED_BY = {
+    AlgorithmStatus.Timeout: PricingStatus.TimeLimit,
+    AlgorithmStatus.MaxSolutions: PricingStatus.ColumnLimit,
+}
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -263,8 +269,10 @@ class GraphPricer(Pricer):
             The paths below the threshold as columns, each with its original cost and
             rows. The status is ``Optimal`` and ``min_reduced_cost_bound`` the best path
             found (the threshold when there is none) only after an exact stage whose
-            search is a proof; otherwise ``SolverLimit`` and ``-inf``. When the request
-            asks for ``search_details``, one :class:`PricingSearchInfo` per stage run.
+            search is a proof; otherwise ``-inf``, and the status says how the last search stopped:
+            ``TimeLimit`` on its time, ``ColumnLimit`` on its number of solutions,
+            ``SolverLimit`` for anything else. When the request asks for
+            ``search_details``, one :class:`PricingSearchInfo` per stage run.
 
         Raises:
             RuntimeError: When the graph has no source or no sink.
@@ -375,8 +383,14 @@ class GraphPricer(Pricer):
 def _to_pricing_result(searched: SolveResult, exact: bool, threshold: float) -> PricingResult:
     """Keeps the paths below the threshold, and proves only when an exact stage's search
     is a proof (``searched.proven``: it finished, and dropped no label that could hide a
-    path)."""
-    result = PricingResult(exact_stage=exact, status=PricingStatus.SolverLimit)
+    path).
+
+    A search that did not prove says which limit stopped it, when it was its time or its
+    number of solutions.
+    """
+    result = PricingResult(
+        exact_stage=exact, status=_STOPPED_BY.get(searched.status, PricingStatus.SolverLimit)
+    )
 
     best = threshold
 
