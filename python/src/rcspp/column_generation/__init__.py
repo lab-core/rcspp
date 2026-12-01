@@ -21,7 +21,7 @@ from . import registry
 from .column_generation_loop import ColumnGeneration, ColumnGenerationResult, ColumnGenerationStatus
 from .convergence import ConvergenceAction, ConvergenceContext
 from .debug_checks import DebugCheckError, DebugChecks
-from .graph_pricer import GraphPricer, PricingStage, Search, StageRequest
+from .graph_pricer import GraphPricer, PricingSearch, SearchFunction, StageRequest
 from .master_initialization import ArtificialColumns, MasterInitialization, NoInitialization
 from .master_problem import (
     ColumnTag,
@@ -44,7 +44,7 @@ from .pricer import (
     PricingChanges,
     PricingRequest,
     PricingResult,
-    PricingStageInfo,
+    PricingSearchInfo,
     PricingStatus,
 )
 from .registry import (
@@ -111,15 +111,15 @@ __all__ = [
     "PricingChanges",
     "PricingRequest",
     "PricingResult",
-    "PricingStage",
-    "PricingStageInfo",
+    "PricingSearch",
+    "PricingSearchInfo",
     "PricingStatus",
     "RelativeTolerances",
     "RelaxationParams",
     "RowBatch",
     "RowRange",
     "RowSense",
-    "Search",
+    "SearchFunction",
     "SolverStatus",
     "StageRequest",
     "Statistics",

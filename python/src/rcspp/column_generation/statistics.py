@@ -6,7 +6,7 @@
 from dataclasses import dataclass
 
 from .master_problem import MasterColumn
-from .pricer import PricingStageInfo, PricingStatus
+from .pricer import PricingSearchInfo, PricingStatus
 from .types import FloatArray, IdArray
 
 
@@ -79,7 +79,7 @@ class PricerIterationInfo:
     seconds: float
     #: Its own account of the call (:attr:`PricingResult.search_details`): for a
     #: :class:`GraphPricer`, the stages it ran; empty from a pricer without stages.
-    search_details: tuple[PricingStageInfo, ...] = ()
+    search_details: tuple[PricingSearchInfo, ...] = ()
 
 
 @dataclass(frozen=True, eq=False, kw_only=True)

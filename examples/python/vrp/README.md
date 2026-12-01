@@ -154,7 +154,7 @@ The tests are in `tests/python/test_vrp.py` and `tests/python/test_vrp_vehicle_t
   `rcspp.presets.add_elementary_resource` forbids it, and `add_ng_path_resource` forbids it only near each customer, a
   middle ground. Add one in `pricing_graph`, with its value on each arc.
 - **A heuristic stage before the exact search.** Exact pricing is slow while the duals are poor. In
-  `column_generation`, give the `GraphPricer` a `PricingStage("tabu", params)` before the `"simple"` one, with a
+  `column_generation`, give the `GraphPricer` a `PricingSearch("tabu", params)` before the `"simple"` one, with a
   finite `params.max_iterations`: the exact search then runs only when the heuristic finds nothing.
 - **A fleet limit.** The instance's number of vehicles is not used. `problem.add_pricer(pricer,
 ConvexityRow(max_paths=instance.vehicles))` adds the row "at most that many routes"; `solve_vehicle_types.py`

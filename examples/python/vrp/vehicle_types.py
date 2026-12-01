@@ -28,7 +28,7 @@ from rcspp.column_generation import (
     GraphPricer,
     MasterProblem,
     NoInitialization,
-    PricingStage,
+    PricingSearch,
     SolverStatus,
 )
 
@@ -279,7 +279,7 @@ def column_generation(
                 None if vehicle_type.max_vehicles is None else float(vehicle_type.max_vehicles)
             )
         )
-        problem.add_pricer(GraphPricer(graph, [PricingStage("simple", params)]), convexity)
+        problem.add_pricer(GraphPricer(graph, [PricingSearch("simple", params)]), convexity)
 
     # Starting routes when every customer has one; otherwise, artificial columns make the
     # first LP feasible, and the loop prices them out.

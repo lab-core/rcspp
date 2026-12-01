@@ -109,7 +109,7 @@ def build(
         MasterInitialization,
         MasterProblem,
         NoInitialization,
-        PricingStage,
+        PricingSearch,
         RelaxationParams,
         StatisticsParams,
         registry,
@@ -118,7 +118,7 @@ def build(
     instance = make_instance(run.instance.to_table())
     graph = instance.build_graph(run.graph.to_table())
     master = MasterProblem(make_master_solver(run, *instance.row_bounds()))
-    stages = [PricingStage(*make_algorithm_params(stage)) for stage in run.pricing.stages]
+    stages = [PricingSearch(*make_algorithm_params(stage)) for stage in run.pricing.stages]
     # Absent, preprocessing is on, as every layer has it.
     graph_pricer = GraphPricer(graph, stages, preprocess=run.pricing.preprocess is not False)
     # The fleet row, when the run sets one: the pricer's convexity row.
@@ -187,14 +187,14 @@ def build_replay(run: Run) -> runner.ReplayParts:
     from rcspp.column_generation import (
         GraphPricer,
         PricingRequest,
-        PricingStage,
+        PricingSearch,
         ToleranceContext,
         make_tolerances,
     )
 
     instance = make_instance(run.instance.to_table())
     graph = instance.build_graph(run.graph.to_table())
-    stages = [PricingStage(*make_algorithm_params(stage)) for stage in run.pricing.stages]
+    stages = [PricingSearch(*make_algorithm_params(stage)) for stage in run.pricing.stages]
     # Absent, preprocessing is on, as every layer has it.
     graph_pricer = GraphPricer(graph, stages, preprocess=run.pricing.preprocess is not False)
     source = replay.read_source(run, instance)
