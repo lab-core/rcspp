@@ -45,7 +45,7 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   Example output: `benchmarks/column_generation/results/replay-example/` there (R201_25, 4 algorithms x 4
   relaxations x 3 layers). The plan block still sits on `97ec7a7e`: its move onto `c0da6420` (`D-370`) waits.
 - **Colleagues' meeting 2026-12-02:** outline given in chat (no file, no task row); the user's focus: analysis outputs
-  and the schedule's plan. Examples in `C:\devcspp-optionsenchmarks\column_generationesults\meeting\` (8 runs,
+  and the schedule's plan. Examples in `C:\dev\rcspp-options\benchmarks\column_generation\results\meeting\` (8 runs,
   `convergence`, `duals`, dual figures by `plot_duals.py` there, not a command of the tool).
 
 ## New chat
