@@ -454,70 +454,80 @@ Constructors check each element alone (`D-456`); the visitor checks across eleme
 §4.3-§4.9 as proposed (`D-466`), `ObjectiveImproving` kept (the stagnation gate; it may reopen); a run total counts
 per `run()`, not reset by the convergence hook.
 
-## Step 5: several pricers (2026-11-30)
+## Step 5: several pricers (2026-12-01)
 
 Today: the master holds its pricers by index (`master_problem.py:205`, `add_pricer` returns `k`; no name); the loop
 prices each, in order, every iteration, and proves only when all prove (`column_generation_loop.py:464-516`).
+First draft (one tree over all pricers, a pending set per request, `PricingAcrossPricers`): replaced, see `D-467`.
 
-### 5.1 Outcomes per pricer (proposed)
+### 5.1 One schedule per pricer (`D-467`, the user)
 
-- Every element answers **per pricer**: for each pricer it was asked about, its columns, how it ended, its bound.
-- The request carries the **pricers still pending** (asked, neither columns nor a proof yet); a leaf runs on the pricers
-  both pending and its own (`pricers=None`: all).
-- A `PricingSequence` goes to its next child **for the pending pricers only**: `[tabu, exact]` over all pricers runs
-  exact only on the pricers where tabu found nothing. This is today's per-pricer stages; it answers §4.9: one pricer's
-  proof never stops another's search.
-- `PricingParallel`, budgets and gates act per pricer the same way; stop and merge rules read per-pricer outcomes
-  (`FoundColumns(children=n)` counts per pricer).
-- Order: the tree runs stage after stage over the pricers (tabu on all, then exact on the pending), today's loop
-  pricer after pricer (all of pricer 0's stages, then pricer 1's). Same columns on the same duals; only how a shared
-  time limit falls differs.
+- Every pricer runs its own schedule; every element in it works on that pricer only. Steps 1-4 hold as written; the
+  leaf's `pricers` field (§1.2) is dropped.
+- The same frozen schedule object may serve several pricers: the run's state (kept solvers, clones, budget sizes,
+  thread pools) lives in the runner, per pricer and element position.
+- The proof: each schedule proves its own pricer; the iteration is proven when every pricer's schedule proved
+  (today's rule). The exactness visitor answers per pricer.
+- Lost: a cheap search on every pricer before any exact one (pricer 0's whole schedule runs before pricer 1's).
+  A small budget `start` makes the exact searches cheap; a two-pass round is a later option if measurements ask.
 
-### 5.2 Two leaf kinds
+### 5.2 Two leaf kinds (`D-468`)
 
 | leaf | runs | for |
 |---|---|---|
-| `PricingSearch` | an algorithm (or a `SearchFunction`) on each pending pricer's graph | `GraphPricer`s |
-| `PricingCall` (proposed name) | each pending pricer's own `price()` | hand-written pricers, a `GraphPricer` with its own stages |
+| `PricingSearch` | an algorithm (or a `SearchFunction`) on the pricer's graph | `GraphPricer`s |
+| the pricer's own call (name `Q-89`: `PricingDelegate` proposed, not `PricingCall`) | the pricer's `price()` | hand-written pricers, a `GraphPricer` with its own stages |
 
-- **The default tree is `PricingCall()`**: every pricer's own `price()`, in order, every iteration: today's loop,
-  unchanged (`D-450`: defaults change nothing).
-- A `PricingSearch` on a pricer that is not a `GraphPricer` is refused by the validation visitor.
+- The default schedule is the own-call leaf: today's loop, unchanged (`D-450`).
+- Validation: a `PricingSearch` in a non-`GraphPricer`'s schedule is refused; a `GraphPricer` with stages of its own
+  and no own-call leaf warns (its stages never run).
+- Exactness: under the own-call leaf, a `GraphPricer`'s stages are read (guaranteed or not); a hand-written pricer
+  stays unknown.
 
-### 5.3 Naming pricers
+### 5.3 Names and where schedules are given (`D-469`)
 
-- By index (`pricers=[0, 2]`), as the master does. **Proposed:** an optional `name` in `add_pricer` (the benchmark's
-  vehicle types), so a tree and a TOML file can say `pricers=["truck"]`; the validation visitor checks both.
+- `add_pricer(pricer, name=None)`: optional, unique in the master; indexes stay.
+- `ColumnGeneration(..., pricing_schedule=s, pricing_schedules={"truck": t})`: a default for every pricer, overrides
+  by name or index. TOML: `[pricing.schedule]`, `[pricing.schedule.truck]`. Validation refuses an override naming a
+  pricer the master does not have.
+- Records and statistics use the name when there is one.
 
-### 5.4 Across pricers: `PricingAcrossPricers` (proposed)
+### 5.4 The round over pricers: `PricerRound` (`D-470`)
 
-GCG's options (`D-27`, `PA-07`) read several pricers at once: one element for them.
+At the loop's level, above the schedules: which pricers' schedules run this iteration, in what order, how many at
+once, when to stop. Takes GCG's options (`D-27`, `PA-07`).
 
-`PricingAcrossPricers(child, order=..., stop=..., threads=1)` runs `child` pricer by pricer (one pricer per call of the
-child), in `order`, until `stop`:
+`PricerRound(order=FixedOrder(), stop=WaitForAll(), threads=1)`; the default is today's loop (`D-450`).
 
-| rule | built-ins | GCG's |
+| field | built-ins | GCG's |
 |---|---|---|
-| `order` | `FixedOrder()`; `RotatingOrder()` (start one further each iteration); `BySuccess()` (the pricers that found columns lately first) | pricer sorting |
+| `order` | `FixedOrder()`; `RotatingOrder()` (start one further each iteration, from the iteration number: no state); `BySuccess()` (pricers that found columns lately first; state in the runner) | pricer sorting |
 | `stop` | `WaitForAll()`; `ColumnsAtLeast(n)` (stop once `n` columns in all) | max columns per round, chunks |
+| `threads` | pricers' schedules at once (a pool, step 3's stop flag, `ordered` as in `PricingParallel`) | - |
 
-- `threads > 1`: several pricers at once (§3: a pool, a stop flag); `ordered` as in `PricingParallel`.
-- A round stopped early proves nothing for the pricers left; it stops only once columns exist, so a round with none
-  always prices every pricer: partial pricing never blocks the proof. The bound is unknown that iteration (§4.7).
-- `ColumnsAtLeast` with `FixedOrder` starves the last pricers until the first dry up: `RotatingOrder` by default.
-- "Every pricer every N rounds" (GCG's eager round): a gate, with a new condition `EveryNthIteration(n)`:
-  `PricingSequence([PricingWhile(Not(EveryNthIteration(10)), partial), full])`.
-- Without it, a child given several pricers runs them all, in index order, no cross-pricer stop.
+- Safety, enforced by the round, not left to the rule: it stops early only once columns exist; a round with none runs
+  every pricer, so partial pricing never blocks the proof. A round stopped early has no Lagrangian bound (§4.7).
+- `ColumnsAtLeast` with `FixedOrder` starves the last pricers: the docs advise `RotatingOrder` with it.
+- GCG's eager round (every pricer every N iterations): a condition on the early stop (name `Q-89`:
+  `stop_early_while=Not(EveryNthIteration(10))` proposed, step 4's conditions, new `EveryNthIteration(n)`).
+- Rule objects as in `D-458`: frozen dataclasses registered by name.
 
-### 5.5 The budget and several pricers (`Q-86`)
+### 5.5 The budget and the other pricers (`D-471`, `Q-86`)
 
-- The request also carries **the columns found so far in this call** (by the pricers before, under the same root).
-- **Proposed:** `PricingBudget(..., escalate="when_call_empty")` by default: escalate only when no pricer found a
-  column so far in the call (the master changes anyway otherwise; a hard pricer escalates once the others dry up, so
-  the proof still comes); `"when_pricer_empty"` (#49's, per pricer) as the other choice.
-- Under pricers in parallel, "so far" depends on timing: reproducible only when `ordered`.
+- `PricingBudget(..., grow_when_other_pricers_found_columns=False)`: `False`: no growth when other pricers found
+  columns earlier in this iteration (the master changes anyway); a hard pricer grows once the others dry up, so the
+  proof still comes. `True`: grow whenever this pricer is cut with nothing (#49's rule). One pricer: no effect.
+- The round passes, in `PricingRequest`, the columns other pricers found so far this iteration.
+- Bias: the first pricer in the order never sees others' columns, so grows more often: `RotatingOrder` spreads it.
+  Under `threads > 1`, "so far" depends on timing: reproducible only when `ordered`.
 
 ### 5.6 Tuner and outputs
 
-- Knobs: `order` and `stop` by name and numbers, `threads`, the budget's `escalate`.
-- Statistics (`T-2.5`): per pricer, which leaves ran, which were skipped, the rounds stopped early.
+- Knobs: the round's `order`, `stop` (by name and numbers), `threads`; the budget's new flag; a schedule per pricer
+  or one shared.
+- Statistics (`T-2.5`): per pricer, which leaves ran and were skipped; per iteration, the pricers the round did not
+  run.
+
+### 5.7 Decided
+
+§5.1-§5.6 (`D-467`-`D-471`, the user, 2026-12-01). Open: the names in `Q-89`.

@@ -56,7 +56,7 @@ PricingSchedule([
   iterations. The run's own (`max_iterations`, `timeout_s`) exist.
 - **Phase conditions:** iteration count, run time, phase time, gap (`T-2.3`'s bound), LP stagnation over k
   iterations, columns found last round, an exact call that failed to prove; several joined by "or" first.
-- **Pricers:** a leaf runs on every pricer by default, or on a named subset; `Parallel` over searches, pricers or both.
+- **Pricers:** one schedule per pricer; a round over the pricers above them (`D-467`, `D-470`, steps §5).
   GCG's options (`D-27`) become phase conditions and subsets.
 - **A sequence need not end exact** (the user): the proof is a property of the whole schedule, checked by the verifier
   (§4), not of each sequence.
