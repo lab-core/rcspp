@@ -8,6 +8,14 @@ shape (§3.2) and the rules (§3.3) are there. Points marked **proposed** wait f
 What the schedule needs from the engine and the bindings, in one place. Who writes them: `Q-85` (the user asked the
 colleague, 2026-11-30); the design assumes they exist.
 
+**Proposed (`Q-88`, 2026-12-01): build on our stack, not on pamun1's.** The whole package side works on our stack
+as it is: leaves call `ResourceGraph.solve` per call (`D-461`'s "until #120 merges"), the proof by today's rule,
+`ResourceGraph.clone()` for parallel (#115 matters only for graphs with several sources), and per-call limits through
+`AlgorithmParams` (a fresh algorithm per Python solve needs no `SolveLimitParams`). E1 and E2 become a small engine PR
+on `main` (both stacks rebase on it; #83's kernel then carries the check, pamun1 to agree, `Q-85`). Waiting for
+pamun1's stacks, as follow-ups that change no API: kept solvers (#120), `mode="resume"` (#120; `restart` until
+then), the proof record of #83, the searches of #85 and #86.
+
 | ID | need | for | details | depends on |
 |---|---|---|---|---|
 | E1 | a total cap on extended labels per solve; status `LabelLimit`; per-solve override | label limits and budgets, the tuner | §1.5, `D-453`, `F-191`, `F-198` (or `max_iterations` made fit) | #120 |
