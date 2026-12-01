@@ -180,8 +180,11 @@ def reduced_cost_tolerance(run_tolerance: float, dual_file: DualFile) -> float:
 
 
 def proved(priced: Any) -> bool:
-    """Whether a pricing call proved that no improving column exists, as the loop decides
-    it: an exact stage that finished, or nothing to price."""
+    """Whether a pricing call's answer is exact, as the loop decides it: an exact stage
+    that finished, or nothing to price.
+
+    Without a column, it proves that no improving column exists.
+    """
     status = priced.status.name
 
     if status == "NotApplicable":
@@ -247,7 +250,8 @@ def replay(
         priced = price(duals, convexity_dual - tolerance, timeout_s, details)
         seconds = time.perf_counter() - call_started
         bound = call_bound(item.objective, priced, convexity_dual, paths_allowed)
-        last_proved = proved(priced)
+        # As the loop converges: a call that proved its answer, and found no column.
+        last_proved = proved(priced) and not priced.columns
         call = ReplayCall(
             iteration=item.iteration,
             objective=item.objective,
