@@ -155,7 +155,14 @@ added or replaced) and asks it for every call; `schedule_runner` in the graph pr
 searches on its graph, so a schedule a pricer cannot run fails when `ColumnGeneration` is built; the proof read through
 the runner's `proves`. The default against commit 2 (the package layer, highspy, C101_25, R201_25, C101_50, R101_50,
 RC101_50, exact and tabu-first, 5 alternating repeats): the same iterations, columns and objective everywhere; median
-times within -9 % to +10 %, inside the repeats' own spread (about 15 %); the runner costs about 5 µs per call. Checks
-per commit: the package's column generation tests (two Gurobi tests need `scipy`, missing from the venv: unrelated), the
-benchmark's tests (613 passed; new modules need a CMake configure before the build copies them), pyright on the changed
-files. The C++ layer's old names stay off the retired-names hook until `T-2.14` renames them.
+times within -9 % to +10 %, inside the repeats' own spread (about 15 %); the runner costs about 5 µs per call. 6:
+`pricing_checks.py` (`Exactness` `Guaranteed`, `NotGuaranteed`, `Unknown`; `PricingScheduleReport` per pricer with
+`ScheduleNote`s by path; warnings: a sequence of one child, a child's finite seconds above its parent's, a graph
+pricer's own stages with no delegate to run them) and `pricing_parameters.py` (`parameters` keyed `path.field`: limits,
+a search's `algorithm` and its `AlgorithmParams` fields, the rules' fields; `BucketAlgorithmParams` shows none;
+`with_parameters` rebuilds through the constructors); `explain(column_generation)` in the loop's module; the loop warns
+(`PricingScheduleWarning`) when built, on `NotGuaranteed` and on the mistakes, `Unknown` (a pricer of one's own) silent;
+a delegate on a graph pricer reads its stages (`delegate.stages[0]`); the shared path names in `element_name`,
+`child_path`. Checks per commit: the package's column generation tests (two Gurobi tests need `scipy`, missing from the
+venv: unrelated), the benchmark's tests (613 passed; new modules need a CMake configure before the build copies them),
+pyright on the changed files. The C++ layer's old names stay off the retired-names hook until `T-2.14` renames them.

@@ -33,9 +33,9 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   (the core) in `C:\dev\rcspp-dev`, branch `feature/column-generation-pricing-schedule` from #132 `97ec7a7e3`, build
   `build/` (Release, HiGHS, the C++ example) on `C:\dev\rcspp-options\.venv` (Python 3.13): commits 1-5 of §6.7
   committed, not pushed (`069dce38e`, `568604e99`, `c60621065`, `52cf00743`, `fc18e5de3`); commit 6, checks on a
-  schedule (validation, exactness, `explain`, `parameters`), in progress, left uncommitted for the user's review (the
-  user commits each one, then asks for the next). Open `Q-81` (resume), `Q-85` (who writes PR E). **Next:** commit 7,
-  tables (TOML named elements).
+  schedule (validation, exactness, `explain`, `parameters`), left uncommitted for the user's review (the user commits
+  each one, then asks for the next). Open `Q-81` (resume), `Q-85` (who writes PR E). **Next:** commit 7, tables (TOML
+  named elements).
 - **`T-1.26` replay (parallel, 2026-11-30):** designed (`replay.md`, `D-500`-`D-512`; IDs `D-500`+, `F-220`+,
   `I-100`+); code in `C:\dev\rcspp-options`, branch `feature/column-generation-replay` from #132 `97ec7a7e`. Commit 1
   `987c48e1` (the dual file, `analysis.py duals`; reviewed, pushed 2026-12-01; benchmark 634 tests). The plan block
