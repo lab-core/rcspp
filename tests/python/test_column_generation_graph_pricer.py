@@ -26,7 +26,7 @@ from rcspp.column_generation import (  # noqa: E402
     GraphPricer,
     Pricer,
     PricingRequest,
-    PricingStage,
+    PricingSearch,
     PricingStatus,
     StageRequest,
 )
@@ -119,7 +119,7 @@ def test_the_default_request_asks_for_negative_reduced_costs() -> None:
 
 
 def test_a_heuristic_stage_that_finds_columns_stops_the_call() -> None:
-    pricer = GraphPricer(two_path_graph(), [PricingStage("greedy"), PricingStage("simple")])
+    pricer = GraphPricer(two_path_graph(), [PricingSearch("greedy"), PricingSearch("simple")])
     result = pricer.price(np.array([10.0, 0.0]), threshold(0.0))
 
     # Found by the greedy stage, which proves nothing.
@@ -129,7 +129,7 @@ def test_a_heuristic_stage_that_finds_columns_stops_the_call() -> None:
 
 
 def test_a_stage_that_finds_nothing_hands_over_to_the_next() -> None:
-    pricer = GraphPricer(two_path_graph(), [PricingStage("greedy"), PricingStage("simple")])
+    pricer = GraphPricer(two_path_graph(), [PricingSearch("greedy"), PricingSearch("simple")])
     result = pricer.price(np.array([1.0, 1.0]), threshold(-0.5))
 
     # The exact stage ran after the greedy one, and proves it.
@@ -137,7 +137,7 @@ def test_a_stage_that_finds_nothing_hands_over_to_the_next() -> None:
 
 
 def test_every_call_starts_from_the_first_stage(monkeypatch: pytest.MonkeyPatch) -> None:
-    pricer = GraphPricer(two_path_graph(), [PricingStage("greedy"), PricingStage("simple")])
+    pricer = GraphPricer(two_path_graph(), [PricingSearch("greedy"), PricingSearch("simple")])
     searches = Searches()
     monkeypatch.setattr(pricer.graph, "solve", searches)
     pricer.price(np.array([1.0, 1.0]), threshold(-0.5))
@@ -147,14 +147,14 @@ def test_every_call_starts_from_the_first_stage(monkeypatch: pytest.MonkeyPatch)
 
 
 def test_a_stage_said_exact_proves() -> None:
-    pricer = GraphPricer(two_path_graph(), [PricingStage(Algorithm.Greedy, exact=True)])
+    pricer = GraphPricer(two_path_graph(), [PricingSearch(Algorithm.Greedy, exact=True)])
     result = pricer.price(np.array([1.0, 1.0]), threshold(-0.5))
     assert result.status == PricingStatus.Optimal and result.exact_stage
 
 
 def test_an_exact_stage_that_proves_ends_the_call(monkeypatch: pytest.MonkeyPatch) -> None:
     # Nothing below the threshold, proven by the first stage: the next one does not run.
-    pricer = GraphPricer(two_path_graph(), [PricingStage("simple"), PricingStage("greedy")])
+    pricer = GraphPricer(two_path_graph(), [PricingSearch("simple"), PricingSearch("greedy")])
     searches = Searches()
     monkeypatch.setattr(pricer.graph, "solve", searches)
     result = pricer.price(np.array([1.0, 1.0]), threshold(-0.5))
@@ -164,13 +164,13 @@ def test_an_exact_stage_that_proves_ends_the_call(monkeypatch: pytest.MonkeyPatc
 
 
 def test_a_stage_said_not_exact_does_not_prove() -> None:
-    pricer = GraphPricer(two_path_graph(), [PricingStage("simple", exact=False)])
+    pricer = GraphPricer(two_path_graph(), [PricingSearch("simple", exact=False)])
     result = pricer.price(np.array([1.0, 1.0]), threshold(-0.5))
     assert result.status == PricingStatus.SolverLimit and not result.exact_stage
 
 
 def test_a_bucket_stage_and_its_params() -> None:
-    stage = PricingStage("simple", BucketAlgorithmParams(bucket_width=10))
+    stage = PricingSearch("simple", BucketAlgorithmParams(bucket_width=10))
     pricer = GraphPricer(two_path_graph(), [stage])
     result = pricer.price(np.array([0.0, 10.0]), threshold(0.0))
     assert [path.column.cost for path in result.columns] == [COST_B]
@@ -210,7 +210,7 @@ def test_the_time_of_a_call_caps_the_limit_of_a_stage(monkeypatch: pytest.Monkey
     capped.timeout_s = 100.0
     pricer = GraphPricer(
         two_path_graph(),
-        [PricingStage("greedy", capped), PricingStage("simple", free)],
+        [PricingSearch("greedy", capped), PricingSearch("simple", free)],
     )
     searches = Searches()
     monkeypatch.setattr(pricer.graph, "solve", searches)
@@ -235,7 +235,7 @@ def test_a_stage_gets_the_time_the_stages_before_left(monkeypatch: pytest.Monkey
 
     module = sys.modules[GraphPricer.__module__]
     monkeypatch.setattr(module, "time", SimpleNamespace(perf_counter=lambda: clock[0]))
-    stages = [PricingStage("greedy"), PricingStage("greedy"), PricingStage("simple")]
+    stages = [PricingSearch("greedy"), PricingSearch("greedy"), PricingSearch("simple")]
     pricer = GraphPricer(two_path_graph(), stages)
     monkeypatch.setattr(pricer.graph, "solve", search)
     pricer.price(np.array([1.0, 1.0]), threshold(-0.5, timeout_s=50.0))
@@ -244,7 +244,7 @@ def test_a_stage_gets_the_time_the_stages_before_left(monkeypatch: pytest.Monkey
 
 
 def test_a_call_out_of_time_does_not_run_the_next_stage(monkeypatch: pytest.MonkeyPatch) -> None:
-    pricer = GraphPricer(two_path_graph(), [PricingStage("greedy"), PricingStage("simple")])
+    pricer = GraphPricer(two_path_graph(), [PricingSearch("greedy"), PricingSearch("simple")])
     searches = Searches()
     monkeypatch.setattr(pricer.graph, "solve", searches)
     result = pricer.price(np.array([1.0, 1.0]), threshold(-0.5, timeout_s=0.0))
@@ -262,7 +262,7 @@ def test_a_real_search_with_no_time_left_proves_nothing() -> None:
 def test_the_params_are_copied_when_the_pricer_is_built(monkeypatch: pytest.MonkeyPatch) -> None:
     params = AlgorithmParams()
     params.timeout_s = 7.0
-    pricer = GraphPricer(two_path_graph(), [PricingStage("simple", params)])
+    pricer = GraphPricer(two_path_graph(), [PricingSearch("simple", params)])
     params.timeout_s = 1.0
     searches = Searches()
     monkeypatch.setattr(pricer.graph, "solve", searches)
@@ -285,7 +285,7 @@ class BudgetParams(AlgorithmParams):
 def test_a_read_only_property_of_the_params_is_not_copied(monkeypatch: pytest.MonkeyPatch) -> None:
     params = BudgetParams()
     params.timeout_s = 3.0
-    pricer = GraphPricer(two_path_graph(), [PricingStage("simple", params)])
+    pricer = GraphPricer(two_path_graph(), [PricingSearch("simple", params)])
     searches = Searches()
     monkeypatch.setattr(pricer.graph, "solve", searches)
     pricer.price(np.array([1.0, 1.0]), threshold(-0.5))
@@ -363,7 +363,7 @@ def test_refused_graphs_and_stages() -> None:
         GraphPricer(two_path_graph(), cost_index=-1)
 
     with pytest.raises(ValueError, match="Unknown algorithm 'dijkstra'"):
-        GraphPricer(two_path_graph(), [PricingStage("dijkstra")])
+        GraphPricer(two_path_graph(), [PricingSearch("dijkstra")])
 
     with pytest.raises(ValueError, match="no stage"):
         GraphPricer(two_path_graph(), [])
@@ -373,14 +373,14 @@ def test_a_tabu_stage_needs_a_finite_number_of_iterations() -> None:
     # The tabu search refuses the default number of iterations and searches nothing.
     for algorithm in ("tabu", Algorithm.Tabu):
         with pytest.raises(ValueError, match="tabu stage needs a finite params.max_iterations"):
-            GraphPricer(two_path_graph(), [PricingStage(algorithm)])
+            GraphPricer(two_path_graph(), [PricingSearch(algorithm)])
 
     with pytest.raises(ValueError, match="tabu stage needs a finite params.max_iterations"):
-        GraphPricer(two_path_graph(), [PricingStage("tabu", AlgorithmParams())])
+        GraphPricer(two_path_graph(), [PricingSearch("tabu", AlgorithmParams())])
 
     params = AlgorithmParams()
     params.max_iterations = 100
-    pricer = GraphPricer(two_path_graph(), [PricingStage("tabu", params)])
+    pricer = GraphPricer(two_path_graph(), [PricingSearch("tabu", params)])
 
     # With them, it searches: it finds the path the exact search finds with these duals.
     result = pricer.price(np.array([10.0, 0.0]), PricingRequest())
@@ -394,12 +394,12 @@ def test_wrong_types_are_refused() -> None:
     with pytest.raises(TypeError, match="cost_index must be an integer"):
         GraphPricer(two_path_graph(), cost_index=0.5)  # type: ignore[arg-type]
 
-    with pytest.raises(TypeError, match="PricingStage"):
+    with pytest.raises(TypeError, match="PricingSearch"):
         GraphPricer(two_path_graph(), ["simple"])  # type: ignore[list-item]
 
 
 def test_the_stages_are_one_exact_simple_stage_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
-    stage = PricingStage()
+    stage = PricingSearch()
     assert (stage.algorithm, stage.params, stage.direction, stage.exact) == (
         "simple",
         None,
@@ -431,7 +431,7 @@ def test_a_stage_with_its_own_search_is_asked_what_the_call_asks() -> None:
         return graph.solve("simple", request.upper_bound, None, request.preprocess)
 
     pricer = GraphPricer(
-        two_path_graph(), [PricingStage(search=search, exact=True)], preprocess=False
+        two_path_graph(), [PricingSearch(search=search, exact=True)], preprocess=False
     )
     result = pricer.price(np.array([10.0, 0.0]), threshold(-1.0, timeout_s=5.0))
 
@@ -446,7 +446,7 @@ def test_a_search_said_not_exact_proves_nothing() -> None:
     def search(graph: ResourceGraph, request: StageRequest) -> SolveResult:
         return graph.solve("simple", request.upper_bound)
 
-    stages = [PricingStage(search=search, exact=False), PricingStage("simple")]
+    stages = [PricingSearch(search=search, exact=False), PricingSearch("simple")]
     pricer = GraphPricer(two_path_graph(), stages)
     assert pricer.price(np.array([10.0, 0.0])).status == PricingStatus.SolverLimit
 
@@ -464,7 +464,7 @@ def test_the_paths_a_search_returns_at_the_threshold_are_not_columns() -> None:
         found.extend(solution.cost for solution in result.solutions)
         return result
 
-    pricer = GraphPricer(two_path_graph(), [PricingStage(search=search, exact=True)])
+    pricer = GraphPricer(two_path_graph(), [PricingSearch(search=search, exact=True)])
     result = pricer.price(np.array([5.0, 0.0]), threshold(-2.0))
 
     assert found == [-2.0]
@@ -477,22 +477,22 @@ def test_a_stage_with_its_own_search_needs_exact_and_nothing_else() -> None:
         return graph.solve()
 
     with pytest.raises(ValueError, match="must say if it is exact"):
-        PricingStage(search=search)
+        PricingSearch(search=search)
 
     with pytest.raises(ValueError, match="takes no algorithm, params or direction"):
-        PricingStage(search=search, exact=True, params=AlgorithmParams())
+        PricingSearch(search=search, exact=True, params=AlgorithmParams())
 
     with pytest.raises(ValueError, match="takes no algorithm, params or direction"):
-        PricingStage(search=search, exact=True, direction="forward")
+        PricingSearch(search=search, exact=True, direction="forward")
 
 
 def test_a_search_that_returns_something_else_is_refused() -> None:
     def search(graph: ResourceGraph, request: StageRequest) -> Any:
         return []
 
-    pricer = GraphPricer(two_path_graph(), [PricingStage(search=search, exact=True)])
+    pricer = GraphPricer(two_path_graph(), [PricingSearch(search=search, exact=True)])
 
-    with pytest.raises(TypeError, match="PricingStage.search: expected a SolveResult, got list"):
+    with pytest.raises(TypeError, match="PricingSearch.search: expected a SolveResult, got list"):
         pricer.price(np.array([0.0, 0.0]))
 
 
@@ -502,7 +502,7 @@ def test_a_search_that_returns_something_else_is_refused() -> None:
 def test_the_pricer_shows_its_stages_and_the_last_one_run() -> None:
     tabu = AlgorithmParams()
     tabu.max_iterations = 100
-    stages = [PricingStage("greedy"), PricingStage("tabu", tabu), PricingStage("simple")]
+    stages = [PricingSearch("greedy"), PricingSearch("tabu", tabu), PricingSearch("simple")]
     pricer = GraphPricer(two_path_graph(), stages)
     assert pricer.stages == tuple(stages) and pricer.last_stage_index is None
 
@@ -511,11 +511,11 @@ def test_the_pricer_shows_its_stages_and_the_last_one_run() -> None:
     assert pricer.last_stage_index == 0
     pricer.price(np.array([1.0, 1.0]))
     assert pricer.last_stage_index == 2
-    assert GraphPricer(two_path_graph()).stages == (PricingStage(),)
+    assert GraphPricer(two_path_graph()).stages == (PricingSearch(),)
 
 
 def test_the_details_list_the_stages_run_when_asked() -> None:
-    stages = [PricingStage("greedy"), PricingStage("simple", direction="bidirectional")]
+    stages = [PricingSearch("greedy"), PricingSearch("simple", direction="bidirectional")]
     pricer = GraphPricer(two_path_graph(), stages)
 
     # Not asked: none.
@@ -551,7 +551,7 @@ def test_the_next_stage_returns_what_it_finds() -> None:
         requests.append(request)
         return SolveResult()
 
-    stages = [PricingStage(search=nothing, exact=False), PricingStage("simple")]
+    stages = [PricingSearch(search=nothing, exact=False), PricingSearch("simple")]
     pricer = GraphPricer(two_path_graph(), stages)
     result = pricer.price(np.array([10.0, 0.0]), threshold(-0.5))
 
@@ -566,11 +566,11 @@ def test_the_next_stage_returns_what_it_finds() -> None:
 def test_a_search_must_be_callable_and_replaces_the_algorithm() -> None:
     not_a_search: Any = 42
 
-    with pytest.raises(TypeError, match="^PricingStage: the search must be callable$"):
-        PricingStage(search=not_a_search, exact=True)
+    with pytest.raises(TypeError, match="^PricingSearch: the search must be callable$"):
+        PricingSearch(search=not_a_search, exact=True)
 
     def search(graph: ResourceGraph, request: StageRequest) -> SolveResult:
         return graph.solve()
 
     with pytest.raises(ValueError, match="takes no algorithm, params or direction"):
-        PricingStage("greedy", search=search, exact=True)
+        PricingSearch("greedy", search=search, exact=True)

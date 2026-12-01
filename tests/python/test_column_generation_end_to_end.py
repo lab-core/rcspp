@@ -39,7 +39,7 @@ from rcspp.column_generation import (  # noqa: E402
     IterationInfo,
     MasterProblem,
     MasterSolver,
-    PricingStage,
+    PricingSearch,
     RelaxationParams,
     SolverStatus,
 )
@@ -269,7 +269,7 @@ def master_from_scratch(
     graph: ResourceGraph,
     customers: int,
     vehicles: float | None = None,
-    stages: list[PricingStage] | None = None,
+    stages: list[PricingSearch] | None = None,
 ) -> MasterProblem:
     """A master priced over `graph`, with no route at all: the user's customer rows and,
     with `vehicles`, their row "at most that many routes", which the master fills as the
@@ -291,7 +291,7 @@ def from_scratch(
     graph: ResourceGraph,
     customers: int,
     vehicles: float | None = None,
-    stages: list[PricingStage] | None = None,
+    stages: list[PricingSearch] | None = None,
 ) -> ColumnGenerationResult:
     """Column generation over `graph` from no route at all (see master_from_scratch)."""
     return ColumnGeneration(master_from_scratch(model, graph, customers, vehicles, stages)).run()
@@ -351,7 +351,7 @@ def test_a_heuristic_stage_before_the_exact_one_gives_the_same_lp(
     graph = routing_graph(Toy.capacity, Toy.demands, Toy.distances)
     tabu = AlgorithmParams()
     tabu.max_iterations = 1000
-    stages = [PricingStage("tabu", tabu), PricingStage("simple")]
+    stages = [PricingSearch("tabu", tabu), PricingSearch("simple")]
     master = master_from_scratch(make_model(), graph, Toy.customers, stages=stages)
     pricer = cast(GraphPricer, master.pricers[0].pricer)
 

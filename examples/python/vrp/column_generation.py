@@ -30,7 +30,7 @@ from rcspp.column_generation import (
     MasterProblem,
     MasterSolver,
     NoInitialization,
-    PricingStage,
+    PricingSearch,
     SolverStatus,
 )
 from rcspp.graph import ResourceGraph
@@ -136,7 +136,7 @@ def column_generation(
     if max_solutions is not None:
         params.max_solutions = max_solutions
 
-    pricer = problem.add_pricer(GraphPricer(graph, [PricingStage("simple", params)]))
+    pricer = problem.add_pricer(GraphPricer(graph, [PricingSearch("simple", params)]))
 
     # The starting routes make the first LP feasible: no artificial columns needed.
     problem.add_columns(pricer, starting_routes(instance))

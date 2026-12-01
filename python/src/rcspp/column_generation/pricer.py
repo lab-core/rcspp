@@ -48,7 +48,7 @@ class PricingRequest:
 
 
 @dataclass(frozen=True, kw_only=True)
-class PricingStageInfo:
+class PricingSearchInfo:
     """What one stage of a pricing call did, in :attr:`PricingResult.search_details`."""
 
     #: The stage's position in the pricer's stages, from 0.
@@ -84,7 +84,7 @@ class PricingResult:
     #: The stages the call ran, in order, the last one the stage it ended with; filled when
     #: :attr:`PricingRequest.search_details` asks for it, and empty from a pricer without
     #: stages.
-    search_details: tuple[PricingStageInfo, ...] = ()
+    search_details: tuple[PricingSearchInfo, ...] = ()
 
 
 @dataclass(frozen=True, kw_only=True)

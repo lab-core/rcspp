@@ -49,7 +49,7 @@ from rcspp.column_generation import (  # noqa: E402
     IterationInfo,
     MasterProblem,
     PricingChanges,
-    PricingStage,
+    PricingSearch,
     SolverStatus,
 )
 from rcspp.graph import BucketAlgorithmParams, ResourceGraph  # noqa: E402
@@ -227,7 +227,7 @@ def lp_of_every_route(model: UserModel) -> float:
     return result.objective
 
 
-def large_stages() -> list[PricingStage]:
+def large_stages() -> list[PricingSearch]:
     """Greedy (capped), tabu, a bidirectional search split half-way on the load, then
     pulling over label buckets with the incumbent prune: the last proves."""
     greedy = AlgorithmParams()
@@ -240,16 +240,16 @@ def large_stages() -> list[PricingStage]:
     buckets = BucketAlgorithmParams(bucket_width=2, bucket_resource_pos=1)
     buckets.prune_by_incumbent = True
     return [
-        PricingStage("greedy", greedy),
-        PricingStage("tabu", tabu),
-        PricingStage("simple", halves, direction="bidirectional"),
-        PricingStage("pulling", buckets),
+        PricingSearch("greedy", greedy),
+        PricingSearch("tabu", tabu),
+        PricingSearch("simple", halves, direction="bidirectional"),
+        PricingSearch("pulling", buckets),
     ]
 
 
-def small_stages() -> list[PricingStage]:
+def small_stages() -> list[PricingSearch]:
     """A backward A* alone."""
-    return [PricingStage("astar", direction="backward")]
+    return [PricingSearch("astar", direction="backward")]
 
 
 # MARK: The test

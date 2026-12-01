@@ -6,7 +6,7 @@ A name stands for a component built with its defaults, or with the params given:
 ``make_tolerances("relative", reduced_cost=1e-6)``. :class:`ColumnGenerationParams`
 takes a name wherever it takes a tolerances or initialization object (built, and an unknown
 name refused, by :class:`ColumnGeneration`), and a
-:class:`~rcspp.column_generation.PricingStage` takes an algorithm by name. Master
+:class:`~rcspp.column_generation.PricingSearch` takes an algorithm by name. Master
 solvers have no name: each wraps a model, so a name alone cannot build one.
 """
 
@@ -96,6 +96,6 @@ def initialization_names() -> list[str]:
 
 
 def algorithm_names() -> list[str]:
-    """Every name a :class:`~rcspp.column_generation.PricingStage` takes as its
+    """Every name a :class:`~rcspp.column_generation.PricingSearch` takes as its
     algorithm."""
     return list(ALGORITHMS)

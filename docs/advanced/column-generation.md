@@ -157,7 +157,7 @@ highspy or gurobipy.
 | `MasterProblem` | the master's rows, its pricers and the columns generated so far |
 | `HighspyMasterSolver`, `GurobipyMasterSolver` | solve the master LP over your model and read its duals |
 | `GraphPricer` | prices a `ResourceGraph`: writes the reduced costs into its arcs, then searches |
-| `PricingStage` | one search of a graph pricer: an algorithm and its parameters |
+| `PricingSearch` | one search of a graph pricer: an algorithm and its parameters |
 | `ColumnGeneration` | the loop: solve the master, price, add columns, until convergence or a limit |
 | `ColumnGenerationParams` | the run's limits, tolerances, initialization and hooks |
 
@@ -208,14 +208,14 @@ A pricer runs its stages in order, and stops at the first one that finds a colum
 none exists. Cheap heuristic stages come first, an exact one last:
 
 ```python
-from rcspp.column_generation import PricingStage
+from rcspp.column_generation import PricingSearch
 from rcspp.graph import AlgorithmParams
 
 tabu = AlgorithmParams()
 tabu.max_solutions = 20     # stop after 20 columns
 tabu.max_iterations = 1000  # tabu needs a finite number of iterations
 
-pricer = GraphPricer(graph, [PricingStage("tabu", tabu), PricingStage("simple")])
+pricer = GraphPricer(graph, [PricingSearch("tabu", tabu), PricingSearch("simple")])
 ```
 
 | stage | finds | proves that no improving column exists |
