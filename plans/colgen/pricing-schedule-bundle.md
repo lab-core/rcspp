@@ -141,16 +141,21 @@ Points decided with the list (`D-479`):
 - Until `T-2.14`, the C++ layers still answer `SolverLimit` where the package answers `TimeLimit`: the analysis tool's
   comparisons of statuses across layers show it.
 
-As built (2026-12-01): 1 `069dce38e`, 2 `568604e99`, 3 `c60621065`; 4 in the working tree, for the user's review and
-commit (the user, 2026-12-01: code left uncommitted from then on; no quoted annotations, `from __future__ import
-annotations` instead). 3: rules in `pricing_rules.py`, elements in `pricing_schedule.py`, `PricingSearch`,
-`StageRequest` and `SearchFunction` moved there too (the runner needs them without importing the graph pricer);
-`children` and `limits` are properties. 4: the runner in `pricing_runner.py` (`ScheduleRunner`, private), built once per
-pricer, walks a tree of nodes (path, depth-first leaf index); the graph pricer gives it a `SearchHost` (prepare, search,
-preprocess, cost index) and resolves each leaf once, by identity; `PricingRequest.max_columns` and
+As built (2026-12-01): 1 `069dce38e`, 2 `568604e99`, 3 `c60621065`, 4 `52cf00743`, 5 `fc18e5de3`; 6 in the working tree,
+for the user's review and commit (the user, 2026-12-01: code left uncommitted from then on; no quoted annotations, `from
+__future__ import annotations` instead). 3: rules in `pricing_rules.py`, elements in `pricing_schedule.py`,
+`PricingSearch`, `StageRequest` and `SearchFunction` moved there too (the runner needs them without importing the graph
+pricer); `children` and `limits` are properties. 4: the runner in `pricing_runner.py` (`ScheduleRunner`, private), built
+once per pricer, walks a tree of nodes (path, depth-first leaf index); the graph pricer gives it a `SearchHost`
+(prepare, search, preprocess, cost index) and resolves each leaf once, by identity; `PricingRequest.max_columns` and
 `StageRequest.max_columns` (the engine's `max_solutions`), the runner keeping the cheapest when a leaf or a pricer
 returns more; `PricingSearchInfo.path`; a sequence answers with its last child's status and its children's best bound; a
-delegate's details pass through as its pricer gave them. Checks per commit: the package's column generation tests (two
-Gurobi tests need `scipy`, missing from the venv: unrelated), the benchmark's tests (613 passed; new modules need a
-CMake configure before the build copies them), pyright on the changed files. The C++ layer's old names stay off the
-retired-names hook until `T-2.14` renames them.
+delegate's details pass through as its pricer gave them. 5: the loop keeps one runner per pricer (rebuilt for a pricer
+added or replaced) and asks it for every call; `schedule_runner` in the graph pricer's module resolves the schedule's
+searches on its graph, so a schedule a pricer cannot run fails when `ColumnGeneration` is built; the proof read through
+the runner's `proves`. The default against commit 2 (the package layer, highspy, C101_25, R201_25, C101_50, R101_50,
+RC101_50, exact and tabu-first, 5 alternating repeats): the same iterations, columns and objective everywhere; median
+times within -9 % to +10 %, inside the repeats' own spread (about 15 %); the runner costs about 5 µs per call. Checks
+per commit: the package's column generation tests (two Gurobi tests need `scipy`, missing from the venv: unrelated), the
+benchmark's tests (613 passed; new modules need a CMake configure before the build copies them), pyright on the changed
+files. The C++ layer's old names stay off the retired-names hook until `T-2.14` renames them.
