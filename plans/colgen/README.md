@@ -42,7 +42,7 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   commit 3 `73737a7d` (the `cpp-native` replay, pushed); the fix `167ca454` (`F-226`) and commit 4 `a0d6dc35` (the
   tests) pushed; commit 5 `80fff576` (`analysis.py replay`) and
   commit 6 `c0da6420` (the changelog) pushed; PR description `replay-pr.md` (`replay.md` §10; elementary replays
-  `F-225`, greedy `F-227`). **Next:** the PR; then `D-507`'s done-when.
+  `F-225`, greedy `F-227`). PR #137 (draft, on #132). **Next:** `D-507`'s done-when.
 
 ## New chat
 
