@@ -306,3 +306,14 @@ class PricingSequence(PricingElement):
 
     def _key(self) -> tuple[object, ...]:
         return (self._children, self._stop, self._merge, self._limits)
+
+
+def element_name(element: PricingElement) -> str:
+    """An element's name in a path: its kind, the class without ``Pricing``, in lower
+    case (``"search"``, ``"sequence"``)."""
+    return type(element).__name__.removeprefix("Pricing").lower()
+
+
+def child_path(parent: str, index: int, child: PricingElement) -> str:
+    """The path of a parent's child: ``"sequence[1].search"``."""
+    return f"{parent}[{index}].{element_name(child)}"

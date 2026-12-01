@@ -25,6 +25,8 @@ from .pricing_schedule import (
     PricingSearch,
     PricingSequence,
     StageRequest,
+    child_path,
+    element_name,
 )
 from .types import FloatArray
 
@@ -34,12 +36,8 @@ _STOPPED_BY = {
     AlgorithmStatus.MaxSolutions: PricingStatus.ColumnLimit,
 }
 
-# An element's name in a path: its class without "Pricing", in lower case.
-_NAMES: dict[type[PricingElement], str] = {
-    PricingSearch: "search",
-    PricingDelegate: "delegate",
-    PricingSequence: "sequence",
-}
+# The elements the runner runs.
+_KNOWN = (PricingSearch, PricingDelegate, PricingSequence)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -126,12 +124,10 @@ class ScheduleRunner:
     ) -> _Node:
         """The tree of nodes under ``element``; ``leaves`` counts the leaves met so
         far."""
-        name = next((name for kind, name in _NAMES.items() if isinstance(element, kind)), None)
-
-        if name is None:
+        if not isinstance(element, _KNOWN):
             raise TypeError(f"no runner for the pricing element {type(element).__name__}")
 
-        path = name if parent is None else f"{parent}[{index}].{name}"
+        path = element_name(element) if parent is None else child_path(parent, index, element)
         stage = leaves[0]
 
         if not element.children:

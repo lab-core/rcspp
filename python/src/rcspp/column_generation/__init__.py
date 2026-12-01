@@ -16,11 +16,16 @@ A master solver or a pricer written in Python is a subclass of :class:`MasterSol
 solver. Tolerances and initializations can also be given by name
 (:mod:`rcspp.column_generation.registry`). A pricing schedule (:class:`PricingSequence` of
 :class:`PricingSearch` and :class:`PricingDelegate` leaves, :mod:`.pricing_schedule`) says how a
-pricing call runs.
+pricing call runs; :func:`explain` checks it, :func:`parameters` lists its numbers for a tuner.
 """
 
 from . import registry
-from .column_generation_loop import ColumnGeneration, ColumnGenerationResult, ColumnGenerationStatus
+from .column_generation_loop import (
+    ColumnGeneration,
+    ColumnGenerationResult,
+    ColumnGenerationStatus,
+    explain,
+)
 from .convergence import ConvergenceAction, ConvergenceContext
 from .debug_checks import DebugCheckError, DebugChecks
 from .graph_pricer import GraphPricer
@@ -49,6 +54,13 @@ from .pricer import (
     PricingSearchInfo,
     PricingStatus,
 )
+from .pricing_checks import (
+    Exactness,
+    PricingScheduleReport,
+    PricingScheduleWarning,
+    ScheduleNote,
+)
+from .pricing_parameters import Parameter, ParameterKind, parameters, with_parameters
 from .pricing_rules import (
     ChildColumns,
     Deduplicated,
@@ -99,6 +111,12 @@ from .types import (
 )
 
 __all__ = [
+    "ParameterKind",
+    "Parameter",
+    "ScheduleNote",
+    "PricingScheduleWarning",
+    "PricingScheduleReport",
+    "Exactness",
     "AbsoluteTolerances",
     "ArtificialColumns",
     "Capabilities",
@@ -170,5 +188,8 @@ __all__ = [
     "register_initialization",
     "register_tolerances",
     "registry",
+    "with_parameters",
+    "parameters",
+    "explain",
     "tolerance_names",
 ]
