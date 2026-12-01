@@ -38,8 +38,9 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   `I-100`+); code in `C:\dev\rcspp-options`, branch `feature/column-generation-replay` from #132 `97ec7a7e`. Commit 1
   `987c48e1` (the dual file, `analysis.py duals`; reviewed, pushed 2026-12-01; benchmark 634 tests). The plan block
   still sits on `97ec7a7e`: its move onto the replay branch's head (`D-370`) waits for the user's force-push.
-  Commit 2 coded 2026-12-01 on the laptop, uncommitted for review (`replay.md` §10, `D-513`-`D-515`; worktree set
-  up as `F-223`). **Next:** the user reviews commit 2 and `D-515`; then commit 3, the `cpp-native` replay.
+  Commit 2 `ef532dd9` (`D-513`-`D-515`, pushed 2026-12-01; worktree on the laptop as `F-223`, C++ hooks `F-224`);
+  commit 3 (the `cpp-native` replay) coded, uncommitted for review (`replay.md` §10). **Next:** the user reviews
+  commit 3; then commit 4, the tests.
 
 ## New chat
 
