@@ -111,8 +111,8 @@ the end. Sizes: S < 200 lines changed, M < 1 k, L more.
 |---|---|---|---|---|---|
 | S1 | Close #139, park the schedule | close the PR with a comment, keep the branch; the plan's rows parked | S | — | **done** 2026-12-02: #139 closed, branch kept at `c3215efbb`; `T-2.1`, `T-2.9`-`T-2.15` parked |
 | S2 | Master solver interface: 7 methods | §2; `set_option`, `capabilities`, `add_rows`, `farkas` out; `solve_integer` on the two classes; the self-test to the tests; `max_paths` dropped: the user builds the convexity row and gives its index (`D-521`) | M | — | decided (`D-520`, `D-521`) |
-| S3 | Pricers in `ColumnGeneration` | the loop holds pricers and convexity rows, adds the convexity 1; `MasterProblem` internal (`Q-95`) | M | S2 | decided (`D-520`) |
-| S4 | `add_columns` in one batch | one binding call for a list of solutions, the column store in numpy arrays; the format first (`Q-97`, `D-16`); a before/after time on C101_25 | M | S3 | decided (`D-520`), format open |
+| S3 | Pricers in `ColumnGeneration` | the loop holds pricers and convexity rows, adds the convexity 1; `cg.add_pricer(pricer, convexity_row=k)`, `MasterProblem` internal | M | S2 | decided (`D-520`, `D-522`) |
+| S4 | `add_columns` in one batch | one binding call for a list of solutions, the column store in numpy arrays; numpy arrays (`D-523`); a before/after time on C101_25 | M | S3 | decided (`D-520`, `D-523`) |
 | S5 | The model taken as is | `ColumnGeneration(highspy.Highs or gurobipy.Model, ...)` wraps by type; a `MasterSolver` still accepted | S | S3 | proposal (`Q-96`) |
 | S6 | Reading the result | `result.used_columns()` (value, cost, path), no ids | S | S3 | proposal (`Q-96`) |
 | S7 | Starting columns without `rcspp._core` | `add_columns` takes `(cost, rows)` or a path; the VRP example uses it | S | S4 | proposal |
@@ -146,9 +146,7 @@ Steps 2-3 and step 4 can run in parallel chats once step 1 is done (one touches 
 | ID | question | proposal |
 |---|---|---|
 | Q-93 | How to cut the PRs: from the working branch's final content, or the old stack slimmed PR by PR? | from the final content (S16) |
-| Q-95 | `MasterProblem`: internal column store, or merged into `ColumnGeneration`? | internal class, not exported |
 | Q-96 | The names (`D-12`): `ColumnGeneration(model, pricers)`, `used_columns`, `max_paths` on `GraphPricer` | as written |
-| Q-97 | `D-16`: the column batch and the column store in numpy CSR arrays, `scipy.sparse` or C++ CSR | numpy arrays, one binding call |
 | Q-99 | The benchmark's input format, after S11 | decide at S12 |
 | Q-100 | Which package features stay: bound and early stops, debug checks, statistics, vehicle types | all four, one parameter each |
 | Q-101 | `solve_integer` in the package, or left to the user's model? | in the package |
