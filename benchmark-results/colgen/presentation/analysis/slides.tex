@@ -88,7 +88,7 @@
 
   \vspace{0.6em}
   \begin{itemize}\small
-    \item Also \done: \textbf{replay}, one run's duals priced by any algorithm on any layer.
+    \item Also \done: \textbf{replay} (\#137), one run's duals priced by any algorithm on any layer.
     \item The whole stack rebased onto \texttt{main}: every CI check from \#61 to \#132 passes.
   \end{itemize}
 \end{frame}
@@ -170,12 +170,17 @@
 %--------------------------------------------------------------
 \begin{frame}{The same routes against their time windows}
   \centering
-  \includegraphics[width=\textwidth]{figures/windows.pdf}
+  \includegraphics[width=0.92\textwidth]{figures/windows.pdf}
 
-  \vspace{0.4em}
-  \raggedright\small
-  Per route: each window light, each service dark from its start, each arrival a dot (before its window: the vehicle
-  waits). The depot's due time dashed. The times are the solution check's; a CSV of every visit comes with the figure.
+  \vspace{0.2em}
+  \raggedright\footnotesize
+  \begin{itemize}
+    \item \textbf{light bar}: a customer's time window; \textbf{dot}: when the vehicle arrives;
+      \textbf{dark bar}: the \textbf{service}, the 10 time units spent at the customer (Solomon's service time),
+      from max(arrival, window's opening)
+    \item route 1: arrives at customer 2 at $t = 18$, waits until its window opens at 143, serves until 153
+    \item the depot's due time dashed; the times are the solution check's, every visit in a CSV beside the figure
+  \end{itemize}
 \end{frame}
 
 %--------------------------------------------------------------
@@ -269,19 +274,13 @@
       \small
       C101\_25 with heuristics first: 56 iterations, and the duals keep jumping. The move between two iterations
       swings by about ten times.
-
-      \vspace{0.8em}
-      \begin{block}{So}
-        \small This is what \textbf{stabilization} smooths: the next design after the pricing schedule and the
-        column pool. Done when: the same LP, fewer iterations on R2.
-      \end{block}
     \end{column}
   \end{columns}
 \end{frame}
 
 %--------------------------------------------------------------
 \begin{frame}{Replay: one run's duals, every algorithm, every layer}
-  \small Seconds to price R201\_25's 14 dual vectors (ng-routes of 8), with no master: the runs compare on pricing
+  \small Seconds to price R201\_25's 14 dual vectors, without ng-routes, with no master: the runs compare on pricing
   alone.
 
   \vspace{0.4em}
@@ -292,10 +291,10 @@
         \toprule
         algorithm & package & C++ bindings & C++ native \\
         \midrule
-        forward & 0.76 & 0.93 & 0.47 \\
-        pulling, backward & 2.86 & 1.66 & 1.57 \\
-        bidirectional, buckets & 6.00 & 3.40 & 3.24 \\
-        A* & 4.60 & 2.31 & 2.36 \\
+        forward & 0.85 & 1.28 & 0.66 \\
+        pulling, backward & 1.25 & 0.65 & 0.74 \\
+        bidirectional, buckets & 7.16 & 3.73 & 4.60 \\
+        A* & 6.53 & 4.20 & 4.15 \\
         \bottomrule
       \end{tabular}
 
@@ -309,8 +308,8 @@
       \vspace{0.6em}
       \small
       \begin{itemize}
-        \item ng 16: 13 to 154\,s for almost the same columns; ng 8 is the sweet spot here
-        \item no relaxation, buckets: 338,890 columns at the first iteration
+        \item columns at the first iteration: 2,127 forward and A*, 1,021 pulling backward, 338,890 with buckets
+        \item the duals came from a run with ng-routes of 8
       \end{itemize}
     \end{column}
   \end{columns}

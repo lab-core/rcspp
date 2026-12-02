@@ -47,7 +47,8 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
 - **Colleagues' meeting 2026-12-02 (no task row):** slides, first version, 16 slides, in LaTeX as the earlier talks:
   `benchmark-results/colgen/presentation/analysis/slides.tex` (figures in `figures/`, `latexmk -pdf slides.tex`;
   recap, `draw` none / LP / integer, `convergence`, duals, replay, the schedule's why, tree, checks, PRs,
-  questions); an earlier web draft: <https://claude.ai/artifact/YWUu8M18YqT5xC3AhpiSLs>. Outputs in
+  questions); an earlier web draft: <https://claude.ai/artifact/YWUu8M18YqT5xC3AhpiSLs>. Reviewed once by the user:
+  replay slide without ng-routes; **next: the schedule's slides (12-15) redone with the user**. Outputs in
   `C:\dev\rcspp-options\benchmarks\column_generation\results\meeting\`: `convergence.toml` (8 runs), `draw.toml`
   (2 runs, integer solve; R201_25 LP 461.30, integer 464.38), the analyses' folders, dual figures by `plot_duals.py`
   there (not a command of the tool: a candidate for one).
