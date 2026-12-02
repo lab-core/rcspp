@@ -110,7 +110,7 @@ the end. Sizes: S < 200 lines changed, M < 1 k, L more.
 | # | point | how | size | after | status |
 |---|---|---|---|---|---|
 | S1 | Close #139, park the schedule | close the PR with a comment, keep the branch; the plan's rows parked | S | — | **done** 2026-12-02: #139 closed, branch kept at `c3215efbb`; `T-2.1`, `T-2.9`-`T-2.15` parked |
-| S2 | Master solver interface: 7 methods | §2; `set_option`, `capabilities`, `add_rows`, `farkas` out; `solve_integer` on the two classes; the self-test to the tests; the convexity row's `max_paths` then needs a row in the user's model, or the two classes keep a private `add_rows` (`Q-102`) | M | — | decided (`D-520`) |
+| S2 | Master solver interface: 7 methods | §2; `set_option`, `capabilities`, `add_rows`, `farkas` out; `solve_integer` on the two classes; the self-test to the tests; `max_paths` dropped: the user builds the convexity row and gives its index (`D-521`) | M | — | decided (`D-520`, `D-521`) |
 | S3 | Pricers in `ColumnGeneration` | the loop holds pricers and convexity rows, adds the convexity 1; `MasterProblem` internal (`Q-95`) | M | S2 | decided (`D-520`) |
 | S4 | `add_columns` in one batch | one binding call for a list of solutions, the column store in numpy arrays; the format first (`Q-97`, `D-16`); a before/after time on C101_25 | M | S3 | decided (`D-520`), format open |
 | S5 | The model taken as is | `ColumnGeneration(highspy.Highs or gurobipy.Model, ...)` wraps by type; a `MasterSolver` still accepted | S | S3 | proposal (`Q-96`) |
@@ -152,4 +152,3 @@ Steps 2-3 and step 4 can run in parallel chats once step 1 is done (one touches 
 | Q-99 | The benchmark's input format, after S11 | decide at S12 |
 | Q-100 | Which package features stay: bound and early stops, debug checks, statistics, vehicle types | all four, one parameter each |
 | Q-101 | `solve_integer` in the package, or left to the user's model? | in the package |
-| Q-102 | `max_paths` once `add_rows` leaves the interface: the user builds the row, or the two classes add it privately? | the two classes, privately |

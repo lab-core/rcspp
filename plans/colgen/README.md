@@ -32,8 +32,8 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   the schedule parked (`D-516`), only the C++ example kept, without bindings (`D-518`), the benchmark on the package
   only, verbose outputs kept, its input decided later (`D-519`, `D-517` reopened), the small points (`D-520`). The
   plan is a list of points S1-S17 (§5) and a loose roadmap (§6), not a fixed sequence. S1 done (#139 closed). **Next:**
-  after the other chat's rebase onto `main`, a working branch on its head: S10, then S2-S4; open `Q-93`, `Q-95`-`Q-97`,
-  `Q-99`-`Q-102`.
+  after the other chat's rebase onto `main`, a working branch on its head: S10, then S2-S4; `max_paths` dropped (`D-521`);
+  open `Q-93`, `Q-95`-`Q-97`, `Q-99`-`Q-101`.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` kept at `c3215efbb` (worktree `C:\dev\rcspp-dev`); design in
   `pricing-schedule.md`, `pricing-schedule-steps.md`, `pricing-schedule-bundle.md`, PR text `pricing-schedule-pr.md`.

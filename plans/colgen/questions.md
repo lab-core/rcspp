@@ -98,7 +98,7 @@ current stance, if any.
 | Q-99 | **YAML: `ruamel.yaml` or PyYAML with type checks?** `simplification.md` §3.1 | open: proposal, PyYAML | `T-1.41` | |
 | Q-100 | **Which package features stay (`T-2.3`, `T-2.7`, `T-2.5`, `T-1.9`)?** `simplification.md` §3.2 | open: proposal, all four, one parameter each | `T-1.40` | |
 | Q-101 | **`solve_integer` in the package or left to the user's model?** `simplification.md` §3.2 | open: proposal, in the package | `T-1.40` | |
-| Q-102 | **`max_paths` once `add_rows` leaves the master solver's interface: the user builds the row, or the two classes add it privately?** `simplification.md` §5 S2 | open: proposal, privately | `T-1.40` | |
+| Q-102 | **`max_paths` once `add_rows` leaves the master solver's interface: the user builds the row, or the two classes add it privately?** `simplification.md` §5 S2 | → D-521; was open: proposal, privately | `T-1.40` | |
 
 ## Q-04: pros and cons
 
