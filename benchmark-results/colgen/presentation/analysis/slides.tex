@@ -459,8 +459,8 @@ schedule = PricingSequence(
       \begin{itemize}\small
         \item \textbf{pause and resume} a cut search: a budget's next attempt goes on instead of starting again
         \item a \textbf{total label cap} per solve: label limits, reproducible for the tuner
-        \item a \textbf{stop flag} per solve: a parallel's stop rules
-        \item from our plans: a \textbf{randomized greedy} (random tie-breaks), for diverse parallel copies?
+        \item a \textbf{stop flag} per solve that Python can set: C++ has \texttt{should\_stop}, Python only
+          Ctrl-C; for parallel pricing, to stop the other searches once one finds columns
       \end{itemize}
   \end{enumerate}
 

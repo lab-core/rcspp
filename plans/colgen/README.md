@@ -47,8 +47,9 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
 - **Colleagues' meeting 2026-12-02 (no task row):** slides, 15, in LaTeX as the earlier talks:
   `benchmark-results/colgen/presentation/analysis/slides.tex` (figures in `figures/`, `latexmk -pdf slides.tex`;
   recap, `draw` none / LP / integer, `convergence`, duals, replay; the schedule redone with the user: blocks, the
-  tree with its Python, the visitors on it; questions: the stack's merge, the engine's needs E1-E3 and a randomized
-  greedy); an earlier web draft: <https://claude.ai/artifact/YWUu8M18YqT5xC3AhpiSLs>. Outputs in
+  tree with its Python, the visitors on it; questions: the stack's merge, the engine's needs E1-E3, E2 as a
+  binding (`should_stop` exists in C++, Python wires Ctrl-C only, `F-192`)); an earlier web draft:
+  <https://claude.ai/artifact/YWUu8M18YqT5xC3AhpiSLs>. Outputs in
   `C:\dev\rcspp-options\benchmarks\column_generation\results\meeting\`: `convergence.toml` (8 runs), `draw.toml`
   (2 runs, integer solve; R201_25 LP 461.30, integer 464.38), the analyses' folders, dual figures by `plot_duals.py`
   there (not a command of the tool: a candidate for one).
