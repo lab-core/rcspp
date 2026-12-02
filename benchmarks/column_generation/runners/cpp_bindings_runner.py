@@ -132,6 +132,8 @@ def build(
     instance = make_instance(run.instance.to_table())
     graph = instance.build_graph(run.graph.to_table())
     master = MasterProblem(make_master_solver(run, *instance.row_bounds()))
+    # A pricing schedule is the package's: the run's options refused it for this layer.
+    assert run.pricing.stages is not None
     stages = [PricingStage(*make_algorithm_params(stage)) for stage in run.pricing.stages]
     # Absent, preprocessing is on, as every layer has it.
     graph_pricer = GraphPricer(graph, stages, preprocess=run.pricing.preprocess is not False)
@@ -200,6 +202,8 @@ def build_replay(run: Run) -> runner.ReplayParts:
 
     instance = make_instance(run.instance.to_table())
     graph = instance.build_graph(run.graph.to_table())
+    # A replay refuses a pricing schedule: its options have stages.
+    assert run.pricing.stages is not None
     stages = [PricingStage(*make_algorithm_params(stage)) for stage in run.pricing.stages]
     # Absent, preprocessing is on, as every layer has it.
     graph_pricer = GraphPricer(graph, stages, preprocess=run.pricing.preprocess is not False)

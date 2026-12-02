@@ -7,10 +7,10 @@
 
 The instance gives the pricing graph, the master's rows and its own starting columns; this file
 holds only the column generation calls: a master over a highspy or gurobipy model, a graph pricer
-with the run's stages, the start, the loop, then the integer master over the generated columns.
-:func:`main` runs them in order. A replay builds only the graph pricer (:func:`build_replay`).
-``cpp_bindings_runner.py`` is its twin over the C++ example: a change to one is made to the
-other.
+with the run's stages or pricing schedule, the start, the loop, then the integer master over the
+generated columns. :func:`main` runs them in order. A replay builds only the graph pricer
+(:func:`build_replay`). ``cpp_bindings_runner.py`` is its twin over the C++ example: a change to
+one is made to the other.
 """
 
 from __future__ import annotations
@@ -112,14 +112,22 @@ def build(
         RelaxationParams,
         StatisticsParams,
         registry,
+        schedule_from_tables,
     )
 
     instance = make_instance(run.instance.to_table())
     graph = instance.build_graph(run.graph.to_table())
     master = MasterProblem(make_master_solver(run, *instance.row_bounds()))
-    stages = [PricingSearch(*make_algorithm_params(stage)) for stage in run.pricing.stages]
+    pricing = run.pricing
+    # A schedule runs the graph pricer's searches through the loop; its own stages stay unused.
+    schedule = (
+        None
+        if pricing.schedule is None or pricing.elements is None
+        else schedule_from_tables(pricing.elements, pricing.schedule)
+    )
+    stages = [PricingSearch(*make_algorithm_params(stage)) for stage in pricing.stages or []]
     # Absent, preprocessing is on, as every layer has it.
-    graph_pricer = GraphPricer(graph, stages, preprocess=run.pricing.preprocess is not False)
+    graph_pricer = GraphPricer(graph, stages or None, preprocess=pricing.preprocess is not False)
     # The fleet row, when the run sets one: the pricer's convexity row.
     vehicles = run.instance.vehicles
     convexity = ConvexityRow() if vehicles is None else ConvexityRow(max_paths=float(vehicles))
@@ -170,6 +178,9 @@ def build(
         if not logger.handlers:
             logger.addHandler(logging.StreamHandler(sys.stdout))
 
+    if schedule is not None:
+        given["pricing_schedule"] = schedule
+
     params = ColumnGenerationParams(
         initialization=initialization,
         statistics=StatisticsParams(**statistics_switches(run.statistics.iterations)),
@@ -193,6 +204,8 @@ def build_replay(run: Run) -> runner.ReplayParts:
 
     instance = make_instance(run.instance.to_table())
     graph = instance.build_graph(run.graph.to_table())
+    # A replay refuses a pricing schedule: its options have stages.
+    assert run.pricing.stages is not None
     stages = [PricingSearch(*make_algorithm_params(stage)) for stage in run.pricing.stages]
     # Absent, preprocessing is on, as every layer has it.
     graph_pricer = GraphPricer(graph, stages, preprocess=run.pricing.preprocess is not False)

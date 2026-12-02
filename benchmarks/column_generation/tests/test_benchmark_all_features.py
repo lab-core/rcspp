@@ -80,7 +80,7 @@ HALF_WAY_POINT_OFF = "the half-way point is off"
 
 @dataclass
 class Run:
-    """A run's resolved options, its result and its log."""
+    """A run's resolved options, its result, its log and its iteration records."""
 
     name: str
     options: dict[str, Any]
@@ -120,7 +120,8 @@ class Run:
 
     @property
     def stages(self) -> list[dict[str, Any]]:
-        return self.options["pricing"]["stages"]
+        """The pricing's stages; none for a pricing schedule."""
+        return self.options["pricing"].get("stages", [])
 
     @property
     def limit(self) -> str | None:
@@ -423,3 +424,24 @@ def test_every_layer_replays_alike(runs: list[Run]):
 
         for layer, found in layers.items():
             assert found == first, layer
+
+
+def test_a_pricing_schedule_runs_its_leaves(runs: list[Run]):
+    # Its LP and status are checked as every run's; here, that its leaves ran, by path.
+    scheduled = [run for run in runs if "schedule" in run.options["pricing"]]
+    assert scheduled, "no run with a pricing schedule"
+    wrong: list[str] = []
+
+    for run in scheduled:
+        paths = {
+            stage["path"]
+            for iteration in run.lines()
+            for pricer in iteration.get("pricers", [])
+            for stage in pricer["stages"]
+        }
+
+        # Every leaf below the root sequence, none of them unnamed.
+        if not paths or None in paths or not all(path.startswith("sequence[") for path in paths):
+            wrong.append(f"{run.name}: {sorted(map(str, paths))}")
+
+    assert not wrong, "\n".join(wrong)

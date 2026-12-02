@@ -261,7 +261,13 @@ class RunOptions:
         blocks = dict(lower.blocks)
 
         for option, table in self.blocks.items():
-            blocks[option] = merge_tables(lower.blocks.get(option), table)
+            below = lower.blocks.get(option)
+
+            # A pricing's stages and its schedule replace each other.
+            if option == "pricing":
+                below = Pricing.under(below, table)
+
+            blocks[option] = merge_tables(below, table)
 
         return RunOptions(self.layer or lower.layer, blocks, self.where or lower.where)
 
@@ -308,6 +314,11 @@ class RunOptions:
             statistics=Statistics.from_table(self.blocks["statistics"], where),
         )
 
+        if run.pricing.schedule is not None and run.layer != "package":
+            raise OptionsError(
+                f"{where}: layer {run.layer} has no pricing schedule yet; give it pricing.stages"
+            )
+
         if master.type not in LAYERS[run.layer]:
             raise MasterNotOnLayerError(
                 f"{where}: layer {run.layer} has no master {master.type} "
@@ -339,11 +350,19 @@ class RunOptions:
                     f"{where}: a replay has no master: it cannot record the {group} group"
                 )
 
+        pricing = Pricing.from_table(self.blocks["pricing"], where)
+
+        # The replay's call is the graph pricer's own: it would leave a schedule out.
+        if pricing.schedule is not None:
+            raise ReplayRefusedError(
+                f"{where}: a replay prices with pricing.stages, not with a pricing schedule"
+            )
+
         return Run(
             instance=Instance.from_table(self.blocks["instance"], where),
             layer=cast(str, self.layer),
             master=None,
-            pricing=Pricing.from_table(self.blocks["pricing"], where),
+            pricing=pricing,
             start=None,
             graph=Graph.from_table(self.blocks["graph"], where),
             column_generation=column_generation,

@@ -189,3 +189,61 @@ instance = ["C101_25"]
 "statistics.iterations" = [["pricers"]]
 replay = [{ duals = "tests/data/C101_25-package-highspy-exact-artificial.duals.json", first = 13 }]
 graph = [{ relaxation = "elementary" }]
+
+# Pricing schedules (the package layer only, for now): a sequence with its own stop and merge rules,
+# a delegate leaf, nested sequences, limits on a leaf and on a sequence. Each ends with an exact
+# search that no seconds limit can cut, so every run ends with a proof; the stage records name their
+# leaves.
+[pricing.schedule-tabu-then-exact]
+schedule = "main"
+
+[pricing.schedule-tabu-then-exact.elements.main]
+type = "sequence"
+children = ["tabu", "exact"]
+merge = [{ type = "deduplicated" }]
+
+[pricing.schedule-tabu-then-exact.elements.tabu]
+type = "search"
+algorithm = "tabu"
+params = { max_iterations = 20 }
+limits = { columns = 10 }
+
+[pricing.schedule-tabu-then-exact.elements.exact]
+type = "search"
+algorithm = "simple"
+
+[pricing.schedule-every-child]
+schedule = "main"
+
+[pricing.schedule-every-child.elements.main]
+type = "sequence"
+children = ["heuristics", "delegate"]
+stop = { type = "wait_for_all" }
+merge = [{ type = "deduplicated" }, { type = "keep_all" }]
+
+[pricing.schedule-every-child.elements.heuristics]
+type = "sequence"
+children = ["greedy", "tabu"]
+stop = { type = "found_columns", children = 2 }
+limits = { seconds = 5 }
+
+[pricing.schedule-every-child.elements.greedy]
+type = "search"
+algorithm = "greedy"
+params = { max_solutions = 10 }
+limits = { seconds = 1 }
+
+[pricing.schedule-every-child.elements.tabu]
+type = "search"
+algorithm = "tabu"
+params = { max_iterations = 20 }
+
+[pricing.schedule-every-child.elements.delegate]
+type = "delegate"
+limits = { columns = 20 }
+
+[[matrix]]
+layer = ["package"]
+master = ["highspy"]
+pricing = ["schedule-tabu-then-exact", "schedule-every-child"]
+statistics = [{ iterations = ["pricers"] }]

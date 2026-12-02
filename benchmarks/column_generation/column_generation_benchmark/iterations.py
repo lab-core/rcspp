@@ -46,6 +46,8 @@ def stage_record(stage: Any, search: bool) -> dict[str, Any]:
     """What one stage of a pricing call did; with the engine's counts when `search`."""
     record: dict[str, Any] = {
         "stage": stage.stage,
+        # The leaf in the pricing schedule (the package's); the C++ layers have none yet.
+        "path": getattr(stage, "path", None) or None,
         "status": stage.status.name,
         "new_columns": stage.new_columns,
         "seconds": stage.seconds,
