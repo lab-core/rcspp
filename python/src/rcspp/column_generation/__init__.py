@@ -16,7 +16,8 @@ A master solver or a pricer written in Python is a subclass of :class:`MasterSol
 solver. Tolerances and initializations can also be given by name
 (:mod:`rcspp.column_generation.registry`). A pricing schedule (:class:`PricingSequence` of
 :class:`PricingSearch` and :class:`PricingDelegate` leaves, :mod:`.pricing_schedule`) says how a
-pricing call runs; :func:`explain` checks it, :func:`parameters` lists its numbers for a tuner.
+pricing call runs; :func:`explain` checks it, :func:`parameters` lists its numbers for a tuner,
+:func:`schedule_from_tables` reads it from a file's tables.
 """
 
 from . import registry
@@ -79,13 +80,20 @@ from .pricing_schedule import (
     SearchFunction,
     StageRequest,
 )
+from .pricing_tables import schedule_from_tables, schedule_to_tables
 from .registry import (
     algorithm_names,
     initialization_names,
     make_initialization,
+    make_merge_rule,
+    make_stop_rule,
     make_tolerances,
+    merge_rule_names,
     register_initialization,
+    register_merge_rule,
+    register_stop_rule,
     register_tolerances,
+    stop_rule_names,
     tolerance_names,
 )
 from .statistics import IterationInfo, PricerIterationInfo, Statistics, StatisticsParams
@@ -111,12 +119,6 @@ from .types import (
 )
 
 __all__ = [
-    "ParameterKind",
-    "Parameter",
-    "ScheduleNote",
-    "PricingScheduleWarning",
-    "PricingScheduleReport",
-    "Exactness",
     "AbsoluteTolerances",
     "ArtificialColumns",
     "Capabilities",
@@ -134,6 +136,7 @@ __all__ = [
     "DebugCheckError",
     "DebugChecks",
     "Deduplicated",
+    "Exactness",
     "FoundColumns",
     "GraphPricer",
     "GurobipyMasterSolver",
@@ -148,6 +151,8 @@ __all__ = [
     "MasterSolverSelfTestReport",
     "MergeRule",
     "NoInitialization",
+    "Parameter",
+    "ParameterKind",
     "Pricer",
     "PricerEntry",
     "PricerIterationInfo",
@@ -157,6 +162,8 @@ __all__ = [
     "PricingLimits",
     "PricingRequest",
     "PricingResult",
+    "PricingScheduleReport",
+    "PricingScheduleWarning",
     "PricingSearch",
     "PricingSearchInfo",
     "PricingSequence",
@@ -166,6 +173,7 @@ __all__ = [
     "RowBatch",
     "RowRange",
     "RowSense",
+    "ScheduleNote",
     "SearchFunction",
     "SolverStatus",
     "StageRequest",
@@ -182,14 +190,22 @@ __all__ = [
     "DEFAULT_SELF_TEST_TOLERANCE",
     "master_solver_self_test",
     "algorithm_names",
+    "explain",
     "initialization_names",
     "make_initialization",
+    "make_merge_rule",
+    "make_stop_rule",
     "make_tolerances",
+    "merge_rule_names",
+    "parameters",
     "register_initialization",
+    "register_merge_rule",
+    "register_stop_rule",
     "register_tolerances",
     "registry",
-    "with_parameters",
-    "parameters",
-    "explain",
+    "schedule_from_tables",
+    "schedule_to_tables",
+    "stop_rule_names",
     "tolerance_names",
+    "with_parameters",
 ]
