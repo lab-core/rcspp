@@ -554,6 +554,19 @@ New features are summarised, with a pointer to where they are documented.
   relaxation), and gives their pricing times with a ratio to a reference. See "replay" in
   `benchmarks/column_generation/OPTIONS.md` and "Duals" and "Replay" in
   `benchmarks/column_generation/ANALYSIS.md`.
+- **A pricing schedule for column generation.** `ColumnGenerationParams.pricing_schedule` says how
+  each pricing call runs, as a tree of elements: `PricingSearch` (a graph pricer's search; the
+  stage `PricingStage` is renamed `PricingSearch`, with no alias), `PricingDelegate` (the pricer's
+  own `price()`, the default) and `PricingSequence`, with stop rules (`FoundColumns`,
+  `WaitForAll`), merge rules (`KeepAll`, `Deduplicated`) and `PricingLimits` (seconds, columns) on
+  every element. `ColumnGeneration` checks the schedule when built and warns
+  (`PricingScheduleWarning`) when a run may end unproven, e.g. with heuristic searches only;
+  `explain` gives each pricer's report, `parameters` and `with_parameters` the schedule's numbers
+  for a tuner, `schedule_from_tables` and `schedule_to_tables` the schedule as plain tables. A
+  search stopped by its time or column limit ends `PricingStatus.TimeLimit` or `ColumnLimit`
+  instead of `SolverLimit`. The column generation benchmark takes `pricing.schedule` and
+  `pricing.elements` on the package layer, and records each stage's `path`. See "A pricing
+  schedule" in `docs/advanced/column-generation.md`.
 
 ### Fixed
 

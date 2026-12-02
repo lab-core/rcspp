@@ -158,6 +158,7 @@ highspy or gurobipy.
 | `HighspyMasterSolver`, `GurobipyMasterSolver` | solve the master LP over your model and read its duals |
 | `GraphPricer` | prices a `ResourceGraph`: writes the reduced costs into its arcs, then searches |
 | `PricingSearch` | one search of a graph pricer: an algorithm and its parameters |
+| `PricingSequence`, `PricingDelegate` | a pricing schedule: how each pricing call runs ([A pricing schedule](#a-pricing-schedule)) |
 | `ColumnGeneration` | the loop: solve the master, price, add columns, until convergence or a limit |
 | `ColumnGenerationParams` | the run's limits, tolerances, initialization and hooks |
 
@@ -230,6 +231,85 @@ search of your own, pass `search=` and say whether it is `exact`.
 
 Exact pricing gets slow when the duals are poor, at the start of a run in particular: a heuristic
 stage before it often saves most of that time.
+
+#### A pricing schedule
+
+The stages are one way of pricing: one search after another, until one finds a column. A pricing
+schedule describes any other, as a tree of elements: when to stop, which columns to keep, how much
+time and how many columns each part gets. It is set in `ColumnGenerationParams` and runs on every
+pricer's call:
+
+```python
+from rcspp.column_generation import (
+    ColumnGeneration,
+    ColumnGenerationParams,
+    Deduplicated,
+    PricingLimits,
+    PricingSearch,
+    PricingSequence,
+    explain,
+)
+from rcspp.graph import AlgorithmParams
+
+tabu = AlgorithmParams()
+tabu.max_iterations = 1000
+
+schedule = PricingSequence(
+    PricingSearch("tabu", tabu, limits=PricingLimits(seconds=1.0, columns=20)),
+    PricingSearch("simple"),
+    merge=[Deduplicated()],
+)
+loop = ColumnGeneration(master, ColumnGenerationParams(pricing_schedule=schedule))
+print(explain(loop)[0].exactness)  # Exactness.Guaranteed
+result = loop.run()
+```
+
+| element | what it does |
+|---|---|
+| `PricingSearch` | a leaf: one search of the graph pricer's graph, as a stage (the stages are `PricingSearch`es too) |
+| `PricingDelegate` | a leaf: the pricer's own `price()`, a graph pricer's stages or your own pricer's method; the default schedule |
+| `PricingSequence(first, *rest, stop=, merge=)` | runs its children one after another, on the same duals |
+
+A sequence stops when a child proves that no improving column exists, when its time is up, or
+when its `stop` rule says so: `FoundColumns()` (the default) at the first child that returns
+columns, `FoundColumns(children=2)` at the second, `WaitForAll()` never. The columns of the
+children that ran go through its `merge` rules, in order: `KeepAll()` (the default), or
+`Deduplicated()`, which drops a column whose path an earlier one has.
+
+Every element takes `limits=PricingLimits(seconds=..., columns=...)` for one pricing call, each
+optional. What a parent has left caps its children's limits: a sequence's `seconds` is shared by
+its children as they run. Only a leaf takes `columns`: it keeps the cheapest columns. A search
+stopped by a limit says so in its status (`TimeLimit`, `ColumnLimit`) and proves nothing.
+
+`ColumnGeneration` checks the schedule with each pricer when it is built, and warns
+(`PricingScheduleWarning`) when a run may end `NotProven` (no exact search, or one that a seconds
+limit can cut) or when something looks like a mistake (a sequence of one child, a child's limit
+above its parent's, a graph pricer's own stages that no delegate runs). `explain(loop)` gives
+each pricer's report: its `exactness` (`Guaranteed`, `NotGuaranteed`, or `Unknown` when it depends
+on your own code) and the reasons, by the element's path (`sequence[0].search`). The same path
+names each search in the iteration statistics (`PricerIterationInfo`'s search details).
+
+For a tuner, `parameters(schedule)` lists the schedule's numbers and choices, keyed by path
+(`sequence[0].search.limits.seconds`, `sequence[0].search.params.max_iterations`), and
+`with_parameters(schedule, values)` returns a new schedule with some of them changed. For a file,
+`schedule_from_tables(elements, root)` reads a schedule from plain tables, one per element, by
+name, and `schedule_to_tables(schedule)` writes them back:
+
+<!-- docs test: fragment -->
+
+```python
+schedule = schedule_from_tables(
+    {
+        "main": {"type": "sequence", "children": ["tabu", "exact"], "merge": [{"type": "deduplicated"}]},
+        "tabu": {"type": "search", "algorithm": "tabu", "params": {"max_iterations": 1000}},
+        "exact": {"type": "search", "algorithm": "simple"},
+    },
+    "main",
+)
+```
+
+Stop and merge rules of your own subclass `StopRule` and `MergeRule`; `register_stop_rule` and
+`register_merge_rule` give them a name in tables.
 
 ### Starting the master
 
@@ -432,6 +512,8 @@ small = master.add_pricer(GraphPricer(small_vehicle_graph), ConvexityRow(max_pat
   answers, so check it with `master_solver_self_test(minimizing, maximizing)`: it solves small
   LPs with known optima, duals and integer solutions through the interface, and reports every
   check that failed.
+- **A pricing schedule's rules:** subclass `StopRule` or `MergeRule`, and name them with
+  `register_stop_rule` or `register_merge_rule` to use them in tables.
 - **Initializations and tolerances by name:** `register_initialization` and
   `register_tolerances` make your own classes usable as names in `ColumnGenerationParams`, e.g.
   in configuration files and benchmark grids.
