@@ -1,5 +1,6 @@
-#  Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment.
-#  All rights reserved.
+#  Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment
+#  and contributors.
+#  SPDX-License-Identifier: MIT
 """The bidirectional algorithm, through the Python surface.
 
 The algorithm itself is tested in C++. These tests cover the binding: name and enum,

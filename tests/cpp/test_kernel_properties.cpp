@@ -1,5 +1,6 @@
-// Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment.
-// All rights reserved.
+// Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment
+// and contributors.
+// SPDX-License-Identifier: MIT
 
 // What every exact labelling search must agree on, whatever its order of work: the optimum of
 // forward Simple, paths that replay through the model, and, within one direction, the labels it

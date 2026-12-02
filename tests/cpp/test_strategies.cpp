@@ -1,5 +1,6 @@
-// Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment.
-// All rights reserved.
+// Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment
+// and contributors.
+// SPDX-License-Identifier: MIT
 
 // A strategy of one's own: a descriptor written from the public parts (rcspp::parts) solves in
 // every direction it searches, a part of one's own meets its concept, a malformed part is refused

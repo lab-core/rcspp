@@ -1,5 +1,6 @@
-#  Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment.
-#  All rights reserved.
+#  Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment
+#  and contributors.
+#  SPDX-License-Identifier: MIT
 """Tests for pybind11 binding code paths not exercised by other tests.
 
 Covers: SolveResult protocol, Solution.to_arrays(), memory helpers, FilteredSolutionPool

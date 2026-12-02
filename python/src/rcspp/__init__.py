@@ -1,5 +1,6 @@
-#  Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment.
-#  All rights reserved.
+#  Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment
+#  and contributors.
+#  SPDX-License-Identifier: MIT
 """Rcspp — Python bindings for the Resource-Constrained Shortest Path solver.
 
 Exposes the compiled C++ extension (``_core``) together with high-level

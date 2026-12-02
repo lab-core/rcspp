@@ -1,5 +1,6 @@
-// Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment.
-// All rights reserved.
+// Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment
+// and contributors.
+// SPDX-License-Identifier: MIT
 
 // strategy::Diversification<Inner> with inner strategies other than Greedy: a labelling search
 // (AStar), a dive with dominance (DominanceDive), a bound-guided dive (BoundGuidedGreedy) and a

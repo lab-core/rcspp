@@ -1,5 +1,6 @@
-#  Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment.
-#  All rights reserved.
+#  Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment
+#  and contributors.
+#  SPDX-License-Identifier: MIT
 """Resource type constants and utilities for the Python RCSPP API.
 
 Defines the set of resource types exposed to Python users and helpers for mapping them

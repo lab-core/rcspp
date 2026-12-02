@@ -1,5 +1,6 @@
-#  Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment.
-#  All rights reserved.
+#  Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment
+#  and contributors.
+#  SPDX-License-Identifier: MIT
 """``rcspp.presets`` -- one call per resource kind, through the Python surface.
 
 Each preset must match the hand-built model. Also pins the Python-only rule that the first

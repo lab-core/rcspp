@@ -1,5 +1,6 @@
-// Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment.
-// All rights reserved.
+// Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment
+// and contributors.
+// SPDX-License-Identifier: MIT
 
 // The golden rows of the heuristics: what Greedy, the tabu search, the improving tabu search and
 // diversification returned on the golden instances when first recorded. A row holds the
