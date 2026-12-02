@@ -23,7 +23,8 @@ from dataclasses import dataclass, field
 from typing import TypeAlias, cast
 
 from .._core.graph import Algorithm, AlgorithmParams, SearchDirection, SolveResult
-from ..graph import BucketAlgorithmParams, ResourceGraph
+from ..graph import _algorithm  # pyright: ignore[reportPrivateUsage]
+from ..graph import ALGORITHMS, BucketAlgorithmParams, ResourceGraph
 from .pricing_rules import FoundColumns, KeepAll, MergeRule, StopRule
 
 
@@ -316,3 +317,11 @@ def element_name(element: PricingElement) -> str:
 def child_path(parent: str, index: int, child: PricingElement) -> str:
     """The path of a parent's child: ``"sequence[1].search"``."""
     return f"{parent}[{index}].{element_name(child)}"
+
+
+def algorithm_name(algorithm: str | Algorithm) -> str:
+    """The name of an algorithm given by name or as an ``Algorithm``."""
+    if isinstance(algorithm, str):
+        return algorithm
+
+    return next(name for name in ALGORITHMS if _algorithm(name) == algorithm)

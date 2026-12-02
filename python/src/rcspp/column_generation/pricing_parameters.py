@@ -17,13 +17,14 @@ from enum import Enum, auto
 from typing import Any, TypeVar, cast
 
 from .._core.graph import AlgorithmParams
-from ..graph import ALGORITHMS, _algorithm  # pyright: ignore[reportPrivateUsage]
+from ..graph import ALGORITHMS
 from .graph_pricer import copied_params
 from .pricing_schedule import (
     PricingDelegate,
     PricingElement,
     PricingSearch,
     PricingSequence,
+    algorithm_name,
     child_path,
     element_name,
 )
@@ -98,7 +99,7 @@ def _collect(element: PricingElement, path: str, found: dict[str, Parameter]) ->
 
     if isinstance(element, PricingSearch) and element.search is None:
         found[f"{path}.algorithm"] = Parameter(
-            value=_algorithm_name(element.algorithm),
+            value=algorithm_name(element.algorithm),
             kind=ParameterKind.Category,
             choices=tuple(ALGORITHMS),
         )
@@ -121,14 +122,6 @@ def _collect(element: PricingElement, path: str, found: dict[str, Parameter]) ->
 def _leaf_or_not(element: PricingElement) -> bool:
     """Whether the element takes a columns limit: a leaf."""
     return isinstance(element, PricingSearch | PricingDelegate)
-
-
-def _algorithm_name(algorithm: object) -> str:
-    """The name of an algorithm given by name or as an ``Algorithm``."""
-    if isinstance(algorithm, str):
-        return algorithm
-
-    return next(name for name in ALGORITHMS if _algorithm(name) == algorithm)
 
 
 def _params_fields(params: object) -> dict[str, object]:
