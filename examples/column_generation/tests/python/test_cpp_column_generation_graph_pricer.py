@@ -30,7 +30,7 @@ from cpp_column_generation import (  # noqa: E402
 )
 
 from rcspp._core.cpp_column_generation import GraphPricer as CppGraphPricer  # noqa: E402
-from rcspp._core.graph import Algorithm  # noqa: E402
+from rcspp._core.graph import AdmissionRule, Algorithm, AlgorithmParams  # noqa: E402
 from rcspp.graph import BucketAlgorithmParams, ResourceGraph  # noqa: E402
 from rcspp.resource import (  # noqa: E402
     AdditionExtensionFunction,
@@ -143,6 +143,21 @@ def test_refused_graphs_and_stages() -> None:
         GraphPricer(two_path_graph(), [])
     with pytest.raises(TypeError, match="bound resource graph"):
         CppGraphPricer(object(), [])
+
+
+def test_ignored_components_are_registration_positions() -> None:
+    # As in ResourceGraph.solve: positions the graph has are translated for C++, others
+    # refused, and the caller's params keep their own numbering either way.
+    params = AlgorithmParams()
+    params.admission_rule = AdmissionRule.Relaxed
+    params.dominance_ignored_components = {0}
+    GraphPricer(two_path_graph(), [PricingStage("simple", params), PricingStage("simple", params)])
+    assert params.dominance_ignored_components == {0}
+
+    params.dominance_ignored_components = {1}
+    with pytest.raises(ValueError, match="registered resource"):
+        GraphPricer(two_path_graph(), [PricingStage("simple", params)])
+    assert params.dominance_ignored_components == {1}
 
 
 def test_the_pricer_keeps_its_graph_alive() -> None:
