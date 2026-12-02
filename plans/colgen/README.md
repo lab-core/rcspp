@@ -34,8 +34,8 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   `c0da6420f`; backup `backup/pricing-schedule-before-replay-rebase`), build `build/` (Release, HiGHS, the C++ example)
   on `C:\dev\rcspp-options\.venv` (Python 3.13): commits 1-9 of §6.7 and the log test fix committed, not pushed
   (`0bbf54ecd` to `c3215efbb`); PR description `pricing-schedule-pr.md`. The budget becomes growth in `PricingLimits`
-  (`D-483`, `D-484`), for `T-2.10`. Open `Q-81` (resume), `Q-85` (who writes PR E). **Next:** push and open PR 1 on #137
-  (after the user's word).
+  (`D-483`, `D-484`), for `T-2.10`. Open `Q-81` (resume), `Q-85` (who writes PR E). PR 1 is #139, a draft on #137
+  (2026-12-01). **Next:** PR 1's review, then `T-2.10`.
 - **`T-1.26` replay: done (the user, 2026-12-01), PR #137 (draft, on #132).** Designed in `replay.md`
   (`D-500`-`D-515`; IDs `D-500`+, `F-220`+, `I-100`+); code in `C:\dev\rcspp-options`, branch
   `feature/column-generation-replay` from #132 `97ec7a7e`: 1 `987c48e1` (the dual file, `analysis.py duals`),
