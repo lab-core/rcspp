@@ -35,7 +35,9 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   committed, not pushed (`069dce38e`, `568604e99`, `c60621065`, `52cf00743`, `fc18e5de3`, `0aab8c8c0`, `da6e043e4`,
   `e9980f75e`), and a fix of the benchmark's log test (`310224626`); code left uncommitted for the user's review (the
   user commits each one, then asks for the next). The budget becomes growth in `PricingLimits` (`D-483`, `D-484`), for
-  `T-2.10`. Open `Q-81` (resume), `Q-85` (who writes PR E). **Next:** commit 9, the docs.
+  `T-2.10`. Open `Q-81` (resume), `Q-85` (who writes PR E). Commit 9, the docs (`docs/advanced/column-generation.md`'s
+  "A pricing schedule"), in the user's review. **Next:** PR 1's description, then push and open it (after the user's
+  word).
 - **`T-1.26` replay: done (the user, 2026-12-01), PR #137 (draft, on #132).** Designed in `replay.md`
   (`D-500`-`D-515`; IDs `D-500`+, `F-220`+, `I-100`+); code in `C:\dev\rcspp-options`, branch
   `feature/column-generation-replay` from #132 `97ec7a7e`: 1 `987c48e1` (the dual file, `analysis.py duals`),
