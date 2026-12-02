@@ -329,7 +329,6 @@
     search & one algorithm, exact or heuristic, on a pricer's graph: the only leaf & built \\
     sequence & its children in order; the next runs only when nothing was found & built \\
     parallel & its children at once; a stop rule (first to find, all, $n$ columns) and a merge rule & designed \\
-    budget & a limit per call that grows when its child ends empty on it (\#49's escalation) & designed \\
     while & a gate on the run's state: iterations, run time, gap, stagnation & designed \\
     \bottomrule
   \end{tabular}
@@ -337,6 +336,8 @@
   \vspace{0.8em}
   \begin{itemize}\small
     \item \textbf{limits on any element}: seconds, labels, columns; a child never gets more than its parent has left
+    \item \textbf{limits can grow} (designed): an element that ends empty on its limit runs again on the same duals,
+      the limit $\times$\,growth (\#49's escalation)
     \item \textbf{one schedule per pricer}, and a round that orders the pricers
     \item today's stages are a sequence of searches: existing code and benchmark files keep working
   \end{itemize}
@@ -361,12 +362,11 @@
           child { node {parallel}
             child { node[leaf] {tabu} }
             child { node[leaf] {greedy} } }
-          child { node {budget\\[-2pt]\tiny 50\,s, $\times$2}
-            child { node[leaf] {exact} } };
+          child { node[leaf] {exact\\[-2pt]\tiny 50\,s, $\times$2} };
       \end{tikzpicture}
 
       \vspace{0.4em}
-      \footnotesize\textcolor{GLGray}{orange: searches, the leaves}
+      \footnotesize\textcolor{GLGray}{orange: searches, the leaves; under a name, its limits}
     \end{column}
     \begin{column}{0.46\textwidth}
 \begin{block}{The same tree in Python}
@@ -375,10 +375,10 @@
 schedule = PricingSequence(
   PricingWhile(IterationsBelow(10), tabu),
   PricingParallel([tabu, greedy]),
-  PricingBudget(
-    exact,
-    start=PricingLimits(seconds=50),
-    growth=2,
+  PricingSearch(
+    "simple",
+    limits=PricingLimits(
+      seconds=50, growth=2),
   ),
 )
 \end{verbatim}
@@ -393,8 +393,8 @@ schedule = PricingSequence(
   \end{columns}
 
   \vspace{0.3em}
-  \scriptsize\textcolor{GLGray}{\texttt{tabu}, \texttt{greedy} and \texttt{exact} are \texttt{PricingSearch}
-  elements. The names of the designed elements may still move.}
+  \scriptsize\textcolor{GLGray}{\texttt{tabu} and \texttt{greedy} are \texttt{PricingSearch} elements too. The
+  names of the designed parts may still move.}
 \end{frame}
 
 %--------------------------------------------------------------
@@ -418,12 +418,11 @@ schedule = PricingSequence(
           child { node[no] (p) {parallel}
             child { node[no] {tabu} }
             child { node[no] {greedy} } }
-          child { node[yes] (b) {budget}
-            child { node[yes] (e) {exact} } };
+          child { node[yes] (e) {exact\\[-2pt]\tiny 50\,s, $\times$2} };
         \node[note, above=1pt of root] {\textcolor{GLGreen}{\textbf{Guaranteed}}: one child surely proves};
         \node[note, below=1pt of w-1] {a heuristic\\never proves};
         \node[note, left=2pt of w] {gate may be\\closed at the end};
-        \node[note, below=1pt of e] {no maximum:\\the limit lifts};
+        \node[note, below=1pt of e] {grows, no maximum:\\the limit lifts};
       \end{tikzpicture}
     \end{column}
     \begin{column}{0.46\textwidth}
@@ -440,7 +439,7 @@ schedule = PricingSequence(
         \item \textbf{reproducibility}: no seconds limits or unordered parallels in tuned runs
       \end{itemize}
 
-      \footnotesize Drop the budget's branch and the answer is \textcolor{GLOrange}{NotGuaranteed}: ``a heuristic
+      \footnotesize Drop the exact search's branch and the answer is \textcolor{GLOrange}{NotGuaranteed}: ``a heuristic
       search never proves''.
     \end{column}
   \end{columns}
