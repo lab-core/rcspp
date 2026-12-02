@@ -28,6 +28,11 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
 
 ### Chats in progress
 
+- **Simplification (2026-12-02, after the colleagues' meeting; no code yet):** the feedback (small, easy, the
+  schedule dropped, YAML, a light benchmark, start merging) answered by a proposal in `simplification.md`: a new
+  stack from `main` (M1 prerequisites, M2 the slim package, M3 the light benchmark, M4 the C++ example, optional),
+  the old drafts and the 3-layer benchmark archived, #139 closed; new tasks `T-1.40`, `T-1.41`. **Next:** the user
+  answers `Q-93`-`Q-101`, then `T-1.40` on a branch from `main` once the other chat's rebase onto `main` is done.
 - **`T-2.1` (main line, design 2026-11-27 to 2026-12-01, code from 2026-12-01):** design in `pricing-schedule.md`,
   `pricing-schedule-steps.md`, `pricing-schedule-bundle.md` (`D-450`-`D-484`; PRs E, 1-6, tasks `T-2.9`-`T-2.15`). PR 1
   (the core) in `C:\dev\rcspp-dev`, branch `feature/column-generation-pricing-schedule`, rebased on the replay (#137,
@@ -159,6 +164,7 @@ Colleague-facing summaries (2026-10-21): French <https://claude.ai/artifact/CZfD
 | `debug-checks.md` (+ `-pr`) | `T-2.7`: setup, commits as built, the overhead, the server run's commands, what is left; the PR description draft | working on `T-2.7` or a check |
 | `replay.md` | `T-1.26`: dual files, a replay run on every layer, what it records, the checks, commits, as built | working on `T-1.26` or a replay |
 | `post-rebase-runs.md` | the server's check after the rebase onto the kernel stack: commands, files, the comparison | before starting or reading those runs |
+| `simplification.md` | the 2026-12-02 feedback: sizes, the small points, YAML, the slim package, the light benchmark, the schedule dropped, merge chunks M1-M4, next steps, `Q-93`-`Q-101` | before any merge, `T-1.40`, `T-1.41` |
 | `home-server-runs.md` | the home server's benchmarks and their analysis (`layers-50`), findings for the benchmark | before reading or running a benchmark there |
 
 ## Project conventions that apply here
