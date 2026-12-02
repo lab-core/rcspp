@@ -44,11 +44,11 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   `replay-pr.md` (`replay.md` §10; elementary replays `F-225`, greedy `F-227`); `D-507`'s done-when not recorded.
   Example output: `benchmarks/column_generation/results/replay-example/` there (R201_25, 4 algorithms x 4
   relaxations x 3 layers). The plan block still sits on `97ec7a7e`: its move onto `c0da6420` (`D-370`) waits.
-- **Colleagues' meeting 2026-12-02 (no task row):** slides, first version, 16 slides, in LaTeX as the earlier talks:
+- **Colleagues' meeting 2026-12-02 (no task row):** slides, 15, in LaTeX as the earlier talks:
   `benchmark-results/colgen/presentation/analysis/slides.tex` (figures in `figures/`, `latexmk -pdf slides.tex`;
-  recap, `draw` none / LP / integer, `convergence`, duals, replay, the schedule's why, tree, checks, PRs,
-  questions); an earlier web draft: <https://claude.ai/artifact/YWUu8M18YqT5xC3AhpiSLs>. Reviewed once by the user:
-  replay slide without ng-routes; **next: the schedule's slides (12-15) redone with the user**. Outputs in
+  recap, `draw` none / LP / integer, `convergence`, duals, replay; the schedule redone with the user: blocks, the
+  tree with its Python, the visitors on it; questions: the stack's merge, the engine's needs E1-E3 and a randomized
+  greedy); an earlier web draft: <https://claude.ai/artifact/YWUu8M18YqT5xC3AhpiSLs>. Outputs in
   `C:\dev\rcspp-options\benchmarks\column_generation\results\meeting\`: `convergence.toml` (8 runs), `draw.toml`
   (2 runs, integer solve; R201_25 LP 461.30, integer 464.38), the analyses' folders, dual figures by `plot_duals.py`
   there (not a command of the tool: a candidate for one).

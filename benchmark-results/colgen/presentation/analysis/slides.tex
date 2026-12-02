@@ -316,140 +316,156 @@
 \end{frame}
 
 %--------------------------------------------------------------
-\begin{frame}{The pricing schedule: only the last call has to be exact}
-  \begin{columns}[T]
-    \begin{column}{0.31\textwidth}
-      \begin{block}{Pricing is the run}
-        \small On R2 nearly all the time goes to pricing; the master LP is cheap next to it.
-      \end{block}
-    \end{column}
-    \begin{column}{0.31\textwidth}
-      \begin{block}{Any column will do}
-        \small Before the end, any negative reduced cost column helps: heuristics, caps and time limits are fine.
-      \end{block}
-    \end{column}
-    \begin{column}{0.31\textwidth}
-      \begin{block}{But never a false proof}
-        \small A capped or heuristic call that finds nothing proves nothing. Counted as a proof, it stops at a
-        wrong LP.
-      \end{block}
-    \end{column}
-  \end{columns}
+\begin{frame}{The pricing schedule: its building blocks}
+  \small Pricing is most of a run, and only its last call has to be exact. A \textbf{schedule} says which searches
+  run, in what order, under what limits.
 
-  \vspace{1.2em}
-  \centering
-  \bignum{1,860.45}\ {\small where \#49's RC201\_50 stopped}\qquad
-  {\Large\bfseries\textcolor{GLBlue}{535.29}}\ {\small its real LP value}
-
-  \vspace{1.0em}
-  \raggedright\small
-  One design for three asks: \#49's budget escalation, several pricers per round, and parallel pricing (your ask
-  last week).
-\end{frame}
-
-%--------------------------------------------------------------
-\begin{frame}[fragile]{A schedule is a tree of elements}
-  \begin{columns}[T]
-    \begin{column}{0.50\textwidth}
-      \small
-      \begin{tabular}{@{}>{\ttfamily\color{GLBlue}}l>{\raggedright\arraybackslash}p{0.68\textwidth}@{}}
-        search & one algorithm on a pricer's graph: the only leaf \\[0.3em]
-        sequence & children in order, the next only when nothing was found \\[0.3em]
-        parallel & children at once, with stop and merge rules \\[0.3em]
-        budget & grows a limit when a call ends empty, as \#49 does \\[0.3em]
-        while & a gate: a block runs while a condition holds (iterations, gap, time) \\
-      \end{tabular}
-
-      \vspace{0.6em}
-      Limits at every level: seconds, labels, columns. A round orders several pricers.
-    \end{column}
-    \begin{column}{0.46\textwidth}
-\begin{block}{The same tree in TOML}
-\scriptsize
-\begin{verbatim}
-[runs.pricing]
-schedule = "main"
-
-[runs.pricing.elements.main]
-type = "sequence"
-children = ["tabu", "exact_budget"]
-
-[runs.pricing.elements.exact_budget]
-type = "budget"
-child = "exact"
-start = { labels = 1_000_000 }
-growth = 10
-\end{verbatim}
-\end{block}
-      \footnotesize Also in Python, and for the tuner. Today's stages stay valid: a sequence of searches.
-    \end{column}
-  \end{columns}
-\end{frame}
-
-%--------------------------------------------------------------
-\begin{frame}[fragile]{The schedule checks itself before the run}
-  \small \texttt{explain(loop)} reads each pricer's schedule: is an exact search that nothing can cut always reached
-  when nothing is found?
-
-  \vspace{0.5em}
-  \begin{center}
-    \begin{tabular}{@{}lll@{}}
-      \toprule
-      \textcolor{GLGreen}{\textbf{Guaranteed}} & \textcolor{GLOrange}{\textbf{NotGuaranteed}} &
-      \textcolor{GLGray}{\textbf{Unknown}} \\
-      the last call can prove & may end unproven: a warning & code the checks cannot read \\
-      \bottomrule
-    \end{tabular}
-  \end{center}
-
-\begin{block}{When the loop is built}
-\scriptsize
-\begin{verbatim}
-PricingScheduleWarning: ColumnGeneration: pricer 1's pricing schedule may end the run unproven
-(delegate.stages[0]: a heuristic search never proves)
-\end{verbatim}
-\end{block}
-
-  \begin{itemize}\small
-    \item it also flags likely mistakes, such as a child's time limit above its parent's
-    \item \texttt{parameters()} gives a tuner the knobs as a flat list; the tuner does not change the tree's shape
-  \end{itemize}
-\end{frame}
-
-%--------------------------------------------------------------
-\begin{frame}{Seven PRs: the budget first, parallel last}
+  \vspace{0.6em}
   \footnotesize
-  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.06\textwidth}>{\raggedright\arraybackslash}p{0.58\textwidth}
-      >{\raggedright\arraybackslash}p{0.28\textwidth}@{}}
+  \begin{tabular}{@{}>{\ttfamily\color{GLBlue}}l>{\raggedright\arraybackslash}p{0.64\textwidth}l@{}}
     \toprule
-    PR & contents & status \\
+    \normalfont\color{black} element & does & status \\
     \midrule
-    1 & the core: elements, runner, checks, TOML, the benchmark & 6 of 9 commits in, the 7th in review \\
-    2 & the budget: fixes \#49's RC201\_50 & \todo \\
-    3 & gates and conditions & planned \\
-    4 & several pricers, the round & planned \\
-    5 & parallel pricing & planned, needs E \\
-    6 & the C++ example layer & planned \\
-    E & engine on \texttt{main}: a total label cap, a stop flag per solve & \textcolor{GLRed}{\textbf{who writes
-      it?}} \\
+    search & one algorithm, exact or heuristic, on a pricer's graph: the only leaf & built \\
+    sequence & its children in order; the next runs only when nothing was found & built \\
+    parallel & its children at once; a stop rule (first to find, all, $n$ columns) and a merge rule & designed \\
+    budget & a limit per call that grows when its child ends empty on it (\#49's escalation) & designed \\
+    while & a gate on the run's state: iterations, run time, gap, stagnation & designed \\
     \bottomrule
   \end{tabular}
 
   \vspace{0.8em}
-  \small Each PR: the default schedule costs nothing measurable against today's loop, checked on the benchmark.
+  \begin{itemize}\small
+    \item \textbf{limits on any element}: seconds, labels, columns; a child never gets more than its parent has left
+    \item \textbf{one schedule per pricer}, and a round that orders the pricers
+    \item today's stages are a sequence of searches: existing code and benchmark files keep working
+  \end{itemize}
+\end{frame}
+
+%--------------------------------------------------------------
+\begin{frame}[fragile]{The blocks nest into a tree}
+  \begin{columns}[c]
+    \begin{column}{0.52\textwidth}
+      \centering
+      \begin{tikzpicture}[
+          level distance=1.45cm,
+          level 1/.style={sibling distance=2.5cm},
+          level 2/.style={sibling distance=1.45cm},
+          edge from parent/.style={draw=GLBlue, thick},
+          every node/.style={box, font=\footnotesize, minimum height=1.9em},
+          leaf/.style={box, fill=GLOrange!15, draw=GLOrange},
+        ]
+        \node {sequence}
+          child { node {while\\[-2pt]\tiny iteration $<$ 10}
+            child { node[leaf] {tabu} } }
+          child { node {parallel}
+            child { node[leaf] {tabu} }
+            child { node[leaf] {greedy} } }
+          child { node {budget\\[-2pt]\tiny 50\,s, $\times$2}
+            child { node[leaf] {exact} } };
+      \end{tikzpicture}
+
+      \vspace{0.4em}
+      \footnotesize\textcolor{GLGray}{orange: searches, the leaves}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+\begin{block}{The same tree in Python}
+\scriptsize
+\begin{verbatim}
+schedule = PricingSequence(
+  PricingWhile(IterationsBelow(10), tabu),
+  PricingParallel([tabu, greedy]),
+  PricingBudget(
+    exact,
+    start=PricingLimits(seconds=50),
+    growth=2,
+  ),
+)
+\end{verbatim}
+\end{block}
+      \footnotesize
+      \begin{itemize}
+        \item the first 10 iterations try tabu first
+        \item then tabu and greedy at once
+        \item the exact search last, with 50\,s, then 100\,s, 200\,s\ldots{} on the same duals
+      \end{itemize}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.3em}
+  \scriptsize\textcolor{GLGray}{\texttt{tabu}, \texttt{greedy} and \texttt{exact} are \texttt{PricingSearch}
+  elements. The names of the designed elements may still move.}
+\end{frame}
+
+%--------------------------------------------------------------
+\begin{frame}{Visitors check a schedule before the run}
+  \begin{columns}[c]
+    \begin{column}{0.50\textwidth}
+      \centering
+      \begin{tikzpicture}[
+          level distance=1.45cm,
+          level 1/.style={sibling distance=2.15cm},
+          level 2/.style={sibling distance=1.35cm},
+          edge from parent/.style={draw=GLGray, thick},
+          every node/.style={box, font=\footnotesize, minimum height=1.9em},
+          yes/.style={box, fill=GLGreen!15, draw=GLGreen},
+          no/.style={box, fill=GLGray!10, draw=GLGray, text=GLGray},
+          note/.style={font=\tiny, text=GLGray, align=center, draw=none, fill=none, inner sep=1pt},
+        ]
+        \node[yes] (root) {sequence}
+          child { node[no] (w) {while}
+            child { node[no] {tabu} } }
+          child { node[no] (p) {parallel}
+            child { node[no] {tabu} }
+            child { node[no] {greedy} } }
+          child { node[yes] (b) {budget}
+            child { node[yes] (e) {exact} } };
+        \node[note, above=1pt of root] {\textcolor{GLGreen}{\textbf{Guaranteed}}: one child surely proves};
+        \node[note, below=1pt of w-1] {a heuristic\\never proves};
+        \node[note, left=2pt of w] {gate may be\\closed at the end};
+        \node[note, below=1pt of e] {no maximum:\\the limit lifts};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \small
+      A \textbf{visitor} walks the tree and answers a question about it. Built:
+      \begin{itemize}\footnotesize
+        \item \textbf{exactness}: with no improving column left, does every call surely end with a proof?
+          \textcolor{GLGreen}{Guaranteed}, \textcolor{GLOrange}{NotGuaranteed} (warned, with the reason) or Unknown
+        \item \textbf{validation}: likely mistakes, e.g.\ a child's limit above its parent's
+        \item \textbf{parameters}: the knobs as a flat list, for the tuner
+      \end{itemize}
+      Designed, with parallel:
+      \begin{itemize}\footnotesize
+        \item \textbf{reproducibility}: no seconds limits or unordered parallels in tuned runs
+      \end{itemize}
+
+      \footnotesize Drop the budget's branch and the answer is \textcolor{GLOrange}{NotGuaranteed}: ``a heuristic
+      search never proves''.
+    \end{column}
+  \end{columns}
 \end{frame}
 
 %--------------------------------------------------------------
 \begin{frame}{Questions for you}
   \begin{enumerate}
-    \item Who writes the engine PR: the label cap and the stop flag per solve?
-    \item Which benchmark presets should ship besides \texttt{exact}?
-    \item In what order do we review and merge the stack?
+    \item \textbf{Review and merge the stack}: should we start now? Up to where?
+      \begin{itemize}\small
+        \item \#61--\#88: the package
+        \item up to \#99: and the benchmark, the VRP examples
+        \item up to \#137: everything, statistics, debug checks, analysis and replay included
+      \end{itemize}
+    \item \textbf{What to add to the engine}, as a small PR on \texttt{main}? Who writes it?
+      \begin{itemize}\small
+        \item \textbf{pause and resume} a cut search: a budget's next attempt goes on instead of starting again
+        \item a \textbf{total label cap} per solve: label limits, reproducible for the tuner
+        \item a \textbf{stop flag} per solve: a parallel's stop rules
+        \item from our plans: a \textbf{randomized greedy} (random tie-breaks), for diverse parallel copies?
+      \end{itemize}
   \end{enumerate}
 
-  \vspace{1.0em}
-  \small\textcolor{GLGray}{Next: the pricing schedule's PRs, then the column pool and stabilization. In parallel:
-  the tuner, a profiling pass on the package, Boost's solver in the benchmark, regression pages.}
+  \vspace{0.6em}
+  \footnotesize\textcolor{GLGray}{The three engine needs build on \#120 (one solver per pricing problem).}
 \end{frame}
 
 \end{document}
