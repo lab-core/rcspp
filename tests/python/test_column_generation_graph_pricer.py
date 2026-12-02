@@ -71,11 +71,15 @@ def threshold(value: float, timeout_s: float = math.inf) -> PricingRequest:
 
 class Searches:
     """Stands in for ``graph.solve``: records each search and answers a complete one
-    that found nothing, or what the test gives."""
+    that found nothing, as a proof, or what the test gives."""
 
     def __init__(self, answer: Any = None) -> None:
         self.answer = answer or SimpleNamespace(
-            solutions=[], status=AlgorithmStatus.Complete, memory_pressure_triggered=False
+            solutions=[],
+            status=AlgorithmStatus.Complete,
+            memory_pressure_triggered=False,
+            proven=True,
+            proof_lost_by="",
         )
         self.algorithms: list[Algorithm] = []
         self.timeouts: list[float] = []
@@ -177,15 +181,23 @@ def test_a_bucket_stage_and_its_params() -> None:
     assert [path.column.cost for path in result.columns] == [COST_B]
 
 
-def test_a_search_that_did_not_finish_proves_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
-    for status, trimmed in [
-        (AlgorithmStatus.Timeout, False),
-        (AlgorithmStatus.Interrupted, False),
-        # Complete, but memory pressure dropped labels.
-        (AlgorithmStatus.Complete, True),
+def test_a_search_that_is_not_a_proof_proves_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    for status, lost_by in [
+        (AlgorithmStatus.Timeout, "timeout"),
+        (AlgorithmStatus.Interrupted, "interrupted"),
+        # Complete, but labels were dropped: the search finished and is not a proof.
+        (AlgorithmStatus.Complete, "memory_pressure"),
+        (AlgorithmStatus.Complete, "relaxed_admission"),
+        (AlgorithmStatus.Complete, "incumbent_prune"),
     ]:
         pricer = GraphPricer(two_path_graph())
-        answer = SimpleNamespace(solutions=[], status=status, memory_pressure_triggered=trimmed)
+        answer = SimpleNamespace(
+            solutions=[],
+            status=status,
+            memory_pressure_triggered=lost_by == "memory_pressure",
+            proven=False,
+            proof_lost_by=lost_by,
+        )
         monkeypatch.setattr(pricer.graph, "solve", Searches(answer))
         result = pricer.price(np.array([1.0, 1.0]), threshold(-0.5))
         assert result.status == PricingStatus.SolverLimit
@@ -367,8 +379,13 @@ def test_refused_graphs_and_stages() -> None:
 
 
 def test_a_tabu_stage_needs_a_finite_number_of_iterations() -> None:
-    # The tabu search refuses the default number of iterations and searches nothing.
-    for algorithm in ("tabu", Algorithm.Tabu):
+    # The tabu searches refuse the default number of iterations and search nothing.
+    for algorithm in (
+        "tabu",
+        Algorithm.Tabu,
+        "dominance_tabu",
+        Algorithm.DominanceImprovingTabu,
+    ):
         with pytest.raises(ValueError, match="tabu stage needs a finite params.max_iterations"):
             GraphPricer(two_path_graph(), [PricingStage(algorithm)])
 

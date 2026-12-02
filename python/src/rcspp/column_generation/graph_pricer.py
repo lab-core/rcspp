@@ -13,13 +13,24 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, TypeAlias, cast
 
-from .._core.graph import Algorithm, AlgorithmParams, AlgorithmStatus, SearchDirection, SolveResult
+from .._core.graph import Algorithm, AlgorithmParams, SearchDirection, SolveResult
 from ..graph import BucketAlgorithmParams, ResourceGraph, _algorithm, _chosen_direction
 from .pricer import Pricer, PricingRequest, PricingResult, PricingStatus
 from .types import FloatArray
 
-# Algorithms that may miss a better path even when they finish.
-_HEURISTICS = (Algorithm.Greedy, Algorithm.Tabu)
+# Algorithms that may miss a better path even when they finish: the dives. Greedy and
+# DominanceDive with no max_iterations do find the optimum, and say so in their result.
+_HEURISTICS = (
+    Algorithm.Greedy,
+    Algorithm.BoundGuidedGreedy,
+    Algorithm.Tabu,
+    Algorithm.DominanceDive,
+    Algorithm.DominanceTabu,
+    Algorithm.DominanceImprovingTabu,
+)
+
+# Algorithms whose max_iterations counts episodes, and must be finite.
+_EPISODIC = (Algorithm.Tabu, Algorithm.DominanceTabu, Algorithm.DominanceImprovingTabu)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -50,15 +61,20 @@ class PricingStage:
         params: Its :class:`AlgorithmParams` or :class:`BucketAlgorithmParams`; ``None``
             for the defaults. Copied when the pricer is built: changing them afterwards
             changes nothing. The time limit of a pricing call caps ``params.timeout_s``.
-            A ``tabu`` stage needs a finite ``max_iterations``, which the defaults are not.
+            A tabu stage (``tabu``, ``dominance_tabu``, ``dominance_improving_tabu``) needs a
+            finite ``max_iterations``, which the defaults are not.
         direction: ``"forward"``, ``"backward"`` or ``"bidirectional"``; ``None`` as in
             ``solve``.
-        exact: Whether a finished search proves that no better path exists. ``None``
-            takes it from the algorithm: ``greedy`` and ``tabu`` are heuristics, the others
-            exact. Only an exact stage that finds nothing lets the loop stop with a proof.
+        exact: Whether a search that is a proof (``SolveResult.proven``) proves that no
+            better path exists. ``None`` takes it from the algorithm: the dives (``greedy``,
+            ``bound_guided_greedy``, ``dominance_dive``) and the tabu searches (``tabu``,
+            ``dominance_tabu``, ``dominance_improving_tabu``) are heuristics, the others
+            exact. Only an exact stage whose search is a proof and finds nothing lets the
+            loop stop with a proof.
         search: The user's own search, run instead of an algorithm, e.g. several calls of
-            ``solve``: ``search(graph, request)`` returns a :class:`SolveResult` and must
-            honor every field of the :class:`StageRequest`. It needs ``exact``, and takes no
+            ``solve``: ``search(graph, request)`` returns a :class:`SolveResult`, whose
+            ``proven`` says whether it is a proof, and must honor every field of the
+            :class:`StageRequest`. It needs ``exact``, and takes no
             other ``algorithm`` than the default, no ``params`` and no ``direction``.
 
     Raises:
@@ -159,8 +175,9 @@ class GraphPricer(Pricer):
     rows, in the cost component ``cost_index``), then runs the stages from the first: it
     stops at the first stage that finds a path below the threshold, or whose search proves
     that none exists, or when the request's time is up. A call proves that no improving path
-    exists only when an exact stage finished. :attr:`last_stage_index` tells which stage the
-    last call ended with.
+    exists only when an exact stage's search is a proof (``SolveResult.proven``: it finished,
+    and dropped no label that could hide a path). :attr:`last_stage_index` tells which stage
+    the last call ended with.
 
     The pricer keeps the graph alive; do not solve the graph elsewhere during a run.
 
@@ -243,8 +260,8 @@ class GraphPricer(Pricer):
         Returns:
             The paths below the threshold as columns, each with its original cost and
             rows. The status is ``Optimal`` and ``min_reduced_cost_bound`` the best path
-            found (the threshold when there is none) only after an exact stage
-            finished; otherwise ``SolverLimit`` and ``-inf``.
+            found (the threshold when there is none) only after an exact stage whose
+            search is a proof; otherwise ``SolverLimit`` and ``-inf``.
 
         Raises:
             RuntimeError: When the graph has no source or no sink.
@@ -271,7 +288,7 @@ class GraphPricer(Pricer):
             self._last_stage_index = index
             result = self._search(stage, request, start)
 
-            # Only an exact stage that finished is optimal.
+            # Only an exact stage whose search is a proof is optimal.
             proven = result.status == PricingStatus.Optimal
             out_of_time = time.perf_counter() - start >= request.timeout_s
 
@@ -314,15 +331,12 @@ class GraphPricer(Pricer):
 
         params = _copied(params)
 
-        # The tabu search refuses the default number of iterations: it logs an error and
-        # searches nothing, so the stage would hand every call over to the next one.
-        if (
-            algorithm == Algorithm.Tabu
-            and params.max_iterations >= AlgorithmParams().max_iterations
-        ):
+        # The tabu searches refuse the default number of iterations: they log an error and
+        # search nothing, so the stage would hand every call over to the next one.
+        if algorithm in _EPISODIC and params.max_iterations >= AlgorithmParams().max_iterations:
             raise ValueError(
                 "GraphPricer: a tabu stage needs a finite params.max_iterations "
-                "(the tabu search refuses the default)"
+                f"({algorithm.name} refuses the default)"
             )
 
         direction = _chosen_direction(params, stage.direction)
@@ -331,8 +345,9 @@ class GraphPricer(Pricer):
 
 
 def _to_pricing_result(searched: SolveResult, exact: bool, threshold: float) -> PricingResult:
-    """Keeps the paths below the threshold, and proves only when an exact search
-    finished (a complete search that memory pressure did not trim)."""
+    """Keeps the paths below the threshold, and proves only when an exact stage's search
+    is a proof (``searched.proven``: it finished, and dropped no label that could hide a
+    path)."""
     result = PricingResult(exact_stage=exact, status=PricingStatus.SolverLimit)
 
     best = threshold
@@ -343,11 +358,7 @@ def _to_pricing_result(searched: SolveResult, exact: bool, threshold: float) -> 
         if solution.cost < threshold:
             result.columns.append(solution)
 
-    finished = (
-        searched.status == AlgorithmStatus.Complete and not searched.memory_pressure_triggered
-    )
-
-    if exact and finished:
+    if exact and searched.proven:
         result.status = PricingStatus.Optimal
         result.min_reduced_cost_bound = best
 
