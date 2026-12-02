@@ -8,15 +8,17 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
 - **What ships (`D-141`, `D-142`):** the pure-Python package `rcspp.column_generation`; the C++ layer and its bindings
   stay as an example in `examples/column_generation/` (`D-144`, `D-150`); the benchmark (`T-1.10`) runs three layers,
   `package`, `cpp-bindings`, `cpp-native`.
-- **The code stack** (one PR per branch, each on the previous one, on `main` `f57a7658`, `D-374`): #61, #69, #72, #76,
-  #77, #78, #80, #88 (the package), #97 (benchmark), #98, #99 (VRP examples), #114 (`T-1.9`), #124 (`T-2.3`), #125
-  (`T-1.31`), #127 (`T-2.5`), #128 (`T-1.29`), #131 (`T-2.7`), #132 (`T-1.23`, the head `97ec7a7e`). Every check of
-  #61-#131 green 2026-11-27; #132: CI pending. All drafts; review and merge order are the user's. `main` takes
-  squash merges only: after each, the next PR is rebased with `--onto origin/main <parent's old head>`.
-- **This branch:** the plan block on #132's head (`D-370`). #60 (theory docs) conflicts with `main`.
-- **Worktrees:** `../rcspp-dev` on #131 (`feature/column-generation-debug-checks`; test build `build/`, Python build
-  `build-python-highs`), `../rcspp-options` on #132 (`feature/column-generation-analysis`; its own `.venv` and build),
-  `../rcspp-rebase` detached (for rebases). `git stash` is shared and holds an old unrelated entry: do not pop it.
+- **The code stack** (one PR per branch, each on the previous one, on `main` `9b2faf96` since 2026-12-02,
+  `main-rebase-2026-12-02.md`, `D-374`): #61, #69, #72, #76, #77, #78, #80, #88 (the package), #97 (benchmark), #98,
+  #99 (VRP examples), #114 (`T-1.9`), #124 (`T-2.3`), #125 (`T-1.31`), #127 (`T-2.5`), #128 (`T-1.29`), #131
+  (`T-2.7`), #132 (`T-1.23`), #137 (`T-1.26`, the head `53bc35c0`). #139 closed (`D-516`). All drafts; review and
+  merge order are the user's. `main` takes squash merges only: after each, the next PR is rebased with
+  `--onto origin/main <parent's old head>`.
+- **This branch:** the plan block on #137's head (`D-370`). #60 (theory docs) conflicts with `main`.
+- **Worktrees:** `../rcspp-dev` on `feature/column-generation-pricing-schedule` (#139's branch, rebased locally to
+  `044cd3ea`, origin keeps `c3215efb`; test build `build/`, on the old code), `../rcspp-options` on #137
+  (`feature/column-generation-replay`; its own `.venv` and build, on the old code), `../rcspp-rebase` detached (for
+  rebases; Release build `build/` with tests, HiGHS and the C++ example, up to date). `git stash` is shared (empty).
 - **Machines:** the home server is the timing reference (`D-267`, `server-setup.md`); the large all-features file runs
   there: on `f0a81cc7` for `T-2.7`, passed 2026-11-27 (9 tests, 1 h 33). The laptop's clones are in `C:\dev\` since 2026-11-24.
 - **Next, main line (`D-307`):** phase 2: design chats for `T-2.1`, `T-2.2`, `T-2.4` (`phase-2-design.md` §3), then
@@ -28,6 +30,10 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
 
 ### Chats in progress
 
+- **Rebase onto `main` `9b2faf96` (2026-12-02): done, pushed.** `main-rebase-2026-12-02.md`: the conflicts, a fix
+  commit at the end of #72, #77, #88, #125, #127 and #139 (`D-524`), the checks, every head, the backups. **Next:**
+  CI on the pushed PRs.
+
 - **Simplification (2026-12-02, after the colleagues' meeting; no code yet):** `simplification.md`. Decided:
   the schedule parked (`D-516`), only the C++ example kept, without bindings (`D-518`), the benchmark on the package
   only, verbose outputs kept, its input decided later (`D-519`, `D-517` reopened), the small points (`D-520`). The
@@ -36,7 +42,8 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   `add_pricer` on the loop (`D-522`), numpy columns (`D-523`);
   open `Q-93`, `Q-96`, `Q-99`-`Q-101`; next batch to review: S5-S8.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
-  `feature/column-generation-pricing-schedule` kept at `c3215efbb` (worktree `C:\dev\rcspp-dev`); design in
+  `feature/column-generation-pricing-schedule` kept at `c3215efbb` on origin, rebased onto `main` locally at
+  `044cd3ea` (worktree `C:\dev\rcspp-dev`); design in
   `pricing-schedule.md`, `pricing-schedule-steps.md`, `pricing-schedule-bundle.md`, PR text `pricing-schedule-pr.md`.
 - **`T-1.26` replay: done (the user, 2026-12-01), PR #137 (draft, on #132).** Designed in `replay.md`
   (`D-500`-`D-515`; IDs `D-500`+, `F-220`+, `I-100`+); code in `C:\dev\rcspp-options`, branch
@@ -45,7 +52,7 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   4 `a0d6dc35` (tests), 5 `80fff576` (`analysis.py replay`), 6 `c0da6420` (changelog), all pushed; PR description
   `replay-pr.md` (`replay.md` §10; elementary replays `F-225`, greedy `F-227`); `D-507`'s done-when not recorded.
   Example output: `benchmarks/column_generation/results/replay-example/` there (R201_25, 4 algorithms x 4
-  relaxations x 3 layers). The plan block still sits on `97ec7a7e`: its move onto `c0da6420` (`D-370`) waits.
+  relaxations x 3 layers). Rebased onto `main` 2026-12-02: head `53bc35c0`, the plan block on it (`D-370`).
 - **Colleagues' meeting 2026-12-02 (no task row):** slides, 15, in LaTeX as the earlier talks:
   `benchmark-results/colgen/presentation/analysis/slides.tex` (figures in `figures/`, `latexmk -pdf slides.tex`;
   recap, `draw` none / LP / integer, `convergence`, duals, replay; the schedule redone with the user: blocks, the
@@ -122,6 +129,7 @@ Colleague-facing summaries (2026-10-21): French <https://claude.ai/artifact/CZfD
 | file | contains | read when |
 |---|---|---|
 | `history.md` | the README's dated status, 2026-11-11 to 2026-11-27, word for word | tracing when or why something happened |
+| `main-rebase-2026-12-02.md` | the stack's rebase onto `main` `9b2faf96`: conflicts, fix commits, checks, heads, backups | tracing a PR's last rebase or its fix commit |
 | `inventory.md` | existing pieces `P-`, facts and pitfalls `F-` | before designing or coding anything |
 | `architecture.md` | components, interfaces, how they plug into the existing code, perf and stats design (early proposal: names and details older than the code) | design and implementation |
 | `api-sketch.md` | what user code would look like (C++, Python, configs, B&P, custom backend; early proposal, older than the code) | discussing or reviewing the API |
