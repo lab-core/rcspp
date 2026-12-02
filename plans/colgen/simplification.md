@@ -1,8 +1,8 @@
 # Simplification after the meeting of 2026-12-02
 
 The user's and the colleagues' feedback (2026-12-02): a user must find the feature small and easy, or they write
-their own; the pricing schedule is easy to add by hand when needed. This file is a proposal: nothing here is decided
-until its `Q-` is answered (`Q-93`-`Q-101`). Facts checked on `97ec7a7e` (#132) and `c0da6420` (#137).
+their own; the pricing schedule is easy to add by hand when needed. §1-§3 are the first proposal, §4 the user's answers,
+§5 the points one by one, §6 a small roadmap. Facts checked on `97ec7a7e` (#132) and `c0da6420` (#137).
 
 ## 1. Where we are (sizes)
 
@@ -89,63 +89,67 @@ runs:
 ### 3.4 The schedule: dropped for now
 
 PR #139 closed unmerged (`D-516`), its branch kept (`feature/column-generation-pricing-schedule`);
-`T-2.1`, `T-2.9`-`T-2.15` parked; `Q-80`-`Q-85`, `Q-92` moot. Stages stay. The docs get a short "your own pricing loop"
-section: a `Pricer`
-subclass that runs a budget or a parallel by hand (the colleagues' point: easy to add when needed).
+`T-2.1`, `T-2.9`-`T-2.15` parked; `Q-80`-`Q-85`, `Q-92` moot. Stages stay. The docs get a short section, "your own
+pricing loop": a `Pricer` subclass that runs a budget or a parallel by hand (easy to add when needed).
 
-## 4. The two open questions of the user
+## 4. The user's answers (2026-12-02, second round)
 
-**The C++ examples (`Q-94`).** Two C++ things exist beside the package: the C++ layer seen from Python
-(`cpp-bindings`, 3.5 k lines of bindings and stubs) and the C++ program (`cpp-native`, the C++ VRP on the C++ layer).
-Proposal: keep the C++ layer and the native program as a **speed reference**, frozen at the basic loop (stages,
-artificial start, HiGHS, Gurobi): no new feature goes there (supersedes `D-308`'s three layers). Drop the bindings:
-package vs native already brackets the cost of Python. Merge it after the package, as its own optional PR, or keep it
-on a branch if the colleagues do not want it in `main`. The speed comparison is a short script that runs both on the
-light benchmark's instances, not a layer of the runner.
-
-**The benchmark's size (`Q-98`).** The light runner of §3.3, package only. The 3-layer benchmark, the analysis tool
-and replay stay on their branches with a tag (`archive/column-generation-2026-12`), not merged: they are the
-record of the measurements already in `benchmark-results/colgen/`, and a source to copy from.
-
-## 5. Merge chunks
-
-The other chat's rebase onto `main` (2026-12-02) gives the source files compatible with `main`; the new stack starts
-from there. Every PR is new, built from `main`; the old drafts close with a link to the new ones (`Q-93`).
-
-| # | PR | contents | size (est.) |
-|---|---|---|---|
-| M1 | core and binding prerequisites | `solution.hpp`, `solve_result.hpp`, `active_call.hpp`, `graph.py`, the installable package (#80's part), `pyproject.toml` extras; the batch column export of §2 if decided | ~1 k |
-| M2 | the package | §3.2's package, its tests, `docs/advanced/column-generation.md`, the Python VRP example | ~2.5 k + tests |
-| M3 | the light benchmark | §3.3, YAML; `draw` without the instance, `convergence` | ~0.5-1 k + tests |
-| M4 | the C++ example (optional, `Q-94`) | the C++ layer, the C++ VRP, the native program, the comparison script | ~8 k |
-| — | #60 theory docs, `T-1.8` | independent of the above; after M2, the theory page names the package | |
-
-Each PR passes CI alone; M2 is the one the colleagues review first.
-
-## 6. What comes next, in order
-
-| step | what | task |
+| on | answer | recorded |
 |---|---|---|
-| 1 | answer `Q-93`-`Q-101` | — |
-| 2 | slim the package on a new branch from `main` (+ M1): §2's interface, §3.2 | `T-1.40` |
-| 3 | profile the slim package (cheap C1/R1 iterations): decides §2's `add_columns` work | `T-1.30`, re-scoped |
-| 4 | the light benchmark (M3) | `T-1.41` |
-| 5 | stabilization: smoothing with automatic α, one parameter | `T-2.4`, re-scoped to the package only |
-| 6 | the column pool, if step 3 or users ask | `T-2.2` |
+| the C++ examples | keep only the C++ example (the layer and the native program); its Python bindings go; it may end on `main` | `D-518`, `Q-94` |
+| the benchmark | the package only; the verbose output files stay; the input probably simplified, to see when we get there (maybe TOML is the problem, maybe not) | `D-519`, `Q-98` |
+| the analysis tool | kept as is for now, maybe on a branch of its own; later | `D-519` |
+| draw, `add_columns`, the master solver's interface, pricers in the loop | yes, as §2 | `D-520` |
+| the plan | the first proposal's order too strict: go over the points one by one | this section |
 
-Parked: `T-2.1` and its tasks, `T-1.22` (presets become two stage setups in the docs), `T-1.26`'s merge, `T-1.35`,
-`T-1.36`, `T-1.37`, `T-2.8`. `T-1.34` stays a reminder.
+## 5. The points, one by one
 
-## 7. Questions for the user
+Each point is a commit or a few, independent unless "after" says so. Done on one working branch (§6), cut into PRs at
+the end. Sizes: S < 200 lines changed, M < 1 k, L more.
+
+| # | point | how | size | after | status |
+|---|---|---|---|---|---|
+| S1 | Close #139, park the schedule | close the PR with a comment, keep the branch; the plan's rows parked | S | — | decided (`D-516`) |
+| S2 | Master solver interface: 7 methods | §2; `set_option`, `capabilities`, `add_rows`, `farkas` out; `solve_integer` on the two classes; the self-test to the tests; the convexity row's `max_paths` then needs a row in the user's model, or the two classes keep a private `add_rows` (`Q-102`) | M | — | decided (`D-520`) |
+| S3 | Pricers in `ColumnGeneration` | the loop holds pricers and convexity rows, adds the convexity 1; `MasterProblem` internal (`Q-95`) | M | S2 | decided (`D-520`) |
+| S4 | `add_columns` in one batch | one binding call for a list of solutions, the column store in numpy arrays; the format first (`Q-97`, `D-16`); a before/after time on C101_25 | M | S3 | decided (`D-520`), format open |
+| S5 | The model taken as is | `ColumnGeneration(highspy.Highs or gurobipy.Model, ...)` wraps by type; a `MasterSolver` still accepted | S | S3 | proposal (`Q-96`) |
+| S6 | Reading the result | `result.used_columns()` (value, cost, path), no ids | S | S3 | proposal (`Q-96`) |
+| S7 | Starting columns without `rcspp._core` | `add_columns` takes `(cost, rows)` or a path; the VRP example uses it | S | S4 | proposal |
+| S8 | Fewer public names | tolerances as floats, one stop callback, registry to the benchmark, `PricingChanges`, `Search` out; each removal its own commit, so any can be kept | M | S3 | proposal (`Q-100`) |
+| S9 | Docs and the Python VRP example on the new API | the docs' first example ≤ 20 lines; a "your own pricing loop" section | M | S2-S8 | — |
+| S10 | C++ example without its bindings | `examples/column_generation/bindings`, `python/cpp_column_generation`, their tests and stubs removed; the layer frozen | M (removal) | — | decided (`D-518`) |
+| S11 | Benchmark: package only | the `cpp-bindings` and `cpp-native` runners and their options out; `layer` gone from the input; outputs unchanged | M (removal) | S10 | decided (`D-519`) |
+| S12 | Benchmark: the input | look at what is left after S11, then decide: fewer blocks, no fingerprints, TOML or YAML (`Q-99`, `D-517` reopened by `D-519`) | M | S11 | open |
+| S13 | Draw without the instance | the runner writes the graph (nodes, arcs, costs, positions if known) once per instance; `draw` uses positions, else MDS | S-M | S11 | decided (`D-520`) |
+| S14 | The speed comparison | a short script: the package's benchmark and the native program on the same instances, one table | S | S10, S11 | proposal |
+| S15 | The analysis tool and replay | as they are; on their own branch or with the benchmark: decided when cutting PRs | — | S11 | later (`D-519`) |
+| S16 | Cut into PRs and merge | from the working branch's final content (`Q-93`): prerequisites, the package, the benchmark, the C++ example, the analysis tool | — | the points wanted | open |
+| S17 | After the merge | profile (`T-1.30`), stabilization (`T-2.4`), the pool (`T-2.2`) | — | S16 | later |
+
+## 6. A small roadmap
+
+| step | points | note |
+|---|---|---|
+| 0 | wait for the other chat's rebase onto `main`; one working branch on its head | everything already in the stack stays reachable |
+| 1 | S1, S10 | removals, no design: a quick start |
+| 2 | S2, S3, then S4 | the agreed package changes; `Q-95`, `Q-97` first |
+| 3 | S5-S8, then S9 | the ready-to-go API, one point at a time, each reviewed alone |
+| 4 | S11, S13, S14, then S12 | the benchmark; the input last, once its size is seen |
+| 5 | S15, S16 | decide the cut, open the PRs, merge |
+| 6 | S17 | features again, package first |
+
+Steps 2-3 and step 4 can run in parallel chats once step 1 is done (one touches the package, the other the benchmark).
+
+## 7. Open questions
 
 | ID | question | proposal |
 |---|---|---|
-| Q-93 | A new stack from `main` (M1-M4), the old drafts closed and archived, or slim the existing stack in place? | new stack: the old one's first 8 PRs are the C++ example |
-| Q-94 | The C++ example: keep the layer and the native program frozen, drop the bindings? In `main` or on a branch? | keep frozen, drop bindings, in `main` as M4 if the colleagues agree |
+| Q-93 | How to cut the PRs: from the working branch's final content, or the old stack slimmed PR by PR? | from the final content (S16) |
 | Q-95 | `MasterProblem`: internal column store, or merged into `ColumnGeneration`? | internal class, not exported |
-| Q-96 | The names of §3.2 (`D-12`): `used_columns`, `debug_checks`, `max_paths` on `GraphPricer`, `ColumnGeneration(model, pricers)` | as written |
-| Q-97 | `D-16`: the column batch and the column store in numpy CSR arrays, `scipy.sparse` or C++ CSR | numpy arrays (no new dependency), the conversion in one binding call |
-| Q-98 | The light benchmark only (package), the 3-layer one archived? | yes |
-| Q-99 | YAML: `ruamel.yaml` (1.2) or PyYAML with type checks? | PyYAML + the loader's checks (more common, the checks exist) |
-| Q-100 | Which package features stay: the Lagrangian bound and early stops (`T-2.3`), debug checks (`T-2.7`), per-iteration statistics (`T-2.5`), several vehicle types (`T-1.9`) | all four, each behind one parameter |
-| Q-101 | `solve_integer` on the result's model: in the package or left to the user's model? | in the package (one call), the VRP example uses it |
+| Q-96 | The names (`D-12`): `ColumnGeneration(model, pricers)`, `used_columns`, `max_paths` on `GraphPricer` | as written |
+| Q-97 | `D-16`: the column batch and the column store in numpy CSR arrays, `scipy.sparse` or C++ CSR | numpy arrays, one binding call |
+| Q-99 | The benchmark's input format, after S11 | decide at S12 |
+| Q-100 | Which package features stay: bound and early stops, debug checks, statistics, vehicle types | all four, one parameter each |
+| Q-101 | `solve_integer` in the package, or left to the user's model? | in the package |
+| Q-102 | `max_paths` once `add_rows` leaves the interface: the user builds the row, or the two classes add it privately? | the two classes, privately |

@@ -28,11 +28,12 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
 
 ### Chats in progress
 
-- **Simplification (2026-12-02, after the colleagues' meeting; no code yet):** the feedback (small, easy, the
-  schedule dropped, YAML, a light benchmark, start merging) answered by a proposal in `simplification.md`: a new
-  stack from `main` (M1 prerequisites, M2 the slim package, M3 the light benchmark, M4 the C++ example, optional),
-  the old drafts and the 3-layer benchmark archived, #139 closed; new tasks `T-1.40`, `T-1.41`. **Next:** the user
-  answers `Q-93`-`Q-101`, then `T-1.40` on a branch from `main` once the other chat's rebase onto `main` is done.
+- **Simplification (2026-12-02, after the colleagues' meeting; no code yet):** `simplification.md`. Decided:
+  the schedule parked (`D-516`), only the C++ example kept, without bindings (`D-518`), the benchmark on the package
+  only, verbose outputs kept, its input decided later (`D-519`, `D-517` reopened), the small points (`D-520`). The
+  plan is a list of points S1-S17 (§5) and a loose roadmap (§6), not a fixed sequence. **Next:** after the other
+  chat's rebase onto `main`, a working branch on its head: S1, S10, then S2-S4; open `Q-93`, `Q-95`-`Q-97`,
+  `Q-99`-`Q-102`.
 - **`T-2.1` (main line, design 2026-11-27 to 2026-12-01, code from 2026-12-01):** design in `pricing-schedule.md`,
   `pricing-schedule-steps.md`, `pricing-schedule-bundle.md` (`D-450`-`D-484`; PRs E, 1-6, tasks `T-2.9`-`T-2.15`). PR 1
   (the core) in `C:\dev\rcspp-dev`, branch `feature/column-generation-pricing-schedule`, rebased on the replay (#137,
