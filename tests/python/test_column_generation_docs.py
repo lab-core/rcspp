@@ -28,6 +28,7 @@ EXPECTED = [
     "0.50 x [0, 1, 3, 4], cost 25.0",
     "0.50 x [0, 2, 3, 4], cost 26.0",
     "44.0",
+    "Exactness.Guaranteed",
 ]
 
 # The lines of the first run that the gurobipy block replaces.
