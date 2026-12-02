@@ -124,7 +124,7 @@ def test_the_artificial_start_preset_gives_the_cost_factor():
 
 
 def test_a_block_alone_must_be_complete():
-    with pytest.raises(OptionsError, match="pricing.stages is missing"):
+    with pytest.raises(OptionsError, match=r"pricing.stages \(or pricing.schedule\) is missing"):
         Pricing.from_table({}, "pricing")
 
     run = run_of('[defaults]\ninstance = "C101_25"\npricing = {}\n')
@@ -186,7 +186,7 @@ def test_the_matrix_multiplies_and_runs_follow():
     assert {run.column_generation.threads for run in expansion.runs} == {1}
     assert len(set(names)) == len(names)
     assert expansion.runs[2].master == Master("gurobipy", {"Presolve": 1})
-    assert [stage["algorithm"] for stage in expansion.runs[1].pricing.stages] == [
+    assert [stage["algorithm"] for stage in expansion.runs[1].pricing.stages or []] == [
         "greedy",
         "tabu",
         "simple",
@@ -1302,3 +1302,110 @@ def test_the_debug_checks_keep_one_order_and_none_leaves_the_name():
     assert plain.column_generation.debug_check_switches() == {}
     assert expanded([]) == plain
     assert "debug_checks" not in plain.to_table().get("column_generation", {})
+
+
+# MARK: A pricing schedule
+
+#: A benchmark file's definition of a pricing schedule: tabu, then the exact search.
+SCHEDULE = """
+[pricing.tabu-then-exact]
+schedule = "main"
+
+[pricing.tabu-then-exact.elements.main]
+type = "sequence"
+children = ["tabu", "exact"]
+
+[pricing.tabu-then-exact.elements.tabu]
+type = "search"
+algorithm = "tabu"
+params = { max_iterations = 20 }
+
+[pricing.tabu-then-exact.elements.exact]
+type = "search"
+"""
+
+
+def test_a_pricing_schedule_replaces_the_stages_and_names_the_run():
+    run = run_of(RUN + 'pricing = "tabu-then-exact"\n' + SCHEDULE)
+
+    assert run.pricing.stages is None
+    assert run.pricing.schedule == "main"
+    assert run.pricing.elements is not None and set(run.pricing.elements) == {
+        "main",
+        "tabu",
+        "exact",
+    }
+    assert run.name == "C101_25-package-highspy-tabu-then-exact-artificial"
+    assert "stages" not in run.pricing.to_table()
+
+    # A matrix over schedules and stages; one element's parameter by a dotted name.
+    matrix = '[matrix]\npricing = ["exact", "tabu-then-exact"]\n'
+    exact, scheduled = expand(RUN + matrix + SCHEDULE).runs
+    assert exact.pricing.stages == [{"algorithm": "simple"}] and exact.pricing.schedule is None
+    assert scheduled.pricing.schedule == "main"
+
+    dotted = '"pricing.elements.tabu.params.max_iterations" = [5, 50]\n'
+    five, fifty = expand(RUN + 'pricing = "tabu-then-exact"\n[matrix]\n' + dotted + SCHEDULE).runs
+    assert five.pricing.elements is not None and fifty.pricing.elements is not None
+    assert five.pricing.elements["tabu"]["params"] == {"max_iterations": 5}
+    assert fifty.pricing.elements["tabu"]["params"] == {"max_iterations": 50}
+
+
+def test_stages_given_over_a_schedule_replace_it():
+    over = expand(RUN + 'pricing = "tabu-then-exact"\n' + SCHEDULE, ["--stage", "simple"]).runs[0]
+
+    assert over.pricing.stages == [{"algorithm": "simple"}]
+    assert over.pricing.schedule is None and over.pricing.elements is None
+
+
+def test_a_pricing_schedule_s_run_file_reads_back_the_same():
+    run = run_of(RUN + 'pricing = "tabu-then-exact"\n' + SCHEDULE)
+    again = options.expand_run(run.to_table(), RunOptions())
+
+    assert again == run
+
+
+@pytest.mark.parametrize(
+    ("pricing", "message"),
+    [
+        (
+            '{ stages = [{ algorithm = "simple" }], schedule = "main", elements = {} }',
+            "give pricing.stages or pricing.schedule, not both",
+        ),
+        ('{ schedule = "main" }', "pricing.schedule and pricing.elements go together"),
+        (
+            '{ schedule = "main", elements = { main = { type = "search", algorithm = "fast" } } }',
+            "pricing: pricing element 'main': algorithm 'fast' is not one of",
+        ),
+        (
+            '{ schedule = "main", elements = { main = { type = "search" }, '
+            'spare = { type = "delegate" } } }',
+            "pricing: pricing elements that 'main' never reaches: 'spare'",
+        ),
+        (
+            '{ schedule = "main", elements = { main = { type = "search", algorithm = "tabu" } } }',
+            "pricing: a tabu search needs a finite params.max_iterations",
+        ),
+        (
+            '{ schedule = "main", elements = { main = { type = "search", algorithm = "greedy", '
+            'direction = "backward" } } }',
+            "pricing: a greedy search searches forward only",
+        ),
+    ],
+)
+def test_a_pricing_schedule_refused_while_read(pricing: str, message: str):
+    with pytest.raises(OptionsError, match=message):
+        expand(RUN + f"pricing = {pricing}\n")
+
+
+def test_only_the_package_layer_runs_a_pricing_schedule():
+    with pytest.raises(OptionsError, match="layer cpp-native has no pricing schedule yet"):
+        expand(
+            RUN + 'pricing = "tabu-then-exact"\nlayer = "cpp-native"\nmaster = "highs"\n' + SCHEDULE
+        )
+
+
+def test_a_replay_refuses_a_pricing_schedule():
+    # A replay calls the graph pricer itself, with its stages: it would leave a schedule out.
+    with pytest.raises(options.ReplayRefusedError, match="a replay prices with pricing.stages"):
+        expand(f'[[runs]]\ninstance = "C101_25"\n{REPLAY}pricing = "tabu-then-exact"\n' + SCHEDULE)

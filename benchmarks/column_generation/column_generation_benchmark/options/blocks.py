@@ -197,21 +197,45 @@ class Master(Block):
 
 @dataclass(frozen=True)
 class Pricing(Block):
-    """The pricing: its stages, in order; each is ``algorithm`` and any field of
-    ``rcspp.graph.AlgorithmParams``. `preprocess`: whether each search reduces the graph
-    first; None for the layer's default (on)."""
+    """The pricing, in one of two forms.
 
-    stages: list[dict[str, Any]]
+    `stages`: the graph pricer's stages, in order;
+    each is ``algorithm`` and any field of ``rcspp.graph.AlgorithmParams``. Or a pricing
+    schedule: `elements`, its elements' tables by name, and `schedule`, the root's name
+    (``rcspp.column_generation.schedule_from_tables``); the package layer only.
+    `preprocess`: whether each search reduces the graph first; None for the layer's
+    default (on).
+    """
+
+    stages: list[dict[str, Any]] | None = None
     preprocess: bool | None = None
+    schedule: str | None = None
+    elements: dict[str, dict[str, Any]] | None = None
+
+    #: The keys of each form: a table that gives one form's replaces the other's.
+    FORMS: ClassVar = (("stages",), ("schedule", "elements"))
 
     @classmethod
     def from_table(cls, given: dict[str, Any], where: str) -> Self:
-        only_keys(given, ("stages", "preprocess"), "pricing", where)
+        only_keys(given, ("stages", "preprocess", "schedule", "elements"), "pricing", where)
         preprocess = boolean(given.get("preprocess"), where)
         stages = given.get("stages")
+        schedule = string(given.get("schedule"), where)
+        elements = given.get("elements")
+
+        if stages is not None and (schedule is not None or elements is not None):
+            raise OptionsError(f"{where}: give pricing.stages or pricing.schedule, not both")
+
+        if schedule is not None or elements is not None:
+            if schedule is None or elements is None:
+                raise OptionsError(f"{where}: pricing.schedule and pricing.elements go together")
+
+            elements = cast(dict[str, dict[str, Any]], copy.deepcopy(table(elements, where)))
+            check_schedule(schedule, elements, f"{where}: pricing")
+            return cls(None, preprocess, schedule, elements)
 
         if stages is None:
-            raise OptionsError(f"{where}: pricing.stages is missing")
+            raise OptionsError(f"{where}: pricing.stages (or pricing.schedule) is missing")
 
         if not isinstance(stages, list) or not stages:
             raise OptionsError(f"{where}: stages must be a non-empty list of tables")
@@ -225,6 +249,66 @@ class Pricing(Block):
             make_algorithm_params(cast(dict[str, Any], stage), f"{where}: stages[{index}]")
 
         return cls(cast(list[dict[str, Any]], copy.deepcopy(items)), preprocess)
+
+    @classmethod
+    def under(cls, lower: Any, upper: dict[str, Any]) -> Any:
+        """`lower` without the keys of the form `upper` does not give, when `upper`
+        gives the other: what `upper` merges into."""
+        if not isinstance(lower, dict):
+            return lower
+
+        below = cast(dict[str, Any], lower)
+
+        for form in cls.FORMS:
+            if any(key in upper for key in form):
+                below = {
+                    key: value
+                    for key, value in below.items()
+                    if not any(key in other for other in cls.FORMS if other != form)
+                }
+
+        return below
+
+
+def check_schedule(schedule: str, elements: dict[str, dict[str, Any]], where: str) -> Any:
+    """The pricing schedule the tables give, read by the package, its searches checked
+    as stages are.
+
+    Raises:
+        OptionsError: For tables the package refuses, or a search no layer can run.
+    """
+    from rcspp._core.graph import AlgorithmParams, SearchDirection
+    from rcspp.column_generation import PricingSearch, schedule_from_tables
+
+    try:
+        root = schedule_from_tables(elements, schedule)
+    except (TypeError, ValueError) as error:
+        raise OptionsError(f"{where}: {error}") from None
+
+    elements_left: list[Any] = [root]
+
+    while elements_left:
+        element = elements_left.pop()
+        elements_left += element.children
+
+        if not isinstance(element, PricingSearch) or element.algorithm not in ("greedy", "tabu"):
+            continue
+
+        # Each would fail at every pricing call, not at the start, as for a stage.
+        params = element.params if element.params is not None else AlgorithmParams()
+
+        if (
+            element.algorithm == "tabu"
+            and params.max_iterations >= AlgorithmParams().max_iterations
+        ):
+            raise OptionsError(f"{where}: a tabu search needs a finite params.max_iterations")
+
+        direction = element.direction if element.direction is not None else params.direction
+
+        if direction not in ("forward", SearchDirection.Forward):
+            raise OptionsError(f"{where}: a {element.algorithm} search searches forward only")
+
+    return root
 
 
 @dataclass(frozen=True)

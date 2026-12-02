@@ -1017,6 +1017,8 @@ def test_each_iteration_is_recorded_with_the_groups_listed(layer: str, build: Pa
     (stage,) = pricer["stages"]
     assert stage["status"] == "Complete" and stage["extended_labels"] > 0
     assert stage["bidirectional"] is None
+    # The leaf of the graph pricer's own sequence of stages; the C++ layers have no path yet.
+    assert stage["path"] == ("sequence[0].search" if layer == "package" else None)
     assert len(first["duals"]) == 6
     assert all(value > 0.0 for _, value in first["master_values"])
     assert len(first["added_columns"]) == first["new_columns"]
@@ -1044,6 +1046,37 @@ def test_only_the_groups_listed_are_recorded(layer: str, build: Path, tmp_path: 
 def test_no_iterations_file_by_default(layer: str, build: Path, tmp_path: Path):
     run(layer, build, tmp_path, "--instance", "C101_5")
     assert not (tmp_path / run_folder.ITERATIONS_FILE).exists()
+
+
+def test_a_pricing_schedule_runs_on_the_package_as_its_stages_do(build: Path, tmp_path: Path):
+    tabu = '{ type = "search", algorithm = "tabu", params = { max_iterations = 20 } }'
+    elements = f'{{ main = {{ type = "sequence", children = ["tabu", "exact"] }}, tabu = {tabu}, '
+    elements += 'exact = { type = "search", algorithm = "simple" } }'
+    common = ["--instance", "C101_5", "--statistics.iterations", '["pricers"]']
+    scheduled = run(
+        "package",
+        build,
+        tmp_path / "schedule",
+        *common,
+        "--pricing",
+        f'{{ schedule = "main", elements = {elements} }}',
+    )
+    staged = run(
+        "package",
+        build,
+        tmp_path / "stages",
+        *common,
+        *("--stage", "tabu:max_iterations=20", "--stage", "simple"),
+    )
+
+    # The same searches in the same order: the same run.
+    assert same(scheduled) == same(staged)
+    paths = {
+        stage["path"]
+        for line in iteration_lines(tmp_path / "schedule")
+        for stage in line["pricers"][0]["stages"]
+    }
+    assert paths == {"sequence[0].search", "sequence[1].search"}
 
 
 def test_the_log_goes_to_the_runs_output(layer: str, build: Path, tmp_path: Path):
@@ -1085,7 +1118,13 @@ def test_every_layer_records_the_same_iterations(build: Path, tmp_path: Path):
     def without_times(value: Any) -> Any:
         if isinstance(value, dict):
             table = cast(dict[str, Any], value)
-            return {key: without_times(item) for key, item in table.items() if key not in times}
+            # A stage's path (text), the package's only until the C++ layers have a schedule;
+            # a column's path (its nodes) stays.
+            return {
+                key: without_times(item)
+                for key, item in table.items()
+                if key not in times and not (key == "path" and not isinstance(item, list))
+            }
 
         if isinstance(value, list):
             return [without_times(item) for item in cast(list[Any], value)]

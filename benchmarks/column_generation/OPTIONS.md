@@ -183,7 +183,10 @@ options instead.
 
 ### `pricing`
 
-No type. `stages`, a non-empty list, tried in order: a stage that finds no column hands over to the next. Each stage
+No type. Two forms: `stages`, below, or a pricing schedule, `schedule` and `elements` (see [a pricing
+schedule](#a-pricing-schedule)); a table that gives one form replaces the other's, a table that gives both is refused.
+
+`stages`, a non-empty list, tried in order: a stage that finds no column hands over to the next. Each stage
 is `algorithm` and any field of `rcspp.graph.AlgorithmParams`:
 
 | key | what | default |
@@ -217,6 +220,45 @@ LP is the list's; only the time changes. For example
 Beside `stages`, `preprocess` (true or false, absent: true) is the pricer's, for every stage: whether each search
 reduces the graph first. `"pricing.preprocess" = false` turns it off and keeps the stages; on the command line,
 `--pricing.preprocess false`. The LP is the same either way; only the time changes.
+
+#### A pricing schedule
+
+The package layer only, for now (the others refuse it, and so does a replay, which runs the stages): how each pricing
+call runs, as a tree of elements. `elements` holds each element's table, by name, and `schedule` names the root; an
+element with children names them. A file holds one table per element:
+
+```toml
+[pricing.tabu-then-exact]
+schedule = "main"
+
+[pricing.tabu-then-exact.elements.main]
+type = "sequence"
+children = ["tabu", "exact"]
+merge = [{ type = "deduplicated" }]
+limits = { seconds = 30 }
+
+[pricing.tabu-then-exact.elements.tabu]
+type = "search"
+algorithm = "tabu"
+params = { max_iterations = 20, max_solutions = 10 }
+
+[pricing.tabu-then-exact.elements.exact]
+type = "search"
+algorithm = "simple"
+```
+
+| type | what | keys, beside `type` and `limits` |
+|---|---|---|
+| `search` | a leaf: one search of the graph | `algorithm` (as a stage's; `simple` if absent), `params` (a table of `AlgorithmParams` fields, as a stage's but no bucket keys), `direction`, `exact` |
+| `delegate` | a leaf: the graph pricer's own call, its stages (`simple` alone in the benchmark) | none |
+| `sequence` | runs its children one after another, until one proves or `stop` says so | `children` (names, in order), `stop` (a rule's table; `found_columns`, its `children` 1 if absent: stop at the first child with columns; `wait_for_all`), `merge` (a list of rules' tables, in order: `keep_all`, the default; `deduplicated`) |
+
+`limits` is `{ seconds = ..., columns = ... }`, each optional: a leaf's own limits, or a sequence's for all its
+children (no `columns`); a parent's remainder caps its children's. A schedule is read as the package reads it: an
+unknown name, a cycle or an element the root never reaches is refused, with the element's name. The run warns, in its
+output, when its schedule may end unproven (no exact search that a seconds limit cannot cut). A matrix over
+schedules lists definitions: `pricing = ["exact", "tabu-then-exact"]`; one parameter is set with a dotted key,
+`"pricing.elements.tabu.params.max_iterations" = [20, 50]`.
 
 ### `start`
 
@@ -320,7 +362,7 @@ No type. One parameter per statistic, on or off, and `iterations`:
 | group | fields | costs each iteration |
 |---|---|---|
 | `times` | `relaxation_seconds`, `pricing_seconds` (adding the columns to the master included) | nothing more |
-| `pricers` | `pricers`: per pricer its `status`, `new_columns`, `min_reduced_cost` (its convexity dual included; null without a column), `seconds`, and `stages`, each stage it ran: `stage`, `status` (the search's), `new_columns`, `seconds` | a clock read per pricer and stage |
+| `pricers` | `pricers`: per pricer its `status`, `new_columns`, `min_reduced_cost` (its convexity dual included; null without a column), `seconds`, and `stages`, each stage it ran: `stage`, `path` (its leaf in a pricing schedule, e.g. `sequence[1].search`; null on the C++ layers), `status` (the search's), `new_columns`, `seconds` | a clock read per pricer and stage |
 | `search` | in each stage, `extended_labels` and `bidirectional` (`half_way_used`, `half_way_off_reason`, `number_of_joined_paths`; null from another search); needs `pricers` | nothing more |
 | `duals` | `duals`, one per master row | a copy |
 | `master_values` | `master_values`: `[id, value]` of each column the LP solution uses, read before the new columns go in | a read of every column's value |

@@ -109,6 +109,9 @@ def pricing_arguments(run: Run) -> list[str]:
     """The program's flags for the run's pricer: its stages and its graph."""
     arguments: list[str] = []
 
+    # A pricing schedule is the package's: the run's options refused it for this layer.
+    assert run.pricing.stages is not None
+
     for stage in run.pricing.stages:
         arguments += ["--stage", str(stage["algorithm"])]
 
@@ -292,7 +295,7 @@ def build(run: Run, build_folder: Path) -> tuple[SolomonInstance, Path, list[str
     instance = solomon_instance(run)
 
     # The stages' options are checked as the other layers check them, with their messages.
-    for stage in run.pricing.stages:
+    for stage in run.pricing.stages or []:
         make_algorithm_params(stage)
 
     program = source_tree.cpp_native_program(build_folder)
@@ -432,7 +435,7 @@ def replay_main(
         source = replay.read_source(run, instance)
 
         # The stages' options are checked as the other layers check them, with their messages.
-        for stage in run.pricing.stages:
+        for stage in run.pricing.stages or []:
             make_algorithm_params(stage)
 
         program = source_tree.cpp_native_program(build_folder)
