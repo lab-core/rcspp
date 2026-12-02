@@ -215,13 +215,13 @@ def test_the_graph_options_are_flags():
         ),
         (["--stage", "tabu"], "a tabu stage needs a finite max_iterations"),
         (
-            ["--stage", "greedy", "--stage-param", "direction", "backward"],
-            "a greedy stage searches forward only",
+            ["--stage", "greedy", "--stage-param", "direction", "bidirectional"],
+            "a greedy stage does not search bidirectionally",
         ),
         (
             ["--stage", "tabu", "--stage-param", "max_iterations", "10"]
             + ["--stage-param", "direction", "bidirectional"],
-            "a tabu stage searches forward only",
+            "a tabu stage does not search bidirectionally",
         ),
         # As the options check, for runs that call the program directly.
         (["--timeout", "-5"], "--timeout must be 0 or more"),

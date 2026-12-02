@@ -560,12 +560,13 @@ def make_algorithm_params(stage: dict[str, Any], where: str = "stage") -> tuple[
             raise OptionsError(f"{where}: {name} = {value!r} is refused ({error})") from None
 
     # Each would fail at every pricing call, not at the start: the engine's tabu search
-    # refuses the default iterations, and the heuristics search forward only.
+    # refuses the default iterations, and the heuristics search forward or backward, not
+    # bidirectionally.
     if algorithm == "tabu" and params.max_iterations >= AlgorithmParams().max_iterations:
         raise OptionsError(f"{where}: a tabu stage needs a finite max_iterations")
 
-    if algorithm in ("greedy", "tabu") and params.direction != SearchDirection.Forward:
-        raise OptionsError(f"{where}: a {algorithm} stage searches forward only")
+    if algorithm in ("greedy", "tabu") and params.direction == SearchDirection.Bidirectional:
+        raise OptionsError(f"{where}: a {algorithm} stage does not search bidirectionally")
 
     return algorithm, params
 

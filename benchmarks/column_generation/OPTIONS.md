@@ -192,7 +192,7 @@ is `algorithm` and any field of `rcspp.graph.AlgorithmParams`:
 | `max_solutions` | stop after this many columns | no limit |
 | `max_iterations` | a heuristic's iterations; a `tabu` stage without it is refused | no limit |
 | `timeout_s` | the stage's time limit, in seconds | none |
-| `direction` | `forward`, `backward`, `bidirectional` (by name); `greedy` and `tabu` refuse any but `forward` | `forward` |
+| `direction` | `forward`, `backward`, `bidirectional` (by name); `greedy` and `tabu` refuse `bidirectional` | `forward` |
 | any other field | as `AlgorithmParams` documents it; a set is written as a list (`tabu_exempt_node_ids = [0]`) | the engine's |
 | `bucket_width` | label buckets: the width of a bucket, a whole number of at least 1 | 100 |
 | `bucket_resource` | label buckets: the resource that splits the labels, `cost`, `time` or `load` | `cost` |

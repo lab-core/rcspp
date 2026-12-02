@@ -836,6 +836,17 @@ def test_stages_take_any_algorithm_params_field():
         options.make_algorithm_params({"algorithm": "simple", "direction": "up"})
 
 
+def test_a_heuristic_stage_searches_backward():
+    from rcspp._core.graph import SearchDirection
+
+    for stage in (
+        {"algorithm": "greedy", "direction": "backward"},
+        {"algorithm": "tabu", "max_iterations": 10, "direction": "backward"},
+    ):
+        _, params = options.make_algorithm_params(stage)
+        assert params.direction == SearchDirection.Backward
+
+
 def test_a_bucket_key_makes_a_bucket_stage():
     from rcspp.graph import BucketAlgorithmParams
 
@@ -976,13 +987,14 @@ VEHICLES = RUN + '"instance.vehicles" = 25\n'
             "a tabu stage needs a finite max_iterations",
         ),
         (
-            RUN + 'pricing = { stages = [{ algorithm = "greedy", direction = "backward" }] }\n',
-            "a greedy stage searches forward only",
+            RUN + 'pricing = { stages = [{ algorithm = "greedy", '
+            'direction = "bidirectional" }] }\n',
+            "a greedy stage does not search bidirectionally",
         ),
         (
             RUN + 'pricing = { stages = [{ algorithm = "tabu", max_iterations = 10, '
             'direction = "bidirectional" }] }\n',
-            "a tabu stage searches forward only",
+            "a tabu stage does not search bidirectionally",
         ),
         (
             RUN + 'pricing = { stages = [{ algorithm = "simple", bucket_resource = "x" }] }\n',

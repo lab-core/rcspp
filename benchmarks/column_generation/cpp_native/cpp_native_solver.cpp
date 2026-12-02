@@ -766,8 +766,9 @@ cg::PricingStage<Resources...> make_stage_with(const std::string& algorithm,
         if (algorithm == "tabu" && params.max_iterations >= AlgorithmBaseParams{}.max_iterations) {
             throw OptionsError("a tabu stage needs a finite max_iterations");
         }
-        if (params.direction != SearchDirection::Forward) {
-            throw OptionsError(std::format("a {} stage searches forward only", algorithm));
+        if (params.direction == SearchDirection::Bidirectional) {
+            throw OptionsError(
+                std::format("a {} stage does not search bidirectionally", algorithm));
         }
         if constexpr (std::is_same_v<Labels, LabelList<ResourceTypeComposition<Resources...>>>) {
             if (algorithm == "greedy") {
