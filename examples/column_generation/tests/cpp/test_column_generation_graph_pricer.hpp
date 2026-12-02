@@ -113,12 +113,30 @@ TEST(ColumnGenerationGraphPricer, AnExactSearchCutShortProvesNothing) {
     const PricingResult stopped_result = stopped.price(through_improves, PricingRequest{});
     EXPECT_EQ(stopped_result.status, PricingStatus::SolverLimit);
     EXPECT_EQ(stopped_result.min_reduced_cost_bound, -std::numeric_limits<double>::infinity());
+}
 
-    // A memory-pressure trim can leave the status complete.
-    SolveResult trimmed;
-    trimmed.memory_pressure_triggered = true;
-    TwoPathPricer trimmed_pricer(*graph, Strategy({scripted_stage(&requests, true, trimmed)}));
-    EXPECT_EQ(trimmed_pricer.price(through_improves, PricingRequest{}).status,
+TEST(ColumnGenerationGraphPricer, AnExactStageProvesOnlyWhatItsSearchProves) {
+    auto graph = TwoPathGraph::make();
+    std::vector<StageRequest> requests;
+
+    // A search can finish and not be a proof: a memory-pressure trim, an admission rule that is
+    // not exact or an incumbent prune without a valid completion bound leaves the status complete.
+    SolveResult unproven;
+    unproven.memory_pressure_triggered = true;
+    unproven.proof_lost_by = "memory_pressure";
+    TwoPathPricer unproven_pricer(*graph, Strategy({scripted_stage(&requests, true, unproven)}));
+    EXPECT_EQ(unproven_pricer.price(through_improves, PricingRequest{}).status,
+              PricingStatus::SolverLimit);
+
+    SolveResult proven;
+    proven.proven = true;
+    TwoPathPricer proven_pricer(*graph, Strategy({scripted_stage(&requests, true, proven)}));
+    EXPECT_EQ(proven_pricer.price(through_improves, PricingRequest{}).status,
+              PricingStatus::Optimal);
+
+    // A heuristic stage proves nothing, even with a search that is a proof.
+    TwoPathPricer heuristic_pricer(*graph, Strategy({scripted_stage(&requests, false, proven)}));
+    EXPECT_EQ(heuristic_pricer.price(through_improves, PricingRequest{}).status,
               PricingStatus::SolverLimit);
 }
 

@@ -33,9 +33,11 @@ struct StageRequest {
 
 /// @brief One way of searching a pricing graph, and whether it is exact.
 ///
-/// An exact stage that finishes proves that no path better than those it returns exists; a
-/// heuristic stage, or one stopped early, proves nothing. The search is held as a function, so a
-/// stage can run any algorithm of the engine (see @c make) or the user's own.
+/// An exact stage whose search is a proof (@c SolveResult::proven) proves that no path better
+/// than those it returns exists; a heuristic stage, or a search that is not a proof (stopped
+/// early, or finished after dropping labels), proves nothing. The search is held as a function,
+/// so a stage can run any algorithm of the engine (see @c make) or the user's own: a search of
+/// one's own sets @c SolveResult::proven when its answer is a proof.
 ///
 /// @tparam ResourceTypes The resource types of the graph.
 template <typename... ResourceTypes>
@@ -46,7 +48,8 @@ class PricingStage {
 
         /// @brief Constructs a stage.
         ///
-        /// @param search Runs the search; it must honor every field of the request.
+        /// @param search Runs the search; it must honor every field of the request, and set
+        ///               @c SolveResult::proven when its answer is a proof.
         /// @param exact  Whether a finished search is exhaustive.
         /// @throws std::invalid_argument when @p search is empty.
         PricingStage(Search search, bool exact) : search_(std::move(search)), exact_(exact) {

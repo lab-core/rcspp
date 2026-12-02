@@ -28,10 +28,12 @@ namespace rcspp::column_generation {
 /// exists, and moves to the next stage otherwise. The columns are the paths found, each with its
 /// original cost and rows (@c Solution::column).
 ///
-/// A call proves that no other improving path exists only when an exact stage finished: status
-/// @c AlgorithmStatus::Complete and no memory-pressure trim, which can follow a complete status.
-/// Its bound on the best reduced cost is then the best path found, or the threshold when none
-/// was found; otherwise the bound is `−∞` and the status @c PricingStatus::SolverLimit.
+/// A call proves that no other improving path exists only when an exact stage's search is a proof
+/// (@c SolveResult::proven): it finished, and nothing that hides a path, such as a memory-pressure
+/// trim, an admission rule that is not exact or an incumbent prune without a valid completion
+/// bound, was used. Its bound on the best reduced cost is then the best path found, or the
+/// threshold when none was found; otherwise the bound is `−∞` and the status
+/// @c PricingStatus::SolverLimit.
 ///
 /// Holds the graph by reference: the caller keeps it alive and does not solve it elsewhere
 /// during a call (a solve that cannot lock the graph returns nothing, which would read as a
@@ -94,7 +96,7 @@ class GraphPricer final : public Pricer {
                                       strategy_.is_exact(),
                                       request.reduced_cost_threshold);
 
-                // Only an exact stage that finished is optimal.
+                // Only an exact stage whose search is a proof is optimal.
                 const bool proven = result.status == PricingStatus::Optimal;
                 const bool out_of_time = timer.elapsed_seconds() >= request.timeout_s;
                 if (!result.columns.empty() || proven || out_of_time || !strategy_.next_stage()) {
@@ -115,7 +117,8 @@ class GraphPricer final : public Pricer {
         [[nodiscard]] const Strategy& strategy() const { return strategy_; }
 
     private:
-        // Keeps the paths below the threshold, and proves only when an exact search finished.
+        // Keeps the paths below the threshold, and proves only when an exact stage's search is a
+        // proof.
         static PricingResult to_pricing_result(SolveResult searched, bool exact, double threshold) {
             PricingResult result;
             result.exact_stage = exact;
@@ -128,9 +131,7 @@ class GraphPricer final : public Pricer {
                 }
             }
 
-            const bool finished =
-                searched.status == AlgorithmStatus::Complete && !searched.memory_pressure_triggered;
-            if (exact && finished) {
+            if (exact && searched.proven) {
                 result.status = PricingStatus::Optimal;
                 result.min_reduced_cost_bound = best;
             } else {
