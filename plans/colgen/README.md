@@ -29,15 +29,13 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
 ### Chats in progress
 
 - **`T-2.1` (main line, design 2026-11-27 to 2026-12-01, code from 2026-12-01):** design in `pricing-schedule.md`,
-  `pricing-schedule-steps.md`, `pricing-schedule-bundle.md` (`D-450`-`D-480`; PRs E, 1-6, tasks `T-2.9`-`T-2.15`). PR 1
-  (the core) in `C:\dev\rcspp-dev`, branch `feature/column-generation-pricing-schedule` from #132 `97ec7a7e3`, build
-  `build/` (Release, HiGHS, the C++ example) on `C:\dev\rcspp-options\.venv` (Python 3.13): commits 1-8 of §6.7
-  committed, not pushed (`069dce38e`, `568604e99`, `c60621065`, `52cf00743`, `fc18e5de3`, `0aab8c8c0`, `da6e043e4`,
-  `e9980f75e`), and a fix of the benchmark's log test (`310224626`); code left uncommitted for the user's review (the
-  user commits each one, then asks for the next). The budget becomes growth in `PricingLimits` (`D-483`, `D-484`), for
-  `T-2.10`. Open `Q-81` (resume), `Q-85` (who writes PR E). Commit 9, the docs (`docs/advanced/column-generation.md`'s
-  "A pricing schedule"), in the user's review. **Next:** PR 1's description, then push and open it (after the user's
-  word).
+  `pricing-schedule-steps.md`, `pricing-schedule-bundle.md` (`D-450`-`D-484`; PRs E, 1-6, tasks `T-2.9`-`T-2.15`). PR 1
+  (the core) in `C:\dev\rcspp-dev`, branch `feature/column-generation-pricing-schedule`, rebased on the replay (#137,
+  `c0da6420f`; backup `backup/pricing-schedule-before-replay-rebase`), build `build/` (Release, HiGHS, the C++ example)
+  on `C:\dev\rcspp-options\.venv` (Python 3.13): commits 1-9 of §6.7 and the log test fix committed, not pushed
+  (`0bbf54ecd` to `c3215efbb`); PR description `pricing-schedule-pr.md`. The budget becomes growth in `PricingLimits`
+  (`D-483`, `D-484`), for `T-2.10`. Open `Q-81` (resume), `Q-85` (who writes PR E). **Next:** push and open PR 1 on #137
+  (after the user's word).
 - **`T-1.26` replay: done (the user, 2026-12-01), PR #137 (draft, on #132).** Designed in `replay.md`
   (`D-500`-`D-515`; IDs `D-500`+, `F-220`+, `I-100`+); code in `C:\dev\rcspp-options`, branch
   `feature/column-generation-replay` from #132 `97ec7a7e`: 1 `987c48e1` (the dual file, `analysis.py duals`),

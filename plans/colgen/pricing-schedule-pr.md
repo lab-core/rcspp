@@ -94,7 +94,7 @@ algorithm = "simple"
 ## Tests
 
 - **The package:** `test_column_generation_pricing_runner.py` (17 tests: limits, stops, merges, bounds, paths, the cheapest columns), `test_column_generation_pricing_checks.py` (14: exactness, warnings, the loop's warning, `explain`, `parameters`, `with_parameters`), `test_column_generation_pricing_tables.py` (29: reading, refusals, writing, round trips, shared elements, rules of one's own), and the loop's and the graph pricer's tests for the schedule. The column generation tests: 463 passed; two Gurobi tests need `scipy`, missing on this machine.
-- **The benchmark:** 10 option tests (forms, names, matrices, dotted keys, run files, refusals), a runner test (a schedule of tabu then simple gives the same run as the same two stages, and records both paths), the records' `path`. Both all-features files run two schedules on the package, and their test checks that every recorded stage names its leaf. The full suite: TO FILL after the rebase.
+- **The benchmark:** 10 option tests (forms, names, matrices, dotted keys, run files, refusals), a runner test (a schedule of tabu then simple gives the same run as the same two stages, and records both paths), the records' `path`. Both all-features files run two schedules on the package, and their test checks that every recorded stage names its leaf. The benchmark's full suite passes on the branch's head, rebased on #137: 752 passed, 1 skipped (the `cpp-native` Gurobi master, no licence on this machine), in 16 min 44 s. A replay refuses a schedule (a replay calls the graph pricer with its stages); a test covers it.
 - The VRP examples' tests pass with `PricingScheduleWarning` as an error: no example warns.
 - pre-commit and Pyright are clean on the changed files.
 
