@@ -141,24 +141,24 @@ Points decided with the list (`D-479`):
 - Until `T-2.14`, the C++ layers still answer `SolverLimit` where the package answers `TimeLimit`: the analysis tool's
   comparisons of statuses across layers show it.
 
-As built (2026-12-01): 1 `069dce38e`, 2 `568604e99`, 3 `c60621065`, 4 `52cf00743`, 5 `fc18e5de3`, 6 `0aab8c8c0`; 7 in
-the working tree, for the user's review and commit (the user, 2026-12-01: code left uncommitted from then on; no quoted
-annotations, `from __future__ import annotations` instead). 3: rules in `pricing_rules.py`, elements in
-`pricing_schedule.py`, `PricingSearch`, `StageRequest` and `SearchFunction` moved there too (the runner needs them
-without importing the graph pricer); `children` and `limits` are properties. 4: the runner in `pricing_runner.py`
-(`ScheduleRunner`, private), built once per pricer, walks a tree of nodes (path, depth-first leaf index); the graph
-pricer gives it a `SearchHost` (prepare, search, preprocess, cost index) and resolves each leaf once, by identity;
-`PricingRequest.max_columns` and `StageRequest.max_columns` (the engine's `max_solutions`), the runner keeping the
-cheapest when a leaf or a pricer returns more; `PricingSearchInfo.path`; a sequence answers with its last child's status
-and its children's best bound; a delegate's details pass through as its pricer gave them. 5: the loop keeps one runner
-per pricer (rebuilt for a pricer added or replaced) and asks it for every call; `schedule_runner` in the graph pricer's
-module resolves the schedule's searches on its graph, so a schedule a pricer cannot run fails when `ColumnGeneration` is
-built; the proof read through the runner's `proves`. The default against commit 2 (the package layer, highspy, C101_25,
-R201_25, C101_50, R101_50, RC101_50, exact and tabu-first, 5 alternating repeats): the same iterations, columns and
-objective everywhere; median times within -9 % to +10 %, inside the repeats' own spread (about 15 %); the runner costs
-about 5 µs per call. 6: `pricing_checks.py` (`Exactness` `Guaranteed`, `NotGuaranteed`, `Unknown`;
-`PricingScheduleReport` per pricer with `ScheduleNote`s by path; warnings: a sequence of one child, a child's finite
-seconds above its parent's, a graph pricer's own stages with no delegate to run them) and `pricing_parameters.py`
+As built (2026-12-01): 1 `069dce38e`, 2 `568604e99`, 3 `c60621065`, 4 `52cf00743`, 5 `fc18e5de3`, 6 `0aab8c8c0`, 7
+`da6e043e4`; the log test's fix in the working tree, for the user's review and commit (the user, 2026-12-01: code left
+uncommitted from then on; no quoted annotations, `from __future__ import annotations` instead). 3: rules in
+`pricing_rules.py`, elements in `pricing_schedule.py`, `PricingSearch`, `StageRequest` and `SearchFunction` moved there
+too (the runner needs them without importing the graph pricer); `children` and `limits` are properties. 4: the runner in
+`pricing_runner.py` (`ScheduleRunner`, private), built once per pricer, walks a tree of nodes (path, depth-first leaf
+index); the graph pricer gives it a `SearchHost` (prepare, search, preprocess, cost index) and resolves each leaf once,
+by identity; `PricingRequest.max_columns` and `StageRequest.max_columns` (the engine's `max_solutions`), the runner
+keeping the cheapest when a leaf or a pricer returns more; `PricingSearchInfo.path`; a sequence answers with its last
+child's status and its children's best bound; a delegate's details pass through as its pricer gave them. 5: the loop
+keeps one runner per pricer (rebuilt for a pricer added or replaced) and asks it for every call; `schedule_runner` in
+the graph pricer's module resolves the schedule's searches on its graph, so a schedule a pricer cannot run fails when
+`ColumnGeneration` is built; the proof read through the runner's `proves`. The default against commit 2 (the package
+layer, highspy, C101_25, R201_25, C101_50, R101_50, RC101_50, exact and tabu-first, 5 alternating repeats): the same
+iterations, columns and objective everywhere; median times within -9 % to +10 %, inside the repeats' own spread (about
+15 %); the runner costs about 5 µs per call. 6: `pricing_checks.py` (`Exactness` `Guaranteed`, `NotGuaranteed`,
+`Unknown`; `PricingScheduleReport` per pricer with `ScheduleNote`s by path; warnings: a sequence of one child, a child's
+finite seconds above its parent's, a graph pricer's own stages with no delegate to run them) and `pricing_parameters.py`
 (`parameters` keyed `path.field`: limits, a search's `algorithm` and its `AlgorithmParams` fields, the rules' fields;
 `BucketAlgorithmParams` shows none; `with_parameters` rebuilds through the constructors); `explain(column_generation)`
 in the loop's module; the loop warns (`PricingScheduleWarning`) when built, on `NotGuaranteed` and on the mistakes,
@@ -169,7 +169,7 @@ root never reaches, a value its constructor refuses); `algorithm_name` moved to 
 `parameters`; the rules' names in `registry.py`. Checks per commit: the package's column generation tests (two Gurobi
 tests need `scipy`, missing from the venv: unrelated), the benchmark's tests (613 passed; new modules need a CMake
 configure before the build copies them), pyright on the changed files.
-`test_the_log_goes_to_the_runs_output[cpp-bindings]` fails on commit 6 as on 7 when run again (3 of 3 each, alone or
-with the package layer; it passed in commit 6's full run): the C++ example's log, written with `std::cout`, misses the
-test's `capfd`; not the schedule's, left for a fix of its own. The C++ layer's old names stay off the retired-names hook
-until `T-2.14` renames them.
+`test_the_log_goes_to_the_runs_output[cpp-bindings]` failed on commit 6 as on 7 when run again (it passed in commit 6's
+full run): the C++ example's log, written with `std::cout`, missed the test's `capfd`; fixed in a commit of its own
+before 8 (the user, 2026-12-01), the runner run in a process of its own, its output read. The C++ layer's old names stay
+off the retired-names hook until `T-2.14` renames them.
