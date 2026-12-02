@@ -1180,14 +1180,14 @@ TEST(Bidirectional, ResultCarriesTheExtendedLabelsInEveryDirection) {
     }
 }
 
-/// @brief A search that does not count its extensions reports 0, as documented.
-TEST(Bidirectional, GreedyReportsNoExtendedLabels) {
+/// @brief The dives run on the same kernel as the labelling searches, and count as they do.
+TEST(Bidirectional, GreedyCountsItsExtendedLabels) {
     namespace bt = bidirectional_test;
     auto graph = bt::clock_line_graph({{1.0, 1.0}, {2.0, 1.0}, {3.0, 1.0}}, /*capacity=*/20.0);
 
     const SolveResult result = graph->solve<strategy::Greedy>(AlgorithmBaseParams{});
     ASSERT_FALSE(result.solutions.empty());
-    EXPECT_EQ(result.extended_labels, 0U);
+    EXPECT_GT(result.extended_labels, 0U);
 }
 
 /// @brief The default `release_after_solve` frees the backward containers too.

@@ -97,10 +97,10 @@ struct SolveResult {
 
         /// @brief How many labels this solve extended, a machine-independent measure of work.
         ///
-        /// Counted by the labelling searches, in every direction: a bidirectional solve adds the
-        /// two searches' extensions, not the join's pairs. 0 from the searches that do not count
-        /// (greedy, tabu, the dives, diversification). Same value as
-        /// @c Algorithm::get_number_of_extended_labels().
+        /// Each extension that drew a label counts (@c Algorithm::count_extension), in every
+        /// strategy and every direction: a bidirectional solve adds the two searches' extensions,
+        /// not the join's pairs. 0 from @c DiversificationSearch, which does not count its inner
+        /// solves. Same value as @c Algorithm::get_number_of_extended_labels().
         size_t extended_labels = 0;
 
         /// @brief The bidirectional search's half-way point and join; empty from every other

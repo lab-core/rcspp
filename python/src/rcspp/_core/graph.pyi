@@ -294,7 +294,7 @@ class SolveResult:
     @property
     def extended_labels(self) -> int:
         """
-        How many labels this solve extended, a measure of work that does not depend on the machine. Counted by the labelling searches (simple, astar, pushing, pulling) in every direction; a bidirectional solve adds its two searches. 0 from greedy, tabu and diversification, which do not count.
+        How many labels this solve extended (each extension that drew a label), a measure of work that does not depend on the machine. Every algorithm counts, in every direction; a bidirectional solve adds its two searches, not the join's pairs.
         """
 
     @property
