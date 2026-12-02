@@ -1046,14 +1046,19 @@ def test_no_iterations_file_by_default(layer: str, build: Path, tmp_path: Path):
     assert not (tmp_path / run_folder.ITERATIONS_FILE).exists()
 
 
-def test_the_log_goes_to_the_runs_output(
-    layer: str, build: Path, tmp_path: Path, capfd: pytest.CaptureFixture[str]
-):
-    result = run(
-        layer, build, tmp_path, "--instance", "C101_5", "--column_generation.log_frequency", "1"
+def test_the_log_goes_to_the_runs_output(layer: str, build: Path, tmp_path: Path):
+    # In a process of its own: the C++ example writes its log through std::cout, which, in
+    # this process, may still point where pytest's capture pointed when the library first
+    # wrote, and miss this test's capture.
+    arguments = [sys.executable, str(RUNNERS[layer].__file__), "--build", str(build)]
+    arguments += ["--output", str(tmp_path), "--instance", "C101_5"]
+    arguments += ["--column_generation.log_frequency", "1"]
+    completed = subprocess.run(  # nosec B603: this interpreter, a runner of this tree
+        arguments, check=True, capture_output=True, text=True, encoding="utf-8", errors="replace"
     )
-    output = capfd.readouterr()
-    text = output.out + output.err
+    result = run_folder.read_result(tmp_path)
+    assert result is not None
+    text = completed.stdout + completed.stderr
 
     assert "iteration 1 " in text
     assert f"Optimal after {result['iterations']} iterations" in text
