@@ -109,7 +109,7 @@ the end. Sizes: S < 200 lines changed, M < 1 k, L more.
 
 | # | point | how | size | after | status |
 |---|---|---|---|---|---|
-| S1 | Close #139, park the schedule | close the PR with a comment, keep the branch; the plan's rows parked | S | — | decided (`D-516`) |
+| S1 | Close #139, park the schedule | close the PR with a comment, keep the branch; the plan's rows parked | S | — | **done** 2026-12-02: #139 closed, branch kept at `c3215efbb`; `T-2.1`, `T-2.9`-`T-2.15` parked |
 | S2 | Master solver interface: 7 methods | §2; `set_option`, `capabilities`, `add_rows`, `farkas` out; `solve_integer` on the two classes; the self-test to the tests; the convexity row's `max_paths` then needs a row in the user's model, or the two classes keep a private `add_rows` (`Q-102`) | M | — | decided (`D-520`) |
 | S3 | Pricers in `ColumnGeneration` | the loop holds pricers and convexity rows, adds the convexity 1; `MasterProblem` internal (`Q-95`) | M | S2 | decided (`D-520`) |
 | S4 | `add_columns` in one batch | one binding call for a list of solutions, the column store in numpy arrays; the format first (`Q-97`, `D-16`); a before/after time on C101_25 | M | S3 | decided (`D-520`), format open |

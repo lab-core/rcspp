@@ -31,17 +31,12 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
 - **Simplification (2026-12-02, after the colleagues' meeting; no code yet):** `simplification.md`. Decided:
   the schedule parked (`D-516`), only the C++ example kept, without bindings (`D-518`), the benchmark on the package
   only, verbose outputs kept, its input decided later (`D-519`, `D-517` reopened), the small points (`D-520`). The
-  plan is a list of points S1-S17 (§5) and a loose roadmap (§6), not a fixed sequence. **Next:** after the other
-  chat's rebase onto `main`, a working branch on its head: S1, S10, then S2-S4; open `Q-93`, `Q-95`-`Q-97`,
+  plan is a list of points S1-S17 (§5) and a loose roadmap (§6), not a fixed sequence. S1 done (#139 closed). **Next:**
+  after the other chat's rebase onto `main`, a working branch on its head: S10, then S2-S4; open `Q-93`, `Q-95`-`Q-97`,
   `Q-99`-`Q-102`.
-- **`T-2.1` (main line, design 2026-11-27 to 2026-12-01, code from 2026-12-01):** design in `pricing-schedule.md`,
-  `pricing-schedule-steps.md`, `pricing-schedule-bundle.md` (`D-450`-`D-484`; PRs E, 1-6, tasks `T-2.9`-`T-2.15`). PR 1
-  (the core) in `C:\dev\rcspp-dev`, branch `feature/column-generation-pricing-schedule`, rebased on the replay (#137,
-  `c0da6420f`; backup `backup/pricing-schedule-before-replay-rebase`), build `build/` (Release, HiGHS, the C++ example)
-  on `C:\dev\rcspp-options\.venv` (Python 3.13): commits 1-9 of §6.7 and the log test fix committed, not pushed
-  (`0bbf54ecd` to `c3215efbb`); PR description `pricing-schedule-pr.md`. The budget becomes growth in `PricingLimits`
-  (`D-483`, `D-484`), for `T-2.10`. Open `Q-81` (resume), `Q-85` (who writes PR E). PR 1 is #139, a draft on #137
-  (2026-12-01). **Next:** PR 1's review, then `T-2.10`.
+- **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
+  `feature/column-generation-pricing-schedule` kept at `c3215efbb` (worktree `C:\dev\rcspp-dev`); design in
+  `pricing-schedule.md`, `pricing-schedule-steps.md`, `pricing-schedule-bundle.md`, PR text `pricing-schedule-pr.md`.
 - **`T-1.26` replay: done (the user, 2026-12-01), PR #137 (draft, on #132).** Designed in `replay.md`
   (`D-500`-`D-515`; IDs `D-500`+, `F-220`+, `I-100`+); code in `C:\dev\rcspp-options`, branch
   `feature/column-generation-replay` from #132 `97ec7a7e`: 1 `987c48e1` (the dual file, `analysis.py duals`),
