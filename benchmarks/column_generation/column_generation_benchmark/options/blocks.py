@@ -305,8 +305,10 @@ def check_schedule(schedule: str, elements: dict[str, dict[str, Any]], where: st
 
         direction = element.direction if element.direction is not None else params.direction
 
-        if direction not in ("forward", SearchDirection.Forward):
-            raise OptionsError(f"{where}: a {element.algorithm} search searches forward only")
+        if direction in ("bidirectional", SearchDirection.Bidirectional):
+            raise OptionsError(
+                f"{where}: a {element.algorithm} search does not search bidirectionally"
+            )
 
     return root
 

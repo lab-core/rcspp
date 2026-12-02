@@ -40,7 +40,7 @@ _EPISODIC = (Algorithm.Tabu, Algorithm.DominanceTabu, Algorithm.DominanceImprovi
 
 
 def search_is_exact(leaf: PricingSearch) -> bool:
-    """Whether a finished search of ``leaf`` proves: its ``exact``, else its
+    """Whether a search of ``leaf`` that is a proof proves: its ``exact``, else its
     algorithm's."""
     if leaf.exact is not None:
         return leaf.exact
@@ -126,8 +126,9 @@ class GraphPricer(Pricer):
     rows, in the cost component ``cost_index``), then runs the stages from the first: it
     stops at the first stage that finds a path below the threshold, or whose search proves
     that none exists, or when the request's time is up: a :class:`PricingSequence` of the
-    stages. A call proves that no improving path exists only when an exact stage finished.
-    :attr:`last_stage_index` tells which stage the last call ended with.
+    stages. A call proves that no improving path exists only when an exact stage's search is
+    a proof (``SolveResult.proven``: it finished, and dropped no label that could hide a
+    path). :attr:`last_stage_index` tells which stage the last call ended with.
 
     The pricer keeps the graph alive; do not solve the graph elsewhere during a run.
 

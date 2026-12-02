@@ -280,8 +280,9 @@ def _cheapest(columns: list[Solution], limit: int | None) -> list[Solution]:
 
 
 def _to_pricing_result(searched: SolveResult, exact: bool, threshold: float) -> PricingResult:
-    """Keeps the paths below the threshold, and proves only when an exact search
-    finished (a complete search that memory pressure did not trim).
+    """Keeps the paths below the threshold, and proves only when an exact stage's search
+    is a proof (``searched.proven``: it finished, and dropped no label that could hide a
+    path).
 
     A search that did not prove says which limit stopped it, when it was its time or its
     number of solutions.
@@ -298,11 +299,7 @@ def _to_pricing_result(searched: SolveResult, exact: bool, threshold: float) -> 
         if solution.cost < threshold:
             result.columns.append(solution)
 
-    finished = (
-        searched.status == AlgorithmStatus.Complete and not searched.memory_pressure_triggered
-    )
-
-    if exact and finished:
+    if exact and searched.proven:
         result.status = PricingStatus.Optimal
         result.min_reduced_cost_bound = best
 

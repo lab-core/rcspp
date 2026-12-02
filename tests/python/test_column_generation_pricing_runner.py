@@ -51,11 +51,13 @@ def column(cost: float, *nodes: int) -> Any:
 
 
 def found(*columns: Any, status: AlgorithmStatus = AlgorithmStatus.Complete) -> Any:
-    """What a search returns: these paths, and how it ended."""
+    """What a search returns: these paths, and how it ended; a proof when it completed, as
+    an exact search with nothing dropped."""
     return SimpleNamespace(
         solutions=list(columns),
         status=status,
         memory_pressure_triggered=False,
+        proven=status == AlgorithmStatus.Complete,
         extended_labels=None,
         bidirectional=None,
     )

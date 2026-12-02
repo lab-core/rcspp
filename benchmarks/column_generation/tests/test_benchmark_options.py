@@ -1388,8 +1388,8 @@ def test_a_pricing_schedule_s_run_file_reads_back_the_same():
         ),
         (
             '{ schedule = "main", elements = { main = { type = "search", algorithm = "greedy", '
-            'direction = "backward" } } }',
-            "pricing: a greedy search searches forward only",
+            'direction = "bidirectional" } } }',
+            "pricing: a greedy search does not search bidirectionally",
         ),
     ],
 )

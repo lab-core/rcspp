@@ -151,15 +151,20 @@ class PricingSearch(PricingElement):
         params: Its :class:`AlgorithmParams` or :class:`BucketAlgorithmParams`; ``None``
             for the defaults. Copied when the pricer is built: changing them afterwards
             changes nothing. The time limit of a pricing call caps ``params.timeout_s``.
-            A ``tabu`` stage needs a finite ``max_iterations``, which the defaults are not.
+            A tabu stage (``tabu``, ``dominance_tabu``, ``dominance_improving_tabu``) needs a
+            finite ``max_iterations``, which the defaults are not.
         direction: ``"forward"``, ``"backward"`` or ``"bidirectional"``; ``None`` as in
             ``solve``.
-        exact: Whether a finished search proves that no better path exists. ``None``
-            takes it from the algorithm: ``greedy`` and ``tabu`` are heuristics, the others
-            exact. Only an exact stage that finds nothing lets the loop stop with a proof.
+        exact: Whether a search that is a proof (``SolveResult.proven``) proves that no
+            better path exists. ``None`` takes it from the algorithm: the dives (``greedy``,
+            ``bound_guided_greedy``, ``dominance_dive``) and the tabu searches (``tabu``,
+            ``dominance_tabu``, ``dominance_improving_tabu``) are heuristics, the others
+            exact. Only an exact stage whose search is a proof and finds nothing lets the
+            loop stop with a proof.
         search: The user's own search, run instead of an algorithm, e.g. several calls of
-            ``solve``: ``search(graph, request)`` returns a :class:`SolveResult` and must
-            honor every field of the :class:`StageRequest`. It needs ``exact``, and takes no
+            ``solve``: ``search(graph, request)`` returns a :class:`SolveResult`, whose
+            ``proven`` says whether it is a proof, and must honor every field of the
+            :class:`StageRequest`. It needs ``exact``, and takes no
             other ``algorithm`` than the default, no ``params`` and no ``direction``.
         limits: Its limits in a pricing schedule (keyword only), capped by its parent's
             remainder; ``columns`` caps the paths the search returns.
