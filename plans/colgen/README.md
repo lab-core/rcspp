@@ -42,7 +42,8 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   benchmark; statistics stay (`D-525`). Decided so far: the schedule parked, #139 closed (`D-516`), the C++ example
   frozen without bindings (`D-518`), the benchmark on the package only (`D-519`), the small points (`D-520`),
   `max_paths` dropped (`D-521`), `add_pricer` (`D-522`), numpy columns (`D-523`), the model taken as is (`D-524`).
-  **Next:** layer 1's pricer (§5.2), `Q-103`; the backups of §5.1 wait for the user's go; code after the other
+  3 required master methods (`D-527`), the pricer's result (`D-528`).
+  **Next:** the stages (`Q-104`); the backups of §5.1 wait for the user's go; code after the other
   chat's rebase onto `main`.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` kept at `c3215efbb` on origin, rebased onto `main` locally at
