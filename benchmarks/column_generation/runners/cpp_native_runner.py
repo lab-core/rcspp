@@ -14,16 +14,20 @@ line ``RESULT <json>``. This runner expands the run into the program's flags, st
 with ``--check``, so that wrong options stop before the folder is touched) and writes the folder
 with the steps the other runners share; the instance's check of the integer solution stays
 here. Its masters are ``highs`` and ``gurobi`` (Gurobi's C++ API). :func:`main` runs the steps
-in order.
+in order. A replay gives the program the duals in a temporary file (:func:`replay_main`), which
+it prices with the run's pricer, without a master.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import math
+import os
 import re
 import subprocess  # nosec B404: this tree's own program, with arguments built here
 import sys
+import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
@@ -31,7 +35,7 @@ from typing import Any, cast
 # The code the runners share is in the folder above.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from column_generation_benchmark import runner, source_tree  # noqa: E402
+from column_generation_benchmark import replay, runner, source_tree  # noqa: E402
 from column_generation_benchmark.instances import SolomonInstance, make_instance  # noqa: E402
 from column_generation_benchmark.options import (  # noqa: E402
     OptionsError,
@@ -101,12 +105,9 @@ def option_kind(value: Any) -> str:
     return "string"
 
 
-def program_arguments(run: Run, instance: SolomonInstance) -> list[str]:
-    """The program's flags for the run."""
-    arguments = ["--instance", str(instance.path), "--master", run.master.type]
-
-    for name, value in run.master.parameters.items():
-        arguments += ["--master-option", name, option_kind(value), flag_value(value)]
+def pricing_arguments(run: Run) -> list[str]:
+    """The program's flags for the run's pricer: its stages and its graph."""
+    arguments: list[str] = []
 
     for stage in run.pricing.stages:
         arguments += ["--stage", str(stage["algorithm"])]
@@ -124,6 +125,33 @@ def program_arguments(run: Run, instance: SolomonInstance) -> list[str]:
     if run.graph.ng_size is not None:
         arguments += ["--ng-size", str(run.graph.ng_size)]
 
+    return arguments
+
+
+def tolerance_arguments(run: Run) -> list[str]:
+    """The program's flags for the run's tolerances."""
+    tolerances = dict(run.column_generation.tolerances or {})
+
+    if not tolerances:
+        return []
+
+    arguments = ["--tolerances", str(tolerances.pop("type"))]
+
+    for name, value in tolerances.items():
+        arguments += ["--tolerance", name, repr(float(value))]
+
+    return arguments
+
+
+def program_arguments(run: Run, instance: SolomonInstance) -> list[str]:
+    """The program's flags for the run (not a replay: :func:`replay_arguments`)."""
+    assert run.master is not None and run.start is not None and run.integer is not None
+    arguments = ["--instance", str(instance.path), "--master", run.master.type]
+
+    for name, value in run.master.parameters.items():
+        arguments += ["--master-option", name, option_kind(value), flag_value(value)]
+
+    arguments += pricing_arguments(run)
     arguments += ["--start", run.start.type]
 
     if run.instance.vehicles is not None:
@@ -141,12 +169,7 @@ def program_arguments(run: Run, instance: SolomonInstance) -> list[str]:
     if settings.timeout_s is not None:
         arguments += ["--timeout", flag_value(float(settings.timeout_s))]
 
-    if settings.tolerances is not None:
-        tolerances = dict(settings.tolerances)
-        arguments += ["--tolerances", str(tolerances.pop("type"))]
-
-        for name, value in tolerances.items():
-            arguments += ["--tolerance", name, repr(float(value))]
+    arguments += tolerance_arguments(run)
 
     if settings.threads is not None:
         arguments += ["--threads", str(settings.threads)]
@@ -192,6 +215,51 @@ def program_arguments(run: Run, instance: SolomonInstance) -> list[str]:
     return arguments
 
 
+def replay_arguments(
+    run: Run, instance: SolomonInstance, source: replay.ReplaySource, duals: Path
+) -> list[str]:
+    """The program's flags for a replay of `source`, whose duals are in the file `duals`
+    (:func:`write_replay_duals`): the pricer's, the fleet, the time limit per call, the
+    tolerances, the source master's dual tolerance and the source's cost scale besides
+    the pricer's."""
+    arguments = ["--instance", str(instance.path), "--replay", str(duals)]
+    arguments += pricing_arguments(run)
+
+    if run.instance.vehicles is not None:
+        arguments += ["--vehicles", str(run.instance.vehicles)]
+
+    if run.column_generation.timeout_s is not None:
+        arguments += ["--timeout", flag_value(float(run.column_generation.timeout_s))]
+
+    arguments += tolerance_arguments(run)
+    dual_tolerance = replay.source_dual_tolerance(source.dual_file)
+    # The pricer's scale is the program's to add: its graph is its own.
+    cost_scale = replay.cost_scale(instance, source.dual_file, 1.0)
+    arguments += ["--replay-dual-tolerance", repr(dual_tolerance)]
+    arguments += ["--replay-cost-scale", repr(cost_scale)]
+
+    if run.statistics.iterations:
+        arguments += ["--iterations", ",".join(run.statistics.iterations)]
+
+    return arguments
+
+
+def write_replay_duals(source: replay.ReplaySource) -> Path:
+    """A temporary file of the iterations a replay prices, as the program reads it: one
+    line each, its number, the source's LP value, then its duals; the caller removes it.
+
+    The program writes JSON but reads none: plain numbers, written back exactly.
+    """
+    handle, name = tempfile.mkstemp(prefix="rcspp-replay-", suffix=".txt")
+
+    with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as file:
+        for item in source.iterations:
+            numbers = [str(item.iteration), repr(item.objective), *map(repr, item.duals)]
+            file.write(" ".join(numbers) + "\n")
+
+    return Path(name)
+
+
 # MARK: Running the program
 
 
@@ -221,10 +289,7 @@ def build(run: Run, build_folder: Path) -> tuple[SolomonInstance, Path, list[str
         OptionsError: For options the program refuses, or that the stages cannot take.
         SourceTreeError: When the build has not the program.
     """
-    instance = make_instance(run.instance.to_table())
-
-    if not isinstance(instance, SolomonInstance):
-        raise OptionsError(f"layer {LAYER} reads Solomon instances only")
+    instance = solomon_instance(run)
 
     # The stages' options are checked as the other layers check them, with their messages.
     for stage in run.pricing.stages:
@@ -232,12 +297,34 @@ def build(run: Run, build_folder: Path) -> tuple[SolomonInstance, Path, list[str
 
     program = source_tree.cpp_native_program(build_folder)
     arguments = program_arguments(run, instance)
+    check_program(program, arguments)
+    return instance, program, arguments
+
+
+def solomon_instance(run: Run) -> SolomonInstance:
+    """The run's instance, a Solomon one.
+
+    Raises:
+        OptionsError: For another instance type.
+    """
+    instance = make_instance(run.instance.to_table())
+
+    if not isinstance(instance, SolomonInstance):
+        raise OptionsError(f"layer {LAYER} reads Solomon instances only")
+
+    return instance
+
+
+def check_program(program: Path, arguments: list[str]) -> None:
+    """Runs the program with ``--check``: it builds the run's objects without solving.
+
+    Raises:
+        OptionsError: When the program refuses the flags or cannot build the objects.
+    """
     code, _, errors = execute(program, [*arguments, "--check"])
 
     if code != 0:
         raise OptionsError(errors or f"{program.name} stopped with exit code {code}")
-
-    return instance, program, arguments
 
 
 def solve(program: Path, arguments: list[str]) -> dict[str, Any]:
@@ -294,6 +381,11 @@ def main(arguments: list[str] | None = None) -> int:
     try:
         run, build_folder = runner.read_run(parsed, LAYER)
 
+        if run.replay is not None:
+            return replay_main(
+                script, parsed, [str(script.resolve()), *arguments], run, build_folder
+            )
+
         # Built first: wrong options stop the runner before its folder is touched.
         instance, program, program_flags = build(run, build_folder)
 
@@ -319,6 +411,63 @@ def main(arguments: list[str] | None = None) -> int:
         runner.finish_folder(folder, parsed, run, build_folder, result, solution, report)
     except (*runner.ERRORS, ProgramError) as error:
         return runner.stop(script.name, error, folder)
+
+    return runner.report(script.name, run, result, parts)
+
+
+def replay_main(
+    script: Path, parsed: argparse.Namespace, command: list[str], run: Run, build_folder: Path
+) -> int:
+    """A replay: the dual file read and checked, its iterations written for the program,
+    the program checked then run, the folder written; the file removed in every case.
+
+    Returns:
+        The exit code, as :func:`main`'s.
+    """
+    folder = None
+    duals = None
+
+    try:
+        instance = solomon_instance(run)
+        source = replay.read_source(run, instance)
+
+        # The stages' options are checked as the other layers check them, with their messages.
+        for stage in run.pricing.stages:
+            make_algorithm_params(stage)
+
+        program = source_tree.cpp_native_program(build_folder)
+        duals = write_replay_duals(source)
+        program_flags = replay_arguments(run, instance, source, duals)
+        check_program(program, program_flags)
+
+        if parsed.check:
+            print(f"{run.name}: built")
+            return 0
+
+        folder = runner.start_folder(parsed, run, command)
+
+        if run.statistics.iterations:
+            program_flags += ["--iterations-file", str(folder / ITERATIONS_FILE)]
+
+        found = solve(program, program_flags)
+        result = replay.replay_result(
+            source,
+            proven=found["proven"],
+            lower_bound=found["lower_bound"],
+            proved_iterations=found["proved_iterations"],
+            columns=found["columns"],
+            pricing_seconds=found["pricing_seconds"],
+            solve_seconds=found["solve_seconds"],
+        )
+        fields, parts = runner.integer_results(instance, result, None)
+        result.update(fields)
+        report = program_report(program, found)
+        runner.finish_folder(folder, parsed, run, build_folder, result, None, report)
+    except (*runner.ERRORS, ProgramError) as error:
+        return runner.stop(script.name, error, folder)
+    finally:
+        if duals is not None:
+            duals.unlink(missing_ok=True)
 
     return runner.report(script.name, run, result, parts)
 

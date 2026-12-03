@@ -24,6 +24,7 @@ from column_generation_benchmark.options.blocks import (
     Integer,
     Master,
     Pricing,
+    Replay,
     Start,
     Statistics,
 )
@@ -49,6 +50,18 @@ def expand(text: str, arguments: list[str] | None = None) -> options.Expansion:
     benchmark = Benchmark.from_table(tomllib.loads(text))
     command_line = options.run_from_arguments(parse(arguments or []), benchmark.names)
     return benchmark.expand(command_line)
+
+
+def master_of(run: Run) -> Master:
+    """The run's master, which only a replay has not."""
+    assert run.master is not None
+    return run.master
+
+
+def start_of(run: Run) -> Start:
+    """The run's start, which only a replay has not."""
+    assert run.start is not None
+    return run.start
 
 
 def run_of(text: str) -> Run:
@@ -200,8 +213,8 @@ instance = "C101_25"
 """
     runs = expand(text).runs
 
-    assert [run.start.cost_factor for run in runs] == [1e3, 1e5]
-    assert runs[0].master.parameters == {"Method": 0}
+    assert [start_of(run).cost_factor for run in runs] == [1e3, 1e5]
+    assert master_of(runs[0]).parameters == {"Method": 0}
 
 
 def test_runs_that_expand_alike_are_kept_once():
@@ -238,7 +251,7 @@ instance = "R201_25"
     expansion = expand(text)
 
     # The last matrix's point is the first one's again, kept once.
-    assert [(run.instance.name, run.layer, run.master.type) for run in expansion.runs] == [
+    assert [(run.instance.name, run.layer, master_of(run).type) for run in expansion.runs] == [
         ("C101_25", "package", "highspy"),
         ("C101_25", "package", "gurobipy"),
         ("C101_25", "cpp-bindings", "highs"),
@@ -392,9 +405,9 @@ start.cost_factor = 1e3
     merged, replaced, untyped = expand(text).runs
 
     assert merged.column_generation == ColumnGeneration(10, 60.0)
-    assert merged.master.parameters == {"Presolve": 1, "Method": 0}
+    assert master_of(merged).parameters == {"Presolve": 1, "Method": 0}
     assert replaced.master == Master("highspy", {})
-    assert untyped.master.parameters == {"Presolve": 1, "Method": 1}
+    assert master_of(untyped).parameters == {"Presolve": 1, "Method": 1}
     assert untyped.start == Start("artificial", 1e3)
 
 
@@ -412,7 +425,7 @@ master = "highspy"
 """
     run = run_of(text)
 
-    assert run.master.parameters == {"simplex_strategy": 1}
+    assert master_of(run).parameters == {"simplex_strategy": 1}
     assert run.instance == Instance("solomon", "R201_25")
 
 
@@ -435,7 +448,7 @@ master = ["highspy", "highs"]
 """
     expansion = expand(text)
 
-    assert [(run.layer, run.master.type) for run in expansion.runs] == [
+    assert [(run.layer, master_of(run).type) for run in expansion.runs] == [
         ("package", "highspy"),
         ("cpp-bindings", "highspy"),
         ("cpp-bindings", "highs"),
@@ -455,7 +468,9 @@ def test_a_command_line_master_drops_the_matrix_points_whose_layer_has_not_it():
     text = '[defaults]\ninstance = "C101_25"\n[matrix]\nlayer = ["package", "cpp-bindings"]\n'
     expansion = expand(text, ["--master", "highs"])
 
-    assert [(run.layer, run.master.type) for run in expansion.runs] == [("cpp-bindings", "highs")]
+    assert [(run.layer, master_of(run).type) for run in expansion.runs] == [
+        ("cpp-bindings", "highs")
+    ]
     assert len(expansion.dropped) == 1
 
 
@@ -545,7 +560,7 @@ def test_the_command_line_overrides_the_file():
     expansion = benchmark.expand(options.run_from_arguments(arguments, benchmark.names))
     (run,) = expansion.runs
 
-    assert run.master.type == "highspy"
+    assert master_of(run).type == "highspy"
     assert run.column_generation.max_iterations == 7
     assert expansion.repeats == 2
 
@@ -667,7 +682,7 @@ def test_a_runner_command_line_overrides_its_run_file_and_can_name_a_preset():
     run = options.expand_run(run_file, options.run_from_arguments(arguments))
 
     assert run.pricing.stages == [{"algorithm": "simple"}]
-    assert run.master.type == "gurobipy"
+    assert master_of(run).type == "gurobipy"
     assert run.start == Start("single-customer")
 
 
@@ -676,9 +691,9 @@ PARAMETERS: list[tuple[str, str, Callable[[Run], bool]]] = [
     (
         "--master.parameters",
         "{ Presolve = 1 }",
-        lambda run: run.master.parameters == {"Presolve": 1},
+        lambda run: master_of(run).parameters == {"Presolve": 1},
     ),
-    ("--start.cost_factor", "1e3", lambda run: run.start.cost_factor == 1e3),
+    ("--start.cost_factor", "1e3", lambda run: start_of(run).cost_factor == 1e3),
     (
         "--column_generation.max_iterations",
         "5",
@@ -813,6 +828,125 @@ def test_the_help_lists_every_option_and_parameter():
 
     for name in ("--instance", "--master", "--start.cost_factor", "--master.parameters", "--stage"):
         assert name in text
+
+
+# MARK: Replays
+
+#: A replay's block: its file is read by the runner, not by the options.
+REPLAY = 'replay = { duals = "C101_25.duals.json" }\n'
+
+
+def test_a_replay_has_no_master_start_or_integer_and_its_name_says_so():
+    run = run_of(f'[defaults]\ninstance = "C101_25"\n{REPLAY}')
+
+    assert run.replay == Replay("C101_25.duals.json")
+    assert (run.master, run.start, run.integer) == (None, None, None)
+    assert set(run.to_table()) == {
+        "instance",
+        "layer",
+        "pricing",
+        "graph",
+        "column_generation",
+        "statistics",
+        "replay",
+    }
+    assert re.fullmatch(f"C101_25-package-exact-replay_{FINGERPRINT}", run.name)
+
+
+def test_a_replay_run_file_reads_back_the_same():
+    run = run_of(f'[defaults]\ninstance = "C101_25"\nlayer = "cpp-bindings"\n{REPLAY}')
+
+    assert options.expand_run(run.to_table()) == run
+
+
+def test_replays_that_differ_only_in_what_they_ignore_are_one_run():
+    text = f"""
+[defaults]
+instance = "C101_25"
+{REPLAY}
+[matrix]
+master = ["highspy", "gurobipy"]
+start = ["artificial", "single-customer"]
+"""
+    assert len(expand(text).runs) == 1
+
+
+def test_a_matrix_drops_the_replays_an_option_refuses():
+    text = f"""
+[defaults]
+instance = "C101_25"
+{REPLAY}
+[[matrix]]
+layer = ["package", "cpp-bindings", "cpp-native"]
+"column_generation.threads" = [0]
+[[matrix]]
+layer = ["cpp-native"]
+"""
+    expansion = expand(text)
+
+    assert [run.layer for run in expansion.runs] == ["cpp-native"]
+    assert len(expansion.dropped) == 3
+    assert all("is not one of its options" in reason for reason in expansion.dropped)
+
+
+@pytest.mark.parametrize(
+    ("option", "reason"),
+    [
+        ('"column_generation.max_iterations" = 3', "column_generation.max_iterations"),
+        ('"column_generation.debug_checks" = ["dual_signs"]', "column_generation.debug_checks"),
+        ('"statistics.iterations" = ["duals"]', "the duals group"),
+        ('"statistics.iterations" = ["master_values"]', "the master_values group"),
+    ],
+)
+def test_a_replay_refuses_what_comes_from_a_master(option: str, reason: str):
+    with pytest.raises(options.ReplayRefusedError, match=reason):
+        expand(f'[[runs]]\ninstance = "C101_25"\n{REPLAY}{option}\n')
+
+
+def test_a_replay_keeps_its_tolerances_and_time_limit():
+    text = (
+        f'[defaults]\ninstance = "C101_25"\n{REPLAY}'
+        '"column_generation.tolerances" = "relative"\n"column_generation.timeout_s" = 5\n'
+    )
+    run = run_of(text)
+
+    assert run.column_generation.tolerances == {"type": "relative"}
+    assert run.column_generation.timeout_s == 5
+
+
+def test_replays_side_by_side_keep_no_threads():
+    text = f'[benchmark]\nprocesses = 2\n[defaults]\ninstance = "C101_25"\n{REPLAY}'
+
+    assert run_of(text).column_generation.threads is None
+
+
+@pytest.mark.parametrize(
+    ("table", "message"),
+    [
+        ({}, "replay.duals, the dual file, is missing"),
+        ({"duals": "a.json", "first": 0}, "replay.first must be 1 or more"),
+        ({"duals": "a.json", "every": 0}, "replay.every must be 1 or more"),
+        ({"duals": "a.json", "first": 5, "last": 4}, "replay.last must not come before"),
+        ({"duals": "a.json", "rounds": 2}, "'rounds' is not a parameter of replay"),
+    ],
+)
+def test_a_wrong_replay_block_is_refused(table: dict[str, Any], message: str):
+    with pytest.raises(OptionsError, match=re.escape(message)):
+        Replay.from_table(table, "here")
+
+
+def test_a_replay_selects_its_iterations_from_first_every_and_last():
+    replay = Replay("a.json", first=3, last=12, every=4)
+
+    assert [number for number in range(1, 20) if replay.selects(number)] == [3, 7, 11]
+    assert all(Replay("a.json").selects(number) for number in range(1, 20))
+
+
+def test_a_replay_on_the_command_line():
+    arguments = parse(["--replay.duals", "a.json", "--replay.every", "2"])
+    run = options.expand_run({"instance": "C101_25"}, options.run_from_arguments(arguments))
+
+    assert run.replay == Replay("a.json", every=2)
 
 
 # MARK: Checks

@@ -164,3 +164,28 @@ integer = [{ solve = true }]
 layer = ["package", "cpp-bindings", "cpp-native"]
 master = ["highspy", "highs"]
 instance = ["C101_25"]
+
+# Replays of a recorded run's duals (tests/data: C101_25, the package's exact run from the artificial
+# start) on every layer: forward, backward and bidirectional with buckets, with no relaxation,
+# ng-routes and elementary routes. A replay has no master, so no debug check; elementary routes
+# from iteration 13 on, as the first iterations' large duals take minutes on 25 customers.
+[[matrix]]
+layer = ["package", "cpp-bindings", "cpp-native"]
+instance = ["C101_25"]
+"column_generation.debug_checks" = [[]]
+"statistics.iterations" = [["pricers"]]
+replay = [{ duals = "tests/data/C101_25-package-highspy-exact-artificial.duals.json" }]
+graph = [{}, { relaxation = "ng", ng_size = 8 }]
+"pricing.stages" = [
+  [{ algorithm = "simple" }],
+  [{ algorithm = "pulling", direction = "backward" }],
+  [{ algorithm = "simple", direction = "bidirectional", bucket_width = 20, bucket_resource = "time" }],
+]
+
+[[matrix]]
+layer = ["package", "cpp-bindings", "cpp-native"]
+instance = ["C101_25"]
+"column_generation.debug_checks" = [[]]
+"statistics.iterations" = [["pricers"]]
+replay = [{ duals = "tests/data/C101_25-package-highspy-exact-artificial.duals.json", first = 13 }]
+graph = [{ relaxation = "elementary" }]

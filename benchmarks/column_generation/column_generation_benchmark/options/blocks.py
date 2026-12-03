@@ -540,6 +540,59 @@ class Statistics(Block):
         return table
 
 
+@dataclass(frozen=True)
+class Replay(Block):
+    """Prices the duals another run recorded instead of running column generation: the
+    run's pricer, called once per dual vector of a dual file (``analysis.py duals``), with
+    no master.
+
+    `duals` is the dual file's path, absolute or from the current folder. `first` and `last`
+    are the source's iterations to start and end at, `every` keeps one in that many from
+    `first`; all of them by default.
+    """
+
+    duals: str
+    first: int | None = None
+    last: int | None = None
+    every: int | None = None
+
+    #: The blocks a replay ignores: it has no master, no start and no integer solve.
+    IGNORED: ClassVar = ("master", "start", "integer")
+    #: The ``column_generation`` options a replay uses; it refuses the others, the master's.
+    COLUMN_GENERATION: ClassVar = ("tolerances", "timeout_s")
+    #: The iteration groups a replay cannot record: they come from a master.
+    REFUSED_GROUPS: ClassVar = ("duals", "master_values")
+
+    @classmethod
+    def from_table(cls, given: dict[str, Any], where: str) -> Self:
+        only_keys(given, ("duals", "first", "last", "every"), "replay", where)
+        duals = string(given.get("duals"), where)
+        first = integer(given.get("first"), where)
+        last = integer(given.get("last"), where)
+        every = integer(given.get("every"), where)
+
+        if not duals:
+            raise OptionsError(f"{where}: replay.duals, the dual file, is missing")
+
+        for name, value in (("first", first), ("last", last), ("every", every)):
+            if value is not None and value < 1:
+                raise OptionsError(f"{where}: replay.{name} must be 1 or more")
+
+        if first is not None and last is not None and last < first:
+            raise OptionsError(f"{where}: replay.last must not come before replay.first")
+
+        return cls(duals, first, last, every)
+
+    def selects(self, iteration: int) -> bool:
+        """Whether the replay prices the source's `iteration`."""
+        first = 1 if self.first is None else self.first
+
+        if iteration < first or (self.last is not None and iteration > self.last):
+            return False
+
+        return (iteration - first) % (self.every or 1) == 0
+
+
 #: The block of each option.
 BLOCKS: dict[str, Any] = {
     "instance": Instance,
@@ -550,7 +603,11 @@ BLOCKS: dict[str, Any] = {
     "column_generation": ColumnGeneration,
     "integer": Integer,
     "statistics": Statistics,
+    "replay": Replay,
 }
+
+#: The options a run may leave out: without them, it does without what they do.
+OPTIONAL_BLOCKS = ("replay",)
 
 
 # MARK: Checks with rcspp

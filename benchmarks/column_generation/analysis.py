@@ -7,6 +7,8 @@
     python analysis.py convergence results/my_benchmark --gap
     python analysis.py sweep results/my_benchmark --option graph.ng_size
     python analysis.py draw --instance C101_25
+    python analysis.py duals results/my_benchmark:R201_25
+    python analysis.py replay results/my_replays
 
 ``python analysis.py <command> --help`` lists a command's options. A command reads run folders
 and instances, never runs a solve; what it writes goes into an analysis folder, with
@@ -21,7 +23,14 @@ from pathlib import Path
 # The analysis and the benchmark's shared code are in this folder.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from column_generation_analysis.commands import compare, convergence, draw, sweep  # noqa: E402
+from column_generation_analysis.commands import (  # noqa: E402
+    compare,
+    convergence,
+    draw,
+    duals,
+    replay,
+    sweep,
+)
 
 #: Each command: its name, what it does, its arguments, and what runs it.
 COMMANDS: list[
@@ -36,6 +45,8 @@ COMMANDS: list[
     (convergence.NAME, convergence.HELP, convergence.add_arguments, convergence.run),
     (sweep.NAME, sweep.HELP, sweep.add_arguments, sweep.run),
     (draw.NAME, draw.HELP, draw.add_arguments, draw.run),
+    (duals.NAME, duals.HELP, duals.add_arguments, duals.run),
+    (replay.NAME, replay.HELP, replay.add_arguments, replay.run),
 ]
 
 

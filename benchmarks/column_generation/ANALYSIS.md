@@ -11,6 +11,8 @@ commands, `python analysis.py <command> --help` a command's options.
 | `convergence` | the objective and the best bound of runs, iteration after iteration |
 | `sweep`       | one option swept: result fields against its values, a line per instance |
 | `draw`        | an instance, alone or with a run's solution and its time windows       |
+| `duals`       | the duals each run priced, in a dual file a replay reads               |
+| `replay`      | replays checked against their dual file's source and each other, with their times |
 
 The commands but `compare` take the same runs and output options:
 
@@ -20,7 +22,7 @@ The commands but `compare` take the same runs and output options:
 | `--where OPTION=VALUE` | keep the runs whose dotted option has that value (`graph.ng_size=8`, `master.type=highspy`); the value is read as TOML, else as text; may be given more than once. An option no run has is an error |
 | `--output-folder FOLDER` | the analysis folder; by default `results/analysis/<command>-<date>-<time>` |
 | `--overwrite` | replace the analysis the folder already holds |
-| `--format FORMAT` | a figure's format, `png`, `pdf` or `svg`; may be given more than once (default `png` and `pdf`) |
+| `--format FORMAT` | a figure's format, `png`, `pdf` or `svg`; may be given more than once (default `png` and `pdf`); not taken by `duals` and `replay`, which draw nothing |
 
 A command that writes files writes them into an analysis folder, with two files that say how
 they were made:
@@ -199,3 +201,83 @@ as is an instance file that cannot be read.
 The drawing is the instance, then overlays drawn on it, each a function of
 `column_generation_analysis/vrp/drawing.py` with its own data (`draw_paths`, `draw_arc_values`, `draw_node_marks`):
 a new view, such as the columns an iteration added, is new data for one of them or one more such function.
+
+## Duals
+
+`python analysis.py duals RUNS` writes the duals each run priced, iteration after iteration, into a dual file,
+`<run>.duals.json`: a file to keep, move or share, which a replay reads. A run gives its duals when it recorded the
+`duals` group (`statistics.iterations = ["duals"]`), from its first round that recorded them, or from `--round`.
+
+```bash
+python analysis.py duals results/my_benchmark:R201_25
+python analysis.py duals results/my_benchmark --where master.type=highspy --round 2
+```
+
+| option | what |
+| --- | --- |
+| `--round NUMBER` | the round whose duals are taken; by default each run's first that recorded them |
+
+A dual file is one JSON object (`column_generation_benchmark/dual_file.py` writes and reads it):
+
+| key | what |
+| --- | --- |
+| `format` | the format's version, 1 |
+| `instance` | the run's instance block (`type`, `name`, `vehicles` when set) and `digest`, a digest of the instance's file |
+| `rows` | the number of master rows: every dual vector's length |
+| `convexity_rows` | the convexity rows' indices: none without `instance.vehicles`, else one after the instance's rows |
+| `source` | the run: `run`, `round`, `folder`, its `options` as `run.toml` holds them, `status`, `outcome`, and its `metadata.json`'s `source` (commit, branch), `machine` and `versions` |
+| `iterations` | per iteration: `iteration`, `objective` (the LP value), `new_columns` (the columns pricing found), `proved` (pricing proved that no improving column exists: only the last iteration of an `Optimal` run, when it found none) and `duals` |
+
+A run killed at its timeout gives the iterations it wrote, none of them proved. A run without duals is left out with a
+warning; none at all is an error (exit code 2), as are duals of another length than the master's rows.
+
+## Replay
+
+`python analysis.py replay RUNS` checks replays (runs with a `[replay]` block, `OPTIONS.md`) against the run their dual
+file came from and against each other, and gives their times. The other runs are left out with a warning.
+
+```bash
+python analysis.py replay results/my_replays
+python analysis.py replay results/my_replays:R201_25 --reference package-simple
+```
+
+| option | what |
+| --- | --- |
+| `--reference TEXT` | the replay of each dual file whose name holds TEXT, the times' reference; by default each dual file's first replay |
+
+The replays are grouped by dual file, by the digest each one's `result.json` records, and aligned on the source's
+iterations. The dual file is read at the path of the replays' `replay.duals`, from the current folder as the runners
+read it; when it is missing or its digest is not the replays', the checks against the source are left out with a
+warning. A call is exact when its pricer proved its answer: the `pricers` group's status `Optimal`, `Infeasible` or
+`NotApplicable`. Without the `pricers` group, a call that found no column is not checked, with a warning.
+
+The relaxations are ordered by the paths they allow: none, ng with fewer neighbours, ng with more, elementary (each
+customer's nearest neighbours are a prefix of the same sorted list, so the sets are nested). The checks:
+
+| check | when | flagged |
+| --- | --- | --- |
+| the source proved that no column exists | the replay's relaxation is the source's or tighter | the replay found a column |
+| the source found columns | the replay's relaxation is the source's or looser, its call exact | the replay found none |
+| one replay found columns | another's relaxation is the same or looser, its call exact | the other found none |
+| both found columns, both calls exact, no stage sets `max_solutions` (it keeps the first paths, not the best) | the same relaxation | their best reduced costs differ by more than 1e-6, relative and absolute |
+| as above | one's relaxation is tighter | its best reduced cost is the lower |
+
+The checks against the source need the replay's `column_generation.tolerances` to be the source's, with a warning
+otherwise; two replays are compared when their tolerances are the same. A replay is checked against the source in each
+of its finished rounds, and against the other replays in its first. Paths are never compared: two searches may break
+ties differently. The number of columns is not either: a search returns the labels its dominance keeps, and an
+elementary search keeps more than one that may visit a customer again.
+
+The output, per dual file: the flags, then a table with a row per replay, the source first: the median of its rounds'
+`pricing_seconds`, its ratio to the reference's, and the columns found at each iteration (`0 proved` where the source
+proved that none exists, `0 unproved` for a call that found none and proved nothing, `-` for an iteration the replay
+did not price). The analysis folder holds it as `replay.md`, with `replay-calls.csv` (each call of each finished round:
+`duals_file`, `benchmark`, `run`, `round`, `iteration`, `source_new_columns`, `source_proved`, `new_columns`, `exact`,
+`min_reduced_cost`, `lower_bound`, `pricing_seconds`) and `replay-times.csv` (each replay: `duals_file`, `benchmark`,
+`run`, `rounds`, `pricing_seconds` the median, `min`, `max`, `ratio`).
+
+| exit code | when |
+| --- | --- |
+| 0 | no flag |
+| 1 | a check flagged a call |
+| 2 | no replay with a finished round, a `--reference` that names no single replay of a dual file, a wrong argument, or a folder that cannot take the analysis |

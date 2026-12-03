@@ -329,6 +329,62 @@ No type. One parameter per statistic, on or off, and `iterations`:
 Recording costs the loop time: the summary flags the cells whose runs record, as their times do not compare with
 runs that do not.
 
+### `replay`
+
+No type; optional. A **replay** prices the duals another run recorded instead of running column generation: the
+run builds its instance, graph and pricer as any run, then calls the pricer once per dual vector of a dual file
+(`analysis.py duals`, see [ANALYSIS.md](ANALYSIS.md)), with no master. The same duals go through every pricing setup
+and every layer, so the runs compare on what pricing does, without the master's tie-breaking.
+
+| parameter | what | absent |
+|---|---|---|
+| `duals` | the dual file, its path absolute or from the current folder | required |
+| `first` | the source's first iteration to price, 1 or more | its first |
+| `last` | the source's last iteration to price, at least `first` | its last |
+| `every` | one iteration in that many, from `first`, 1 or more | 1: every one |
+
+```toml
+instance = "C101_25"
+replay = { duals = "results/C101_25-package-highspy-exact-artificial.duals.json", every = 5 }
+pricing = { stages = [{ algorithm = "pulling" }] }
+```
+
+Each call gets the request the loop would have sent: only columns whose reduced cost, convexity dual included, is
+below minus the reduced-cost tolerance, and `column_generation.timeout_s` for the call (not the whole run, so a call
+does not depend on which others the run makes). The tolerance is the loop's: the run's `column_generation.tolerances`
+at the source's cost scale, never below the dual tolerance of the source's master solver (its parameters, else the
+solver's default; a source over Gurobi needs gurobipy and a licence to read it). The columns found are counted, then
+dropped: nothing continues after the last vector.
+
+A replay has no master, no start and no integer solve: it ignores `master`, `start` and `integer`, its `run.toml` and
+its name leave them out, and runs that differ only there are one run. It refuses (a matrix drops the point, as a
+master a layer has not):
+
+- `column_generation` options other than `tolerances` and `timeout_s`;
+- the `duals` and `master_values` groups of `statistics.iterations`.
+
+Before the first call, the runner checks the dual file against the run's instance: the instance file's digest, the
+number of master rows (`instance.vehicles` adds one) and `instance.vehicles`. A file that differs stops the run before
+its folder is written.
+
+A replay records as any run, each field with its replay meaning:
+
+| field | in a replay |
+|---|---|
+| `iteration` | the source's iteration |
+| `objective` | the source's LP value at that iteration |
+| `lower_bound` | the call's Lagrangian bound, as a loop's: the source's LP value plus the paths `instance.vehicles` allows times the call's best reduced cost when negative; the LP value itself when the call proved no column improves; null when unknown (a call that proved nothing, or no `instance.vehicles`). `result.json`'s is the best of the calls |
+| `new_columns` | the columns the call found |
+| `total_columns`, `relaxation_seconds` | null: no master |
+| `pricers`, `search`, `columns` groups | as in a loop; each column's `id` is null |
+
+`result.json` has `status` `Replayed`, `proven` (the last call proved that no improving column exists), `iterations`
+(the calls), `proved_iterations` (the calls that proved it), `columns` (found by every call), `pricing_seconds`,
+`solve_seconds`, `objective` (the source's LP value at the last call), `duals_file` and `duals_digest` (the first 12
+hexadecimal digits of the file's SHA-256); the master's and the integer solve's fields are null. A replay writes no
+`solution.json`. `analysis.py replay` checks replays against their source and against each other, and compares their
+times; record the `pricers` group for its checks of calls that found no column.
+
 ## A benchmark file
 
 ```toml
@@ -426,7 +482,8 @@ A script's `--help` lists them all, with its own flags.
 ## A run's name
 
 A run's folder is named after its instance, layer, master, pricing and start, then any other block that differs from
-the presets' `[defaults]`, then its round: `C101_25-package-highspy-exact-artificial-r1`. A block shows as:
+the presets' `[defaults]`, then its round: `C101_25-package-highspy-exact-artificial-r1`. A replay has no master
+and no start: `C101_25-package-exact-replay_5d1e07-r1`. A block shows as:
 
 1. the name of the preset or definition it equals: `one-thread`, `exact`;
 2. else its type, when it is that type with its defaults: `highspy`, `single-customer`;

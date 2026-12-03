@@ -10,7 +10,8 @@
 - ``solution.json``: the last LP solution, when the ``solution`` statistic is on.
 - ``iterations.jsonl``: one line per iteration, written as the run goes, when the
   ``iterations`` statistic lists groups (:mod:`.iterations`).
-- ``result.json``: the fields of :data:`RESULT_FIELDS`, and those of the collectors that ran.
+- ``result.json``: the fields of :data:`RESULT_FIELDS`, and those of the collectors that ran;
+  a replay's, status ``Replayed``, also those of :data:`REPLAY_FIELDS`.
   Infinite numbers are written as JSON's ``Infinity``, which Python reads back. For a run the
   benchmark killed at its timeout, the benchmark writes it: status ``timeout``
   (:func:`timeout_result`).
@@ -86,6 +87,21 @@ RESULT_FIELDS: dict[str, str] = {
     "gap": "number or null",
     "solution_check": "string or null",
 }
+
+#: How a replay ends: no column generation ran, so none of its statuses.
+REPLAYED = "Replayed"
+
+#: The fields a replay's ``result.json`` adds, with their kinds: whether its last call
+#: proved that no improving column exists, the calls that proved it, and its dual file.
+REPLAY_FIELDS: dict[str, str] = {
+    "proven": "boolean",
+    "proved_iterations": "integer",
+    "duals_file": "string",
+    "duals_digest": "string",
+}
+
+#: The fields of :data:`RESULT_FIELDS` a replay leaves null: it has no master.
+REPLAY_NULL_FIELDS = ("artificial_columns", "master_seconds")
 
 #: The fields a collector may add, with their kinds.
 COLLECTOR_FIELDS: dict[str, str] = {
@@ -216,6 +232,9 @@ def kind_matches(kind: str, value: Any) -> bool:
     if kind == "string":
         return isinstance(value, str)
 
+    if kind == "boolean":
+        return isinstance(value, bool)
+
     if isinstance(value, bool):
         return False
 
@@ -236,14 +255,20 @@ def timeout_result(seconds: float) -> dict[str, Any]:
 def result_problems(result: Mapping[str, Any]) -> list[str]:
     """What is wrong with a ``result.json``: missing or unknown fields, wrong kinds.
 
-    A run killed at its timeout has null fields.
+    A run killed at its timeout has null fields; a replay has its own.
     """
     known = {**RESULT_FIELDS, **COLLECTOR_FIELDS}
+    required = list(RESULT_FIELDS)
 
     if result.get("status") == TIMEOUT:
         known = {name: kind.removesuffix(" or null") + " or null" for name, kind in known.items()}
 
-    problems = [f"{name} is missing" for name in RESULT_FIELDS if name not in result]
+    if result.get("status") == REPLAYED:
+        known.update(REPLAY_FIELDS)
+        known.update({name: f"{known[name]} or null" for name in REPLAY_NULL_FIELDS})
+        required += REPLAY_FIELDS
+
+    problems = [f"{name} is missing" for name in required if name not in result]
 
     for name, value in result.items():
         if name not in known:

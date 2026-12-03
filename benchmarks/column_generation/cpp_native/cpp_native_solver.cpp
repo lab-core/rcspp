@@ -50,6 +50,17 @@
 //                                   (the runner's iterations.jsonl); needs --iterations
 //   --check                         build everything, solve nothing
 //
+// A replay prices recorded duals with the run's pricer, without a master, start or integer solve:
+//   --replay PATH                   the duals, one line per iteration: its number, the source's
+//                                   LP value, then one dual per master row, separated by spaces;
+//                                   takes --instance, the stages, --no-preprocess, --relaxation,
+//                                   --vehicles, --timeout (per call), --tolerances and
+//                                   --iterations (times, pricers, search, columns)
+//   --replay-dual-tolerance T       the source master's dual tolerance: the threshold's tolerance
+//                                   is never below it (default 0)
+//   --replay-cost-scale S           the source's cost scale besides the pricer's: the largest
+//                                   cost of its starting columns (default 1)
+//
 // Exit codes: 0; 2 for wrong flags or a model that cannot be built (message on stderr); 1 for an
 // error while solving.
 
@@ -207,7 +218,7 @@ struct Options {
         bool preprocess = true;
         std::string relaxation = "none";
         std::optional<size_t> ng_size;
-        std::string start = "artificial";
+        std::string start;
         std::optional<double> artificial_cost_factor;
         std::optional<size_t> max_iterations;
         std::optional<size_t> vehicles;
@@ -230,6 +241,9 @@ struct Options {
         std::set<std::string> iterations;
         std::string iterations_file;
         bool check = false;
+        std::string replay;
+        std::optional<double> replay_dual_tolerance;
+        std::optional<double> replay_cost_scale;
 };
 
 // The groups --iterations may list, as the benchmark's statistics.iterations.
@@ -328,6 +342,48 @@ void check_master_options(const Options& options) {
     }
 }
 
+// A replay has no master, start nor integer solve: it refuses their flags, those of the loop
+// but --timeout and --tolerances, and the iterations' groups that come from a master.
+void check_replay_options(const Options& options) {
+    if (options.replay.empty()) {
+        if (options.replay_dual_tolerance.has_value() || options.replay_cost_scale.has_value()) {
+            throw OptionsError(
+                "--replay-dual-tolerance and --replay-cost-scale come with --replay");
+        }
+        return;
+    }
+    const std::vector<std::pair<const char*, bool>> refused = {
+        {"--master", !options.master.empty()},
+        {"--master-option", !options.master_options.empty()},
+        {"--start", !options.start.empty()},
+        {"--artificial-cost-factor", options.artificial_cost_factor.has_value()},
+        {"--max-iterations", options.max_iterations.has_value()},
+        {"--threads", options.threads.has_value()},
+        {"--absolute-gap", options.absolute_gap.has_value()},
+        {"--relative-gap", options.relative_gap.has_value()},
+        {"--cutoff", options.cutoff.has_value()},
+        {"--integer-objective", options.integer_objective},
+        {"--integer", options.integer},
+        {"--integer-gap", options.integer_gap.has_value()},
+        {"--integer-threads", options.integer_threads.has_value()},
+        {"--solution", options.solution},
+        {"--log-frequency", options.log_frequency.has_value()},
+        {"--debug-checks", !options.debug_checks.empty()},
+        {"--iterations duals", options.iterations.contains("duals")},
+        {"--iterations master_values", options.iterations.contains("master_values")},
+    };
+    for (const auto& [flag, given] : refused) {
+        if (given) {
+            throw OptionsError(std::format("a replay has no master: {} is refused", flag));
+        }
+    }
+    if (!(options.replay_dual_tolerance.value_or(0.0) >= 0.0) ||
+        !(options.replay_cost_scale.value_or(1.0) >= 1.0)) {  // NaN too
+        throw OptionsError(
+            "--replay-dual-tolerance must be 0 or more, --replay-cost-scale 1 or more");
+    }
+}
+
 // Refuses what the benchmark's options check refuses, for runs that call the program directly:
 // the runner checks every run in Python first. Each would otherwise run something else than asked,
 // or fail once the run has started.
@@ -357,7 +413,8 @@ void check_options(const Options& options) {
         throw OptionsError(std::format("--integer-column-type '{}' is not binary or integer",
                                        options.integer_column_type));
     }
-    if (options.artificial_cost_factor.has_value() && options.start != "artificial") {
+    if (options.artificial_cost_factor.has_value() && options.replay.empty() &&
+        options.start != "artificial" && !options.start.empty()) {
         throw OptionsError("--artificial-cost-factor is for --start artificial only");
     }
     if (!options.tolerance_values.empty() && !options.tolerances.has_value()) {
@@ -386,6 +443,7 @@ void check_options(const Options& options) {
         }
     }
     check_master_options(options);
+    check_replay_options(options);
 }
 
 Options parse_options(const std::vector<std::string>& arguments) {
@@ -468,6 +526,10 @@ Options parse_options(const std::vector<std::string>& arguments) {
              }
          }},
         {"--check", [&] { options.check = true; }},
+        {"--replay", [&] { options.replay = value(); }},
+        {"--replay-dual-tolerance",
+         [&] { options.replay_dual_tolerance = to_double(flag, value()); }},
+        {"--replay-cost-scale", [&] { options.replay_cost_scale = to_double(flag, value()); }},
     };
 
     for (; index < arguments.size(); ++index) {
@@ -479,13 +541,16 @@ Options parse_options(const std::vector<std::string>& arguments) {
         handler->second();
     }
 
-    if (options.instance.empty() || options.master.empty()) {
-        throw OptionsError("--instance and --master are required");
+    if (options.instance.empty() || (options.master.empty() && options.replay.empty())) {
+        throw OptionsError("--instance is required, and --master unless --replay");
     }
     if (options.stages.empty()) {
         options.stages.push_back(StageOptions{.algorithm = "simple", .params = {}});
     }
     check_options(options);
+    if (options.start.empty() && options.replay.empty()) {
+        options.start = "artificial";
+    }
     return options;
 }
 
@@ -1171,6 +1236,41 @@ std::string iteration_json(const cg::IterationInfo& info, const std::set<std::st
     return record.str();
 }
 
+// The run's pricing stages, in order.
+template <typename... Resources>
+std::vector<cg::PricingStage<Resources...>> make_stages(const Options& options) {
+    std::vector<cg::PricingStage<Resources...>> stages;
+    for (const StageOptions& stage : options.stages) {
+        stages.push_back(make_stage<Resources...>(stage));
+    }
+    return stages;
+}
+
+// The run's tolerances, absolute with the example's defaults when it gives none.
+std::shared_ptr<const cg::Tolerances> make_tolerances(const Options& options) {
+    auto value = [&](const std::string& name, double fallback) {
+        const auto found = options.tolerance_values.find(name);
+        return found == options.tolerance_values.end() ? fallback : found->second;
+    };
+    for (const auto& [name, tolerance] : options.tolerance_values) {
+        if (name != "reduced_cost" && name != "feasibility" && name != "optimality_gap") {
+            throw OptionsError(std::format(
+                "tolerance '{}' is not reduced_cost, feasibility or optimality_gap", name));
+        }
+    }
+    const double reduced_cost = value("reduced_cost", cg::default_reduced_cost_tolerance);
+    const double feasibility = value("feasibility", cg::default_feasibility_tolerance);
+    const double gap = value("optimality_gap", cg::default_optimality_gap);
+    const std::string kind = options.tolerances.value_or("absolute");
+    if (kind == "absolute") {
+        return std::make_shared<cg::AbsoluteTolerances>(reduced_cost, feasibility, gap);
+    }
+    if (kind == "relative") {
+        return std::make_shared<cg::RelativeTolerances>(reduced_cost, feasibility, gap);
+    }
+    throw OptionsError(std::format("tolerances '{}' is not absolute or relative", kind));
+}
+
 // Everything a run needs, built in place: the loop holds the master, the master its solver and
 // pricer, the pricer the graph, whose resources are Resources.
 template <typename... Resources>
@@ -1192,12 +1292,8 @@ struct Model {
                 }
             }
 
-            std::vector<cg::PricingStage<Resources...>> stages;
-            for (const StageOptions& stage : options.stages) {
-                stages.push_back(make_stage<Resources...>(stage));
-            }
             pricer.emplace(graph,
-                           cg::PricingStrategy<Resources...>(std::move(stages)),
+                           cg::PricingStrategy<Resources...>(make_stages<Resources...>(options)),
                            0,
                            options.preprocess);
             // The fleet row, when the run sets one: the pricer's convexity row.
@@ -1264,32 +1360,6 @@ struct Model {
             loop.emplace(problem, params);
         }
 
-        static std::shared_ptr<const cg::Tolerances> make_tolerances(const Options& options) {
-            auto value = [&](const std::string& name, double fallback) {
-                const auto found = options.tolerance_values.find(name);
-                return found == options.tolerance_values.end() ? fallback : found->second;
-            };
-            for (const auto& [name, tolerance] : options.tolerance_values) {
-                if (name != "reduced_cost" && name != "feasibility" && name != "optimality_gap") {
-                    throw OptionsError(
-                        std::format("tolerance '{}' is not reduced_cost, "
-                                    "feasibility or optimality_gap",
-                                    name));
-                }
-            }
-            const double reduced_cost = value("reduced_cost", cg::default_reduced_cost_tolerance);
-            const double feasibility = value("feasibility", cg::default_feasibility_tolerance);
-            const double gap = value("optimality_gap", cg::default_optimality_gap);
-            if (*options.tolerances == "absolute") {
-                return std::make_shared<cg::AbsoluteTolerances>(reduced_cost, feasibility, gap);
-            }
-            if (*options.tolerances == "relative") {
-                return std::make_shared<cg::RelativeTolerances>(reduced_cost, feasibility, gap);
-            }
-            throw OptionsError(
-                std::format("tolerances '{}' is not absolute or relative", *options.tolerances));
-        }
-
         Instance instance;
         ResourceGraph<Resources...> graph;
         std::shared_ptr<cg::MasterSolver> solver;
@@ -1301,6 +1371,156 @@ struct Model {
 
 double seconds_since(std::chrono::steady_clock::time_point start) {
     return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+}
+
+// MARK: Replay
+
+// What a replay needs: the instance, the graph and its pricer; no master.
+template <typename... Resources>
+struct ReplayModel {
+        explicit ReplayModel(const Options& options) : instance(read_solomon(options.instance)) {
+            build_graph(instance, options, graph);
+            pricer.emplace(graph,
+                           cg::PricingStrategy<Resources...>(make_stages<Resources...>(options)),
+                           0,
+                           options.preprocess);
+        }
+
+        Instance instance;
+        ResourceGraph<Resources...> graph;
+        std::optional<cg::GraphPricer<Resources...>> pricer;
+};
+
+// One iteration of the source run: its number, its LP value and its duals.
+struct ReplayIteration {
+        size_t iteration = 0;
+        double objective = 0.0;
+        std::vector<double> duals;
+};
+
+// The replay's file, each line `rows` duals long.
+std::vector<ReplayIteration> read_replay(const std::string& path, size_t rows) {
+    std::ifstream file(path);
+    if (!file) {
+        throw OptionsError("cannot read " + path);
+    }
+    std::vector<ReplayIteration> iterations;
+    std::string line;
+    while (std::getline(file, line)) {
+        std::istringstream words(line);
+        std::vector<std::string> numbers;
+        for (std::string word; words >> word;) {
+            numbers.push_back(word);
+        }
+        if (numbers.empty()) {
+            continue;
+        }
+        const std::string what = std::format("{} line {}", path, iterations.size() + 1);
+        if (numbers.size() != rows + 2) {
+            throw OptionsError(std::format(
+                "{}: {} duals, but the master has {} rows", what, numbers.size() - 2, rows));
+        }
+        ReplayIteration iteration{.iteration = to_count(what, numbers[0]),
+                                  .objective = to_double(what, numbers[1]),
+                                  .duals = {}};
+        for (size_t index = 2; index < numbers.size(); ++index) {
+            iteration.duals.push_back(to_double(what, numbers[index]));
+        }
+        iterations.push_back(std::move(iteration));
+    }
+    if (iterations.empty()) {
+        throw OptionsError(path + ": no iteration");
+    }
+    return iterations;
+}
+
+// Whether a pricing call's answer is exact, as the loop decides it: an exact stage that finished,
+// or nothing to price. Without a column, it proves that no improving column exists.
+bool proved(const cg::PricingResult& priced) {
+    if (priced.status == cg::PricingStatus::NotApplicable) {
+        return true;
+    }
+    return priced.exact_stage && (priced.status == cg::PricingStatus::Optimal ||
+                                  priced.status == cg::PricingStatus::Infeasible);
+}
+
+// The Lagrangian bound of a call, as the loop builds it: the source's LP value, plus the paths
+// the convexity row allows times the call's best reduced cost when negative; -inf when unknown.
+double call_bound(double objective, const cg::PricingResult& priced, double convexity_dual,
+                  double paths_allowed) {
+    if (proved(priced) && priced.columns.empty()) {
+        return objective;
+    }
+    double best = priced.min_reduced_cost_bound;
+    if (!priced.columns.empty() && best > -std::numeric_limits<double>::infinity()) {
+        for (const Solution& column : priced.columns) {
+            best = std::min(best, column.cost);
+        }
+    }
+    best -= convexity_dual;
+    if (best < 0.0 && paths_allowed > 0.0) {
+        return objective + (paths_allowed * best);
+    }
+    return objective;
+}
+
+// One line of a replay's iterations' file, with the same keys as the Python runners' replay lines
+// (column_generation_benchmark/iterations.py): no master, so no total_columns, no
+// relaxation_seconds, no column ids.
+std::string replay_json(const ReplayIteration& source, const cg::PricingResult& priced,
+                        double convexity_dual, double bound, double seconds, double elapsed,
+                        const std::set<std::string>& groups) {
+    JsonObject record;
+    record.add("iteration", std::to_string(source.iteration))
+        .add("objective", json_number(source.objective))
+        .add("lower_bound", json_number(bound))
+        .add("new_columns", std::to_string(priced.columns.size()))
+        .add("total_columns", "null")
+        .add("elapsed_seconds", json_number(elapsed));
+    if (groups.contains("times")) {
+        record.add("relaxation_seconds", "null").add("pricing_seconds", json_number(seconds));
+    }
+    if (groups.contains("pricers")) {
+        const bool search = groups.contains("search");
+        double best = unknown;
+        for (const Solution& column : priced.columns) {
+            best = std::isnan(best) ? column.cost : std::min(best, column.cost);
+        }
+        const std::string pricer =
+            JsonObject()
+                .add("status", json_string(status_name(priced.status)))
+                .add("new_columns", std::to_string(priced.columns.size()))
+                .add("min_reduced_cost", json_number(best - convexity_dual))
+                .add("seconds", json_number(seconds))
+                .add("stages",
+                     json_list(priced.search_details,
+                               [search](const cg::PricingStageInfo& stage) {
+                                   return stage_json(stage, search);
+                               }))
+                .str();
+        record.add("pricers", "[" + pricer + "]");
+    }
+    if (groups.contains("columns")) {
+        record.add("added_columns", json_list(priced.columns, [](const Solution& solution) {
+                       return JsonObject()
+                           .add("id", "null")
+                           .add("cost", json_number(solution.column.cost))
+                           .add("path",
+                                json_list(solution.path_node_ids,
+                                          [](size_t node) { return std::to_string(node); }))
+                           .add(
+                               "rows",
+                               json_list(solution.column.rows,
+                                         [](const Row& row) {
+                                             return std::format(
+                                                 "[{}, {}]",
+                                                 row.index,
+                                                 json_number(static_cast<double>(row.coefficient)));
+                                         }))
+                           .str();
+                   }));
+    }
+    return record.str();
 }
 
 // The largest value a column has and still counts as unused.
@@ -1485,6 +1705,92 @@ std::string process_json() {
 
 // MARK: Main
 
+// A replay on a graph of Resources: the pricer called once per line of the replay's file, with
+// the request the loop would send; the columns found are counted, then dropped.
+template <typename... Resources>
+std::string replay_on(const Options& options) {
+    ReplayModel<Resources...> model(options);
+    // The benchmark adds the convexity row, after the instance's rows, only with a fleet size.
+    const bool convexity = options.vehicles.has_value();
+    const size_t rows = model.instance.customers.size() + (convexity ? 1 : 0);
+    const std::vector<ReplayIteration> iterations = read_replay(options.replay, rows);
+    if (options.check) {
+        return JsonObject()
+            .add("built", "true")
+            .add("versions", versions_json())
+            .add("build", build_json())
+            .str();
+    }
+
+    const double scale =
+        std::max({1.0, options.replay_cost_scale.value_or(1.0), model.pricer->cost_scale()});
+    const double tolerance =
+        std::max(make_tolerances(options)->reduced_cost(cg::ToleranceContext{.cost_scale = scale}),
+                 options.replay_dual_tolerance.value_or(0.0));
+    const double paths_allowed = convexity ? static_cast<double>(*options.vehicles)
+                                           : std::numeric_limits<double>::infinity();
+    const std::set<std::string>& groups = options.iterations;
+    std::ofstream iterations_file;
+    if (!options.iterations_file.empty()) {
+        iterations_file.open(options.iterations_file);
+        if (!iterations_file) {
+            throw std::runtime_error("cannot write " + options.iterations_file);
+        }
+    }
+
+    const auto start = std::chrono::steady_clock::now();
+    double pricing_seconds = 0.0;
+    double lower_bound = -std::numeric_limits<double>::infinity();
+    size_t columns = 0;
+    size_t proved_calls = 0;
+    bool last_proved = false;
+    for (const ReplayIteration& source : iterations) {
+        const double convexity_dual = convexity ? source.duals.back() : 0.0;
+        const cg::PricingRequest request{
+            .reduced_cost_threshold = convexity_dual - tolerance,
+            .timeout_s = options.timeout_s.value_or(std::numeric_limits<double>::infinity()),
+            .search_details = groups.contains("pricers")};
+        const auto call_start = std::chrono::steady_clock::now();
+        const cg::PricingResult priced = model.pricer->price(source.duals, request);
+        const double seconds = seconds_since(call_start);
+        const double bound = call_bound(source.objective, priced, convexity_dual, paths_allowed);
+        // As the loop converges: a call that proved its answer, and found no column.
+        last_proved = proved(priced) && priced.columns.empty();
+        if (iterations_file.is_open()) {
+            iterations_file << replay_json(source,
+                                           priced,
+                                           convexity_dual,
+                                           bound,
+                                           seconds,
+                                           seconds_since(start),
+                                           groups)
+                            << '\n'
+                            << std::flush;
+        }
+        pricing_seconds += seconds;
+        lower_bound = std::max(lower_bound, bound);
+        columns += priced.columns.size();
+        proved_calls += last_proved ? 1 : 0;
+    }
+    const double seconds = seconds_since(start);
+
+    return JsonObject()
+        .add("status", json_string("Replayed"))
+        .add("proven", json_bool(last_proved))
+        .add("objective", json_number(iterations.back().objective))
+        .add("lower_bound", json_number(lower_bound))
+        .add("iterations", std::to_string(iterations.size()))
+        .add("proved_iterations", std::to_string(proved_calls))
+        .add("columns", std::to_string(columns))
+        .add("pricing_seconds", json_number(pricing_seconds))
+        .add("other_seconds", json_number(seconds - pricing_seconds))
+        .add("solve_seconds", json_number(seconds))
+        .add("versions", versions_json())
+        .add("build", build_json())
+        .add("process", process_json())
+        .str();
+}
+
 // The run on a graph of Resources.
 template <typename... Resources>
 std::string run_on(const Options& options) {
@@ -1570,14 +1876,16 @@ std::string run(const Options& options) {
     if (options.relaxation != "ng" && options.ng_size.has_value()) {
         throw OptionsError("--ng-size is for --relaxation ng only");
     }
+    const bool replay = !options.replay.empty();
     if (options.relaxation == "none") {
-        return run_on<RealResource>(options);
+        return replay ? replay_on<RealResource>(options) : run_on<RealResource>(options);
     }
     if (options.relaxation == "ng" && options.ng_size.value_or(0) < 2) {
         throw OptionsError("--relaxation ng needs --ng-size, at least 2");
     }
     if (options.relaxation == "ng" || options.relaxation == "elementary") {
-        return run_on<RealResource, MemoryResource>(options);
+        return replay ? replay_on<RealResource, MemoryResource>(options)
+                      : run_on<RealResource, MemoryResource>(options);
     }
     throw OptionsError(
         std::format("relaxation '{}' is not none, ng or elementary", options.relaxation));
