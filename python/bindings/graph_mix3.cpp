@@ -1,5 +1,6 @@
-// Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment.
-// All rights reserved.
+// Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment
+// and contributors.
+// SPDX-License-Identifier: MIT
 
 // Three-resource and universal mixed graphs.  Compiled as a separate translation
 // unit so that these larger template instantiations build in parallel with

@@ -1,5 +1,6 @@
-// Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment.
-// All rights reserved.
+// Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment
+// and contributors.
+// SPDX-License-Identifier: MIT
 //
 // Golden runs: on generated instances, each search must extend exactly the labels and return
 // exactly the solutions it did when the rows below were recorded. They run with the rest of the

@@ -1,5 +1,6 @@
-// Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment.
-// All rights reserved.
+// Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment
+// and contributors.
+// SPDX-License-Identifier: MIT
 
 #define PYBIND11_USE_SMART_HOLDER_AS_DEFAULT
 #include "rcspp/rcspp.hpp"

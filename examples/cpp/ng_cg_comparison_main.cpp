@@ -1,5 +1,6 @@
-// Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment.
-// All rights reserved.
+// Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment
+// and contributors.
+// SPDX-License-Identifier: MIT
 
 // Compares ng-path neighbourhood sizes over a whole column generation, not a single pricing solve.
 // A tighter relaxation should show up as a higher LP bound or fewer iterations. Needs Gurobi.

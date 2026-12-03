@@ -1,5 +1,6 @@
-// Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment.
-// All rights reserved.
+// Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment
+// and contributors.
+// SPDX-License-Identifier: MIT
 
 // The library strategies that give the dives dominance: strategy::DominanceDive, a dive that keeps
 // its labels at the nodes and compares them there, so that it reads the admission rule, and

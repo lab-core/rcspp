@@ -1,5 +1,6 @@
-#  Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment.
-#  All rights reserved.
+#  Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment
+#  and contributors.
+#  SPDX-License-Identifier: MIT
 """Resource-constrained shortest-path graph abstraction.
 
 Provides the Python-side :class:`ResourceGraph` factory and the

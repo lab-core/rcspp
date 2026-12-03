@@ -1,5 +1,6 @@
-// Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment.
-// All rights reserved.
+// Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment
+// and contributors.
+// SPDX-License-Identifier: MIT
 
 // Strategies of one's own, built from the labelling kernel's parts: the program the guide's
 // tutorial "Building a strategy from the kernel's parts" (docs/advanced/custom-strategies.md)

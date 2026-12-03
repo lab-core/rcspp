@@ -1,5 +1,6 @@
-// Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment.
-// All rights reserved.
+// Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment
+// and contributors.
+// SPDX-License-Identifier: MIT
 
 // Every labelling strategy that searches bidirectionally: what each side's schedule does with a
 // cut (in a bidirectional search it abandons the label, which is never extended, since the

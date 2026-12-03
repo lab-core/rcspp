@@ -1,5 +1,6 @@
-// Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment.
-// All rights reserved.
+// Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment
+// and contributors.
+// SPDX-License-Identifier: MIT
 
 // The forward labelling algorithms and the VRP subproblem. See test_main.cpp for how the suite is
 // split; the bidirectional family is in test_bidirectional_algorithms.cpp.

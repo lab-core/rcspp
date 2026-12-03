@@ -1,5 +1,6 @@
-// Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment.
-// All rights reserved.
+// Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment
+// and contributors.
+// SPDX-License-Identifier: MIT
 
 // Pricing times of every labelling strategy and direction, printed when RCSPP_TIMING is set, for
 // comparing two builds of the library. Its own translation unit: it instantiates every search on
