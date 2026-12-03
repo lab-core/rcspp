@@ -113,7 +113,7 @@ the end. Sizes: S < 200 lines changed, M < 1 k, L more.
 | S2 | Master solver interface: 7 methods | §2; `set_option`, `capabilities`, `add_rows`, `farkas` out; `solve_integer` on the two classes; the self-test to the tests; `max_paths` dropped: the user builds the convexity row and gives its index (`D-521`) | M | — | decided (`D-520`, `D-521`) |
 | S3 | Pricers in `ColumnGeneration` | the loop holds pricers and convexity rows, adds the convexity 1; `cg.add_pricer(pricer, convexity_row=k)`, `MasterProblem` internal | M | S2 | decided (`D-520`, `D-522`) |
 | S4 | `add_columns` in one batch | one binding call for a list of solutions, the column store in numpy arrays; numpy arrays (`D-523`); a before/after time on C101_25 | M | S3 | decided (`D-520`, `D-523`) |
-| S5 | The model taken as is | `ColumnGeneration(highspy.Highs or gurobipy.Model, ...)` wraps by type; a `MasterSolver` still accepted | S | S3 | proposal (`Q-96`) |
+| S5 | The model taken as is | `ColumnGeneration(highspy.Highs or gurobipy.Model, ...)` wraps by type; a `MasterSolver` still accepted | S | S3 | decided (`D-524`) |
 | S6 | Reading the result | `result.used_columns()` (value, cost, path), no ids | S | S3 | proposal (`Q-96`) |
 | S7 | Starting columns without `rcspp._core` | `add_columns` takes `(cost, rows)` or a path; the VRP example uses it | S | S4 | proposal |
 | S8 | Fewer public names | tolerances as floats, one stop callback, registry to the benchmark, `PricingChanges`, `Search` out; each removal its own commit, so any can be kept | M | S3 | proposal (`Q-100`) |
