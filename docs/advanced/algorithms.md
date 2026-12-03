@@ -51,6 +51,14 @@ a depot is two routes: give the depot separate source and sink copies, which is 
 does.
 :::
 
+### How much a solve searched
+
+`result.extended_labels` counts the labels the solve extended, each extension that drew a label
+(an arc left out of the solve, or a node out of reach, draws none): a measure of its work that,
+unlike its time, does not depend on the machine.  Every algorithm counts, in every direction: the
+exact labelling searches, the dives and the tabu searches.  A bidirectional solve adds its two
+searches; the join's pairings are not extensions and do not count.
+
 ## Is the result a proof? `status` and `proven`
 
 `status` says why a search stopped; `complete` means it ran out of labels to extend. A search can

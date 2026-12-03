@@ -292,6 +292,12 @@ class SolveResult:
         """
 
     @property
+    def extended_labels(self) -> int:
+        """
+        How many labels this solve extended (each extension that drew a label), a measure of work that does not depend on the machine. Every algorithm counts, in every direction; a bidirectional solve adds its two searches, not the join's pairs.
+        """
+
+    @property
     def memory_pressure_triggered(self) -> bool:
         """
         Whether memory pressure dropped labels during this solve. If so, the result may not be optimal, even when status is 'complete': 'complete' then means only that the labels that were kept were all processed. Reported by every algorithm.
