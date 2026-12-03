@@ -44,7 +44,9 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   `max_paths` dropped (`D-521`), `add_pricer` (`D-522`), numpy columns (`D-523`), the model taken as is (`D-524`).
   3 required master methods (`D-527`), the pricer's result (`D-528`).
   the stages (`D-529`): layer 1 reviewed.
-  **Next:** layer 2, the loop; the backups of §5.1 wait for the user's go; code after the other
+  Layer 2 in progress: parameters `D-530`, gaps and cutoff open (`Q-105`). Every feature listed for the colleagues:
+  `feature-list.md`, page <https://claude.ai/artifact/JTtrrX8UHnLzqSZdqLt5mW>.
+  **Next:** the rest of layer 2; the backups of §5.1 wait for the user's go; code after the other
   chat's rebase onto `main`.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` kept at `c3215efbb` on origin, rebased onto `main` locally at
@@ -176,6 +178,7 @@ Colleague-facing summaries (2026-10-21): French <https://claude.ai/artifact/CZfD
 | `replay.md` | `T-1.26`: dual files, a replay run on every layer, what it records, the checks, commits, as built | working on `T-1.26` or a replay |
 | `post-rebase-runs.md` | the server's check after the rebase onto the kernel stack: commands, files, the comparison | before starting or reading those runs |
 | `simplification.md` | the 2026-12-02 feedback: sizes, the small points, YAML, the slim package, the light benchmark, the schedule dropped, merge chunks M1-M4, next steps, `Q-93`-`Q-101` | before any merge, `T-1.40`, `T-1.41` |
+| `feature-list.md` | every column generation feature with its proposed status, for the colleagues (generated with its page) | before the colleagues' review, or deciding a feature's fate |
 | `home-server-runs.md` | the home server's benchmarks and their analysis (`layers-50`), findings for the benchmark | before reading or running a benchmark there |
 
 ## Project conventions that apply here

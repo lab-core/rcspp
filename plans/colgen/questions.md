@@ -101,6 +101,7 @@ current stance, if any.
 | Q-102 | **`max_paths` once `add_rows` leaves the master solver's interface: the user builds the row, or the two classes add it privately?** `simplification.md` §5 S2 | → D-521; was open: proposal, privately | `T-1.40` | |
 | Q-103 | **A master solver's required methods: 6 (`add_columns`, `solve_relaxation`, `duals`, `objective`, `primal`, `row_bounds`), or 3 (`add_columns`, solve, `duals`) with the others optional, their features off without them?** `simplification.md` §5 | → D-527 (3); was open: proposal, 6 | layer 1 | |
 | Q-104 | **The stages (`simplification.md` §5.2):** a stage is a `PricingStage` (an engine algorithm) or the user's callable `(graph, request) -> SolveResult`; in order, stop at the first that returns columns, proves, or runs out of time. The callable's return type, the stop rule fixed or with a knob? | → D-529; was open: proposal, `SolveResult`, fixed | layer 1 | |
+| Q-105 | **The gap stops and the cutoff (`absolute_gap`, `relative_gap`, `cutoff`, `integer_objective`): kept as parameters, or left to the user through `on_iteration` (which sees the bound and the LP value)?** `simplification.md` §5 | open | layer 2 | |
 
 ## Q-04: pros and cons
 

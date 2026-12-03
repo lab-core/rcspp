@@ -174,3 +174,4 @@ Each point is a commit or a few; §5 says when it comes. Sizes: S < 200 lines ch
 | Q-99 | The benchmark's input format, after S11 | decide at S12 |
 | Q-100 | Which package features stay: bound and early stops, debug checks, statistics, vehicle types | all four, one parameter each |
 | Q-101 | `solve_integer` in the package, or left to the user's model? | in the package |
+| Q-105 | The gap stops and the cutoff: parameters, or left to the user through `on_iteration`? | open |
