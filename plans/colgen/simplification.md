@@ -113,8 +113,8 @@ example. Nothing is deleted before the backups (§5.1).
 | layer | pieces | points, tasks | state |
 |---|---|---|---|
 | 0. Prerequisites | core and binding changes the package needs; the one-call column batch (`D-523`) | M1 of §1 | after the other chat's rebase onto `main` |
-| 1. Contracts | `MasterSolver` and its two classes; `Pricer`, `PricingResult`; `GraphPricer` and `PricingStage`; the column store and the one column format shared by starting columns, pricers' results and the store | S2-S5, S7 | master decided (`D-520`-`D-524`, `D-527`), the pricer's result (`D-528`); **stages next** (`Q-104`) |
-| 2. The loop | `ColumnGeneration`, `add_pricer`, params, tolerances, the artificial start, the result and `used_columns`, statistics and the log, `on_iteration` | S6, S8, `T-2.5` | to review; statistics stay (`D-525`) |
+| 1. Contracts | `MasterSolver` and its two classes; `Pricer`, `PricingResult`; `GraphPricer` and `PricingStage`; the column store and the one column format shared by starting columns, pricers' results and the store | S2-S5, S7 | **reviewed** (`D-520`-`D-524`, `D-527`-`D-529`) |
+| 2. The loop | `ColumnGeneration`, `add_pricer`, params, tolerances, the artificial start, the result and `used_columns`, statistics and the log, `on_iteration` | S6, S8, `T-2.5` | **next**; statistics stay (`D-525`) |
 | 3. Features | the Lagrangian bound and gap stops (exists, `T-2.3`), debug checks (exists, `T-2.7`), several pricers (exists, `T-1.9`), **stabilization** (`T-2.4`), **the column pool** (`T-2.2`) | `Q-100` | to review, then build: the bound, stabilization (its mispricing uses the bound), the pool |
 | 4. Docs and the Python VRP example | the docs page, the example, "your own pricing loop" | S9, `T-1.8` | after 1-3 |
 | 5. Tooling | the benchmark on the package (outputs kept, input later), `draw` without the instance, the C++ example without bindings and frozen, the speed comparison, the analysis tool | S10-S15, `Q-99` | decided in part (`D-518`-`D-520`); after 3 |
@@ -131,7 +131,7 @@ Not pushed yet: the user's go first.
 
 ### 5.2 Layer 1, the pricer
 
-Decided: the master solver's 3 required methods (`D-527`); the pricer's result (`D-528`). Open: the stages (`Q-104`):
+Decided: the master solver's 3 required methods (`D-527`); the pricer's result (`D-528`); the stages as below (`D-529`):
 
 | piece | proposal |
 |---|---|
@@ -174,4 +174,3 @@ Each point is a commit or a few; §5 says when it comes. Sizes: S < 200 lines ch
 | Q-99 | The benchmark's input format, after S11 | decide at S12 |
 | Q-100 | Which package features stay: bound and early stops, debug checks, statistics, vehicle types | all four, one parameter each |
 | Q-101 | `solve_integer` in the package, or left to the user's model? | in the package |
-| Q-104 | The stages: the callable's return type; the stop rule fixed or with a knob? | `SolveResult`; fixed |
