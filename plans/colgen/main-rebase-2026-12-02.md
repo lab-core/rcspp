@@ -82,12 +82,12 @@ The intermediate PR heads were not tested locally (the benchmark's source guard 
 | #137 | `-replay` | `53bc35c0` | `c0da6420` |
 | #139 (closed, `D-516`) | `-pricing-schedule` | `044cd3ea`, local only | `c3215efb`, kept on origin |
 
-Backups, `backup/main-rebase-2026-12-02/`: `final-updates` (the reviewed tree, uncommitted form), `chunk-a-updates`,
-`chunk-c-updates`, `plan-branch` (the plan branch before the move), and the stale local copies of `core`, `gurobi`,
-`pricer`, `highs`, `python`, `python-masters`, `packaging`, `pure-python` (2026-11-13) and `debug-checks`.
+Backups, `backup/main-rebase-2026-12-02/`: `final-updates` (the reviewed tree, uncommitted form),
+`chunk-a-updates`, `chunk-c-updates`, `plan-branch` (the plan branch before the move), and the stale local copies of
+`core`, `gurobi`, `pricer`, `highs`, `python`, `python-masters`, `packaging`, `pure-python` (2026-11-13) and
+`debug-checks`. All deleted 2026-12-02 (`license-rebase-2026-12-02.md`).
 
 ## Left
 
 - The benchmark offers only the six old algorithms; `main`'s four new searches are a feature to add, if wanted.
-- `C:\dev\rcspp-dev` and `C:\dev\rcspp-options` sit on the new heads; their builds are on the old code.
-- The local `main` (`C:\dev\rcspp-main`) is at `6367ee56`, behind `origin/main`.
+- The heads above were replaced the same day by `license-rebase-2026-12-02.md` (the licence headers).
