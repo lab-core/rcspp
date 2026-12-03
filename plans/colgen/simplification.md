@@ -1,8 +1,9 @@
 # Simplification after the meeting of 2026-12-02
 
 The user's and the colleagues' feedback (2026-12-02): a user must find the feature small and easy, or they write
-their own; the pricing schedule is easy to add by hand when needed. §1-§3 are the first proposal, §4 the user's answers,
-§5 the points one by one, §6 a small roadmap. Facts checked on `97ec7a7e` (#132) and `c0da6420` (#137).
+their own; the pricing schedule is easy to add by hand when needed. §1-§3 are the first proposal, §4 the user's
+answers; **§5, the layers, is the plan** (`D-526`); §6 the points S1-S17 it was built from, §7 the open
+questions. Facts checked on `97ec7a7e` (#132) and `c0da6420` (#137).
 
 ## 1. Where we are (sizes)
 
@@ -102,10 +103,46 @@ pricing loop": a `Pricer` subclass that runs a budget or a parallel by hand (eas
 | draw, `add_columns`, the master solver's interface, pricers in the loop | yes, as §2 | `D-520` |
 | the plan | the first proposal's order too strict: go over the points one by one | this section |
 
-## 5. The points, one by one
+## 5. The layers: the plan (`D-526`)
 
-Each point is a commit or a few, independent unless "after" says so. Done on one working branch (§6), cut into PRs at
-the end. Sizes: S < 200 lines changed, M < 1 k, L more.
+Reviewed and reworked bottom-up, the order the code depends on and a reviewer reads it; each layer becomes a PR (or
+a few) of the new stack, so this order also answers how the PRs are cut. Features before tooling: the benchmark and
+the analysis tool wait; measurements meanwhile come from the package's statistics (`D-525`) through the Python VRP
+example. Nothing is deleted before the backups (§5.1).
+
+| layer | pieces | points, tasks | state |
+|---|---|---|---|
+| 0. Prerequisites | core and binding changes the package needs; the one-call column batch (`D-523`) | M1 of §1 | after the other chat's rebase onto `main` |
+| 1. Contracts | `MasterSolver` and its two classes; `Pricer`, `PricingResult`; `GraphPricer` and `PricingStage`; the column store and the one column format shared by starting columns, pricers' results and the store | S2-S5, S7 | master decided (`D-520`-`D-524`) but `Q-103`; **pricer next** |
+| 2. The loop | `ColumnGeneration`, `add_pricer`, params, tolerances, the artificial start, the result and `used_columns`, statistics and the log, `on_iteration` | S6, S8, `T-2.5` | to review; statistics stay (`D-525`) |
+| 3. Features | the Lagrangian bound and gap stops (exists, `T-2.3`), debug checks (exists, `T-2.7`), several pricers (exists, `T-1.9`), **stabilization** (`T-2.4`), **the column pool** (`T-2.2`) | `Q-100` | to review, then build: the bound, stabilization (its mispricing uses the bound), the pool |
+| 4. Docs and the Python VRP example | the docs page, the example, "your own pricing loop" | S9, `T-1.8` | after 1-3 |
+| 5. Tooling | the benchmark on the package (outputs kept, input later), `draw` without the instance, the C++ example without bindings and frozen, the speed comparison, the analysis tool | S10-S15, `Q-99` | decided in part (`D-518`-`D-520`); after 3 |
+
+### 5.1 Backups before any deletion
+
+| branch to push | points to |
+|---|---|
+| `backup/column-generation-2026-12-03/stack` | `c0da6420f`, the whole stack through #137 |
+| `backup/column-generation-2026-12-03/pricing-schedule` | `c3215efbb` |
+| `backup/column-generation-2026-12-03/plans` | this branch's head |
+
+Not pushed yet: the user's go first.
+
+### 5.2 Layer 1, the pricer: what to go over
+
+| item | today | question |
+|---|---|---|
+| the result's proof | `PricingStatus` (5 values) + `exact_stage` + `min_reduced_cost_bound` | one `proved: bool` + the bound, the status kept for the statistics only? |
+| the result's columns | `list[Solution]` | the same column format as starting columns and the store (`D-523`, S7) |
+| `Pricer.update`, `PricingChanges` | for branch-and-price, never called by the loop | out (S8) |
+| `Pricer.cost_scale` | the artificial cost's scale, relative tolerances | kept optional, or gone with the relative tolerances (layer 2) |
+| `PricingStage.search`, `StageRequest`, `Search` | the user's own search in a stage | out: a custom `Pricer` does it |
+| `GraphPricer(graph, stages, cost_index, preprocess)` | | as is |
+
+## 6. The points (references)
+
+Each point is a commit or a few; §5 says when it comes. Sizes: S < 200 lines changed, M < 1 k, L more.
 
 | # | point | how | size | after | status |
 |---|---|---|---|---|---|
@@ -127,20 +164,6 @@ the end. Sizes: S < 200 lines changed, M < 1 k, L more.
 | S16 | Cut into PRs and merge | from the working branch's final content (`Q-93`): prerequisites, the package, the benchmark, the C++ example, the analysis tool | — | the points wanted | open |
 | S17 | After the merge | profile (`T-1.30`), stabilization (`T-2.4`), the pool (`T-2.2`) | — | S16 | later |
 
-## 6. A small roadmap
-
-| step | points | note |
-|---|---|---|
-| 0 | wait for the other chat's rebase onto `main`; one working branch on its head | everything already in the stack stays reachable |
-| 1 | S1, S10 | removals, no design: a quick start |
-| 2 | S2, S3, then S4 | the agreed package changes; `Q-95`, `Q-97` first |
-| 3 | S5-S8, then S9 | the ready-to-go API, one point at a time, each reviewed alone |
-| 4 | S11, S13, S14, then S12 | the benchmark; the input last, once its size is seen |
-| 5 | S15, S16 | decide the cut, open the PRs, merge |
-| 6 | S17 | features again, package first |
-
-Steps 2-3 and step 4 can run in parallel chats once step 1 is done (one touches the package, the other the benchmark).
-
 ## 7. Open questions
 
 | ID | question | proposal |
@@ -150,3 +173,4 @@ Steps 2-3 and step 4 can run in parallel chats once step 1 is done (one touches 
 | Q-99 | The benchmark's input format, after S11 | decide at S12 |
 | Q-100 | Which package features stay: bound and early stops, debug checks, statistics, vehicle types | all four, one parameter each |
 | Q-101 | `solve_integer` in the package, or left to the user's model? | in the package |
+| Q-103 | A master solver's required methods: 6, or 3 with the others optional? | 6 (`number_of_rows` dropped) |

@@ -37,13 +37,13 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   `license-rebase-2026-12-02.md`: every commit rewritten with `main`'s header, the checks, every head, the backups
   cleaned. **Next:** CI Full on the 19 PRs.
 
-- **Simplification (2026-12-02, after the colleagues' meeting; no code yet):** `simplification.md`. Decided:
-  the schedule parked (`D-516`), only the C++ example kept, without bindings (`D-518`), the benchmark on the package
-  only, verbose outputs kept, its input decided later (`D-519`, `D-517` reopened), the small points (`D-520`). The
-  plan is a list of points S1-S17 (§5) and a loose roadmap (§6), not a fixed sequence. S1 done (#139 closed). **Next:**
-  after the other chat's rebase onto `main`, a working branch on its head: S10, then S2-S4; `max_paths` dropped (`D-521`),
-  `add_pricer` on the loop (`D-522`), numpy columns (`D-523`);
-  open `Q-93`, `Q-96`, `Q-99`-`Q-101`; next batch to review: S5-S8.
+- **Simplification (2026-12-02 to 2026-12-03, after the colleagues' meeting; no code yet):** `simplification.md`,
+  organized by layers (§5, `D-526`): prerequisites, contracts, the loop, features, docs, tooling; features before the
+  benchmark; statistics stay (`D-525`). Decided so far: the schedule parked, #139 closed (`D-516`), the C++ example
+  frozen without bindings (`D-518`), the benchmark on the package only (`D-519`), the small points (`D-520`),
+  `max_paths` dropped (`D-521`), `add_pricer` (`D-522`), numpy columns (`D-523`), the model taken as is (`D-524`).
+  **Next:** layer 1's pricer (§5.2), `Q-103`; the backups of §5.1 wait for the user's go; code after the other
+  chat's rebase onto `main`.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` kept at `c3215efbb` on origin, rebased onto `main` locally at
   `595a75a3` (worktree `C:\dev\rcspp-dev`); design in

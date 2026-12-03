@@ -99,6 +99,7 @@ current stance, if any.
 | Q-100 | **Which package features stay (`T-2.3`, `T-2.7`, `T-2.5`, `T-1.9`)?** `simplification.md` §3.2 | open: proposal, all four, one parameter each | `T-1.40` | |
 | Q-101 | **`solve_integer` in the package or left to the user's model?** `simplification.md` §3.2 | open: proposal, in the package | `T-1.40` | |
 | Q-102 | **`max_paths` once `add_rows` leaves the master solver's interface: the user builds the row, or the two classes add it privately?** `simplification.md` §5 S2 | → D-521; was open: proposal, privately | `T-1.40` | |
+| Q-103 | **A master solver's required methods: 6 (`add_columns`, `solve_relaxation`, `duals`, `objective`, `primal`, `row_bounds`), or 3 (`add_columns`, solve, `duals`) with the others optional, their features off without them?** `simplification.md` §5 | open: proposal, 6 | layer 1 | |
 
 ## Q-04: pros and cons
 
