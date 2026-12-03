@@ -65,6 +65,11 @@ jobs:
       # upgrade that flags untouched code still shows up there. A pull request that changes the
       # linters or their configuration (a Dependabot upgrade, say) checks every file too, so it
       # shows what the new versions flag before it is merged.
+      #
+      # When a pull request of a GitHub stack merges, GitHub rebases the pull requests above it,
+      # and the event can name a base or head commit that a later rebase has already replaced:
+      # no branch holds it then, so the checkout lacks it. The merge commit checked out holds the
+      # base and head it was made from, as its two parents; the files are then taken from those.
       - name: Choose the files to check
         id: scope
         env:
@@ -73,6 +78,10 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           linters='^(\.pre-commit-config\.yaml|\.clang-format|\.clang-tidy|\.clang-tidy-naming|\.github/lint/requirements\.txt|\.github/workflows/pre-commit\.yml)$'
+          if [ "$EVENT" = pull_request ] && ! { git cat-file -e "$BASE^{commit}" && git cat-file -e "$HEAD^{commit}"; } 2>/dev/null; then
+            echo "The event's base $BASE or head $HEAD is not in the checkout: taking the merge commit's parents."
+            HEAD=$(git rev-parse HEAD^2) && BASE=$(git merge-base HEAD^1 HEAD^2) || EVENT=unknown
+          fi
           if [ "$EVENT" != pull_request ]; then
             echo "args=--all-files" >> "$GITHUB_OUTPUT"
           elif git diff --name-only "$BASE" "$HEAD" | grep -qE "$linters"; then
