@@ -51,6 +51,19 @@ struct is_numerical_resource<NumericalResource<T>> : std::true_type {};
 template <typename T>
 inline constexpr bool is_numerical_resource_v = is_numerical_resource<T>::value;
 
+/// @brief Whether @p T is one of the library's value types (@c NumericalResource,
+///        @c SetResource, @c BitsetResource), whose @c set_value replaces the whole value: what
+///        @c reset clears. The built-in extensions declare @c ExtensionFunction::overwrites_value
+///        on these types only.
+template <typename T>
+struct is_library_value : std::bool_constant<is_numerical_resource_v<T>> {};
+template <typename T>
+struct is_library_value<SetResource<T>> : std::true_type {};
+template <typename T>
+struct is_library_value<BitsetResource<T>> : std::true_type {};
+template <typename T>
+inline constexpr bool is_library_value_v = is_library_value<T>::value;
+
 // ── Helper: true when CostResourceType is a component of CompositionType ─────
 template <typename CostResourceType, typename CompositionType>
 struct is_cost_in_composition : std::false_type {};

@@ -370,6 +370,21 @@ New features are summarised, with a pointer to where they are documented.
   `rcspp.graph.LabelContainer` (`List`, the default, or `CostOrdered`), read by
   `ResourceGraph.solve` and `ResourceGraph.solver`. `BucketAlgorithmParams` keep `LabelBuckets`,
   and a solve with them raises `ValueError` for another choice.
+- **No call for a component that does nothing.** A resource bound to a feasibility function that
+  declares every value feasible (`FeasibilityFunction::always_feasible()`, which
+  `TrivialFeasibilityFunction` declares) or to a cost function that declares `CostKind::Zero`
+  answers `is_feasible`, `is_back_feasible` and `get_cost` without calling it (such a cost function
+  must return 0, and such a feasibility function `true`); the flags are cached when the resource is
+  bound to its functions, as the join rule is. A label taken from the pool for an extension no
+  longer has its value reset (to its type's default) for the components whose extension writes the
+  whole value (`ExtensionFunction::overwrites_value()`, which the built-in extensions declare on the
+  library's value types and `TrivialExtensionFunction` does not), when the composition extends each
+  component through its own extender (`ExtensionFunction::extends_each_component()`, which
+  `CompositionExtensionFunction` declares). Classes derived from these functions declare nothing
+  unless they say so, except below a final step (the threshold form's, `NgPathExtensionFunction`'s).
+  A custom extension that writes its whole value can declare it, and a custom feasibility function
+  that accepts everything; nothing changes for one that does not. See "Resource functions" in
+  `docs/cpp/concepts.md`.
 - **How the labelling algorithms are built** (`docs/advanced/algorithms.md`) covers the heuristics,
   drivers, arc masks, the admission rules, the threshold prune and the proof record, with every
   strategy as an assembly of parts; `AGENT.md`'s file map lists the kernel's files.

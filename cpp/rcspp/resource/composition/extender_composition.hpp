@@ -55,8 +55,41 @@ class Extender<ResourceTypeComposition<ResourceTypes...>>
                     new_extenders.emplace_back(extender->clone(arc));
                 }
             });
+            new_extender->count_overwriting_components();
 
             return new_extender;
+        }
+
+        /// @brief Which components a label reused for an extension along this arc resets to
+        ///        its node's values (@c Resource::reset_for_extension), as counted by
+        ///        @ref count_overwriting_components; @c All until then.
+        ///
+        /// @return The components to reset.
+        [[nodiscard]] auto reused_label_reset() const -> ComponentReset { return reused_reset_; }
+
+        /// @brief Counts the components whose extension writes the whole value
+        ///        (@c ExtensionFunction::overwrites_value), once they are in place: called by
+        ///        whoever builds this extender's components (the resource factory, @ref clone).
+        ///
+        /// None of them, or a composition extension that does not extend each component
+        /// through its own extender (@c ExtensionFunction::extends_each_component), resets
+        /// every component; all of them, none.
+        void count_overwriting_components() {
+            size_t components = 0;
+            size_t overwriting = 0;
+            this->for_each_component([&](const auto& extender) {
+                ++components;
+                if (extender.overwrites_value()) {
+                    ++overwriting;
+                }
+            });
+            if (!this->overwrites_value() || overwriting == 0) {
+                reused_reset_ = ComponentReset::All;
+            } else if (overwriting == components) {
+                reused_reset_ = ComponentReset::None;
+            } else {
+                reused_reset_ = ComponentReset::Some;
+            }
         }
 
         /// @brief Extends a resource in the forward direction along the arc.
@@ -93,5 +126,8 @@ class Extender<ResourceTypeComposition<ResourceTypes...>>
             this->extension_function_->start_back(*this, resource);
             resource->invalidate_cost();
         }
+
+    private:
+        ComponentReset reused_reset_ = ComponentReset::All;  ///< see @ref reused_label_reset
 };
 }  // namespace rcspp

@@ -154,6 +154,7 @@ class ResourceCompositionFactory
             extender_resource_composition->apply(*this,
                                                  resource_consumption,
                                                  create_extender_function);
+            extender_resource_composition->count_overwriting_components();
 
             return extender_resource_composition;
         }

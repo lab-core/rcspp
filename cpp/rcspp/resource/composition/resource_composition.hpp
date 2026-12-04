@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -20,6 +21,14 @@
 #include "rcspp/utils/utils.hpp"
 
 namespace rcspp {
+
+/// @brief Which components' values a label reused for an extension along an arc resets to its
+///        node's, as the arc's composed extender knows it (@c Extender::reused_label_reset).
+enum class ComponentReset : std::uint8_t {
+    All,   ///< every component's: no extension declares it writes the whole value
+    Some,  ///< those whose extension does not declare it (@c ExtensionFunction::overwrites_value)
+    None,  ///< none: every component's extension writes the whole value
+};
 
 /// @brief Specialization of `Resource` for a composed resource type.
 ///
@@ -242,6 +251,44 @@ class Resource<ResourceTypeComposition<ResourceTypes...>>
             this->for_each_component(other_composition, [](auto&& res_comp, auto&& other_res_comp) {
                 res_comp.reset(*other_res_comp);
             });
+        }
+
+        /// @brief Resets this resource to @p node_resource's state for an extension along the
+        ///        arc of @p extender: as @c reset(node_resource), but keeping the values of the
+        ///        components whose extension writes them whole
+        ///        (@c ExtensionFunction::overwrites_value), when the composition extends each
+        ///        component through its own extender
+        ///        (@c ExtensionFunction::extends_each_component).
+        ///
+        /// A reused label's values are otherwise reset (to their type's default), and then
+        /// overwritten.
+        ///
+        /// @param node_resource The resource of the node the extension arrives at.
+        /// @param extender      The composed extender of the arc it is extended along.
+        template <typename ExtenderType>
+        void reset_for_extension(const Resource& node_resource, const ExtenderType& extender) {
+            switch (extender.reused_label_reset()) {
+                case ComponentReset::All:
+                    reset(node_resource);
+                    return;
+                case ComponentReset::None:
+                    invalidate_cost();
+                    Prototype::reset_bindings(node_resource);
+                    this->for_each_component(node_resource, [](auto&& res_comp, auto&& node_comp) {
+                        res_comp.reset_bindings(*node_comp);
+                    });
+                    return;
+                case ComponentReset::Some:
+                    invalidate_cost();
+                    Prototype::reset_bindings(node_resource);
+                    this->for_each_component(
+                        node_resource,
+                        extender,
+                        [](auto& res_comp, const auto& node_comp, const auto& ext) {
+                            res_comp.reset_for_extension(node_comp, ext);
+                        });
+                    return;
+            }
         }
 
         /// @brief Checks whether this resource dominates @p rhs_resource.
