@@ -107,6 +107,7 @@ current stance, if any.
 | Q-108 | **The new stack's branch names (`D-12`)** `refactor.md` §6 | open: proposal, `feature/column-generation-v2` and `-v2-<layer>` | `T-1.40` | |
 | Q-110 | **The convexity row: its role and interface once the bound is gone (`D-534`)** `refactor.md` L1.9 | → D-538 (kept); was open: proposal, dropped, the row on the source arcs | `T-1.40` | |
 | Q-130 | **The master's handling (L2.6):** column bounds and types (continuous, integer, binary) in `ColumnBatch`, what the integer solve switches and restores, `restore_user_model`, the user's own variables and starting columns: what stays and who does it | → D-556 | `T-1.40` | |
+| Q-131 | **Starting columns as `(cost, rows)` too, for graphs whose nodes encode states (cutting stock, bin packing)?** `cg.add_columns(pricer, costs=..., rows=...)` beside `D-557`'s paths | open: proposal, yes, one method with two input forms | `T-1.40` | |
 | Q-109 | **The column pool (`T-2.2`): built with the features, or parked?** `refactor.md` §6 | → D-539 (parked) | `T-1.40` | |
 
 ## Q-04: pros and cons
