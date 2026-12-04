@@ -41,16 +41,19 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   organized by layers (§5, `D-526`): prerequisites, contracts, the loop, features, docs, tooling; features before the
   benchmark; statistics stay (`D-525`). Decided so far: the schedule parked, #139 closed (`D-516`), the C++ example
   frozen without bindings (`D-518`), the benchmark on the package only (`D-519`), the small points (`D-520`),
-  `max_paths` dropped (`D-521`), `add_pricer` (`D-522`), numpy columns (`D-523`), the model taken as is (`D-524`).
+  `max_paths` dropped (`D-521`), `add_pricer` (`D-522`), numpy columns (`D-523`), the model taken as is (`D-531`).
   3 required master methods (`D-527`), the pricer's result (`D-528`).
   the stages (`D-529`): layer 1 reviewed.
-  Layer 2 in progress: parameters `D-530`, gaps and cutoff open (`Q-105`). Every feature listed for the colleagues:
+  Layers 1-2 reviewed so far in `simplification-layers.md`. Layer 2 in progress: parameters `D-530`, gaps and cutoff
+  open (`Q-105`). Every feature listed for the colleagues:
   `feature-list.md`, page <https://claude.ai/artifact/JTtrrX8UHnLzqSZdqLt5mW>.
   **Next:** the rest of layer 2; the backups of §5.1 wait for the user's go; code after the other
   chat's rebase onto `main`.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` kept at `c3215efbb` on origin, rebased onto `main` locally at
-  `595a75a3` (worktree `C:\dev\rcspp-dev`); design in
+  `595a75a3` (worktree `C:\dev\rcspp-dev`; checked 2026-12-04: on `main` `bdff154d`, the latest; `git range-diff`
+  matches all 10 of origin's commits, none lost, plus the fix `595a75a3`: newer than origin, its push a force
+  push, the user's); design in
   `pricing-schedule.md`, `pricing-schedule-steps.md`, `pricing-schedule-bundle.md`, PR text `pricing-schedule-pr.md`.
 - **`T-1.26` replay: done (the user, 2026-12-01), PR #137 (draft, on #132).** Designed in `replay.md`
   (`D-500`-`D-515`; IDs `D-500`+, `F-220`+, `I-100`+); code in `C:\dev\rcspp-options`, branch

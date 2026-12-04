@@ -102,6 +102,8 @@ pricing loop": a `Pricer` subclass that runs a budget or a parallel by hand (eas
 | the analysis tool | kept as is for now, maybe on a branch of its own; later | `D-519` |
 | draw, `add_columns`, the master solver's interface, pricers in the loop | yes, as §2 | `D-520` |
 | the plan | the first proposal's order too strict: go over the points one by one | this section |
+| layers, priorities (2026-12-03) | go piece by piece in the order the code depends on; stabilization, the pool and the bound before the benchmark and the analysis tool; remote backups before deleting anything; keep the many measurements (statistics) | `D-525`, `D-526` |
+| a user's own master (the colleagues) | already possible; 3 required methods make it easier | `D-527` |
 
 ## 5. The layers: the plan (`D-526`)
 
@@ -113,7 +115,7 @@ example. Nothing is deleted before the backups (§5.1).
 | layer | pieces | points, tasks | state |
 |---|---|---|---|
 | 0. Prerequisites | core and binding changes the package needs; the one-call column batch (`D-523`) | M1 of §1 | after the other chat's rebase onto `main` |
-| 1. Contracts | `MasterSolver` and its two classes; `Pricer`, `PricingResult`; `GraphPricer` and `PricingStage`; the column store and the one column format shared by starting columns, pricers' results and the store | S2-S5, S7 | **reviewed** (`D-520`-`D-524`, `D-527`-`D-529`) |
+| 1. Contracts | `MasterSolver` and its two classes; `Pricer`, `PricingResult`; `GraphPricer` and `PricingStage`; the column store and the one column format shared by starting columns, pricers' results and the store | S2-S5, S7 | **reviewed** (`D-520`-`D-523`, `D-527`-`D-529`, `D-531`) |
 | 2. The loop | `ColumnGeneration`, `add_pricer`, params, tolerances, the artificial start, the result and `used_columns`, statistics and the log, `on_iteration` | S6, S8, `T-2.5` | **next**; statistics stay (`D-525`) |
 | 3. Features | the Lagrangian bound and gap stops (exists, `T-2.3`), debug checks (exists, `T-2.7`), several pricers (exists, `T-1.9`), **stabilization** (`T-2.4`), **the column pool** (`T-2.2`) | `Q-100` | to review, then build: the bound, stabilization (its mispricing uses the bound), the pool |
 | 4. Docs and the Python VRP example | the docs page, the example, "your own pricing loop" | S9, `T-1.8` | after 1-3 |
@@ -129,17 +131,10 @@ example. Nothing is deleted before the backups (§5.1).
 
 Not pushed yet: the user's go first.
 
-### 5.2 Layer 1, the pricer
+### 5.2 Each layer's review
 
-Decided: the master solver's 3 required methods (`D-527`); the pricer's result (`D-528`); the stages as below (`D-529`):
-
-| piece | proposal |
-|---|---|
-| a stage | a `PricingStage(algorithm, params, direction, exact)` (any engine algorithm, by name or `Algorithm`), or a callable `stage(graph, request) -> SolveResult` (the user's own search: several solves, other parameters...); the callable replaces `PricingStage.search` and the `Search` alias |
-| the request | `StageRequest` kept: the threshold, the time left, `preprocess`, `cost_index` |
-| a callable's proof | the `SolveResult`'s own `proven`; no `exact` flag needed |
-| the sequence | `GraphPricer(graph, stages)` runs them in order and stops at the first that returns columns, proves that none exists, or runs out of time; one exact `simple` stage by default |
-| more control | a callable stage controls one step and keeps the sequence; a `Pricer` subclass controls everything |
+In `simplification-layers.md`: layer 1 reviewed (the master solver's methods, the convexity row, the pricer, the
+stages), layer 2 in progress (`D-530`, `Q-105`, the proposals left).
 
 ## 6. The points (references)
 
@@ -151,7 +146,7 @@ Each point is a commit or a few; §5 says when it comes. Sizes: S < 200 lines ch
 | S2 | Master solver interface: 7 methods | §2; `set_option`, `capabilities`, `add_rows`, `farkas` out; `solve_integer` on the two classes; the self-test to the tests; `max_paths` dropped: the user builds the convexity row and gives its index (`D-521`) | M | — | decided (`D-520`, `D-521`) |
 | S3 | Pricers in `ColumnGeneration` | the loop holds pricers and convexity rows, adds the convexity 1; `cg.add_pricer(pricer, convexity_row=k)`, `MasterProblem` internal | M | S2 | decided (`D-520`, `D-522`) |
 | S4 | `add_columns` in one batch | one binding call for a list of solutions, the column store in numpy arrays; numpy arrays (`D-523`); a before/after time on C101_25 | M | S3 | decided (`D-520`, `D-523`) |
-| S5 | The model taken as is | `ColumnGeneration(highspy.Highs or gurobipy.Model, ...)` wraps by type; a `MasterSolver` still accepted | S | S3 | decided (`D-524`) |
+| S5 | The model taken as is | `ColumnGeneration(highspy.Highs or gurobipy.Model, ...)` wraps by type; a `MasterSolver` still accepted | S | S3 | decided (`D-531`) |
 | S6 | Reading the result | `result.used_columns()` (value, cost, path), no ids | S | S3 | proposal (`Q-96`) |
 | S7 | Starting columns without `rcspp._core` | `add_columns` takes `(cost, rows)` or a path; the VRP example uses it | S | S4 | proposal |
 | S8 | Fewer public names | tolerances as floats, one stop callback, registry to the benchmark, `PricingChanges`, `Search` out; each removal its own commit, so any can be kept | M | S3 | proposal (`Q-100`) |

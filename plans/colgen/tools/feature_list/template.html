@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Column generation features</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* VOICE work: a review sheet for a team meeting, calm and exact
+   IDEA a ruled bulletin table, the kind a committee marks up line by line
+   PICTURE a tally: one bar per area, split by status, clickable to filter
+   COLOUR white, ink #14161a, deep teal for what stays, rust for removals, greys for parked
+   TYPE Libre Caslon Text for titles + Inter for text and tables
+   LAYOUT title and summary across the top, tally beneath, then filter chips and one table per area; stacked rows on phones */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e6ecec);--muted:light-dark(#5b626b,#9aa6a8);--rule:light-dark(#d9dde1,#26343a);--soft:light-dark(#f3f6f6,#132024);
+--keep:light-dark(#0b5d63,#4fb3b9);--simpler:light-dark(#5a9ea3,#8fd0d4);--planned:light-dark(#2456a6,#7ea6ec);--decide:light-dark(#b0661c,#e6a35c);--remove:light-dark(#a33a2c,#ec8a7c);--parked:light-dark(#8a9097,#6f7880);--idea:light-dark(#c4c9ce,#46525a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:700 clamp(32px,5vw,48px)/1.05 "Libre Caslon Text",Georgia,serif;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance}
+h2{font:700 24px/1.2 "Libre Caslon Text",Georgia,serif;margin:0}
+.lead{max-width:68ch;margin:0;color:var(--ink)}
+.small{font-size:14px;color:var(--muted);margin:8px 0 0}
+header.band{border-top:6px solid var(--keep);padding-bottom:16px}
+.totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:12px 20px;margin:24px 0 0;padding:0;list-style:none}
+.totals li{border-top:1px solid var(--rule);padding-top:8px}
+.totals b{display:block;font:700 30px/1.1 "Libre Caslon Text",Georgia,serif;font-variant-numeric:tabular-nums}
+.totals span{font-size:14px;color:var(--muted);display:inline-flex;align-items:center;gap:6px}
+.dot{width:10px;height:10px;border-radius:2px;flex:none;display:inline-block}
+.tally{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;gap:10px 16px;align-items:center;margin-top:8px}
+.tally .name{font-weight:500;white-space:nowrap}
+.tally .n{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums;text-align:right}
+.bar{display:flex;height:22px;border-radius:3px;overflow:hidden;background:var(--soft)}
+.bar button{border:0;padding:0;margin:0;height:100%;cursor:pointer;flex:none}
+.bar button:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}
+.chip{font:500 14px/1 Inter,sans-serif;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip:focus-visible{outline:2px solid var(--keep);outline-offset:2px}
+.nav{display:flex;gap:16px;overflow-x:auto;padding:12px max(5vw,16px);border-block:1px solid var(--rule);background:var(--bg);font-size:14px}
+.nav a{color:var(--ink);text-decoration:none;white-space:nowrap;flex:none}
+.nav a:hover{text-decoration:underline}
+@media(min-width:900px){.nav{position:sticky;top:0;z-index:2}}
+section.area{margin-top:36px}
+section.area[hidden]{display:none}
+.area header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border-bottom:2px solid var(--ink);padding-bottom:6px}
+.area header span{font-size:14px;color:var(--muted)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{font:600 13px/1.3 Inter,sans-serif;color:var(--muted);text-align:left;padding:10px 10px 6px}
+td{padding:10px;border-bottom:1px solid var(--rule);vertical-align:top}
+td.f{font-weight:600;width:22%}
+td.w{width:36%}
+td.p{color:var(--muted);font-size:14px;width:12%}
+td.s{width:13%;white-space:nowrap}
+td.n{color:var(--muted);font-size:14px}
+.tag{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:500}
+.empty{color:var(--muted);padding:24px 0}
+footer{color:var(--muted);font-size:14px;border-top:1px solid var(--rule)}
+@media(max-width:600px){
+table{font-size:14px}
+.stack thead{display:none}
+.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}
+.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;width:auto}
+.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--muted);font-weight:400;font-size:13px}
+.stack td:empty{display:none}
+.tally{grid-template-columns:minmax(0,1fr) max-content}
+.tally .bar{grid-column:1/-1}
+}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>Column generation: what we provide</h1>
+<p class="lead">Every feature of the column generation work: the Python package, the C++ example, the examples, the benchmark and the analysis tool, built or only planned. Each has a proposed status for us to confirm or change together. Nothing is merged on <code>main</code> yet: everything below sits in draft pull requests or on branches.</p>
+<p class="small">Status as of 3 December 2026. Click a bar segment or a status to filter.</p>
+<ul class="totals" id="totals"></ul>
+</div></header>
+
+<div class="band" style="padding-top:8px"><div class="wrap">
+<h2>By area</h2>
+<div class="tally" id="tally"></div>
+</div></div>
+
+<nav class="nav" id="nav" aria-label="Areas"></nav>
+
+<main class="band" style="padding-top:20px"><div class="wrap">
+<div class="chips" id="chips" role="group" aria-label="Filter by status"></div>
+<div id="areas"></div>
+</div></main>
+
+<footer class="band"><div class="wrap">
+<p style="margin:0">Statuses: <b>Keep</b> stays as it is; <b>Keep, simplified</b> stays with a smaller interface; <b>Planned</b> is to build; <b>To decide</b> needs our call; <b>Remove</b> leaves the package (the user can do it, or it moves elsewhere); <b>Parked</b> is built or designed, kept on a branch, not merged; <b>Idea or direction</b> is not planned, but designs keep it possible.</p>
+</div></footer>
+
+<script>
+{
+const D=/*DATA*/;
+const KEY={"Keep":"keep","Keep, simplified":"simpler","Planned":"planned","To decide":"decide","Remove":"remove","Parked":"parked","Idea or direction":"idea"};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"})[c]);
+const col=s=>`var(--${KEY[s]})`;
+const slug=a=>a.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+const all=D.areas.flatMap(a=>a.rows);
+const count=(rows,s)=>rows.filter(r=>r.s===s).length;
+let active=new Set();
+
+document.getElementById("totals").innerHTML=`<li><b>${all.length}</b><span>features</span></li>`+
+  D.statuses.map(s=>`<li><b>${count(all,s)}</b><span><i class="dot" style="background:${col(s)}"></i>${esc(s)}</span></li>`).join("");
+
+document.getElementById("tally").innerHTML=D.areas.map(a=>{
+  const n=a.rows.length;
+  const segs=D.statuses.filter(s=>count(a.rows,s)).map(s=>{const c=count(a.rows,s);
+    return `<button type="button" data-s="${esc(s)}" data-a="${esc(slug(a.area))}" style="width:${(100*c/n).toFixed(2)}%;background:${col(s)}" title="${esc(a.area)}: ${c} ${esc(s)}" aria-label="${esc(a.area)}: ${c} ${esc(s)}"></button>`}).join("");
+  return `<span class="name">${esc(a.area)}</span><div class="bar">${segs}</div><span class="n">${n}</span>`}).join("");
+
+document.getElementById("nav").innerHTML=D.areas.map(a=>`<a href="#${slug(a.area)}">${esc(a.area)}</a>`).join("");
+
+const chips=document.getElementById("chips");
+function drawChips(){
+  chips.innerHTML=`<button type="button" class="chip" id="chip-all" aria-pressed="${active.size===0}">All</button>`+
+    D.statuses.map(s=>`<button type="button" class="chip" id="chip-${KEY[s]}" data-s="${esc(s)}" aria-pressed="${active.has(s)}"><i class="dot" style="background:${col(s)}"></i>${esc(s)} <span>${count(all,s)}</span></button>`).join("");
+}
+
+const areas=document.getElementById("areas");
+function drawAreas(){
+  let shown=0;
+  areas.innerHTML=D.areas.map(a=>{
+    const rows=a.rows.filter(r=>active.size===0||active.has(r.s));
+    shown+=rows.length;
+    const body=rows.map(r=>`<tr><td class="f">${esc(r.f)}</td><td class="w">${esc(r.w)}</td><td class="p">${esc(r.p)}</td><td class="s"><span class="tag"><i class="dot" style="background:${col(r.s)}"></i>${esc(r.s)}</span></td><td class="n">${esc(r.n)}</td></tr>`).join("");
+    return `<section class="area" id="${slug(a.area)}" ${rows.length?"":"hidden"}><header><h2>${esc(a.area)}</h2><span>${rows.length} of ${a.rows.length}</span></header>
+      <div class="scroll"><table class="stack"><thead><tr><th>Feature</th><th>What it does</th><th>Where</th><th>Status</th><th>Note</th></tr></thead><tbody>${body}</tbody></table></div></section>`}).join("")+
+    (shown?"":`<p class="empty">No feature has this status.</p>`);
+}
+
+function toggle(s){ if(!s){active.clear()} else if(active.has(s)){active.delete(s)} else {active.add(s)} drawChips();drawAreas(); }
+chips.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;toggle(b.dataset.s||null)});
+document.getElementById("tally").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  active=new Set([b.dataset.s]);drawChips();drawAreas();document.getElementById(b.dataset.a)?.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"})});
+
+new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document.body,{childList:true,subtree:true});
+drawChips();drawAreas();
+}
+</script>
+</body>
+</html>
