@@ -109,12 +109,12 @@ Status: `-` todo, `~` in progress, `x` done. Sizes: S < 200 lines changed, M < 1
 
 | # | task | size | status |
 |---|---|---|---|
-| L2.1 | Review the open layer-2 proposals (tolerances, `cost_scale`: `D-550`; IDs here `D-550`+, `Q-130`+): statuses (minus the 4 early stops, `D-534`), the result and `used_columns()`, the integer solve, statistics' names | - | - |
+| L2.1 | Review the open layer-2 proposals (IDs here `D-550`+, `Q-130`+): tolerances `D-550`, statuses `D-551`, `on_iteration` `D-552`, the result `D-553`, `cg.columns` `D-554`, the master's handling `D-556`, starting columns `D-558`, the integer solve `D-559`, `D-560`; **left: statistics' names** (`IterationInfo`, `Statistics`, `StatisticsParams`) | - | ~ |
 | L2.2 | `ColumnGeneration(model, params)`, `add_pricer`, `run()` and `run()` again; starting columns are the user's own variables (`D-558`) | M | - |
 | L2.3 | `on_iteration(info) -> bool`, statistics (`D-525`), the log (`log_frequency`) | M | - |
-| L2.4 | The result: status, `objective` (when the master has it), iterations, statistics (`D-553`); `cg.columns` (`D-554`); `run(solve_integer=True)` when the master has it (`D-559`, `Q-132`) | S | - |
+| L2.4 | The result: status, `objective` (when the master has it), iterations, statistics (`D-553`); `cg.columns` (`D-554`); `run(solve_integer=True)` when the master has it, `integer_status`, `integer_objective` (`D-559`, `D-560`) | S | - |
 | L2.5 | The package's per-iteration Python cost measured (statistics off and on), C201_50 | S | - |
-| L2.6 | **The master's handling, to talk about (`Q-130`):** column bounds and types in `ColumnBatch`, the integer solve's switch to binary and its restore, `restore_user_model`, the user's own variables and starting columns | - | - |
+| L2.6 | The master's handling (`Q-130`): decided, `D-556` | - | x |
 
 ### L3. Features
 
@@ -156,5 +156,5 @@ Status: `-` todo, `~` in progress, `x` done. Sizes: S < 200 lines changed, M < 1
 | Q-130 | The master's handling | → `D-556` (and `D-555`, the minimal integer solve) |
 | Q-110 | The convexity row | → `D-538`: kept, `convexity_row=k` |
 | Q-131 | Starting columns as `(cost, rows)` | → `D-558`: no `add_columns`, the user's own variables |
-| Q-132 | `run(solve_integer=True)`'s details | open (see `questions.md`) |
+| Q-132 | `run(solve_integer=True)`'s details | → `D-560` |
 | Q-109 | The column pool | → `D-539`: parked, with column removal |

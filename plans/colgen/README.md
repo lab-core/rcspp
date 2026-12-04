@@ -53,8 +53,14 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   layers: the benchmark, analysis and replay on a side branch (`D-532`), the C++ example and its bindings kept until
   the package is as fast (`D-533`), the bound dropped (`D-534`), stabilization, statistics, logs kept and performance
   first (`D-535`); the replay slide's times read (§2: the package 1.3-1.7× native on pricing alone). Local branches
-  reset to origin. Open `Q-106`-`Q-109` (speed rule, row mapping, branch names, pool). **Next:** the user's answers,
-  then L0.1-L0.4 (backups, the new branch, the speed baseline and the profile on the old stack).
+  reset to origin. Since decided, one item at a time (`D-536`-`D-539`, `D-550`-`D-560`): no Python loop over columns
+  (`D-536`), no row mapping (`D-537`), the convexity row kept as `convexity_row=k` (`D-538`), the pool parked
+  (`D-539`), one tolerance float (`D-550`), 7 statuses plus `Stopped` (`D-551`), `on_iteration` (`D-552`), the result
+  `(status, objective, iterations, statistics)` (`D-553`), `cg.columns` (`D-554`), the master's handling (`D-556`),
+  starting columns the user's own variables (`D-558`, supersedes `D-557`), `run(solve_integer=True)` with
+  `integer_status`, `integer_objective` (`D-559`, `D-560`, amends `D-555`). Open `Q-106` (speed rule, now with the
+  replay-speed numbers), `Q-108` (branch names), `Q-115`-`Q-118` (the replay-speed chat's). **Next:** statistics'
+  names (the last layer-2 item), the speed talk (`replay-speed.md` §8 ported into `refactor.md`), then L0.1, L0.2.
 - **The replay's speed gap (2026-12-04, `refactor.md` L0.3-L0.5):** `replay-speed.md`; files in
   `benchmark-results/colgen/replay-speed/`. Baseline, profile and prototype done: the gap was Python per column
   (`F-230`, `F-231`); with `SolveResult.column_arrays` and the package on it, every replay cell is within 0.97-1.10 of
