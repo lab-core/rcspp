@@ -19,11 +19,12 @@ from .debug_checks import (
     check_dual_signs,
     check_master_reduced_costs,
     check_objective,
+    check_pricer_reduced_cost_arrays,
     check_pricer_reduced_costs,
     keep_new_columns,
 )
 from .master_initialization import MasterInitialization
-from .master_problem import ColumnTag, MasterProblem
+from .master_problem import MasterProblem
 from .params import ColumnGenerationParams
 from .pricer import PricingRequest, PricingResult, PricingStatus
 from .registry import make_initialization, make_tolerances
@@ -488,23 +489,34 @@ class ColumnGeneration:
             proven = proven and proved
 
             if check_columns:
-                check_pricer_reduced_costs(
-                    priced.columns, duals, reduced_cost_tolerance, iteration, index
-                )
+                if priced.column_arrays is not None:
+                    check_pricer_reduced_cost_arrays(
+                        priced.column_arrays, duals, reduced_cost_tolerance, iteration, index
+                    )
+                else:
+                    check_pricer_reduced_costs(
+                        priced.columns, duals, reduced_cost_tolerance, iteration, index
+                    )
 
-            new_columns += len(priced.columns)
-            master.add_columns(index, priced.columns)
+            found = priced.number_of_columns()
+            new_columns += found
+
+            if priced.column_arrays is not None:
+                master.add_column_arrays(index, priced.column_arrays)
+            else:
+                master.add_columns(index, priced.columns)
 
             # Nothing to add to the bound when the pricer proved it has no improving column (its
             # bound may be the threshold, a tolerance below zero), or when it is already unknown.
-            if (proved and not priced.columns) or bound_terms == -math.inf:
+            if (proved and found == 0) or bound_terms == -math.inf:
                 continue
 
             # Its best reduced cost, convexity dual included; never above a column it returned.
             best = priced.min_reduced_cost_bound
+            best_column = priced.best_column_reduced_cost()
 
-            if priced.columns and best > -math.inf:
-                best = min(best, min(column.cost for column in priced.columns))
+            if best_column is not None and best > -math.inf:
+                best = min(best, best_column)
 
             best -= convexity_dual
 
@@ -615,9 +627,7 @@ class ColumnGeneration:
         for entry in master.pricers:
             scale = max(scale, entry.pricer.cost_scale())
 
-        for column in master.columns:
-            if column.tag == ColumnTag.Real:
-                scale = max(scale, abs(column.solution.column.cost))
+        scale = max(scale, master.largest_real_column_cost)
 
         # Starting columns the user built in their own model.
         scale = max(scale, master.solver.largest_user_cost())
@@ -656,6 +666,7 @@ def _pricer_info(
     """What a pricer did, from its answer; the engine's counts dropped unless
     collected."""
     details = priced.search_details
+    best_column = priced.best_column_reduced_cost()
 
     if not statistics.search:
         details = tuple(
@@ -664,12 +675,8 @@ def _pricer_info(
 
     return PricerIterationInfo(
         status=priced.status,
-        new_columns=len(priced.columns),
-        min_reduced_cost=(
-            min(column.cost for column in priced.columns) - convexity_dual
-            if priced.columns
-            else None
-        ),
+        new_columns=priced.number_of_columns(),
+        min_reduced_cost=(None if best_column is None else best_column - convexity_dual),
         seconds=seconds,
         search_details=details,
     )

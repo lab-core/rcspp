@@ -11,7 +11,7 @@ from typing import Any, cast
 
 import numpy as np
 
-from .._core.graph import Solution
+from .._core.graph import ColumnArrays, Solution
 from .master_problem import MasterProblem
 from .types import FloatArray
 
@@ -94,6 +94,37 @@ def check_pricer_reduced_costs(
                 f"{float(solution.cost)!r}, its cost and rows give {recomputed!r}"
             )
 
+    _raise_if_any("pricer_reduced_costs", iteration, failures, tolerance)
+
+
+def check_pricer_reduced_cost_arrays(
+    columns: ColumnArrays, duals: FloatArray, tolerance: float, iteration: int, pricer: int
+) -> None:
+    """Checks the reduced cost each of a pricer's columns reports, on its arrays: the
+    same check as :func:`check_pricer_reduced_costs`, in numpy."""
+    count = len(columns)
+
+    if count == 0:
+        return
+
+    rows = columns.row_indices
+
+    if rows.size > 0 and (int(rows.min()) < 0 or int(rows.max()) >= duals.size):
+        return
+
+    owner = np.repeat(np.arange(count), np.diff(columns.starts))
+    terms = columns.values * duals[rows]
+    recomputed = columns.costs - np.bincount(owner, weights=terms, minlength=count)
+    scale = np.maximum(
+        1.0, np.abs(columns.costs) + np.bincount(owner, weights=np.abs(terms), minlength=count)
+    )
+    wrong = ~(np.abs(columns.reduced_costs - recomputed) <= tolerance * scale)
+    failures = [
+        f"pricer {pricer}'s column {position} reports the reduced cost "
+        f"{float(columns.reduced_costs[position])!r}, its cost and rows give "
+        f"{float(recomputed[position])!r}"
+        for position in np.flatnonzero(wrong).tolist()
+    ]
     _raise_if_any("pricer_reduced_costs", iteration, failures, tolerance)
 
 

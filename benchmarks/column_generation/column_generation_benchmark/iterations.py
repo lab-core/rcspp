@@ -68,18 +68,34 @@ def stage_record(stage: Any, search: bool) -> dict[str, Any]:
     return record
 
 
+def column_count(priced: Any) -> int:
+    """The columns a pricing call returned: the package's ``PricingResult`` may hold them
+    as arrays, the C++ example's as a list."""
+    arrays = getattr(priced, "column_arrays", None)
+    return len(priced.columns) if arrays is None else len(arrays)
+
+
+def best_column_reduced_cost(priced: Any) -> float | None:
+    """The lowest reduced cost of a pricing call's columns, without the convexity dual;
+    None without a column."""
+    arrays = getattr(priced, "column_arrays", None)
+
+    if arrays is not None:
+        return float(arrays.reduced_costs.min()) if len(arrays) > 0 else None
+
+    return min((column.cost for column in priced.columns), default=None)
+
+
 def pricer_record(
     priced: Any, convexity_dual: float, seconds: float, search: bool
 ) -> dict[str, Any]:
     """What a pricing call did, from its ``PricingResult``, as the loop's
     ``PricerIterationInfo`` gives it."""
-    columns = priced.columns
+    best = best_column_reduced_cost(priced)
     return {
         "status": priced.status.name,
-        "new_columns": len(columns),
-        "min_reduced_cost": (
-            min(column.cost for column in columns) - convexity_dual if columns else None
-        ),
+        "new_columns": column_count(priced),
+        "min_reduced_cost": None if best is None else best - convexity_dual,
         "seconds": seconds,
         "stages": [stage_record(stage, search) for stage in priced.search_details],
     }
@@ -94,6 +110,38 @@ def column_record(column_id: int | None, solution: Any) -> dict[str, Any]:
         "path": list(solution.path_node_ids),
         "rows": [[row.index, row.coefficient] for row in solution.column.rows],
     }
+
+
+def column_records(priced: Any) -> list[dict[str, Any]]:
+    """The ``columns`` group of a replay's call: one record per column, from a list or
+    from arrays."""
+    arrays = getattr(priced, "column_arrays", None)
+
+    if arrays is None:
+        return [column_record(None, column) for column in priced.columns]
+
+    records: list[dict[str, Any]] = []
+
+    for position in range(len(arrays)):
+        begin, end = arrays.starts[position], arrays.starts[position + 1]
+        node_begin, node_end = arrays.node_starts[position], arrays.node_starts[position + 1]
+        records.append(
+            {
+                "id": None,
+                "cost": float(arrays.costs[position]),
+                "path": arrays.node_ids[node_begin:node_end].tolist(),
+                "rows": [
+                    [row, value]
+                    for row, value in zip(
+                        arrays.row_indices[begin:end].tolist(),
+                        arrays.values[begin:end].tolist(),
+                        strict=True,
+                    )
+                ],
+            }
+        )
+
+    return records
 
 
 def iteration_record(info: Any, groups: Sequence[str]) -> dict[str, Any]:
@@ -167,7 +215,7 @@ def replay_record(
         "iteration": call.iteration,
         "objective": call.objective,
         "lower_bound": finite(call.lower_bound),
-        "new_columns": len(priced.columns),
+        "new_columns": column_count(priced),
         "total_columns": None,
         "elapsed_seconds": call.elapsed_seconds,
     }
@@ -181,7 +229,7 @@ def replay_record(
         record["pricers"] = [pricer_record(priced, convexity_dual, call.seconds, search)]
 
     if "columns" in groups:
-        record["added_columns"] = [column_record(None, column) for column in priced.columns]
+        record["added_columns"] = column_records(priced)
 
     return record
 

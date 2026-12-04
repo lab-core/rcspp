@@ -30,7 +30,13 @@ import numpy.typing as npt
 
 from .dual_file import DualFile, DualFileError, DualIteration, read_dual_file
 from .instances import Instance
-from .iterations import IterationFile, ReplayCall, replay_record
+from .iterations import (
+    IterationFile,
+    ReplayCall,
+    best_column_reduced_cost,
+    column_count,
+    replay_record,
+)
 from .options import OptionsError, Run
 from .run_folder import REPLAYED
 
@@ -197,15 +203,15 @@ def call_bound(objective: float, priced: Any, convexity_dual: float, paths_allow
     """The Lagrangian bound of a call, as the loop builds it: the source's LP value,
     plus the paths the convexity row allows times the call's best reduced cost when it
     is negative; ``-inf`` when unknown."""
-    columns = priced.columns
+    best_column = best_column_reduced_cost(priced)
 
-    if proved(priced) and not columns:
+    if proved(priced) and best_column is None:
         return objective
 
     best = priced.min_reduced_cost_bound
 
-    if columns and best > -math.inf:
-        best = min(best, min(column.cost for column in columns))
+    if best_column is not None and best > -math.inf:
+        best = min(best, best_column)
 
     best -= convexity_dual
 
@@ -251,7 +257,7 @@ def replay(
         seconds = time.perf_counter() - call_started
         bound = call_bound(item.objective, priced, convexity_dual, paths_allowed)
         # As the loop converges: a call that proved its answer, and found no column.
-        last_proved = proved(priced) and not priced.columns
+        last_proved = proved(priced) and column_count(priced) == 0
         call = ReplayCall(
             iteration=item.iteration,
             objective=item.objective,
@@ -262,7 +268,7 @@ def replay(
         iterations.write_line(replay_record(call, priced, convexity_dual, groups))
         pricing_seconds += seconds
         lower_bound = max(lower_bound, bound)
-        columns += len(priced.columns)
+        columns += column_count(priced)
         proved_calls += last_proved
 
     solve_seconds = time.perf_counter() - started

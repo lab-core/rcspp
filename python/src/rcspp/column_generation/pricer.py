@@ -8,7 +8,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from enum import Enum, auto
 
-from .._core.graph import AlgorithmStatus, BidirectionalStats, Solution
+from .._core.graph import AlgorithmStatus, BidirectionalStats, ColumnArrays, Solution
 from .types import FloatArray
 
 
@@ -72,8 +72,12 @@ class PricingStageInfo:
 class PricingResult:
     """What one pricing call returns."""
 
-    #: The new columns; each ``Solution.column`` holds its cost and rows.
+    #: The new columns; each ``Solution.column`` holds its cost and rows. Empty when
+    #: :attr:`column_arrays` holds them.
     columns: list[Solution] = field(default_factory=list[Solution])
+    #: The new columns as arrays, from :meth:`SolveResult.column_arrays`: a graph pricer's
+    #: answer, with no Python object per column. ``None`` when :attr:`columns` holds them.
+    column_arrays: ColumnArrays | None = None
     status: PricingStatus = PricingStatus.Unknown
     #: A lower bound on the best reduced cost of any of its columns, without the convexity dual
     #: (``-inf`` when unknown). It must hold whatever the status: the loop builds the
@@ -86,6 +90,24 @@ class PricingResult:
     #: :attr:`PricingRequest.search_details` asks for it, and empty from a pricer without
     #: stages.
     search_details: tuple[PricingStageInfo, ...] = ()
+
+    def number_of_columns(self) -> int:
+        """How many columns the call returned."""
+        if self.column_arrays is not None:
+            return len(self.column_arrays)
+
+        return len(self.columns)
+
+    def best_column_reduced_cost(self) -> float | None:
+        """The lowest reduced cost of the columns returned, without the convexity dual;
+        ``None`` without a column."""
+        if self.number_of_columns() == 0:
+            return None
+
+        if self.column_arrays is not None:
+            return float(self.column_arrays.reduced_costs.min())
+
+        return min(column.cost for column in self.columns)
 
 
 @dataclass(frozen=True, kw_only=True)

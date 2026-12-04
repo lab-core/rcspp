@@ -294,7 +294,7 @@ class GraphPricer(Pricer):
             proven = result.status == PricingStatus.Optimal
             out_of_time = time.perf_counter() - start >= request.timeout_s
 
-            if result.columns or proven or out_of_time:
+            if result.number_of_columns() > 0 or proven or out_of_time:
                 result.search_details = tuple(details)
                 return result
 
@@ -334,7 +334,7 @@ class GraphPricer(Pricer):
                 PricingStageInfo(
                     stage=index,
                     status=searched.status,
-                    new_columns=len(result.columns),
+                    new_columns=result.number_of_columns(),
                     seconds=time.perf_counter() - stage_start,
                     extended_labels=searched.extended_labels,
                     bidirectional=searched.bidirectional,
@@ -371,21 +371,16 @@ class GraphPricer(Pricer):
 
 
 def _to_pricing_result(searched: SolveResult, exact: bool, threshold: float) -> PricingResult:
-    """Keeps the paths below the threshold, and proves only when an exact stage's search
-    is a proof (``searched.proven``: it finished, and dropped no label that could hide a
-    path)."""
-    result = PricingResult(exact_stage=exact, status=PricingStatus.SolverLimit)
+    """Keeps the paths below the threshold, as arrays built in one call, and proves only
+    when an exact stage's search is a proof (``searched.proven``: it finished, and
+    dropped no label that could hide a path)."""
+    arrays = searched.column_arrays(threshold)
+    result = PricingResult(
+        column_arrays=arrays, exact_stage=exact, status=PricingStatus.SolverLimit
+    )
 
-    best = threshold
-
-    for solution in searched.solutions:
-        best = min(best, solution.cost)
-
-        if solution.cost < threshold:
-            result.columns.append(solution)
-
-    if exact and searched.proven:
+    if exact and arrays.proven:
         result.status = PricingStatus.Optimal
-        result.min_reduced_cost_bound = best
+        result.min_reduced_cost_bound = arrays.best_reduced_cost
 
     return result

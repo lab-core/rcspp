@@ -13,7 +13,7 @@ from typing import Any, Protocol, cast
 
 import numpy as np
 
-from .._core.graph import Column, Row, Solution
+from .._core.graph import Column, ColumnArrays, Row, Solution
 from .master_solver import MasterSolver
 from .pricer import Pricer
 from .types import (
@@ -132,6 +132,11 @@ class MasterProblem:
         self._solver = solver
         self._pricers: list[PricerEntry] = []
         self._columns: list[MasterColumn] = []
+        # Columns added as arrays, after those of _columns: (pricer, arrays) in id order, made
+        # into MasterColumns only when `columns` is read.
+        self._column_arrays: list[tuple[int, ColumnArrays]] = []
+        self._number_of_columns = 0
+        self._largest_real_cost = 0.0
         self._artificial_column_ids: list[int] = []
         self._artificial_cost: float | None = None
         self._warned_repeated_rows = False
@@ -247,6 +252,7 @@ class MasterProblem:
         if not 0 <= pricer < len(self._pricers):
             raise IndexError("MasterProblem.add_columns: no such pricer")
 
+        self._make_master_columns()
         columns = list(columns)
 
         if len(columns) == 0:
@@ -288,9 +294,53 @@ class MasterProblem:
             )
 
         self._send(costs, row_indices, values, lengths)
+        self._largest_real_cost = max(self._largest_real_cost, float(np.abs(costs).max()))
 
         for solution in columns:
             self._columns.append(MasterColumn(len(self._columns), pricer, ColumnTag.Real, solution))
+
+    def add_column_arrays(self, pricer: int, arrays: ColumnArrays) -> None:
+        """Adds columns of pricer ``pricer`` given as arrays (a graph pricer's
+        :attr:`PricingResult.column_arrays`), in one master solver call, with no Python object
+        per column: each column takes its cost and rows, plus a 1 in the pricer's convexity
+        row.
+
+        Raises:
+            IndexError: When ``pricer`` or a row index does not exist.
+            ValueError: When a column already has an entry in the convexity row.
+        """
+        if not 0 <= pricer < len(self._pricers):
+            raise IndexError("MasterProblem.add_column_arrays: no such pricer")
+
+        if len(arrays) == 0:
+            return
+
+        row_indices = arrays.row_indices
+        values = arrays.values
+        lengths = np.diff(arrays.starts)
+
+        if row_indices.size > 0 and np.max(row_indices) >= self._solver.number_of_rows():
+            raise IndexError(
+                "MasterProblem.add_column_arrays: a column has a row index that is not a row of "
+                "the master"
+            )
+
+        convexity = self._pricers[pricer].convexity_row
+
+        if convexity is not None:
+            if (row_indices == convexity).any():
+                raise ValueError(
+                    "MasterProblem.add_column_arrays: a column already has an entry in its "
+                    "pricer's convexity row"
+                )
+
+            row_indices, values, lengths = _with_entry_at_end(
+                row_indices, values, lengths, convexity
+            )
+
+        self._send(arrays.costs, row_indices, values, lengths)
+        self._column_arrays.append((pricer, arrays))
+        self._largest_real_cost = max(self._largest_real_cost, float(np.abs(arrays.costs).max()))
 
     def add_artificial_columns(
         self, rows: IntArrayLike, coefficients: ArrayLike, cost: float
@@ -329,6 +379,7 @@ class MasterProblem:
         if np.min(row_indices) < 0 or np.max(row_indices) >= self._solver.number_of_rows():
             raise IndexError("MasterProblem.add_artificial_columns: not a row of the master")
 
+        self._make_master_columns()
         count = len(row_indices)
         self._send(np.full(count, cost), row_indices, values, np.ones(count, dtype=np.int64))
         self._artificial_column_ids.extend(range(len(self._columns), len(self._columns) + count))
@@ -355,7 +406,12 @@ class MasterProblem:
     @property
     def number_of_columns(self) -> int:
         """Number of columns, artificial ones included."""
-        return len(self._columns)
+        return self._number_of_columns
+
+    @property
+    def largest_real_column_cost(self) -> float:
+        """The largest absolute cost of a real column; 0 without one."""
+        return self._largest_real_cost
 
     @property
     def pricers(self) -> tuple[PricerEntry, ...]:
@@ -365,7 +421,12 @@ class MasterProblem:
 
     @property
     def columns(self) -> list[MasterColumn]:
-        """Every column, in id order (a copy)."""
+        """Every column, in id order (a copy).
+
+        Columns added as arrays become
+        :class:`MasterColumn` objects here, once.
+        """
+        self._make_master_columns()
         return list(self._columns)
 
     @property
@@ -431,11 +492,42 @@ class MasterProblem:
 
         return row_indices, values, np.bincount(owner, minlength=len(lengths))
 
+    def _make_master_columns(self) -> None:
+        """Turns the columns added as arrays into :class:`MasterColumn` objects, in id
+        order: one Python object per column, made only when they are read."""
+        for pricer, arrays in self._column_arrays:
+            for position in range(len(arrays)):
+                begin, end = arrays.starts[position], arrays.starts[position + 1]
+                column = Column()
+                column.cost = float(arrays.costs[position])
+                column.rows = [
+                    Row(index=int(row), coefficient=float(value))
+                    for row, value in zip(
+                        arrays.row_indices[begin:end].tolist(),
+                        arrays.values[begin:end].tolist(),
+                        strict=True,
+                    )
+                ]
+                solution = Solution()
+                solution.cost = float(arrays.reduced_costs[position])
+                solution.column = column
+                solution.path_arc_ids = arrays.arc_ids[
+                    arrays.path_starts[position] : arrays.path_starts[position + 1]
+                ].tolist()
+                solution.path_node_ids = arrays.node_ids[
+                    arrays.node_starts[position] : arrays.node_starts[position + 1]
+                ].tolist()
+                self._columns.append(
+                    MasterColumn(len(self._columns), pricer, ColumnTag.Real, solution)
+                )
+
+        self._column_arrays.clear()
+
     def _send(self, costs: FloatArray, row_indices: Any, values: FloatArray, lengths: Any) -> None:
         """Sends columns of cost ``costs`` and ``lengths`` entries each, bounded by 0
         and infinity, in one master solver call; they get the next ids."""
         count = len(costs)
-        first = len(self._columns)
+        first = self._number_of_columns
         starts = np.zeros(count + 1, dtype=np.uint32)
         starts[1:] = np.cumsum(lengths)
         self._solver.add_columns(
@@ -449,6 +541,7 @@ class MasterProblem:
                 values=values,
             )
         )
+        self._number_of_columns += count
 
 
 def _with_entry_at_end(

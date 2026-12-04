@@ -340,8 +340,7 @@ class HighspyMasterSolver(MasterSolver):
         if status == highspy.HighsStatus.kError:
             raise ValueError("HighspyMasterSolver.add_columns: HiGHS refused the columns")
 
-        for offset, column_id in enumerate(columns.ids.tolist()):
-            self._columns[column_id] = first + offset
+        self._columns.update(zip(columns.ids.tolist(), range(first, first + len(columns))))
 
     # MARK: The solves
 

@@ -26,7 +26,7 @@ from column_generation_fakes import (  # noqa: E402
 )
 
 import rcspp.column_generation as layer  # noqa: E402
-from rcspp._core.graph import Solution  # noqa: E402
+from rcspp._core.graph import Solution, SolveResult  # noqa: E402
 
 
 def master_with_rows(rows: int, lower: float = 1.0) -> tuple[Any, Any]:
@@ -196,6 +196,58 @@ def test_add_columns_sends_one_batch() -> None:
     # Later columns go on from the ids.
     master.add_columns(k, [make_path(1.0, [(2, 1.0)], 0.0)])
     assert solver.columns[2].id == 2 and master.columns[2].id == 2
+
+
+def column_arrays(*paths: Any) -> Any:
+    """Paths as a graph pricer returns them: arrays, from a solve's result."""
+    result = SolveResult()
+    result.solutions = list(paths)
+    return result.column_arrays(math.inf)
+
+
+def test_add_column_arrays_sends_one_batch_with_the_convexity_entry() -> None:
+    master, solver = master_with_rows(3)
+    k = master.add_pricer(ScriptedPricer(), layer.ConvexityRow(max_paths=2.0))  # row 3
+    master.add_columns(k, [make_path(1.0, [(0, 1.0)], 0.0)])
+
+    master.add_column_arrays(
+        k, column_arrays(make_path(7.0, [(1, 1.0)], -1.0), make_path(9.0, [(2, 2.0)], -4.0))
+    )
+
+    assert solver.add_columns_calls == 2
+    assert [column.id for column in solver.columns] == [0, 1, 2]
+    assert solver.columns[1].entries == [(1, 1.0), (3, 1.0)]
+    assert solver.columns[2].cost == 9.0 and solver.columns[2].entries == [(2, 2.0), (3, 1.0)]
+    assert master.number_of_columns == 3
+    assert master.largest_real_column_cost == 9.0
+
+    # Made into MasterColumns when read: the pricer's column, without the convexity entry.
+    column = master.columns[2]
+    assert (column.id, column.pricer, column.tag) == (2, k, layer.ColumnTag.Real)
+    assert column.solution.cost == -4.0 and column.solution.column.cost == 9.0
+    assert [(row.index, row.coefficient) for row in column.solution.column.rows] == [(2, 2.0)]
+
+    # Hand-built columns after arrays go on from the ids.
+    master.add_columns(k, [make_path(1.0, [(0, 1.0)], 0.0)])
+    assert solver.columns[3].id == 3 and master.columns[3].id == 3
+
+
+def test_add_column_arrays_refuses_what_add_columns_refuses() -> None:
+    master, _ = master_with_rows(2)
+    k = master.add_pricer(ScriptedPricer(), layer.ConvexityRow(existing_row=1))
+
+    with pytest.raises(ValueError, match="convexity row"):
+        master.add_column_arrays(k, column_arrays(make_path(1.0, [(1, 1.0)], 0.0)))
+
+    with pytest.raises(IndexError, match="not a row"):
+        master.add_column_arrays(k, column_arrays(make_path(1.0, [(5, 1.0)], 0.0)))
+
+    with pytest.raises(IndexError, match="no such pricer"):
+        master.add_column_arrays(3, column_arrays(make_path(1.0, [(0, 1.0)], 0.0)))
+
+    # Nothing to add: nothing sent.
+    master.add_column_arrays(k, column_arrays())
+    assert master.number_of_columns == 0
 
 
 def test_add_columns_without_a_convexity_row() -> None:

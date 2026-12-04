@@ -69,18 +69,49 @@ def threshold(value: float, timeout_s: float = math.inf) -> PricingRequest:
     return PricingRequest(reduced_cost_threshold=value, timeout_s=timeout_s)
 
 
+class EmptyArrays:
+    """What ``SolveResult.column_arrays`` gives for a search that found nothing."""
+
+    def __init__(self, threshold: float, proven: bool) -> None:
+        self.best_reduced_cost = threshold
+        self.proven = proven
+        self.costs = self.reduced_costs = self.values = np.empty(0)
+        self.starts = np.zeros(1, dtype=np.int64)
+        self.row_indices = np.empty(0, dtype=np.int64)
+
+    def __len__(self) -> int:
+        return 0
+
+
+def empty_answer(status: AlgorithmStatus, proven: bool, proof_lost_by: str = "") -> Any:
+    """A search's answer with no path, as a stand-in for a ``SolveResult``."""
+
+    def column_arrays(threshold: float) -> EmptyArrays:
+        return EmptyArrays(threshold, proven)
+
+    return SimpleNamespace(
+        status=status,
+        memory_pressure_triggered=proof_lost_by == "memory_pressure",
+        proven=proven,
+        proof_lost_by=proof_lost_by,
+        extended_labels=0,
+        bidirectional=None,
+        column_arrays=column_arrays,
+    )
+
+
+def found_costs(result: Any) -> list[float]:
+    """The costs of the columns a call returned, from its arrays."""
+    assert result.column_arrays is not None
+    return result.column_arrays.costs.tolist()
+
+
 class Searches:
     """Stands in for ``graph.solve``: records each search and answers a complete one
     that found nothing, as a proof, or what the test gives."""
 
     def __init__(self, answer: Any = None) -> None:
-        self.answer = answer or SimpleNamespace(
-            solutions=[],
-            status=AlgorithmStatus.Complete,
-            memory_pressure_triggered=False,
-            proven=True,
-            proof_lost_by="",
-        )
+        self.answer = answer or empty_answer(AlgorithmStatus.Complete, proven=True)
         self.algorithms: list[Algorithm] = []
         self.timeouts: list[float] = []
 
@@ -100,11 +131,11 @@ def test_returns_the_paths_below_the_threshold_as_columns() -> None:
     result = pricer.price(np.array([10.0, 0.0]), threshold(0.0))
 
     assert result.status == PricingStatus.Optimal and result.exact_stage
-    assert len(result.columns) == 1
-    path = result.columns[0]
-    assert path.cost == -7.0
-    assert path.column.cost == COST_A
-    assert [(row.index, row.coefficient) for row in path.column.rows] == [(0, 1.0)]
+    columns = result.column_arrays
+    assert columns is not None and len(columns) == 1
+    assert columns.reduced_costs.tolist() == [-7.0]
+    assert columns.costs.tolist() == [COST_A]
+    assert columns.row_indices.tolist() == [0] and columns.values.tolist() == [1.0]
     assert result.min_reduced_cost_bound == -7.0
 
 
@@ -113,14 +144,14 @@ def test_nothing_below_the_threshold_is_a_proof() -> None:
     result = pricer.price(np.array([1.0, 1.0]), threshold(-0.5))
 
     assert result.status == PricingStatus.Optimal and result.exact_stage
-    assert result.columns == []
+    assert result.number_of_columns() == 0
     assert result.min_reduced_cost_bound == -0.5
 
 
 def test_the_default_request_asks_for_negative_reduced_costs() -> None:
     pricer = GraphPricer(two_path_graph())
-    assert len(pricer.price(np.array([10.0, 0.0])).columns) == 1
-    assert pricer.price(np.array([1.0, 1.0])).columns == []
+    assert pricer.price(np.array([10.0, 0.0])).number_of_columns() == 1
+    assert pricer.price(np.array([1.0, 1.0])).number_of_columns() == 0
 
 
 def test_a_heuristic_stage_that_finds_columns_stops_the_call() -> None:
@@ -128,7 +159,7 @@ def test_a_heuristic_stage_that_finds_columns_stops_the_call() -> None:
     result = pricer.price(np.array([10.0, 0.0]), threshold(0.0))
 
     # Found by the greedy stage, which proves nothing.
-    assert len(result.columns) == 1
+    assert result.number_of_columns() == 1
     assert result.status == PricingStatus.SolverLimit and not result.exact_stage
     assert result.min_reduced_cost_bound == -math.inf
 
@@ -178,7 +209,7 @@ def test_a_bucket_stage_and_its_params() -> None:
     stage = PricingStage("simple", BucketAlgorithmParams(bucket_width=10))
     pricer = GraphPricer(two_path_graph(), [stage])
     result = pricer.price(np.array([0.0, 10.0]), threshold(0.0))
-    assert [path.column.cost for path in result.columns] == [COST_B]
+    assert found_costs(result) == [COST_B]
 
 
 def test_a_search_that_is_not_a_proof_proves_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -195,13 +226,7 @@ def test_a_search_that_is_not_a_proof_proves_nothing(monkeypatch: pytest.MonkeyP
         (AlgorithmStatus.Complete, "incumbent_prune"),
     ]:
         pricer = GraphPricer(two_path_graph())
-        answer = SimpleNamespace(
-            solutions=[],
-            status=status,
-            memory_pressure_triggered=lost_by == "memory_pressure",
-            proven=False,
-            proof_lost_by=lost_by,
-        )
+        answer = empty_answer(status, proven=False, proof_lost_by=lost_by)
         monkeypatch.setattr(pricer.graph, "solve", Searches(answer))
         result = pricer.price(np.array([1.0, 1.0]), threshold(-0.5))
         assert result.status == PricingStatus.SolverLimit
@@ -211,7 +236,7 @@ def test_a_search_that_is_not_a_proof_proves_nothing(monkeypatch: pytest.MonkeyP
 def test_a_path_at_the_threshold_is_not_a_column_but_bounds_the_best() -> None:
     # A path of reduced cost exactly the threshold is not below it.
     result = GraphPricer(two_path_graph()).price(np.array([5.0, 0.0]), threshold(-2.0))
-    assert result.columns == []
+    assert result.number_of_columns() == 0
     assert result.min_reduced_cost_bound == -2.0
 
 
@@ -264,7 +289,7 @@ def test_a_call_out_of_time_does_not_run_the_next_stage(monkeypatch: pytest.Monk
 
     assert searches.algorithms == [Algorithm.Greedy]
     assert searches.timeouts == [0.0]
-    assert result.columns == []
+    assert result.number_of_columns() == 0
 
 
 def test_a_real_search_with_no_time_left_proves_nothing() -> None:
@@ -350,7 +375,7 @@ def test_arcs_added_after_the_pricer_are_priced_too() -> None:
     graph.add_arc(1.0, 0, 3, cost=1.0, rows=[(2, 1.0)])
 
     result = pricer.price(np.array([0.0, 0.0, 10.0]), threshold(0.0))
-    assert [path.column.cost for path in result.columns] == [1.0]
+    assert found_costs(result) == [1.0]
     assert pricer.cost_scale() == COST_B
 
 
@@ -362,7 +387,7 @@ def test_the_pricer_keeps_its_graph_alive() -> None:
     gc.collect()
     assert pricer.graph.number_of_arcs() == 4
     result = pricer.price(np.array([10.0, 0.0]), threshold(0.0))
-    assert [path.column.cost for path in result.columns] == [COST_A]
+    assert found_costs(result) == [COST_A]
 
 
 def test_refused_graphs_and_stages() -> None:
@@ -402,7 +427,7 @@ def test_a_tabu_stage_needs_a_finite_number_of_iterations() -> None:
 
     # With them, it searches: it finds the path the exact search finds with these duals.
     result = pricer.price(np.array([10.0, 0.0]), PricingRequest())
-    assert [path.column.cost for path in result.columns] == [COST_A]
+    assert found_costs(result) == [COST_A]
 
 
 def test_wrong_types_are_refused() -> None:
@@ -453,7 +478,7 @@ def test_a_stage_with_its_own_search_is_asked_what_the_call_asks() -> None:
     )
     result = pricer.price(np.array([10.0, 0.0]), threshold(-1.0, timeout_s=5.0))
 
-    assert [path.column.cost for path in result.columns] == [COST_A]
+    assert found_costs(result) == [COST_A]
     assert result.status == PricingStatus.Optimal and result.exact_stage
     (request,) = requests
     assert request.upper_bound == -1.0 and 0.0 < request.timeout_s <= 5.0
@@ -486,7 +511,7 @@ def test_the_paths_a_search_returns_at_the_threshold_are_not_columns() -> None:
     result = pricer.price(np.array([5.0, 0.0]), threshold(-2.0))
 
     assert found == [-2.0]
-    assert result.columns == []
+    assert result.number_of_columns() == 0
     assert result.status == PricingStatus.Optimal and result.min_reduced_cost_bound == -2.0
 
 
@@ -573,7 +598,7 @@ def test_the_next_stage_returns_what_it_finds() -> None:
     pricer = GraphPricer(two_path_graph(), stages)
     result = pricer.price(np.array([10.0, 0.0]), threshold(-0.5))
 
-    assert [path.column.cost for path in result.columns] == [COST_A]
+    assert found_costs(result) == [COST_A]
     assert result.status == PricingStatus.Optimal and result.exact_stage
 
     # The default options reach the stage.

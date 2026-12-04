@@ -4,7 +4,7 @@
 """What every master solver checks whatever its solver: the bounds of the rows and the columns
 it receives. Written once, so that master solvers cannot drift apart."""
 
-from collections.abc import Container
+from collections.abc import Mapping
 from typing import Any, TypeAlias
 
 import numpy as np
@@ -26,7 +26,7 @@ def bounds_can_be_held(lower: FloatArray, upper: FloatArray) -> BoolArray:
     return held
 
 
-def check_columns(batch: ColumnBatch, rows: int, known_ids: Container[int]) -> None:
+def check_columns(batch: ColumnBatch, rows: int, known_ids: Mapping[int, Any]) -> None:
     """Checks a batch before anything of it is added, so that a refused batch adds
     nothing.
 
@@ -41,16 +41,16 @@ def check_columns(batch: ColumnBatch, rows: int, known_ids: Container[int]) -> N
             of :func:`bounds_can_be_held`).
         IndexError: When a column enters a row that does not exist.
     """
-    seen: set[int] = set()
+    ids, counts = np.unique(batch.ids, return_counts=True)
 
-    for column_id in batch.ids.tolist():
-        if column_id in seen:
-            raise ValueError(f"add_columns: the column id {column_id} is twice in the batch")
+    if (counts > 1).any():
+        twice = int(ids[np.argmax(counts > 1)])
+        raise ValueError(f"add_columns: the column id {twice} is twice in the batch")
 
-        if column_id in known_ids:
-            raise ValueError(f"add_columns: the column id {column_id} is already used")
+    used = known_ids.keys() & set(ids.tolist())
 
-        seen.add(column_id)
+    if used:
+        raise ValueError(f"add_columns: the column id {min(used)} is already used")
 
     if len(batch.row_indices) > 0 and int(np.max(batch.row_indices)) >= rows:
         raise IndexError("add_columns: a column enters a row that does not exist")
