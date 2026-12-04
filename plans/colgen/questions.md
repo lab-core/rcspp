@@ -106,7 +106,7 @@ current stance, if any.
 | Q-107 | **The master/rcspp row mapping: identity, a per-pricer index array, or names?** `refactor.md` §4 | → D-537; was open: proposal, a per-pricer index array | `T-1.40` | |
 | Q-108 | **The new stack's branch names (`D-12`)** `refactor.md` §6 | open: proposal, `feature/column-generation-v2` and `-v2-<layer>` | `T-1.40` | |
 | Q-110 | **The convexity row: its role and interface once the bound is gone (`D-534`)** `refactor.md` L1.9 | → D-538 (kept); was open: proposal, dropped, the row on the source arcs | `T-1.40` | |
-| Q-130 | **The master's handling (L2.6):** column bounds and types (continuous, integer, binary) in `ColumnBatch`, what the integer solve switches and restores, `restore_user_model`, the user's own variables and starting columns: what stays and who does it | open: to talk about | `T-1.40` | |
+| Q-130 | **The master's handling (L2.6):** column bounds and types (continuous, integer, binary) in `ColumnBatch`, what the integer solve switches and restores, `restore_user_model`, the user's own variables and starting columns: what stays and who does it | → D-556 | `T-1.40` | |
 | Q-109 | **The column pool (`T-2.2`): built with the features, or parked?** `refactor.md` §6 | → D-539 (parked) | `T-1.40` | |
 
 ## Q-04: pros and cons

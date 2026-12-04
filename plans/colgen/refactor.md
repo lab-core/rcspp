@@ -153,6 +153,6 @@ Status: `-` todo, `~` in progress, `x` done. Sizes: S < 200 lines changed, M < 1
 | Q-106 | "Clearly as fast": the rule to drop the C++ example | the package's pricing within 10 % of the C++ bindings' on every replay cell (3 rounds, median), and a whole VRP run within `python-layer-comparison.md`'s cell rule (`P - C <= max(5 % C, 0.25 s)`) |
 | Q-107 | The row mapping | → `D-537`: identity only for now |
 | Q-108 | The new branch's name (`D-12`) | `feature/column-generation-v2`, each layer's PR branch `feature/column-generation-v2-<layer>` |
-| Q-130 | The master's handling: column types and bounds, the integer solve's switch and restore, the user's model (L2.6) | to talk about |
+| Q-130 | The master's handling | → `D-556` (and `D-555`, the minimal integer solve) |
 | Q-110 | The convexity row | → `D-538`: kept, `convexity_row=k` |
 | Q-109 | The column pool | → `D-539`: parked, with column removal |
