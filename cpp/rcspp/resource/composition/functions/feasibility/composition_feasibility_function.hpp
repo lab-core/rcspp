@@ -36,6 +36,18 @@ class CompositionFeasibilityFunction
                                    [](const auto& res_comp) { return res_comp.is_feasible(); });
         }
 
+        /// @brief The graph preprocessing's test: `true` if every sub-resource passes its own.
+        ///
+        /// @param resource_composition The composed resource to check.
+        /// @return `true` if `is_feasible_for_reduction()` returns `true` for every sub-resource.
+        [[nodiscard]] bool is_feasible_for_reduction(
+            const Resource<ResourceTypeComposition<ResourceTypes...>>& resource_composition)
+            override {
+            return feasible_helper(resource_composition, [](const auto& res_comp) {
+                return res_comp.is_feasible_for_reduction();
+            });
+        }
+
         /// @brief Returns `true` if every sub-resource is backward-feasible.
         ///
         /// @param resource_composition The composed resource to check.

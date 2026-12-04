@@ -72,6 +72,30 @@ class FeasibilityFunction {
             return is_feasible(resource);
         }
 
+        /// @brief The graph preprocessing's test (the feasibility reduction that
+        ///        @c ResourceGraph::solve runs with @c preprocess, @c FeasibilityPreprocessor):
+        ///        whether a path through @p resource may still be feasible.
+        ///
+        /// The reduction gives each node the values one arc from the nodes before it, each
+        /// extended from that node's own value, extends them across each arc leaving the node,
+        /// and removes, for good, an arc after which this test rejects them all. With extensions
+        /// that never lower a value, those are the smallest values a path brings, so the removal
+        /// is sound only if the test is **downward closed**: whenever it accepts a value, it
+        /// accepts every smaller one. A maximum is; a minimum is not, since a path meets it by
+        /// collecting more than one arc does, so a test with a minimum must leave it out here.
+        /// Accepting more than @c is_feasible is always sound: the reduction only removes fewer
+        /// arcs.
+        ///
+        /// Defaults to @c is_feasible. @c MinMaxFeasibilityFunction and
+        /// @c SizeFeasibilityFunction test only their maximum here, and
+        /// @c IntersectionFeasibilityFunction accepts every value when its values are required.
+        ///
+        /// @param resource A value the reduction extended across an arc.
+        /// @return @c false only if no path through that arc can be feasible.
+        [[nodiscard]] virtual auto is_feasible_for_reduction(const ResourceType& resource) -> bool {
+            return is_feasible(resource);
+        }
+
         /// @brief Whether a forward and a backward label meeting at this node fit together for this
         ///        resource. Called by the join only when @c join_rule() is @c Custom.
         ///
@@ -231,6 +255,19 @@ class FeasibilityFunction<ResourceTypeComposition<ResourceTypes...>> {
         /// @return @c true if all relevant constraints are satisfied.
         [[nodiscard]] virtual auto is_feasible(
             const Resource<ResourceTypeComposition<ResourceTypes...>>& resource) -> bool = 0;
+
+        /// @brief The graph preprocessing's test of a composed resource; see the scalar form's
+        ///        @c is_feasible_for_reduction for what it must satisfy.
+        ///
+        /// Defaults to @c is_feasible; @c CompositionFeasibilityFunction asks each component's
+        /// @c is_feasible_for_reduction.
+        ///
+        /// @param resource A composed value the reduction extended across an arc.
+        /// @return @c false only if no path through that arc can be feasible.
+        [[nodiscard]] virtual auto is_feasible_for_reduction(
+            const Resource<ResourceTypeComposition<ResourceTypes...>>& resource) -> bool {
+            return is_feasible(resource);
+        }
 
         /// @brief Whether a composed backward label is feasible.
         ///

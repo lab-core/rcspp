@@ -227,13 +227,18 @@ class HandWrittenWindows : public Clonable<HandWrittenWindows, FeasibilityFuncti
 };
 
 /// @brief Cost, a time-window clock and a load under a floor of 0, on 0 -> 1 -> 2 -> 4 (loads 0,
-///        -3, +5) and 0 -> 4; with @p detour, node 3 keeps the feasibility preprocessor from
-///        removing 1 -> 2 and 2 -> 4. The load is a capacity or, without @p capacity, an addition.
+///        -3, +5) and 0 -> 4; with @p detour, also 0 -> 3 -> 1 and 3 -> 2. Without it, node 2's
+///        window closes at 1.5, before any path reaches it (time 2), so the feasibility
+///        preprocessor removes 1 -> 2 and 2 -> 4. The load is a capacity or, without @p capacity,
+///        an addition.
 inline std::unique_ptr<ResourceGraph<RealResource>> negative_load_graph(bool capacity,
                                                                         bool detour) {
     std::map<size_t, std::pair<double, double>> windows;
     for (size_t node_id = 0; node_id < 5; ++node_id) {
         windows[node_id] = {0.0, 100.0};
+    }
+    if (!detour) {
+        windows[2] = {0.0, 1.5};
     }
     auto graph = std::make_unique<ResourceGraph<RealResource>>();
     graph->add_resource<RealResource>(std::make_unique<AdditionExtensionFunction<RealResource>>(),
@@ -940,8 +945,10 @@ TEST(ModelChecks, ANegativeLoadUnderAFloorIsRefused) {
 
 /// @brief A negative load is refused even on an arc that preprocessing removed.
 ///
-/// Without node 3, nothing raises the load at node 1, so the feasibility preprocessing of a
-/// forward solve removes the arc 1->2 that carries -3, for good. The checks still read it.
+/// Without node 3, node 2's window closes before any path reaches it, so the feasibility
+/// preprocessing of a forward solve removes the arc 1->2 that carries -3, for good. The checks
+/// still read it. (The load's floor of 0 no longer removes it: the preprocessing leaves
+/// minimums out.)
 TEST(ModelChecks, ANegativeLoadOnARemovedArcIsStillRefused) {
     namespace mc = model_checks_test;
     constexpr size_t kNegativeArc = 1;
