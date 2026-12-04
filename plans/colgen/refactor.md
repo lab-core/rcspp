@@ -114,6 +114,7 @@ Status: `-` todo, `~` in progress, `x` done. Sizes: S < 200 lines changed, M < 1
 | L2.3 | `on_iteration(info) -> bool`, statistics (`D-525`), the log (`log_frequency`) | M | - |
 | L2.4 | The result: status, `objective` (when the master has it), `used_columns()`; the integer solve when the master has it | S | - |
 | L2.5 | The package's per-iteration Python cost measured (statistics off and on), C201_50 | S | - |
+| L2.6 | **The master's handling, to talk about (`Q-130`):** column bounds and types in `ColumnBatch`, the integer solve's switch to binary and its restore, `restore_user_model`, the user's own variables and starting columns | - | - |
 
 ### L3. Features
 
@@ -152,5 +153,6 @@ Status: `-` todo, `~` in progress, `x` done. Sizes: S < 200 lines changed, M < 1
 | Q-106 | "Clearly as fast": the rule to drop the C++ example | the package's pricing within 10 % of the C++ bindings' on every replay cell (3 rounds, median), and a whole VRP run within `python-layer-comparison.md`'s cell rule (`P - C <= max(5 % C, 0.25 s)`) |
 | Q-107 | The row mapping | → `D-537`: identity only for now |
 | Q-108 | The new branch's name (`D-12`) | `feature/column-generation-v2`, each layer's PR branch `feature/column-generation-v2-<layer>` |
+| Q-130 | The master's handling: column types and bounds, the integer solve's switch and restore, the user's model (L2.6) | to talk about |
 | Q-110 | The convexity row | → `D-538`: kept, `convexity_row=k` |
 | Q-109 | The column pool | → `D-539`: parked, with column removal |
