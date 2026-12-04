@@ -109,7 +109,7 @@ Status: `-` todo, `~` in progress, `x` done. Sizes: S < 200 lines changed, M < 1
 
 | # | task | size | status |
 |---|---|---|---|
-| L2.1 | Review the open layer-2 proposals: tolerances as floats, `cost_scale` out, statuses (minus the 4 early stops, `D-534`), the result and `used_columns()`, the integer solve, statistics' names | - | - |
+| L2.1 | Review the open layer-2 proposals (tolerances, `cost_scale`: `D-550`; IDs here `D-550`+, `Q-130`+): statuses (minus the 4 early stops, `D-534`), the result and `used_columns()`, the integer solve, statistics' names | - | - |
 | L2.2 | `ColumnGeneration(model, params)`, `add_pricer`, `add_columns` for starting columns, `run()` and `run()` again | M | - |
 | L2.3 | `on_iteration(info) -> bool`, statistics (`D-525`), the log (`log_frequency`) | M | - |
 | L2.4 | The result: status, `objective` (when the master has it), `used_columns()`; the integer solve when the master has it | S | - |
