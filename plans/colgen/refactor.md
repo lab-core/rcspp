@@ -84,9 +84,9 @@ Status: `-` todo, `~` in progress, `x` done. Sizes: S < 200 lines changed, M < 1
 |---|---|---|---|
 | L0.1 | Backups of `simplification.md` §5.1 pushed (stack, plans); the pricing schedule's done | S | ~ (1 of 3) |
 | L0.2 | The new branch from `main` (name: `Q-108`) | S | - |
-| L0.3 | **Speed baseline on the old stack**, while it runs: the replay of §2, 3 rounds, on C101_25 and R201_25 (+ heuristic pricing on C101_25's 56 iterations); the dual files saved under `benchmark-results/colgen/` for later | S | - |
-| L0.4 | **Profile the package's replay** (buckets and forward): the share of reduced costs, column conversion, result building | S | - |
-| L0.5 | One binding call: a `SolveResult` to column and path arrays (§2.1, `D-536`); prototyped on the old stack by the replay-speed chat (`replay-speed.md`) | M | - |
+| L0.3 | **Speed baseline on the old stack**, while it runs: the replay of §2, 3 rounds, on C101_25 and R201_25 (+ heuristic pricing on C101_25's 56 iterations); the dual files saved under `benchmark-results/colgen/` for later | S | x |
+| L0.4 | **Profile the package's replay** (buckets and forward): the share of reduced costs, column conversion, result building | S | x |
+| L0.5 | One binding call: a `SolveResult` to column and path arrays (§2.1, `D-536`); prototyped on the old stack by the replay-speed chat (`replay-speed.md`) | M | ~ |
 | L0.6 | Any other binding the profile asks for (e.g. reduced costs from a dual vector and an index array) | S | - |
 | L0.7 | The core and binding changes the package needs, ported (`solution.hpp`, `solve_result.hpp`, `active_call.hpp`, `graph.py`) | M | - |
 | L0.8 | A small timing script that outlives the benchmark: a dual file priced by the package and by the C++ example's bindings, one table (`Q-106`'s check) | S | - |

@@ -1,0 +1,53 @@
+# The replay speed baseline (replay-speed.md): the pricing setups of the replay slide on C101_25's dual file,
+# three layers, no ng-routes and ng 8. From benchmarks/column_generation of the replay worktree:
+#   python benchmark.py <this file> --build build-python --output results/speed/<name>
+
+[benchmark]
+repeats = 3
+
+[pricing.forward]
+stages = [{ algorithm = "simple" }]
+
+[pricing.pulling-backward]
+stages = [{ algorithm = "pulling", direction = "backward" }]
+
+[pricing.buckets]
+stages = [{ algorithm = "simple", direction = "bidirectional", half_way_point = 618, critical_resource_index = 1, bucket_width = 100 }]
+
+# The replay slide's bucket stage: no half-way point, so both searches run to their ends and the
+# join returns many paths (338,890 on R201_25's first vector).
+[pricing.buckets-no-half-way]
+stages = [{ algorithm = "simple", direction = "bidirectional", bucket_width = 20, bucket_resource = "time" }]
+
+[pricing.astar]
+stages = [{ algorithm = "astar" }]
+
+[pricing.tabu-first]
+stages = [{ algorithm = "tabu", max_solutions = 20, max_iterations = 1000 }, { algorithm = "simple" }]
+
+[defaults]
+instance = { type = "solomon", name = "C101_25", vehicles = 25 }
+replay = { duals = "C:/dev/rcspp/benchmark-results/colgen/replay-speed/C101_25-vehicles_25-none-artificial-tabu-first.duals.json" }
+statistics = { iterations = ["pricers"] }
+
+[matrix]
+layer = ["package", "cpp-bindings", "cpp-native"]
+master = ["highspy", "highs"]
+pricing = ["forward", "pulling-backward", "buckets", "buckets-no-half-way", "astar"]
+graph = [{}, { relaxation = "ng", ng_size = 8 }]
+
+# The source's own setup on its duals.
+[[runs]]
+layer = "package"
+master = "highspy"
+pricing = "tabu-first"
+
+[[runs]]
+layer = "cpp-bindings"
+master = "highspy"
+pricing = "tabu-first"
+
+[[runs]]
+layer = "cpp-native"
+master = "highs"
+pricing = "tabu-first"

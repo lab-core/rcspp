@@ -55,6 +55,12 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   first (`D-535`); the replay slide's times read (§2: the package 1.3-1.7× native on pricing alone). Local branches
   reset to origin. Open `Q-106`-`Q-109` (speed rule, row mapping, branch names, pool). **Next:** the user's answers,
   then L0.1-L0.4 (backups, the new branch, the speed baseline and the profile on the old stack).
+- **The replay's speed gap (2026-12-04, `refactor.md` L0.3-L0.5):** `replay-speed.md`; files in
+  `benchmark-results/colgen/replay-speed/`. Baseline and profile done: the gap is Python per column only (`.solutions`
+  copied, the filter loop: 34 % of `price` on the slide's bucket stage, `F-230`, `F-231`); few-column cells are noise
+  (`F-232`). Prototype commit 1 (`SolveResult.column_arrays`, 13x the Python path, `F-236`) **uncommitted for review**
+  in `C:\dev\rcspp-options` on `experiment/column-generation-replay-speed` (from `0f66c914`, never pushed). Open
+  `Q-115`-`Q-118`. **Next:** commit 1 reviewed, commit 2 (the package on it), the after-replays and two whole runs.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);

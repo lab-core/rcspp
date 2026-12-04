@@ -1,0 +1,21 @@
+Fri Dec  4 10:10:03 2026    C:/Users/marbe/AppData/Local/Temp/claude/s/158394219407/scratchpad/buckets-no-half-way.prof
+
+         843759 function calls in 2.589 seconds
+
+   Ordered by: internal time
+   List reduced from 29 to 10 due to restriction <10>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+       14    1.776    0.127    1.776    0.127 {built-in method rcspp._core.graph.solve}
+       14    0.712    0.051    0.809    0.058 C:\dev\rcspp-options\build-python\python\rcspp\column_generation\graph_pricer.py:373(_to_pricing_result)
+   421599    0.052    0.000    0.052    0.000 {method 'append' of 'list' objects}
+   421613    0.044    0.000    0.044    0.000 {built-in method builtins.min}
+        1    0.002    0.002    0.002    0.002 {method 'disable' of '_lsprof.Profiler' objects}
+       14    0.001    0.000    2.587    0.185 C:\dev\rcspp-options\build-python\python\rcspp\column_generation\graph_pricer.py:253(price)
+       14    0.000    0.000    0.000    0.000 {built-in method rcspp._core.graph.update_reduced_costs}
+       14    0.000    0.000    1.777    0.127 C:\dev\rcspp-options\build-python\python\rcspp\graph.py:571(solve)
+       14    0.000    0.000    2.586    0.185 C:\dev\rcspp-options\build-python\python\rcspp\column_generation\graph_pricer.py:312(_search)
+       14    0.000    0.000    0.001    0.000 C:\dev\rcspp-options\build-python\python\rcspp\graph.py:692(update_reduced_costs)
+
+
+
