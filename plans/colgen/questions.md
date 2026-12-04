@@ -105,7 +105,7 @@ current stance, if any.
 | Q-106 | **"Clearly as fast": the rule to drop the C++ example (`D-533`)** `refactor.md` §6 | open: proposal, pricing within 10 % of the bindings on every replay cell, a whole run within the cell rule | `T-1.40` | |
 | Q-107 | **The master/rcspp row mapping: identity, a per-pricer index array, or names?** `refactor.md` §4 | → D-537; was open: proposal, a per-pricer index array | `T-1.40` | |
 | Q-108 | **The new stack's branch names (`D-12`)** `refactor.md` §6 | open: proposal, `feature/column-generation-v2` and `-v2-<layer>` | `T-1.40` | |
-| Q-110 | **The convexity row: its role and interface once the bound is gone (`D-534`)** `refactor.md` L1.9 | open: to talk about | `T-1.40` | |
+| Q-110 | **The convexity row: its role and interface once the bound is gone (`D-534`)** `refactor.md` L1.9 | → D-538 (kept); was open: proposal, dropped, the row on the source arcs | `T-1.40` | |
 | Q-109 | **The column pool (`T-2.2`): built with the features, or parked?** `refactor.md` §6 | open: proposal, parked | `T-1.40` | |
 
 ## Q-04: pros and cons

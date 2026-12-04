@@ -41,7 +41,7 @@ Python's work per iteration grows with pricers and stages, never with columns, a
 | step | today | after |
 |---|---|---|
 | search result | `_to_pricing_result` reads `searched.solutions`: one Python object per solution, a loop on `.cost` | the `SolveResult` stays in C++, `.solutions` never read |
-| to columns | `MasterProblem.add_columns`: `to_arrays()` per column, list appends, `np.concatenate`, a `MasterColumn` each (`master_problem.py:255-292`) | **one binding call** (name: `D-12`): threshold filter, row mapping (`Q-107`), repeated rows merged, convexity 1, best reduced cost, proof; returns numpy CSR `costs`, `starts`, `row_indices`, `values` and paths `path_starts`, `arc_ids` |
+| to columns | `MasterProblem.add_columns`: `to_arrays()` per column, list appends, `np.concatenate`, a `MasterColumn` each (`master_problem.py:255-292`) | **one binding call** (name: `D-12`): threshold filter, repeated rows merged, best reduced cost, proof (no mapping, `D-537`; the convexity 1 by the loop, `D-538`); returns numpy CSR `costs`, `starts`, `row_indices`, `values` and paths `path_starts`, `arc_ids` |
 | pricer result, store | lists of `Solution` | the arrays as is (`D-523`, `D-528`), appended to growing numpy arrays |
 | master | highspy per batch; gurobipy one `gp.Column` per column | highspy `addCols` once; gurobipy one call if it has one (to check), else its loop is the only one left |
 | the result | `MasterColumn` objects | Python objects only for the used columns, at the end |
@@ -102,7 +102,7 @@ Status: `-` todo, `~` in progress, `x` done. Sizes: S < 200 lines changed, M < 1
 | L1.5 | `GraphPricer`, `PricingStage`, callable stages (`D-529`), on L0.5's call | M | - |
 | L1.6 | The column store, numpy arrays (`D-523`); a column's path only when asked | M | - |
 | L1.7 | The row mapping: none for now (`D-537`) | - | x |
-| L1.9 | **The convexity row, to talk about (`Q-110`):** what the loop does with it (the 1 in each column, its dual as the pricing threshold), optional or not, who builds it, several pricers sharing one, what changes now that the bound is gone (`D-534`) | - | - |
+| L1.9 | The convexity row: kept, optional, its dual as the threshold and the 1 added in numpy by the loop (`D-538`) | S | - |
 | L1.8 | L0.8 again: the package's pricing within the rule of `Q-106` on the replay | S | - |
 
 ### L2. The loop (`D-530`; the rest in `simplification-layers.md`, layer 2, to review)
@@ -152,5 +152,5 @@ Status: `-` todo, `~` in progress, `x` done. Sizes: S < 200 lines changed, M < 1
 | Q-106 | "Clearly as fast": the rule to drop the C++ example | the package's pricing within 10 % of the C++ bindings' on every replay cell (3 rounds, median), and a whole VRP run within `python-layer-comparison.md`'s cell rule (`P - C <= max(5 % C, 0.25 s)`) |
 | Q-107 | The row mapping | → `D-537`: identity only for now |
 | Q-108 | The new branch's name (`D-12`) | `feature/column-generation-v2`, each layer's PR branch `feature/column-generation-v2-<layer>` |
-| Q-110 | The convexity row: its role and its interface once the bound is gone (L1.9) | to talk about |
+| Q-110 | The convexity row | → `D-538`: kept, `convexity_row=k` |
 | Q-109 | The column pool (`T-2.2`): with the features, or parked like the bound? | parked: not in the keep list; a user can keep columns in their own model |
