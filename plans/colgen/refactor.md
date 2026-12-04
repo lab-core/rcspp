@@ -121,7 +121,7 @@ Status: `-` todo, `~` in progress, `x` done. Sizes: S < 200 lines changed, M < 1
 |---|---|---|---|
 | L3.1 | Several pricers (exists, `T-1.9`), ported | S | - |
 | L3.2 | Stabilization (`T-2.4`): a design pass (smoothing, one `alpha`, mispricing without the bound: `D-534`), then the code | M | - |
-| L3.3 | The column pool (`T-2.2`): build or park (`Q-109`) | - | - |
+| L3.3 | The column pool (`T-2.2`): parked, with column removal (`D-539`) | - | x |
 
 ### L4. Docs and the example
 
@@ -153,4 +153,4 @@ Status: `-` todo, `~` in progress, `x` done. Sizes: S < 200 lines changed, M < 1
 | Q-107 | The row mapping | → `D-537`: identity only for now |
 | Q-108 | The new branch's name (`D-12`) | `feature/column-generation-v2`, each layer's PR branch `feature/column-generation-v2-<layer>` |
 | Q-110 | The convexity row | → `D-538`: kept, `convexity_row=k` |
-| Q-109 | The column pool (`T-2.2`): with the features, or parked like the bound? | parked: not in the keep list; a user can keep columns in their own model |
+| Q-109 | The column pool | → `D-539`: parked, with column removal |
