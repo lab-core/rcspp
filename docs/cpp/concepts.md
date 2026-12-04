@@ -140,6 +140,7 @@ Built-in implementations:
 | `AdditionExtensionFunction<T>` | `result = current + arc_value` |
 | `TimeWindowExtensionFunction<T>` | `result = max(current + travel, ready_time)` |
 | `CapacityExtensionFunction<T>` | `result = current + arc_value`, as a *threshold* (a capacity read backward) |
+| `PenaltyExtensionFunction<T>(rule)` | `result = current + arc_value`, lifted to the node's lower bound when the rule waits; adds the rule's charges to the penalty (forward only; see "Soft and hard bounds") |
 | `UnionExtensionFunction<T>` | `result = current ∪ arc_value` |
 | `IntersectionExtensionFunction<T>` | `result = current ∩ arc_value` |
 | `DifferenceExtensionFunction<T>` | `result = current ∖ arc_value` (containers only) |
@@ -192,6 +193,8 @@ Built-in implementations:
 |---|---|
 | `TrivialDominanceFunction<T>` | Never dominates (keep all labels) |
 | `ValueDominanceFunction<T>` | `lhs.value ≤ rhs.value` |
+| `MinMaxDominanceFunction<T>(bounds)` | `lhs.value ≤ rhs.value`, and `lhs` past every minimum or the values equal; and no more penalty paid (`MinMaxFeasibilityFunction`'s pair: sound with a positive minimum, where `ValueDominanceFunction` is not) |
+| `TotalCostDominanceFunction<Ts...>` (whole label) | every component but the objective dominates, and the label's total cost is no larger |
 | `SubsetDominanceFunction<T>` | `lhs ⊆ rhs` |
 | `SupersetDominanceFunction<T>` | `lhs ⊇ rhs` |
 
@@ -240,6 +243,71 @@ Defining `RCSPP_VERIFY_COST_CACHE` makes every read of a kept value evaluate the
 first, and throw `std::logic_error` when the two differ: the Debug builds of the test suite do.
 `rcspp::kVerifyCostCache` tells whether the check is on. Every translation unit and every shared
 library of a program must define the macro alike.
+
+## Soft and hard bounds
+
+A bounded value (a time window, a capacity, a total that must end in a range) is described once,
+by a **rule**, and the same rule gives a hard constraint or a soft one: switching between them
+changes a `Penalty`, not the code around it.
+
+<!-- docs-check: skip -->
+
+```cpp
+using Time = PenalizedRealResource;
+using Load = PenalizedIntResource;
+auto graph = make_total_cost_graph<RealResource, Time, Load>();
+presets::add_cost_resource<RealResource>(*graph);
+
+const auto late = Penalty<double>::hard();                          // hard windows
+// const auto late = LinearPenalty<double>::make(10.0);             // soft: 10 per unit late
+// const auto late = LinearPenalty<double>::make(10.0, 30.0);       // soft, never more than 30 late
+add_penalized_window_resource<Time>(*graph, windows, late);
+
+add_penalized_range_resource<Load>(*graph, {.max = Q});             // a hard capacity
+// add_penalized_range_resource<Load>(*graph, {.max = Q, .above = LinearPenalty<int>::make(50.0)});
+```
+
+- **`Penalty<V>`**: what a violation costs, as a function of the excess (how far past the bound),
+  refused beyond a limit (an excess, not a value). An abstract class, shared as a
+  `SharedPenalty<V>`; each shape's `make` returns the simplest class for the function:
+  - `Penalty<V>::hard()`: no excess allowed, the default of every side;
+  - `LinearPenalty<V>::make(slope, up_to)`: `slope` per unit, refused past `up_to` (none: no
+    limit);
+  - `PiecewiseLinearPenalty<V>::make({{.slope = 2.0, .up_to = 1}, {.slope = 3.0, .up_to = 3}})`:
+    a slope per piece, each piece given by where it ends; the last end is the limit;
+  - `QuadraticPenalty<V>::make(a, b, up_to)`: `a e² + b e`.
+
+  **A shape of one's own** derives from `Penalty<V>` (`cost_of_excess`, `constant_rate_from`,
+  `equals`) and must be zero at 0, non-decreasing and convex, and refused past its limit only: the
+  dominances and the bidirectional join rely on it. The rules check it on the integers for an
+  integer value (`check_penalty`), and throw otherwise.
+- **`PenaltyBounds<V>`**, the rule (`make_penalty_bounds`): per-node bounds `[lower, upper]` (a
+  `SharedNodeBounds`); below the lower bound the value **waits** (`Below::wait()`, a time window's
+  opening) or the shortfall is charged by a `Penalty` (refused when it is `hard()`); above the upper
+  bound the excess is charged or refused, at each node (`Charge::EachVisit`, time windows) or once
+  for the largest excess (`Charge::Worst`, a total that only grows); defaults plus per-node sides.
+  It gives today's feasibility functions their hard limits (`hard_bounds()`).
+- **`add_penalized_resource<R>(graph, rule)`** registers it. When no side charges, and the lower
+  sides all wait or none does, it registers **today's functions** (`TimeWindow*` when the lower
+  sides wait, `Capacity*` and `MinMaxFeasibilityFunction` otherwise), so a hard model solves
+  exactly as with the presets, backward and bidirectionally. When a side charges, it registers `PenaltyExtensionFunction`,
+  `MinMaxFeasibilityFunction` on the hard limits, `PenaltyCostFunction` and
+  `MinMaxDominanceFunction`: the model is then **forward only**. A rule that charges needs a
+  graph from `make_total_cost_graph`, and throws on any other: rcspp's default graph counts the
+  first component only, and would ignore the penalties.
+  `add_penalized_window_resource` and `add_penalized_range_resource` build the usual rules; a
+  range's maximum applies at every node, its minimum at the nodes given (the sinks).
+- **`make_total_cost_graph<Rs...>()`**: a graph whose label cost is the sum of every component's,
+  penalties included (rcspp's default graph counts the objective only, and would ignore them), and
+  whose dominance compares that total cost (`TotalCostDominanceFunction`): a soft constraint then
+  needs only its value compared, not the penalty it has paid, so labels do not multiply with the
+  number of soft constraints. The objective is the first component of the first type. **Every
+  other component must cost 0 unless it charges a penalty**: the presets and the shortcuts register
+  `TrivialCostFunction` for what does not charge, but a cost function registered by hand (a
+  `ValueCostFunction` on a time, say) is added to the objective, and no check tells it.
+- **A hard minimum above 0** (a total that must reach 3 at the sink; arrivals before an opening
+  refused rather than waited for) is refused for now: rcspp's feasibility preprocessor may remove
+  arcs of feasible paths under such a minimum. A soft minimum is accepted.
 
 ---
 
