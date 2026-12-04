@@ -70,7 +70,9 @@ writes `cost - sum(duals[rows])` into the graph; the convexity row is apart, its
 | B. per-pricer index array | `add_pricer(pricer, rows=master_rows, convexity_row=k)`: pricer row `r` is master row `master_rows[r]`; duals gathered `duals[master_rows]` (one numpy gather per call), columns mapped inside L0.5's batch call | graph and model built apart; each vehicle type local rows; cheap | one more argument |
 | C. names | rows matched by name | readable | slow, solver-specific |
 
-Proposal: **B, identity when `rows` is omitted** (A stays the simple case); the convexity row stays apart.
+Proposal (2026-12-04, revised): **A only for now.** Nothing needs B today: a user whose model has other rows first
+writes `offset + i` when building the arcs, and several pricers share the model's numbering. B can be added later as
+an optional `master_rows` argument without breaking anyone; its cost would be a few ms per large batch.
 
 ## 5. Tasks
 
@@ -99,7 +101,8 @@ Status: `-` todo, `~` in progress, `x` done. Sizes: S < 200 lines changed, M < 1
 | L1.4 | `Pricer`, `PricingResult` (`D-528`): `proved`, columns as arrays | S | - |
 | L1.5 | `GraphPricer`, `PricingStage`, callable stages (`D-529`), on L0.5's call | M | - |
 | L1.6 | The column store, numpy arrays (`D-523`); a column's path only when asked | M | - |
-| L1.7 | The row mapping (`Q-107`) | S | - |
+| L1.7 | The row mapping: none for now (`D-537`) | - | x |
+| L1.9 | **The convexity row, to talk about (`Q-110`):** what the loop does with it (the 1 in each column, its dual as the pricing threshold), optional or not, who builds it, several pricers sharing one, what changes now that the bound is gone (`D-534`) | - | - |
 | L1.8 | L0.8 again: the package's pricing within the rule of `Q-106` on the replay | S | - |
 
 ### L2. The loop (`D-530`; the rest in `simplification-layers.md`, layer 2, to review)
@@ -147,6 +150,7 @@ Status: `-` todo, `~` in progress, `x` done. Sizes: S < 200 lines changed, M < 1
 | ID | question | proposal |
 |---|---|---|
 | Q-106 | "Clearly as fast": the rule to drop the C++ example | the package's pricing within 10 % of the C++ bindings' on every replay cell (3 rounds, median), and a whole VRP run within `python-layer-comparison.md`'s cell rule (`P - C <= max(5 % C, 0.25 s)`) |
-| Q-107 | The row mapping | §4, option B, identity by default |
+| Q-107 | The row mapping | → `D-537`: identity only for now |
 | Q-108 | The new branch's name (`D-12`) | `feature/column-generation-v2`, each layer's PR branch `feature/column-generation-v2-<layer>` |
+| Q-110 | The convexity row: its role and its interface once the bound is gone (L1.9) | to talk about |
 | Q-109 | The column pool (`T-2.2`): with the features, or parked like the bound? | parked: not in the keep list; a user can keep columns in their own model |

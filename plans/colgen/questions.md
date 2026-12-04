@@ -103,8 +103,9 @@ current stance, if any.
 | Q-104 | **The stages (`simplification.md` §5.2):** a stage is a `PricingStage` (an engine algorithm) or the user's callable `(graph, request) -> SolveResult`; in order, stop at the first that returns columns, proves, or runs out of time. The callable's return type, the stop rule fixed or with a knob? | → D-529; was open: proposal, `SolveResult`, fixed | layer 1 | |
 | Q-105 | **The gap stops and the cutoff (`absolute_gap`, `relative_gap`, `cutoff`, `integer_objective`): kept as parameters, or left to the user through `on_iteration` (which sees the bound and the LP value)?** `simplification.md` §5 | → D-534 (out, with the bound); was open | layer 2 | |
 | Q-106 | **"Clearly as fast": the rule to drop the C++ example (`D-533`)** `refactor.md` §6 | open: proposal, pricing within 10 % of the bindings on every replay cell, a whole run within the cell rule | `T-1.40` | |
-| Q-107 | **The master/rcspp row mapping: identity, a per-pricer index array, or names?** `refactor.md` §4 | open: proposal, a per-pricer index array, identity by default | `T-1.40` | |
+| Q-107 | **The master/rcspp row mapping: identity, a per-pricer index array, or names?** `refactor.md` §4 | → D-537; was open: proposal, a per-pricer index array | `T-1.40` | |
 | Q-108 | **The new stack's branch names (`D-12`)** `refactor.md` §6 | open: proposal, `feature/column-generation-v2` and `-v2-<layer>` | `T-1.40` | |
+| Q-110 | **The convexity row: its role and interface once the bound is gone (`D-534`)** `refactor.md` L1.9 | open: to talk about | `T-1.40` | |
 | Q-109 | **The column pool (`T-2.2`): built with the features, or parked?** `refactor.md` §6 | open: proposal, parked | `T-1.40` | |
 
 ## Q-04: pros and cons
