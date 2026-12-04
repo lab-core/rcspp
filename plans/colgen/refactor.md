@@ -34,6 +34,21 @@ graph, the `SolveResult` turned into columns one `to_arrays()` call each, `Prici
 pricer keeps that in C++. One round only: the bindings' forward (1.28, slower than native's 0.66 and its own
 backward) looks like a warm-up or order effect; the baseline (L0.3) takes 3 rounds.
 
+### 2.1 The fix (`D-536`)
+
+Python's work per iteration grows with pricers and stages, never with columns, arcs or paths.
+
+| step | today | after |
+|---|---|---|
+| search result | `_to_pricing_result` reads `searched.solutions`: one Python object per solution, a loop on `.cost` | the `SolveResult` stays in C++, `.solutions` never read |
+| to columns | `MasterProblem.add_columns`: `to_arrays()` per column, list appends, `np.concatenate`, a `MasterColumn` each (`master_problem.py:255-292`) | **one binding call** (name: `D-12`): threshold filter, row mapping (`Q-107`), repeated rows merged, convexity 1, best reduced cost, proof; returns numpy CSR `costs`, `starts`, `row_indices`, `values` and paths `path_starts`, `arc_ids` |
+| pricer result, store | lists of `Solution` | the arrays as is (`D-523`, `D-528`), appended to growing numpy arrays |
+| master | highspy per batch; gurobipy one `gp.Column` per column | highspy `addCols` once; gurobipy one call if it has one (to check), else its loop is the only one left |
+| the result | `MasterColumn` objects | Python objects only for the used columns, at the end |
+
+Already written up as #122's candidates 1 and 6; #122 judged them not worth it on runs with few columns (`D-140`),
+the replay says otherwise. A cap on the columns kept (best N, in the same call) is a later feature, not this fix.
+
 ## 3. Branches
 
 | what | where |
@@ -69,7 +84,7 @@ Status: `-` todo, `~` in progress, `x` done. Sizes: S < 200 lines changed, M < 1
 | L0.2 | The new branch from `main` (name: `Q-108`) | S | - |
 | L0.3 | **Speed baseline on the old stack**, while it runs: the replay of §2, 3 rounds, on C101_25 and R201_25 (+ heuristic pricing on C101_25's 56 iterations); the dual files saved under `benchmark-results/colgen/` for later | S | - |
 | L0.4 | **Profile the package's replay** (buckets and forward): the share of reduced costs, column conversion, result building | S | - |
-| L0.5 | One binding call: a `SolveResult` to `(costs, starts, rows, values)`, rows sorted and merged, the row mapping applied (`D-523`, `D-528`) | M | - |
+| L0.5 | One binding call: a `SolveResult` to column and path arrays (§2.1, `D-536`); prototyped on the old stack by the replay-speed chat (`replay-speed.md`) | M | - |
 | L0.6 | Any other binding the profile asks for (e.g. reduced costs from a dual vector and an index array) | S | - |
 | L0.7 | The core and binding changes the package needs, ported (`solution.hpp`, `solve_result.hpp`, `active_call.hpp`, `graph.py`) | M | - |
 | L0.8 | A small timing script that outlives the benchmark: a dual file priced by the package and by the C++ example's bindings, one table (`Q-106`'s check) | S | - |
