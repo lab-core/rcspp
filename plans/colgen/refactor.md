@@ -1,0 +1,137 @@
+# The refactor (`T-1.40`): the task list
+
+The working plan of `simplification.md` §5 (layers, `D-526`) and `simplification-layers.md` (the reviews), updated
+with the user's feedback of 2026-12-04 (`D-532`-`D-535`). This file is the **task list**: one row per task, its
+status kept here. Philosophy: simple, fast, fewer features; anything dropped stays on the old stack's branches.
+
+## 1. The feedback of 2026-12-04
+
+| point | effect | recorded |
+|---|---|---|
+| Benchmark, runners, analysis tool, replay on a side branch | off the new stack; `T-1.41` parked; layer 5 keeps only the C++ example and the speed check | `D-532` (supersedes `D-519`) |
+| C++ example **and its bindings** kept, low review effort, until the package is clearly as fast | in the new stack, last; follows the removals, no new feature | `D-533` (supersedes `D-518`) |
+| Lagrangian bound, initialization, big-M, schedule, budget dropped | bound and its stops out: answers `Q-105`; the rest already out (`D-516`, `D-530`) | `D-534` |
+| Kept: stabilization, statistics, logs; performance first, the package first, `add_columns` | stabilization is new code (`T-2.4`); statistics `D-525` | `D-535` |
+| Master: `add_columns`, solve, duals; objective and integer solve optional | already `D-527`; how optional: by the object (`NotImplementedError`), callbacks to `run()` not now | `D-527` |
+| Raw solvers wrapped; pricers on the cg object | already `D-531`, `D-522` | |
+| The Python example: the simplest ever | `T-1.40`'s acceptance | |
+| The master/rcspp row mapping | to discuss: §4, `Q-107` | |
+
+## 2. The speed problem: the replay slide
+
+`benchmark-results/colgen/presentation/analysis/slides.tex`, "Replay": R201_25's 14 dual vectors priced with no
+master, ng 8 duals, one round on the laptop, seconds:
+
+| algorithm | package | C++ bindings | C++ native | package / native | columns, first iteration |
+|---|---|---|---|---|---|
+| forward | 0.85 | 1.28 | 0.66 | 1.29 | 2,127 |
+| pulling, backward | 1.25 | 0.65 | 0.74 | 1.69 | 1,021 |
+| bidirectional, buckets | 7.16 | 3.73 | 4.60 | 1.56 | 338,890 |
+| A* | 6.53 | 4.20 | 4.15 | 1.57 | 2,127 |
+
+Same search code in all three: the package's extra time is Python around the search (reduced costs written into the
+graph, the `SolveResult` turned into columns one `to_arrays()` call each, `PricingResult` building). The bindings'
+pricer keeps that in C++. One round only: the bindings' forward (1.28, slower than native's 0.66 and its own
+backward) looks like a warm-up or order effect; the baseline (L0.3) takes 3 rounds.
+
+## 3. Branches
+
+| what | where |
+|---|---|
+| the old stack, everything dropped | its 19 branches, untouched, plus `simplification.md` §5.1's backups (the user's go) |
+| the benchmark line (`D-532`) | `feature/column-generation-replay` (#137) as is; moved onto the new stack later, if wanted |
+| the new stack | from `main`, one PR per layer (`D-526`); each layer **ports** from the old stack what it keeps: nothing is "removed", it is not brought over |
+| the plan | `feature/column-generation`, the plan block on the new stack's head once it exists (`D-370`) |
+
+## 4. The row mapping (`Q-107`)
+
+Today a graph's arcs carry **master row indices** (`Solution.column` rows are the model's rows); `GraphPricer.price`
+writes `cost - sum(duals[rows])` into the graph; the convexity row is apart, its 1 added by the loop
+(`master_problem.py:231`).
+
+| option | how | for | against |
+|---|---|---|---|
+| A. identity (today) | the graph's rows are numbered as the model's | nothing to learn, no copy | the graph built in the model's order; pricers share one numbering |
+| B. per-pricer index array | `add_pricer(pricer, rows=master_rows, convexity_row=k)`: pricer row `r` is master row `master_rows[r]`; duals gathered `duals[master_rows]` (one numpy gather per call), columns mapped inside L0.5's batch call | graph and model built apart; each vehicle type local rows; cheap | one more argument |
+| C. names | rows matched by name | readable | slow, solver-specific |
+
+Proposal: **B, identity when `rows` is omitted** (A stays the simple case); the convexity row stays apart.
+
+## 5. Tasks
+
+Status: `-` todo, `~` in progress, `x` done. Sizes: S < 200 lines changed, M < 1 k, L more.
+
+### L0. Prerequisites (first PR from `main`)
+
+| # | task | size | status |
+|---|---|---|---|
+| L0.1 | Backups of `simplification.md` §5.1 pushed (stack, plans); the pricing schedule's done | S | ~ (1 of 3) |
+| L0.2 | The new branch from `main` (name: `Q-108`) | S | - |
+| L0.3 | **Speed baseline on the old stack**, while it runs: the replay of §2, 3 rounds, on C101_25 and R201_25 (+ heuristic pricing on C101_25's 56 iterations); the dual files saved under `benchmark-results/colgen/` for later | S | - |
+| L0.4 | **Profile the package's replay** (buckets and forward): the share of reduced costs, column conversion, result building | S | - |
+| L0.5 | One binding call: a `SolveResult` to `(costs, starts, rows, values)`, rows sorted and merged, the row mapping applied (`D-523`, `D-528`) | M | - |
+| L0.6 | Any other binding the profile asks for (e.g. reduced costs from a dual vector and an index array) | S | - |
+| L0.7 | The core and binding changes the package needs, ported (`solution.hpp`, `solve_result.hpp`, `active_call.hpp`, `graph.py`) | M | - |
+| L0.8 | A small timing script that outlives the benchmark: a dual file priced by the package and by the C++ example's bindings, one table (`Q-106`'s check) | S | - |
+
+### L1. Contracts (reviewed: `D-520`-`D-523`, `D-527`-`D-529`, `D-531`)
+
+| # | task | size | status |
+|---|---|---|---|
+| L1.1 | `MasterSolver`: 3 required, the rest optional (`D-527`); `row_bounds` out with the bound (`D-534`) | M | - |
+| L1.2 | `HighspyMasterSolver`, `GurobipyMasterSolver` cut to it; one `addCols` call per batch, CSR as is | M | - |
+| L1.3 | The model taken as is (`D-531`) | S | - |
+| L1.4 | `Pricer`, `PricingResult` (`D-528`): `proved`, columns as arrays | S | - |
+| L1.5 | `GraphPricer`, `PricingStage`, callable stages (`D-529`), on L0.5's call | M | - |
+| L1.6 | The column store, numpy arrays (`D-523`); a column's path only when asked | M | - |
+| L1.7 | The row mapping (`Q-107`) | S | - |
+| L1.8 | L0.8 again: the package's pricing within the rule of `Q-106` on the replay | S | - |
+
+### L2. The loop (`D-530`; the rest in `simplification-layers.md`, layer 2, to review)
+
+| # | task | size | status |
+|---|---|---|---|
+| L2.1 | Review the open layer-2 proposals: tolerances as floats, `cost_scale` out, statuses (minus the 4 early stops, `D-534`), the result and `used_columns()`, the integer solve, statistics' names | - | - |
+| L2.2 | `ColumnGeneration(model, params)`, `add_pricer`, `add_columns` for starting columns, `run()` and `run()` again | M | - |
+| L2.3 | `on_iteration(info) -> bool`, statistics (`D-525`), the log (`log_frequency`) | M | - |
+| L2.4 | The result: status, `objective` (when the master has it), `used_columns()`; the integer solve when the master has it | S | - |
+| L2.5 | The package's per-iteration Python cost measured (statistics off and on), C201_50 | S | - |
+
+### L3. Features
+
+| # | task | size | status |
+|---|---|---|---|
+| L3.1 | Several pricers (exists, `T-1.9`), ported | S | - |
+| L3.2 | Stabilization (`T-2.4`): a design pass (smoothing, one `alpha`, mispricing without the bound: `D-534`), then the code | M | - |
+| L3.3 | The column pool (`T-2.2`): build or park (`Q-109`) | - | - |
+
+### L4. Docs and the example
+
+| # | task | size | status |
+|---|---|---|---|
+| L4.1 | The Python VRP example, simplest: a highspy model with its rows and slacks, a graph, `ColumnGeneration(model)`, `add_pricer`, `run()`, print (`examples/python/vrp/column_generation.py`, 180 lines today) | S | - |
+| L4.2 | Vehicle types as the several-pricers example | S | - |
+| L4.3 | `docs/advanced/column-generation.md` (636 lines) rewritten; "your own pricing loop" (callable stage, `Pricer` subclass); the feasible start is the user's | M | - |
+
+### L5. The C++ example and the speed gate (`D-533`)
+
+| # | task | size | status |
+|---|---|---|---|
+| L5.1 | The C++ example and its bindings ported, minus the dropped features (bound, initialization, big-M, debug checks), low review | L | - |
+| L5.2 | The speed gate: L0.8 and the VRP example on both, `Q-106`'s rule; when met, the C++ example leaves the stack for a side branch | S | - |
+
+### L6. Merge
+
+| # | task | size | status |
+|---|---|---|---|
+| L6.1 | Each layer a PR (or a few), on the previous one, review and merge order the user's | - | - |
+| L6.2 | The old PRs (#61-#137) closed with a comment pointing to the new ones; #137 retargeted or kept as the benchmark line | S | - |
+
+## 6. Open questions
+
+| ID | question | proposal |
+|---|---|---|
+| Q-106 | "Clearly as fast": the rule to drop the C++ example | the package's pricing within 10 % of the C++ bindings' on every replay cell (3 rounds, median), and a whole VRP run within `python-layer-comparison.md`'s cell rule (`P - C <= max(5 % C, 0.25 s)`) |
+| Q-107 | The row mapping | §4, option B, identity by default |
+| Q-108 | The new branch's name (`D-12`) | `feature/column-generation-v2`, each layer's PR branch `feature/column-generation-v2-<layer>` |
+| Q-109 | The column pool (`T-2.2`): with the features, or parked like the bound? | parked: not in the keep list; a user can keep columns in their own model |

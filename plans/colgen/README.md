@@ -49,6 +49,12 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   `feature-list.md`, page <https://claude.ai/artifact/JTtrrX8UHnLzqSZdqLt5mW>.
   **Next:** the rest of layer 2; the backups of §5.1 wait for the user's go; code after the other
   chat's rebase onto `main`.
+- **The refactor's task list (2026-12-04, `T-1.40`):** `refactor.md`, the user's feedback of 2026-12-04 on top of the
+  layers: the benchmark, analysis and replay on a side branch (`D-532`), the C++ example and its bindings kept until
+  the package is as fast (`D-533`), the bound dropped (`D-534`), stabilization, statistics, logs kept and performance
+  first (`D-535`); the replay slide's times read (§2: the package 1.3-1.7× native on pricing alone). Local branches
+  reset to origin. Open `Q-106`-`Q-109` (speed rule, row mapping, branch names, pool). **Next:** the user's answers,
+  then L0.1-L0.4 (backups, the new branch, the speed baseline and the profile on the old stack).
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);
@@ -180,6 +186,8 @@ Colleague-facing summaries (2026-10-21): French <https://claude.ai/artifact/CZfD
 | `replay.md` | `T-1.26`: dual files, a replay run on every layer, what it records, the checks, commits, as built | working on `T-1.26` or a replay |
 | `post-rebase-runs.md` | the server's check after the rebase onto the kernel stack: commands, files, the comparison | before starting or reading those runs |
 | `simplification.md` | the 2026-12-02 feedback: sizes, the small points, YAML, the slim package, the light benchmark, the schedule dropped, merge chunks M1-M4, next steps, `Q-93`-`Q-101` | before any merge, `T-1.40`, `T-1.41` |
+| `simplification-layers.md` | the review of each layer: the master solver, the convexity row, the pricer and stages, the loop's parameters | before reworking a layer |
+| `refactor.md` | `T-1.40`'s task list: the 2026-12-04 feedback, the replay's speed gap, branches, the row mapping, tasks L0-L6 with status | picking up any refactor task |
 | `feature-list.md` | every column generation feature with its proposed status, for the colleagues (generated with its page) | before the colleagues' review, or deciding a feature's fate |
 | `home-server-runs.md` | the home server's benchmarks and their analysis (`layers-50`), findings for the benchmark | before reading or running a benchmark there |
 
