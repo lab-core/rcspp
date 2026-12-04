@@ -130,6 +130,21 @@ void init_graph(py::module_& m) {
         .value("Relaxed", parts::AdmissionRule::Relaxed)
         .value("KBest", parts::AdmissionRule::KBest);
 
+    // ── LabelContainer enum ───────────────────────────────────────────────────
+
+    py::enum_<LabelContainer>(
+        m,
+        "LabelContainer",
+        "Where a search keeps the labels at each node (AlgorithmParams.label_container): List "
+        "(LabelList, the default: in the order they were stored) or CostOrdered "
+        "(CostOrderedLabelList: sorted by cost). Both find the same paths and keep the same "
+        "labels. CostOrdered skips the dominance tests the costs rule out when the graph's "
+        "dominance implies an order on the costs, which the default component-wise dominance "
+        "does; otherwise it tests every label, as List does, but in cost order. Solutions of "
+        "equal cost may come in another order. BucketAlgorithmParams use their own container.")
+        .value("List", LabelContainer::List)
+        .value("CostOrdered", LabelContainer::CostOrdered);
+
     // ── AlgorithmStatus enum ──────────────────────────────────────────────────
 
     py::enum_<AlgorithmStatus>(m, "AlgorithmStatus")
@@ -375,6 +390,14 @@ void init_graph(py::module_& m) {
                        "search Forward or Backward, and raise ValueError for Bidirectional. "
                        "ResourceGraph.solve's `direction` argument overrides it for that call "
                        "only.")
+        .def_readwrite("label_container",
+                       &PyAlgorithmParams::label_container,
+                       "Where the search keeps the labels at each node: LabelContainer.List (the "
+                       "default) or CostOrdered, which skips the dominance tests the costs rule "
+                       "out when the dominance implies an order on the costs, as the default "
+                       "component-wise dominance does. The same paths either way. "
+                       "BucketAlgorithmParams keep LabelBuckets, and solve() raises ValueError for "
+                       "another choice there.")
         // -- Bidirectional parameters ------------------------------------
         .def_readwrite("critical_resource_index",
                        &PyAlgorithmParams::critical_resource_index,

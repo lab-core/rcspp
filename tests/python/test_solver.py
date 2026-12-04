@@ -253,3 +253,69 @@ def test_repr_and_export():
     assert isinstance(solver, Solver)
     solver.solve()
     assert repr(solver) == f"<Solver: {solver.number_of_retained_labels} labels retained>"
+
+
+def path_set(result):
+    """The (cost, arc ids) of the solutions, as a set: in any order."""
+    return {(s.cost, tuple(s.path_arc_ids)) for s in result.solutions}
+
+
+def test_the_default_label_container_is_the_list():
+    assert AlgorithmParams().label_container == rcspp.graph.LabelContainer.List
+
+
+@pytest.mark.parametrize(
+    "algorithm", ["simple", "pushing", "pulling", "astar", "greedy", "bound_guided_greedy", "tabu"]
+)
+@pytest.mark.parametrize("direction", ["forward", "backward"])
+def test_a_cost_ordered_container_finds_what_the_list_finds(algorithm, direction):
+    """Under changing duals, CostOrdered finds the solutions List finds."""
+    rg = layered_graph()
+    on_list = AlgorithmParams()
+    cost_ordered = AlgorithmParams()
+    cost_ordered.label_container = rcspp.graph.LabelContainer.CostOrdered
+    for params in (on_list, cost_ordered):
+        if algorithm == "tabu":
+            params.max_iterations = 50
+    for duals in DUAL_SETS:
+        rg.update_reduced_costs(duals)
+        expected = rg.solve(algorithm, params=on_list, direction=direction)
+        actual = rg.solve(algorithm, params=cost_ordered, direction=direction)
+        assert expected.solutions
+        assert path_set(actual) == path_set(expected)
+        assert actual.status == expected.status
+
+
+def test_a_bidirectional_search_on_a_cost_ordered_container():
+    rg = layered_graph()
+    params = AlgorithmParams()
+    params.label_container = rcspp.graph.LabelContainer.CostOrdered
+    expected = rg.solve("simple")
+    actual = rg.solve("simple", params=params, direction="bidirectional")
+    assert actual.solutions[0].cost == expected.solutions[0].cost
+    assert path_set(actual) == path_set(expected)
+
+
+def test_a_solver_keeps_a_cost_ordered_container():
+    """A solver on CostOrdered matches graph.solve; a repeat solve makes no label."""
+    rg = layered_graph()
+    params = AlgorithmParams()
+    params.label_container = rcspp.graph.LabelContainer.CostOrdered
+    solver = rg.solver("pulling", params)
+    for duals in DUAL_SETS:
+        rg.update_reduced_costs(duals)
+        assert path_set(solver.solve()) == path_set(rg.solve("pulling", params=params))
+    created = solver.number_of_created_labels
+    solver.solve()
+    assert solver.number_of_created_labels == created
+
+
+def test_bucket_params_refuse_another_label_container():
+    """Bucket params keep LabelBuckets: another label_container is refused, not ignored."""
+    rg = layered_graph()
+    params = BucketAlgorithmParams(bucket_width=2)
+    params.label_container = rcspp.graph.LabelContainer.CostOrdered
+    with pytest.raises(ValueError, match="label_container"):
+        rg.solve("pulling", params=params)
+    with pytest.raises(ValueError, match="label_container"):
+        rg.solver("pulling", params=params)
