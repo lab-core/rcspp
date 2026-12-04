@@ -385,6 +385,25 @@ New features are summarised, with a pointer to where they are documented.
   A custom extension that writes its whole value can declare it, and a custom feasibility function
   that accepts everything; nothing changes for one that does not. See "Resource functions" in
   `docs/cpp/concepts.md`.
+
+- **Penalties as cost contributions of the extension.** A component's extension function may add a
+  penalty to the label's cost as it extends: it declares `adds_penalty()` and returns the penalty
+  from `extend_with_penalty(current, arc_value, extended)`, instead of keeping it in a field of its
+  value for the cost function to read. The label keeps the penalties of its path
+  (`Resource::get_penalty()`), and its cost is the cost function's plus them; the cost function
+  still reads the components only. `CompositionExtensionFunction` passes the penalties on
+  (`ExtensionFunction::handles_penalties()`), and `ResourceGraph::add_resource` refuses a
+  penalising component under a whole-label extension that does not declare it, so that none is
+  dropped. `CompositionDominanceFunction` and the relaxed rule's masked test (shared by the label
+  containers, `rcspp/label/label_dominance.hpp`) compare the labels' penalties too, which changes
+  nothing for a model without any. The cost order of component-wise dominance is not inferred for
+  a penalising model, whose cost is a sum of the cost function's value and the penalties; a
+  dominance function that knows a bound declares it (`cost_order_tolerance`). A negative penalty, or a NaN,
+  throws `std::logic_error`. A penalising model is forward only (the model checks refuse it
+  backward and bidirectionally), and its cost is not additive for the completion bound
+  (`Resource::is_cost_additive`): `prune_by_incumbent` compares the cost alone and records its proof
+  loss, and `prune_by_threshold` refuses it. A solution's column cost (`Column::cost`) includes its
+  path's penalties. See "Resource functions" in `docs/cpp/concepts.md`.
 - **How the labelling algorithms are built** (`docs/advanced/algorithms.md`) covers the heuristics,
   drivers, arc masks, the admission rules, the threshold prune and the proof record, with every
   strategy as an assembly of parts; `AGENT.md`'s file map lists the kernel's files.

@@ -145,6 +145,13 @@ class ExtenderPrototype {
         /// @return @c true if a label extended along this arc need not be reset first.
         [[nodiscard]] auto overwrites_value() const -> bool { return overwrites_value_; }
 
+        /// @brief Whether this arc's extension adds a penalty to the label's cost
+        ///        (@c ExtensionFunction::adds_penalty), cached when the extender was built. Always
+        ///        false for a composition.
+        ///
+        /// @return @c true if the extension is to be run through @c extend_with_penalty.
+        [[nodiscard]] auto adds_penalty() const -> bool { return adds_penalty_; }
+
     protected:
         ResourceType value_;
         std::unique_ptr<ExtensionFunction<ResourceType>> extension_function_;
@@ -152,12 +159,15 @@ class ExtenderPrototype {
     private:
         const size_t arc_id_;
         bool overwrites_value_ = false;
+        bool adds_penalty_ = false;
 
         void cache_overwrites_value() {
+            adds_penalty_ = false;
             if (extension_function_ == nullptr) {
                 overwrites_value_ = false;
             } else if constexpr (requires { extension_function_->overwrites_value(); }) {
                 overwrites_value_ = extension_function_->overwrites_value();
+                adds_penalty_ = extension_function_->adds_penalty();
             } else {
                 overwrites_value_ = extension_function_->extends_each_component();
             }

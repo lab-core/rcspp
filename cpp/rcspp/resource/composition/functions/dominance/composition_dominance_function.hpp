@@ -37,7 +37,9 @@ class CompositionDominanceFunction
 
         /// @brief Returns `true` if @p lhs_composition dominates @p rhs_composition.
         ///
-        /// Dominance holds when every paired sub-resource satisfies `lhs_res <= rhs_res`.
+        /// Dominance holds when @p lhs_composition was charged no more penalties
+        /// (@c Resource::get_penalty, 0 for both without a penalising component) and every paired
+        /// sub-resource satisfies `lhs_res <= rhs_res`.
         ///
         /// @param lhs_composition The candidate dominating resource.
         /// @param rhs_composition The resource being compared against.
@@ -45,9 +47,10 @@ class CompositionDominanceFunction
         [[nodiscard]] bool check_dominance(
             const Resource<ResourceTypeComposition<ResourceTypes...>>& lhs_composition,
             const Resource<ResourceTypeComposition<ResourceTypes...>>& rhs_composition) override {
-            return lhs_composition.for_each_component_and(
-                rhs_composition,
-                [](const auto& lhs_res, const auto& rhs_res) { return lhs_res <= rhs_res; });
+            return lhs_composition.get_penalty() <= rhs_composition.get_penalty() &&
+                   lhs_composition.for_each_component_and(
+                       rhs_composition,
+                       [](const auto& lhs_res, const auto& rhs_res) { return lhs_res <= rhs_res; });
         }
 
         /// @brief Backward dominance, component by component: every component must

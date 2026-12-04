@@ -161,6 +161,48 @@ class ExtensionFunction {
         /// @return @c true if every extension writes the whole extended value.
         [[nodiscard]] virtual auto overwrites_value() const -> bool { return false; }
 
+        /// @brief Whether this extension adds a penalty to the label's cost
+        ///        (@ref extend_with_penalty), read once when the function is bound to an arc.
+        ///
+        /// A penalty is a cost the extension charges as it goes, kept beside the components
+        /// (@c Resource::get_penalty) instead of in a value of its own: the label's cost is the
+        /// cost function's plus the penalties along its path. False by default: the extension adds
+        /// none, and @ref extend_with_penalty is not called.
+        ///
+        /// A model with a penalising component is forward only, and its cost is not additive for
+        /// the completion bound (@c Resource::is_cost_additive). Its whole-label extension must
+        /// pass the penalties on (@c ExtensionFunction::handles_penalties, as
+        /// @c CompositionExtensionFunction does), and its dominance must compare them
+        /// (@c CompositionDominanceFunction does; a dominance function of your own that compares
+        /// the labels' costs, @c Resource::get_cost, does too). The component's own dominance must
+        /// make sure that a dominating value is not charged more penalties later. Read for a
+        /// component of a composed resource added by @c ResourceGraph::add_resource; a resource
+        /// that is not composed has no penalties, and its extension's is dropped.
+        ///
+        /// @return @c true if @ref extend_with_penalty returns what the extension adds.
+        [[nodiscard]] virtual auto adds_penalty() const -> bool { return false; }
+
+        /// @brief Extends a resource value along an arc, as @c extend does, and returns the
+        ///        penalty this step adds to the label's cost.
+        ///
+        /// Called instead of @c extend when @ref adds_penalty is true, forward only. The penalty
+        /// must be 0 or more: a penalty is a cost to pay, and the search throws
+        /// @c std::logic_error on a negative one or a NaN (an infinite one makes the label's cost
+        /// infinite, and the search drops the label). @c extend, which the class must still
+        /// define, extends without it: what a whole-label extension that does not handle penalties
+        /// would call. The default calls @c extend and returns 0.
+        ///
+        /// @param resource          The current accumulated resource value.
+        /// @param extender_value    The arc's contribution to the resource.
+        /// @param extended_resource Pointer to the result; must not be null.
+        /// @return The penalty the step adds, 0 or more.
+        virtual auto extend_with_penalty(const ResourceType& resource,
+                                         const ResourceType& extender_value,
+                                         ResourceType* extended_resource) -> double {
+            extend(resource, extender_value, extended_resource);
+            return 0.0;
+        }
+
         /// @brief Sets the value a backward label starts with at this arc's destination.
         ///
         /// A backward or bidirectional solve starts its backward labels at the sinks, with the
@@ -248,6 +290,19 @@ class ExtensionFunction<ResourceTypeComposition<ResourceTypes...>> {
         ///
         /// @return @c true if each component is extended by its own extender.
         [[nodiscard]] virtual auto extends_each_component() const -> bool { return false; }
+
+        /// @brief Whether @c extend passes on the penalties of the components whose extension
+        ///        adds one (@c ExtensionFunction::adds_penalty): it extends them through
+        ///        @c Extender::extend_with_penalty and adds what they return to the extended label
+        ///        (@c Resource::add_penalty), as @c CompositionExtensionFunction does.
+        ///
+        /// @c ResourceGraph::add_resource refuses a penalising component unless the graph's
+        /// whole-label extension declares it, so that no penalty is dropped silently. The penalty
+        /// the label had before the arc is already in the extended label when @c extend is called.
+        /// False by default.
+        ///
+        /// @return @c true if every penalty the components return is added to the label.
+        [[nodiscard]] virtual auto handles_penalties() const -> bool { return false; }
 
         /// @brief Not read: a composition has no kind of its own. The model checks read
         ///        each component's @c directional_resource_kind() instead.

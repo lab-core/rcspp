@@ -125,7 +125,9 @@ class Resource<ResourceTypeComposition<ResourceTypes...>>
         ///
         /// @param rhs_resource The resource to copy from.
         Resource(Resource const& rhs_resource)
-            : Prototype(rhs_resource), Composition<Resource, ResourceTypes...>(rhs_resource) {}
+            : Prototype(rhs_resource),
+              Composition<Resource, ResourceTypes...>(rhs_resource),
+              penalty_(rhs_resource.penalty_) {}
 
         /// @brief Move constructor.
         ///
@@ -155,6 +157,7 @@ class Resource<ResourceTypeComposition<ResourceTypes...>>
             swap(static_cast<Prototype&>(first), static_cast<Prototype&>(second));
             swap(static_cast<Composition<Resource, ResourceTypes...>&>(first),
                  static_cast<Composition<Resource, ResourceTypes...>&>(second));
+            swap(first.penalty_, second.penalty_);
         }
 
         /// @brief Creates a new resource for a given node, ignoring the value argument.
@@ -218,11 +221,13 @@ class Resource<ResourceTypeComposition<ResourceTypes...>>
                                            [](const auto& res) { return res->copy(); });
                         });
 
-            return std::make_unique<Resource>(std::move(new_resource_components),
-                                              this->dominance_function_,
-                                              this->feasibility_function_,
-                                              this->cost_function_,
-                                              this->node_id_);
+            auto copied = std::make_unique<Resource>(std::move(new_resource_components),
+                                                     this->dominance_function_,
+                                                     this->feasibility_function_,
+                                                     this->cost_function_,
+                                                     this->node_id_);
+            copied->penalty_ = penalty_;
+            return copied;
         }
 
         /// @brief Returns a full clone of this resource (prototype + composition).
@@ -238,6 +243,7 @@ class Resource<ResourceTypeComposition<ResourceTypes...>>
         /// @param node_id Identifier of the target node.
         void reset(size_t node_id) {
             invalidate_cost();
+            penalty_ = 0.0;
             Prototype::reset(node_id);
             this->for_each_component([node_id](auto&& res) { res->reset(node_id); });
         }
@@ -247,6 +253,7 @@ class Resource<ResourceTypeComposition<ResourceTypes...>>
         /// @param other_composition The composition to copy state from.
         void reset(const Resource& other_composition) {
             invalidate_cost();
+            penalty_ = 0.0;
             Prototype::reset(other_composition);
             this->for_each_component(other_composition, [](auto&& res_comp, auto&& other_res_comp) {
                 res_comp.reset(*other_res_comp);
@@ -273,6 +280,7 @@ class Resource<ResourceTypeComposition<ResourceTypes...>>
                     return;
                 case ComponentReset::None:
                     invalidate_cost();
+                    penalty_ = 0.0;
                     Prototype::reset_bindings(node_resource);
                     this->for_each_component(node_resource, [](auto&& res_comp, auto&& node_comp) {
                         res_comp.reset_bindings(*node_comp);
@@ -280,6 +288,7 @@ class Resource<ResourceTypeComposition<ResourceTypes...>>
                     return;
                 case ComponentReset::Some:
                     invalidate_cost();
+                    penalty_ = 0.0;
                     Prototype::reset_bindings(node_resource);
                     this->for_each_component(
                         node_resource,
@@ -384,7 +393,10 @@ class Resource<ResourceTypeComposition<ResourceTypes...>>
         /// test suite), a call that would return the kept value first evaluates the cost function,
         /// and throws @c std::logic_error when the two differ: a change that did not invalidate it.
         ///
-        /// @return The cost value computed by the cost function.
+        /// The penalties the label's path was charged (@ref get_penalty) are added to the cost
+        /// function's value; they are not part of what is kept or verified.
+        ///
+        /// @return The cost function's value plus the penalties.
         /// @throws std::logic_error With @c RCSPP_VERIFY_COST_CACHE, on a stale kept value.
         [[nodiscard]] auto get_cost() const -> double {
             if constexpr (kVerifyCostCache) {
@@ -394,7 +406,53 @@ class Resource<ResourceTypeComposition<ResourceTypes...>>
                 cached_cost_ = this->cost_function_->get_cost(*this);
                 this->mark_cost_kept();
             }
-            return cached_cost_;
+            return cached_cost_ + penalty_;
+        }
+
+        /// @brief The penalties added along this label's path by the extensions that add one
+        ///        (@c ExtensionFunction::adds_penalty): 0 for a model without any, and at every
+        ///        start.
+        ///
+        /// Part of @ref get_cost, beside the cost function's value, which reads the components
+        /// only. A copy carries it; a reset clears it.
+        ///
+        /// @return The penalties, 0 or more.
+        [[nodiscard]] auto get_penalty() const noexcept -> double { return penalty_; }
+
+        /// @brief Adds @p penalty to this label's penalties (@ref get_penalty), and so to its cost.
+        ///
+        /// Called by a whole-label extension that handles penalties
+        /// (@c ExtensionFunction::handles_penalties) with what its components' extensions return.
+        ///
+        /// @param penalty The penalty to add, 0 or more.
+        /// @throws std::logic_error on a negative penalty or a NaN.
+        void add_penalty(double penalty) {
+            if (!(penalty >= 0.0)) {
+                throw std::logic_error("Resource::add_penalty: the penalty " +
+                                       std::to_string(penalty) +
+                                       " is negative or not a number; a penalty is a cost to pay, "
+                                       "0 or more");
+            }
+            penalty_ += penalty;
+        }
+
+        /// @brief Sets this label's penalties to @p current's: called by the arc's extender before
+        ///        an extension from @p current writes into this label, so that the extension adds
+        ///        the arc's penalties to the path's.
+        ///
+        /// @param current The label being extended.
+        void carry_penalty(const Resource& current) noexcept { penalty_ = current.penalty_; }
+
+        /// @brief Whether a component's extension adds a penalty to the cost
+        ///        (@c ExtensionFunction::adds_penalty): the model is then forward only, and its
+        ///        cost is not additive (@ref is_cost_additive).
+        ///
+        /// @return @c true if some component is penalising.
+        [[nodiscard]] auto adds_penalties() const -> bool {
+            bool adds = false;
+            this->for_each_component(
+                [&adds](const auto& component) { adds = adds || component.adds_penalty(); });
+            return adds;
         }
 
         /// @brief Forgets the kept cost, so that the next @ref get_cost evaluates the cost
@@ -408,9 +466,14 @@ class Resource<ResourceTypeComposition<ResourceTypes...>>
         /// @brief Whether the cost is additive: the cost of a path is the sum of its two halves'
         ///        costs, wherever it is split.
         ///
-        /// @return Result of the cost function's `is_additive` check.
+        /// False when a component adds penalties (@ref adds_penalties): a penalty depends on the
+        /// value the arc extends, so an arc's share of the cost, which the completion bound
+        /// measures from a start value, need not bound what the arc charges later, and a backward
+        /// search cannot charge it.
+        ///
+        /// @return Result of the cost function's `is_additive` check, without penalties.
         [[nodiscard]] auto is_cost_additive() const -> bool {
-            return this->cost_function_->is_additive(*this);
+            return !adds_penalties() && this->cost_function_->is_additive(*this);
         }
 
         /// @brief Returns `true` if this resource satisfies all forward-direction constraints.
@@ -461,10 +524,16 @@ class Resource<ResourceTypeComposition<ResourceTypes...>>
         /// @brief The cost order inferred from the components, when the dominance function needs
         ///        every component's dominance; empty otherwise.
         ///
+        /// Empty, too, when a component adds penalties (@ref adds_penalties): the cost is then the
+        /// cost function's value plus the penalties, a sum of two terms, and the rounding of a sum
+        /// may break the promise by more than the one ulp @c CostOrderedLabelList allows, as
+        /// @c CompositionCostFunction finds for two nonzero costs. A dominance function that knows
+        /// a bound for such a model declares it (@c DominanceFunction::cost_order_tolerance).
+        ///
         /// @param backward Whether to infer it for @ref back_dominates.
         [[nodiscard]] auto inferred_cost_order_tolerance(bool backward) const
             -> std::optional<double> {
-            if (!this->dominance_function_->requires_component_dominance()) {
+            if (!this->dominance_function_->requires_component_dominance() || adds_penalties()) {
                 return std::nullopt;
             }
             return this->cost_function_->component_wise_cost_order_tolerance(*this, backward);
@@ -473,6 +542,9 @@ class Resource<ResourceTypeComposition<ResourceTypes...>>
         // The cost function's value for the components as they were when it was last evaluated;
         // valid while Composition::kept_cost_invalid() is false (see get_cost).
         mutable double cached_cost_ = 0.0;
+
+        // The penalties along the label's path (see get_penalty).
+        double penalty_ = 0.0;
 
     public:
         /// @brief Returns `true` if this resource can reach the given destination node.
