@@ -78,27 +78,70 @@ a property read is not a profiled call), `list.append` and `min` 421,599 calls e
 | F-233 | **`SolveResult.solutions` copies the whole vector at each read** (`def_readwrite` with `stl.h`: every `Solution`, its paths and rows, into new Python objects); `SolveResult.__iter__` and `__getitem__` do not copy (`python/bindings/graph.cpp`) |
 | F-234 | **gurobipy 13.0.1 has no batch column add:** `addMVar` takes bounds and objective only, `chgCoeff` one entry per call, no wrapper of `GRBaddvars`; its `addVar(column=gp.Column(...))` loop stays (`D-536`'s exception) |
 | F-235 | **Other Python loops over columns on the old stack's column path:** `HighspyMasterSolver.add_columns`' id-to-index dict, one entry per column (`highspy_master_solver.py:343`); `MasterProblem.add_columns`' `to_arrays()` loop and `MasterColumn` appends (`master_problem.py:262-293`); `add_artificial_columns`' loop (`:338`); the loop's `min(column.cost ...)` twice (`column_generation_loop.py:507`, `:669`); `_compute_tolerance_context` over every master column (`:618`); `check_pricer_reduced_costs` per column (`debug_checks.py:81`); the gurobipy adapter (F-234) |
-| F-236 | **The one call is 13x faster than the Python path it replaces** on 421,599 columns (0.185 s vs 2.38 s: copy + filter + `to_arrays`); a counting pass that reserves every vector halved it (0.36 s before) |
+| F-236 | **The one call is 13x faster than the Python path it replaces** on 421,599 columns (0.185 s vs 2.38 s: copy + filter + `to_arrays`); a counting pass that reserves every vector halved it (0.36 s before); skipping the sort of a column already in order: 0.176 s |
+| F-237 | **After the prototype, the package prices like the C++ layers** (§6): every replay cell within 0.97-1.10 of native but the slide's bucket stage on R201_25, 1.22 (2.38 vs 1.96 s; before 3.40); the rest is the call itself (0.18-0.24 s, copying 421,599 paths) and ~0.15 s in the replay's loop body, inside its timer (the previous call's result freed when `priced` is rebound, by the profile's attribution; not looked into further) |
+| F-238 | **A whole run on C201_50 (13,025 columns, 60 iterations): 3.58 s to 2.28 s, the C++ bindings 2.35 s**; pricing 1.21 to 0.65 s, the master's share 2.36 to 1.62 s (adding the columns is timed there). Same iterations, columns and LP (361.80); C101_25 0.065 to 0.036 s (bindings 0.028) |
+| F-239 | **The benchmark's tests need `RCSPP_BENCHMARK_BUILD=build-python`** in the replay worktree (three `build*` folders); without it every test errors at collection. With it: 740 passed, 1 skipped (Gurobi), 5 min, on the prototype |
+| F-240 | **One run of `tests/python` had 2 failures** right after a rebuild; 8 runs since: 743 passed. Not reproduced, names not caught: a timing-sensitive test under load is the guess |
 
 ## 5. The prototype (L0.5)
 
-Commit 1, **uncommitted, for review** (`D-537`, `D-538`: no row mapping, no convexity entry in the call):
+On `test/column-generation-column-arrays` (pushed as a test, no PR): part 1 `5ef999c62`, part 2 `ec039165e`.
+Two parts (`D-537`, `D-538`: no row mapping, no convexity entry in the call):
 
-| file | change |
-|---|---|
-| `python/bindings/graph.cpp` | `SolveResult.column_arrays(threshold) -> ColumnArrays`: one pass counts and reserves, one pass keeps `cost < threshold`, sorts each column's rows and merges a repeated row, copies costs (`Column.cost`), reduced costs (`Solution.cost`), CSR `starts`, `row_indices`, `values`, paths `path_starts`, `arc_ids`, `node_starts`, `node_ids`; `best_reduced_cost` over every path (the threshold when none is lower, as `_to_pricing_result`), `proven`. Numpy arrays, int64 indices, float64 values (+151 lines) |
-| `python/src/rcspp/_core/graph.pyi` | `ColumnArrays`, `SolveResult.column_arrays` (by hand, +35) |
-| `tests/python/test_column_arrays.py` | 7 tests: kept and dropped paths, empty, rows sorted and merged, a real solve against its `Solution`s |
+| part | file | change |
+|---|---|---|
+| 1 | `python/bindings/graph.cpp` | `SolveResult.column_arrays(threshold) -> ColumnArrays`: one pass counts and reserves, one keeps `cost < threshold`, sorts a column's rows when out of order and merges a repeated row, copies costs (`Column.cost`), reduced costs (`Solution.cost`), CSR `starts`, `row_indices`, `values`, paths `path_starts`, `arc_ids`, `node_starts`, `node_ids`; `best_reduced_cost` over every path (the threshold when none is lower), `proven`. int64 indices, float64 values |
+| 1 | `_core/graph.pyi`, `tests/python/test_column_arrays.py` | the stub by hand; 7 tests |
+| 2 | `pricer.py` | `PricingResult.column_arrays` beside `columns` (a Python pricer keeps its list); `number_of_columns()`, `best_column_reduced_cost()` |
+| 2 | `graph_pricer.py` | `_to_pricing_result` on `column_arrays`; `.solutions` never read |
+| 2 | `master_problem.py` | `add_column_arrays(pricer, arrays)`: rows checked, the convexity entry refused or added in numpy (`_with_entry_at_end`), one `_send`; batches kept, `MasterColumn`s made when `columns` is read (`_make_master_columns`); `number_of_columns` counted in `_send`; `largest_real_column_cost` |
+| 2 | `column_generation_loop.py` | the arrays to the master; the counts and the best reduced cost from the helpers; the tolerance scale from `largest_real_column_cost` |
+| 2 | `debug_checks.py` | `check_pricer_reduced_cost_arrays`, the same check in numpy |
+| 2 | `highspy_master_solver.py`, `master_solver_support.py` | the id map filled by `dict.update(zip(...))`; `check_columns` by `np.unique` and a key-set intersection |
+| 2 | benchmark `iterations.py`, `replay.py` | `column_count`, `best_column_reduced_cost`, `column_records`: a list (C++ bindings) or arrays (package) |
+| 2 | tests | the graph pricer's tests on the arrays (a fake `column_arrays` for the fake searches); 2 master tests for `add_column_arrays` |
 
-Checks: `tests/python` 741 passed; pre-commit clean on the three files.
+Checks: `tests/python` 743 passed (F-240); the benchmark's 740 passed, 1 skipped (F-239); pyright clean on the
+package, the benchmark's code and the three test files; pre-commit clean. 13 files, +564 -101.
 
-Commit 2, **not written** (waits for commit 1's review and `Q-118`): the package on the call; then §6's runs.
+## 6. Before and after
 
-## 6. Still to do (step 5 of the task)
+Same session, 3 rounds, medians; "before" is the package's Python of `0f66c914` over the new `_core`. Tables:
+`before-after-replays.md`. The slide's cells and two more, R201_25:
 
-- Replays after commit 2: `replay_table.py before after` per algorithm and layer, both instances.
-- One whole run before/after on C101_25 and C201_50 (many columns).
-- The rule check: list what remains of F-235 after commit 2.
+| pricing | graph | package before | package after | C++ bindings | C++ native | after / native |
+|---|---|---|---|---|---|---|
+| forward | none | 0.291 | 0.267 | 0.264 | 0.266 | 1.00 |
+| pulling backward | none | 0.353 | 0.334 | 0.333 | 0.333 | 1.00 |
+| buckets, no half-way | none | 3.401 | 2.381 | 1.967 | 1.959 | 1.22 |
+| buckets, half-way 500 | none | 0.204 | 0.149 | 0.143 | 0.136 | 1.09 |
+| A* | none | 1.975 | 2.087 | 2.031 | 1.939 | 1.08 |
+| buckets, no half-way | ng 8 | 2.640 | 1.813 | 1.763 | 1.665 | 1.09 |
+
+Whole runs (`whole-runs.toml`: exact pricing, highspy, artificial start; seconds):
+
+| instance | layer | before | after | pricing, before and after | iterations, columns, LP |
+|---|---|---|---|---|---|
+| C101_25 | package | 0.065 | 0.036 | 0.041, 0.021 | 16, 599, 191.81 |
+| C101_25 | C++ bindings | 0.036 | 0.028 | | same |
+| C201_50 | package | 3.584 | 2.283 | 1.206, 0.653 | 60, 13,025, 361.80 |
+| C201_50 | C++ bindings | 2.348 | 2.348 | | same |
+
+**The C++ bindings' forward 1.28 s on the slide is noise** (F-232): 0.26-0.29 s in every run here.
+
+**The rule (`D-536`), what is left.** No Python bytecode loop over columns, arcs or paths per iteration on the graph
+pricer + highspy path, statistics off. Still per column:
+
+| where | kind | when |
+|---|---|---|
+| `HighspyMasterSolver.add_columns`: `dict.update(zip(ids.tolist(), range(...)))` | C-level, one Python int and dict entry per column | every batch; an id array instead (L1.2) |
+| `check_columns`: `set(ids.tolist())` and the key-set intersection | C-level, the same | every batch; gone with the id array |
+| `GurobipyMasterSolver.add_columns`: `addVar` per column | Python loop | every batch; no batch call in gurobipy (F-234) |
+| `MasterProblem.add_columns`: `to_arrays()` per column | Python loop | a Python pricer's list, starting columns |
+| `MasterProblem._make_master_columns` | Python loop | when `columns` is read: the `columns` statistic, the `master_reduced_costs` debug check, `on_converged`'s values (`_column_values`), the runner's `solution.json` (every column, then filtered by value: only the used ones should be made, L1.6) |
+| `add_artificial_columns` | Python loop per row | once per run (artificial start) |
+| `check_pricer_reduced_costs` | Python loop | the debug check, a Python pricer's list |
 
 ## 7. Questions
 
@@ -107,14 +150,14 @@ Commit 2, **not written** (waits for commit 1's review and `Q-118`): the package
 | Q-115 | The names (`D-12`) | `SolveResult.column_arrays(threshold)` returning `ColumnArrays` (full words; `columns_below` reads as a list of columns; `ColumnBatch` is the master's type, with ids and bounds) |
 | Q-116 | Node paths too? `D-536` names `path_starts`, `arc_ids` only | **yes**: every reader of a column's path reads `path_node_ids` (the VRP examples, the benchmark's `solution.json`), and starting columns carry nodes and no arcs; cost 8 bytes per node |
 | Q-117 | Index types (numpy, `D-523`): the call gives int64 `starts` and `row_indices`; `ColumnBatch` holds uint32, highspy wants int32 `starts` | int64 from the call, kept in the store; each adapter casts once per batch (one numpy cast, already done for highspy's `starts`); `ColumnBatch`'s uint32 dropped with L1.2 |
-| Q-118 | Commit 2's shape | `PricingResult.columns` becomes a `ColumnArrays` for every pricer (a Python pricer builds one from arrays: needs a constructor, or `PricingResult` takes the arrays as fields); the loop adds the convexity 1 and refuses an existing entry with numpy (`D-538`); `MasterProblem` keeps batches of arrays and builds `MasterColumn`s only when `columns` is read; `HighspyMasterSolver` keeps its ids in a numpy array, not a dict. The prototype keeps `list[Solution]` for Python pricers beside it, to stay small |
+| Q-118 | The package's shape on the call (prototyped as §5 part 2) | for the new stack: `PricingResult.columns` a `ColumnArrays` for every pricer (a Python pricer builds one: `ColumnArrays` needs a constructor from arrays), no `list[Solution]` beside it; the loop adds the convexity 1 in numpy (`D-538`); the store keeps the arrays and makes Python objects for the used columns only; the master adapters keep ids in a numpy array |
 
 ## 8. To port into `refactor.md`
 
 | task | what |
 |---|---|
-| L0.5 | commit 1 as is, once named (`Q-115`-`Q-117`); the test file with it |
+| L0.5 | part 1 as is, once named (`Q-115`-`Q-117`); the test file with it. Next gains if wanted: no node ids (`Q-116`), the arrays written into numpy directly (no vector copy) |
 | L0.6 | nothing new: `update_reduced_costs` is 0.001 s per 14 calls, no other binding is needed |
 | L1.4, L1.5 | `GraphPricer` calls `column_arrays` and never reads `.solutions` (F-233); `best_reduced_cost` and `proven` from it |
-| L1.2, L1.6 | the F-235 loops gone: the highspy id map as an array, `MasterColumn` built on demand; gurobipy's loop documented as the one left (F-234) |
+| L1.2, L1.6 | §6's table of what is left: the id map an array in each adapter, `MasterColumn` only for the used columns; gurobipy's loop documented as the one left (F-234) |
 | L0.8 / `Q-106` | time the many-column cells (buckets without half-way): the few-column cells cannot show a 10 % difference through the noise (F-231, F-232) |

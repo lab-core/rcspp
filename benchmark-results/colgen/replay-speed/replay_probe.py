@@ -29,7 +29,7 @@ import numpy as np  # noqa: E402
 import package_runner  # noqa: E402
 from column_generation_benchmark import runner  # noqa: E402
 
-STEPS = ["reduced_costs", "search", "read_solutions", "filter", "to_columns", "column_arrays", "price"]
+STEPS = ["reduced_costs", "search", "read_solutions", "filter", "to_columns", "column_arrays", "free", "price"]
 
 
 def main() -> None:
@@ -104,6 +104,12 @@ def main() -> None:
                 arrays = searched.column_arrays(threshold)
                 seconds["column_arrays"] += time.perf_counter() - started
                 assert len(arrays) == len(kept), (len(arrays), len(kept))
+
+            # The search's result and the copies freed, as price frees them at its end.
+            del solutions, kept
+            started = time.perf_counter()
+            del searched
+            seconds["free"] += time.perf_counter() - started
 
             started = time.perf_counter()
             graph_pricer.price(duals, PricingRequest(reduced_cost_threshold=threshold))

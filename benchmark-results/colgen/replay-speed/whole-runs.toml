@@ -1,0 +1,11 @@
+# Whole column generation runs before and after the one-call column path (replay-speed.md):
+# exact pricing, highspy, the artificial start, the package against the C++ bindings.
+#   python benchmark.py <this file> --build build-python --output results/speed/<before|after>-whole
+
+[benchmark]
+repeats = 3
+
+[matrix]
+instance = ["C101_25", "C201_50"]
+layer = ["package", "cpp-bindings"]
+master = ["highspy"]

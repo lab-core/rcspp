@@ -56,11 +56,13 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   reset to origin. Open `Q-106`-`Q-109` (speed rule, row mapping, branch names, pool). **Next:** the user's answers,
   then L0.1-L0.4 (backups, the new branch, the speed baseline and the profile on the old stack).
 - **The replay's speed gap (2026-12-04, `refactor.md` L0.3-L0.5):** `replay-speed.md`; files in
-  `benchmark-results/colgen/replay-speed/`. Baseline and profile done: the gap is Python per column only (`.solutions`
-  copied, the filter loop: 34 % of `price` on the slide's bucket stage, `F-230`, `F-231`); few-column cells are noise
-  (`F-232`). Prototype commit 1 (`SolveResult.column_arrays`, 13x the Python path, `F-236`) **uncommitted for review**
-  in `C:\dev\rcspp-options` on `experiment/column-generation-replay-speed` (from `0f66c914`, never pushed). Open
-  `Q-115`-`Q-118`. **Next:** commit 1 reviewed, commit 2 (the package on it), the after-replays and two whole runs.
+  `benchmark-results/colgen/replay-speed/`. Baseline, profile and prototype done: the gap was Python per column
+  (`F-230`, `F-231`); with `SolveResult.column_arrays` and the package on it, every replay cell is within 0.97-1.10 of
+  native but the slide's bucket stage (1.22, `F-237`), and C201_50 runs in 2.28 s against 3.58 (the C++ bindings 2.35,
+  `F-238`). The bindings' forward 1.28 s on the slide was noise (`F-232`). The prototype is on
+  `test/column-generation-column-arrays` (`5ef999c62` the binding, `ec039165e` the package; from `0f66c914`; pushed
+  as a test at the user's request, no PR). Open `Q-115`-`Q-118`. **Next:** the user's answers, then L0.5 on the new
+  stack.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);
