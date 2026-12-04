@@ -126,10 +126,10 @@ example. Nothing is deleted before the backups (§5.1).
 | branch to push | points to |
 |---|---|
 | `backup/column-generation-2026-12-03/stack` | `c0da6420f`, the whole stack through #137 |
-| `backup/column-generation-2026-12-03/pricing-schedule` | `c3215efbb` |
+| `backup/column-generation-2026-12-03/pricing-schedule` | `c3215efbb`: **pushed** 2026-12-04 |
 | `backup/column-generation-2026-12-03/plans` | this branch's head |
 
-Not pushed yet: the user's go first.
+The other two not pushed yet: the user's go first. #139's branch now holds the rebased `595a75a3`.
 
 ### 5.2 Each layer's review
 

@@ -16,7 +16,7 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   PR is rebased with `--onto origin/main <parent's old head>`.
 - **This branch:** the plan block on #137's head (`D-370`). #60 (theory docs) conflicts with `main`.
 - **Worktrees:** `../rcspp-dev` on `feature/column-generation-pricing-schedule` (#139's branch, rebased locally to
-  `595a75a3`, origin keeps `c3215efb`; build `build/`), `../rcspp-options` on #137
+  `595a75a3`, pushed 2026-12-04; build `build/`), `../rcspp-options` on #137
   (`feature/column-generation-replay`; its own `.venv` and build `build-python/`), `../rcspp-rebase` detached on
   `595a75a3` (for rebases; Release build `build/` with tests, HiGHS and the C++ example). All builds up to date.
   `git stash` is shared (empty).
@@ -50,10 +50,9 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   **Next:** the rest of layer 2; the backups of §5.1 wait for the user's go; code after the other
   chat's rebase onto `main`.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
-  `feature/column-generation-pricing-schedule` kept at `c3215efbb` on origin, rebased onto `main` locally at
-  `595a75a3` (worktree `C:\dev\rcspp-dev`; checked 2026-12-04: on `main` `bdff154d`, the latest; `git range-diff`
-  matches all 10 of origin's commits, none lost, plus the fix `595a75a3`: newer than origin, its push a force
-  push, the user's); design in
+  `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
+  `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);
+  the old head `c3215efbb` on `backup/column-generation-2026-12-03/pricing-schedule`; design in
   `pricing-schedule.md`, `pricing-schedule-steps.md`, `pricing-schedule-bundle.md`, PR text `pricing-schedule-pr.md`.
 - **`T-1.26` replay: done (the user, 2026-12-01), PR #137 (draft, on #132).** Designed in `replay.md`
   (`D-500`-`D-515`; IDs `D-500`+, `F-220`+, `I-100`+); code in `C:\dev\rcspp-options`, branch
