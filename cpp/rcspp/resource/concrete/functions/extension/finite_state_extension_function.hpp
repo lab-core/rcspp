@@ -10,6 +10,8 @@
 #include "rcspp/general/clonable.hpp"
 #include "rcspp/resource/concrete/finite_state_machine.hpp"
 #include "rcspp/resource/concrete/finite_state_resource.hpp"
+#include "rcspp/resource/concrete/finite_state_reversal.hpp"
+#include "rcspp/resource/functions/directional_resource_kind.hpp"
 #include "rcspp/resource/functions/extension/extension_function.hpp"
 
 namespace rcspp {
@@ -20,21 +22,40 @@ namespace rcspp {
 /// (@c FiniteStateMachine::add_letter or @c word). A forbidden move sends the label to
 /// @c FiniteStateMachine::kDead, which @c LiveStateFeasibilityFunction rejects.
 ///
-/// A penalty depends on the state, so it is known only going forward: the directional resource kind
-/// is @c Unspecified, and a backward or bidirectional solve refuses the resource.
+/// **Backward**, with the machine's @c FiniteStateReversal (a machine without penalties): the
+/// directional resource kind is @c Automaton, a backward label holds the backward state of the rest
+/// of its path (the set of forward states that may read it), starts at a sink with every state,
+/// and steps back by the arc's letter. Without one, the kind is @c Unspecified, and a backward or
+/// bidirectional solve refuses the resource: a penalty depends on the state, so it is known only
+/// going forward.
 class FiniteStateExtensionFunction
     : public Clonable<FiniteStateExtensionFunction, ExtensionFunction<FiniteStateResource>> {
     public:
-        /// @brief An extension by @p machine.
+        /// @brief An extension by @p machine, read backward by @p reversal when given.
         ///
-        /// @param machine The machine; must not be null.
-        /// @throws std::invalid_argument when @p machine is null.
-        explicit FiniteStateExtensionFunction(SharedFiniteStateMachine machine)
-            : machine_(std::move(machine)) {
+        /// @param machine  The machine; must not be null.
+        /// @param reversal The machine's backward states, to read it backward; null for forward
+        ///                 only.
+        /// @throws std::invalid_argument when @p machine is null, or @p reversal has not the
+        ///         machine's states and letters.
+        explicit FiniteStateExtensionFunction(SharedFiniteStateMachine machine,
+                                              SharedFiniteStateReversal reversal = nullptr)
+            : machine_(std::move(machine)), reversal_(std::move(reversal)) {
             if (machine_ == nullptr) {
                 throw std::invalid_argument(
                     "FiniteStateExtensionFunction: the machine must not be null");
             }
+            if (reversal_ != nullptr && (reversal_->n_states() != machine_->n_states() ||
+                                         reversal_->n_letters() != machine_->n_letters())) {
+                throw std::invalid_argument(
+                    "FiniteStateExtensionFunction: the reversal is not the machine's");
+            }
+        }
+
+        /// @brief @c Automaton with a reversal, @c Unspecified without.
+        [[nodiscard]] auto directional_resource_kind() const -> DirectionalResourceKind override {
+            return reversal_ != nullptr ? DirectionalResourceKind::Automaton
+                                        : DirectionalResourceKind::Unspecified;
         }
 
         /// @brief The state after the arc's letter, and the penalty so far plus the move's.
@@ -49,11 +70,43 @@ class FiniteStateExtensionFunction
             extended->set_value(move.next, resource.penalty() + move.penalty);
         }
 
+        /// @brief The backward state after the arc's letter is read before the rest: the forward
+        ///        states that read the letter into one that may read the rest
+        ///        (@c FiniteStateReversal::step_back); no penalty. Without a reversal, as
+        ///        @ref extend (never reached: a backward solve refuses the resource).
+        ///
+        /// @param resource  The backward label's state.
+        /// @param arc_value The arc's letter.
+        /// @param extended  The backward label's state at the arc's origin.
+        void extend_back(const FiniteStateResource& resource, const FiniteStateResource& arc_value,
+                         FiniteStateResource* extended) override {
+            if (reversal_ == nullptr) {
+                extend(resource, arc_value, extended);
+                return;
+            }
+            extended->set_value(reversal_->step_back(arc_value.get_value(), resource.get_value()),
+                                resource.penalty());
+        }
+
+        /// @brief A backward label starts at a sink with every state
+        ///        (@c FiniteStateReversal::start_state), and no penalty.
+        void start_back(FiniteStateResource* resource) override {
+            if (reversal_ != nullptr) {
+                resource->set_value(FiniteStateReversal::start_state(), 0.0);
+            }
+        }
+
         /// @brief The machine.
         [[nodiscard]] auto machine() const -> const SharedFiniteStateMachine& { return machine_; }
 
+        /// @brief The machine's backward states; null when read forward only.
+        [[nodiscard]] auto reversal() const -> const SharedFiniteStateReversal& {
+            return reversal_;
+        }
+
     private:
         SharedFiniteStateMachine machine_;
+        SharedFiniteStateReversal reversal_;
 };
 
 }  // namespace rcspp

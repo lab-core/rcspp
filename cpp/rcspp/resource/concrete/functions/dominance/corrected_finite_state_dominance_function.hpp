@@ -14,6 +14,7 @@
 #include "rcspp/general/clonable.hpp"
 #include "rcspp/resource/concrete/finite_state_corrections.hpp"
 #include "rcspp/resource/concrete/finite_state_resource.hpp"
+#include "rcspp/resource/concrete/finite_state_reversal.hpp"
 #include "rcspp/resource/concrete/functions/dominance/min_max_dominance_function.hpp"
 #include "rcspp/resource/functions/dominance/dominance_function.hpp"
 
@@ -45,6 +46,10 @@ using LettersLeft = std::shared_ptr<const std::map<size_t, int>>;
 ///
 /// The fast check accepts every pair: labels in different states compare, so no order of states
 /// is a necessary condition. Not for the bucket axis of @c LabelBuckets.
+///
+/// **Backward**, with the machine's @c FiniteStateReversal: a backward label's state is the set of
+/// forward states that may read the rest of its path, and one dominates another when its set
+/// includes the other's (the corrections are forward ones).
 class CorrectedFiniteStateDominanceFunction
     : public Clonable<CorrectedFiniteStateDominanceFunction,
                       DominanceFunction<FiniteStateResource>> {
@@ -55,13 +60,16 @@ class CorrectedFiniteStateDominanceFunction
         /// @param comparison   Whether the penalty is compared, or left to the total cost.
         /// @param letters_left The most letters a path from each node may still read; null or
         ///                     empty for any number.
+        /// @param reversal     The machine's backward states, to compare backward labels; null
+        ///                     for forward only.
         /// @throws std::invalid_argument when @p corrections is null or a bound is negative.
         explicit CorrectedFiniteStateDominanceFunction(
             SharedFiniteStateCorrections corrections,
             PenaltyComparison comparison = PenaltyComparison::Compared,
-            LettersLeft letters_left = nullptr)
+            LettersLeft letters_left = nullptr, SharedFiniteStateReversal reversal = nullptr)
             : corrections_(std::move(corrections)),
               letters_left_(std::move(letters_left)),
+              reversal_(std::move(reversal)),
               compare_penalty_(comparison == PenaltyComparison::Compared) {
             if (corrections_ == nullptr) {
                 throw std::invalid_argument(
@@ -100,6 +108,39 @@ class CorrectedFiniteStateDominanceFunction
             return true;
         }
 
+        /// @brief Going backward, with a reversal: @p lhs_resource's backward set includes
+        ///        @p rhs_resource's (it admits every prefix the other does), and no more penalty
+        ///        paid (when compared). Without one, the forward test.
+        [[nodiscard]] auto check_back_dominance(const FiniteStateResource& lhs_resource,
+                                                const FiniteStateResource& rhs_resource)
+            -> bool override {
+            if (reversal_ == nullptr) {
+                return DominanceFunction<FiniteStateResource>::check_back_dominance(lhs_resource,
+                                                                                    rhs_resource);
+            }
+            return reversal_->includes(lhs_resource.get_value(), rhs_resource.get_value()) &&
+                   (!compare_penalty_ || value_leq(lhs_resource.penalty(), rhs_resource.penalty()));
+        }
+
+        /// @brief Going backward, with a reversal: every pair (no order of backward states is a
+        ///        necessary condition of including); without one, the forward check.
+        auto fast_check_back_dominance(const FiniteStateResource& lhs_resource,
+                                       const FiniteStateResource& rhs_resource, double delta)
+            -> bool override {
+            if (reversal_ == nullptr) {
+                return DominanceFunction<FiniteStateResource>::fast_check_back_dominance(
+                    lhs_resource,
+                    rhs_resource,
+                    delta);
+            }
+            return true;
+        }
+
+        /// @brief The machine's backward states; null when read forward only.
+        [[nodiscard]] auto reversal() const -> const SharedFiniteStateReversal& {
+            return reversal_;
+        }
+
         /// @brief Whether the penalty is compared.
         [[nodiscard]] auto compares_penalty() const -> bool { return compare_penalty_; }
 
@@ -122,6 +163,7 @@ class CorrectedFiniteStateDominanceFunction
     private:
         SharedFiniteStateCorrections corrections_;
         LettersLeft letters_left_;
+        SharedFiniteStateReversal reversal_;
         bool compare_penalty_ = true;
         int letters_left_here_ = FiniteStateCorrections::kAnyLength;
 };

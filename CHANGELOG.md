@@ -331,6 +331,14 @@ New features are summarised, with a pointer to where they are documented.
 
 ### Added
 
+- **Hard finite-state machines read backward.** A machine without penalties given the graph's
+  sources (`FiniteStateOptions::sources`, on `add_finite_state_resource` and the builders'
+  shortcuts) is accepted by backward and bidirectional searches: a backward label holds the set of
+  states that may read the rest of its path (`FiniteStateReversal`, `make_finite_state_reversal`,
+  built once from the machine), the join tests that the forward state is in it, and backward
+  dominance is set inclusion. A new directional resource kind, `DirectionalResourceKind::Automaton`,
+  which the extension declares then. Soft machines stay forward only. See "Backward and
+  bidirectional" in `docs/cpp/concepts.md`.
 - **The hard range from Python.** `presets.add_range_resource(rg, "int", maximum, minimum,
   min_at)`: a total of at most `maximum` at every node and at least `minimum` at the nodes of
   `min_at` (the sinks), on an `"int"` or `"real"` slot; with a minimum of 0, it is

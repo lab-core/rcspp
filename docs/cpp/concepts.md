@@ -339,10 +339,11 @@ weekend. Three pieces, of which one is a resource type (C++ only):
   inferred cost order.
 
 A soft machine needs a graph from `make_total_cost_graph`, whose cost includes its penalties:
-`add_finite_state_resource` throws on any other. The resource is **forward only**: a
+`add_finite_state_resource` throws on any other. A soft machine is **forward only**: a
 penalty depends on the state, which a backward label does not know, so a backward or bidirectional
-solve refuses it. The graph preprocessing gets no test from it (`is_feasible_for_reduction` accepts
-every state): whether a letter kills a state depends on the state a path brings, which the
+solve refuses it. A hard machine given the graph's sources is read backward too (see "Backward and
+bidirectional" below). The graph preprocessing gets no test from it (`is_feasible_for_reduction`
+accepts every state): whether a letter kills a state depends on the state a path brings, which the
 preprocessing does not know.
 
 <!-- docs-check: file-scope -->
@@ -398,8 +399,9 @@ range's sides are.
 `add_bounded_runs_resource`, `add_period_count_resource`, `add_period_runs_resource` and
 `add_forbidden_sequence_resource` build the machine and register it in one call, returning the
 letters, for arcs of one letter each. An arc that stands for several letters takes their `word`:
-build the machine, add the words, then `add_finite_state_resource`. Like the machines they build,
-they are forward only.
+build the machine, add the words, then `add_finite_state_resource`. They take the same
+`FiniteStateOptions` as their last argument: the dominance, and the sources that read a hard
+machine backward.
 
 <!-- docs-check: file-scope -->
 ```cpp
@@ -475,6 +477,39 @@ add_bounded_runs_resource(*rota,
 
 The corrections are sound over every word; a graph may allow fewer, so a model that knows its graph
 may find smaller ones.
+
+### Backward and bidirectional
+
+A **hard machine** (no penalties) can be read backward, from the sinks, so a backward or a
+bidirectional search accepts it. Its extension then declares `DirectionalResourceKind::Automaton`.
+
+- **A backward label holds a set of states**: those from which the machine reads the rest of the
+  path without dying. At a sink it is every state; a letter read before the rest leaves the states
+  that read the letter into one of the set. A forward label in state `f` and a backward label
+  meeting at a node form a path the machine accepts if and only if `f` is in the backward set: the
+  join's test (`JoinRule::Custom`), exact. A backward label whose set includes another's dominates
+  it.
+- **`FiniteStateReversal`** (`make_finite_state_reversal(machine)`, shared) numbers the sets and
+  tabulates their steps, once, from the machine: a backward label's value is one integer, as a
+  forward label's. There may be up to `2^states` sets; a machine past
+  `FiniteStateReversal::kDefaultMaxBackStates` is refused (`std::length_error`). The builders'
+  machines have about as many sets as states.
+- **The sources**: a backward label at a source is a finished path, which the machine accepts only
+  if state 0, where every forward path starts, is in its set. The functions see node ids only, so
+  the sources are given: `FiniteStateOptions::sources`, which turns the backward reading on. They
+  must be the graph's: a source left out accepts paths the machine rejects, and a node listed that
+  is not a source loses paths through it.
+
+A soft machine stays forward only, and is refused sources: a penalty depends on the forward state,
+which one set does not say. A machine is never the bidirectional search's clock (that is a
+`Threshold` resource, such as a day counter from `presets::add_window_resource`).
+
+<!-- docs-check: given auto rota = make_total_cost_graph<RealResource, FiniteStateResource>(); -->
+```cpp
+// No night (symbol 1) right after an early shift (symbol 0), on days of three symbols; node 0 is
+// the source, so a backward or bidirectional search may solve it.
+add_forbidden_sequence_resource(*rota, {{0}, {1}}, 3, Penalty<int>::hard(), {.sources = {0}});
+```
 
 ---
 
