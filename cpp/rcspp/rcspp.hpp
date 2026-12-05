@@ -115,6 +115,7 @@
 #include "rcspp/resource/composition/resource_composition_factory.hpp"
 #include "rcspp/resource/composition/resource_type_composition.hpp"
 #include "rcspp/resource/concrete/container_resource.hpp"
+#include "rcspp/resource/concrete/finite_state_builders.hpp"
 #include "rcspp/resource/concrete/finite_state_machine.hpp"
 #include "rcspp/resource/concrete/finite_state_resource.hpp"
 #include "rcspp/resource/concrete/functions/cost/penalty_cost_function.hpp"

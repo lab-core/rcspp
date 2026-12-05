@@ -331,6 +331,15 @@ New features are summarised, with a pointer to where they are documented.
 
 ### Added
 
+- **Builders of common finite-state machines.** `make_bounded_runs` (the length of each run of a
+  counted letter), `make_period_count` (periods with a worked day, each counted once),
+  `make_period_runs` (runs of such periods) and `make_forbidden_sequence` (the occurrences of a
+  sequence of sets of symbols, overlapping ones included) return the machine, minimised, and the
+  ids of its letters (`BuiltMachine`). Bounds are a `CountBounds`, hard or soft by `Penalty<int>`
+  on each side; `RunOptions` exempts the first run from the minimum and gives its history.
+  `add_bounded_runs_resource`, `add_period_count_resource`, `add_period_runs_resource` and
+  `add_forbidden_sequence_resource` build and register one in a call and return its letters.
+  Forward only; C++ only. See "Builders of common machines" in `docs/cpp/concepts.md`.
 - **A state moved by a table: finite-state resources.** `FiniteStateMachine` (states, 0 the
   initial one; letters that move each state and charge a penalty, or forbid the move; `word` for an
   arc that stands for several letters; `minimized()`), `FiniteStateResource` (a label's state and
