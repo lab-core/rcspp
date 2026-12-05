@@ -9,6 +9,7 @@
 #include <limits>
 #include <map>
 #include <set>
+#include <utility>
 
 #include "rcspp/rcspp.hpp"
 #include "resource_types.hpp"
@@ -51,7 +52,16 @@ void init_resource(py::module_& m) {
         .def(py::init<>());                                                                     \
     py::class_<MinMaxFeasibilityFunction<RT>, FeasibilityFunction<RT>, py::smart_holder>(       \
         m, "MinMaxFeasibilityFunction_" #name)                                                  \
-        .def(py::init<scalar, scalar>(), py::arg("min_value"), py::arg("max_value"));           \
+        .def(py::init<scalar, scalar, std::map<size_t, std::pair<scalar, scalar>>>(),           \
+             py::arg("min_value"),                                                              \
+             py::arg("max_value"),                                                              \
+             py::arg("min_max_by_node") = std::map<size_t, std::pair<scalar, scalar>>{});       \
+    py::class_<MinMaxDominanceFunction<RT>, DominanceFunction<RT>, py::smart_holder>(           \
+        m, "MinMaxDominanceFunction_" #name)                                                    \
+        .def(py::init<scalar, scalar, std::map<size_t, std::pair<scalar, scalar>>>(),           \
+             py::arg("min_value"),                                                              \
+             py::arg("max_value"),                                                              \
+             py::arg("min_max_by_node") = std::map<size_t, std::pair<scalar, scalar>>{});       \
     py::class_<TrivialFeasibilityFunction<RT>, FeasibilityFunction<RT>, py::smart_holder>(      \
         m, "TrivialFeasibilityFunction_" #name)                                                 \
         .def(py::init<>());                                                                     \
@@ -87,8 +97,8 @@ void init_resource(py::module_& m) {
 
     // -- Concrete functions for SIGNED numerical resources only ---------------
     // CapacityExtensionFunction subtracts when extending backwards, so it needs a signed type.
-    // Uniform capacity only: the Python MinMaxFeasibilityFunction has no per-node bounds either,
-    // and the two must agree.
+    // Uniform capacity only: a backward solve needs the caps to agree with the feasibility
+    // function's maximums, so per-node bounds from Python are for minimums (the hard range).
 
     // clang-format off
 #define BIND_SIGNED_NUMERICAL_FUNCTIONS(name, scalar, RT)                                   \

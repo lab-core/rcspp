@@ -468,6 +468,7 @@ constructed for you, so they cannot disagree:
 | cost | unbounded accumulation; the objective | `presets::add_cost_resource<R>` | `presets.add_cost_resource` |
 | window | per-node `[earliest, latest]`; a threshold | `presets::add_window_resource<R>` | `presets.add_window_resource` |
 | capacity | bounded accumulation — capacity, duration | `presets::add_capacity_resource<R>` | `presets.add_capacity_resource` |
+| range | a capacity with a minimum at some nodes (the sinks); forward only | `add_penalized_range_resource<R>`, hard sides | `presets.add_range_resource` |
 | ng-path | memory read from the arc's endpoints + forbidden sets | `presets::add_ng_path_resource<R>` | *not available* |
 | elementary | ng-path with nothing ever forgotten | `presets::add_elementary_resource<R>` | *not available* |
 
@@ -510,8 +511,10 @@ would never be checked on the backward side.
 
 Three asymmetries worth knowing. Python presets take the resource type as an argument
 (`"real"`, `"int"`) because there is no template parameter to carry it. The Python capacity
-preset takes a uniform capacity only, because `MinMaxFeasibilityFunction` takes a single window
-from Python. And Python has **no**
+preset takes a uniform capacity only, and no floor: a floor is `presets.add_range_resource`'s,
+which registers `MinMaxDominanceFunction` (value dominance loses the paths that reach a minimum)
+and is forward only; in C++ it is `add_penalized_range_resource` with its default hard sides,
+which also takes soft ones (see "A hard minimum above 0" in the C++ concepts). And Python has **no**
 ng-path preset — neither `NgPathExtensionFunction` nor `IntersectionFeasibilityFunction` is
 exposed to Python, so an ng-path model cannot be assembled from Python at all today, with or
 without a preset.

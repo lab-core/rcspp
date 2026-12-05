@@ -24,6 +24,7 @@ from rcspp.resource import (  # noqa: E402
     AdditionExtensionFunction,
     CapacityExtensionFunction,
     IntersectionFeasibilityFunction,
+    MinMaxDominanceFunction,
     MinMaxFeasibilityFunction,
     NgPathExtensionFunction,
     SubsetDominanceFunction,
@@ -160,10 +161,10 @@ def test_preset_built_model_solves_bidirectionally():
 
 
 def test_capacity_preset_takes_a_uniform_capacity_only():
-    """No per-node caps and no floor from Python.
+    """No per-node caps and no floor: the capacity preset solves in every direction.
 
-    ``MinMaxFeasibilityFunction`` takes a single window from Python, and a floor on a threshold is
-    never checked backward.
+    A floor is never checked backward, so it is :func:`presets.add_range_resource`'s, which is
+    forward only.
     """
     rg = ResourceGraph()
     presets.add_cost_resource(rg)
@@ -247,6 +248,188 @@ def test_ng_path_preset_matches_the_hand_built_model():
     )
     hand_built, _ = _best(_cycle_graph(by_hand), "forward")
     assert preset == pytest.approx(hand_built)
+
+
+# -- The hard range ------------------------------------------------------------
+
+
+def _range_graph(add_range, n_nodes, arcs, sinks):
+    """A graph with a cost slot, the resource *add_range* registers, and *arcs* as
+    ``(origin, destination, cost, load)``; returns the graph and ``{arc_id: arc}``."""
+    rg = ResourceGraph()
+    presets.add_cost_resource(rg)
+    add_range(rg)
+    for node_id in range(n_nodes):
+        rg.add_node(node_id, source=(node_id == 0), sink=(node_id in sinks))
+    by_id = {}
+    for arc in arcs:
+        origin, destination, cost, load = arc
+        by_id[rg.add_arc((cost, load), origin, destination, cost=cost)] = arc
+    return rg, by_id
+
+
+def _random_range_model(seed):
+    """A random DAG from node 0 to one or two sinks, with loads 0 to 3 and costs of both
+    signs, heavier arcs costing more (so value dominance would drop the paths that reach
+    the minimum); a minimum of 3 to 7 at the sinks, a maximum 0 to 3 above it."""
+    import random
+
+    rng = random.Random(seed)
+    n_nodes = rng.randint(6, 8)
+    sinks = {n_nodes - 1} if rng.random() < 0.5 else {n_nodes - 2, n_nodes - 1}
+    arcs = []
+    for origin in range(n_nodes):
+        if origin in sinks:
+            continue
+        for destination in range(origin + 1, n_nodes):
+            if rng.random() < 0.6:
+                load = rng.randint(0, 3)
+                arcs.append((origin, destination, rng.randint(-5, 5) + 2 * load, load))
+    minimum = rng.randint(3, 7)
+    return n_nodes, arcs, sinks, minimum, minimum + rng.randint(0, 3)
+
+
+def _every_path(arcs, sinks):
+    """Every path from node 0 to a sink, as lists of arcs."""
+    out = {}
+    for arc in arcs:
+        out.setdefault(arc[0], []).append(arc)
+    paths = []
+
+    def walk(node_id, path):
+        if node_id in sinks and path:
+            paths.append(list(path))
+        for arc in out.get(node_id, []):
+            path.append(arc)
+            walk(arc[1], path)
+            path.pop()
+
+    walk(0, [])
+    return paths
+
+
+@pytest.mark.parametrize("resource_type", ["int", "real"])
+def test_range_resource_matches_the_hand_built_model(resource_type):
+    """The preset is the four-object form with the minimum at the sinks."""
+    arcs = [(0, 1, 1.0, 2), (0, 2, 4.0, 1), (1, 3, 1.0, 0), (2, 3, 1.0, 3), (1, 2, 1.0, 1)]
+    bounds = {3: (3, 5)}
+
+    def by_hand(rg):
+        add = getattr(rg, f"add_{resource_type}_resource")
+        add(
+            CapacityExtensionFunction(5),
+            MinMaxFeasibilityFunction(0, 5, bounds),
+            TrivialCostFunction(),
+            MinMaxDominanceFunction(0, 5, bounds),
+        )
+
+    preset, _ = _range_graph(
+        lambda rg: presets.add_range_resource(rg, resource_type, 5, minimum=3, min_at=[3]),
+        4,
+        arcs,
+        {3},
+    )
+    hand_built, _ = _range_graph(by_hand, 4, arcs, {3})
+    assert _solved(preset) == _solved(hand_built)
+    assert min(cost for cost, _ in _solved(preset)) == pytest.approx(5.0)  # 0-2-3 or 0-1-2-3
+
+
+@pytest.mark.parametrize("seed", range(30))
+def test_range_resource_matches_every_path(seed):
+    """Every exact algorithm, preprocessing on and off, finds the best path that reaches
+    the minimum at its sink and never exceeds the maximum, as trying every path does."""
+    n_nodes, arcs, sinks, minimum, maximum = _random_range_model(seed)
+    feasible = [
+        path
+        for path in _every_path(arcs, sinks)
+        if minimum <= sum(arc[3] for arc in path) <= maximum
+    ]
+    best = min((sum(arc[2] for arc in path) for path in feasible), default=None)
+    for resource_type in ("int", "real"):
+        for algorithm in ("simple", "pushing", "pulling"):
+            for preprocess in (True, False):
+                rg, by_id = _range_graph(
+                    lambda g, t=resource_type: presets.add_range_resource(
+                        g, t, maximum, minimum=minimum, min_at=sinks
+                    ),
+                    n_nodes,
+                    arcs,
+                    sinks,
+                )
+                solutions = rg.solve(algorithm=algorithm, preprocess=preprocess).solutions
+                where = (resource_type, algorithm, preprocess)
+                if best is None:
+                    assert not solutions, where
+                    continue
+                assert min(s.cost for s in solutions) == pytest.approx(best), where
+                for solution in solutions:
+                    path = [by_id[arc_id] for arc_id in solution.path_arc_ids]
+                    assert minimum <= sum(arc[3] for arc in path) <= maximum, where
+                    assert solution.cost == pytest.approx(sum(arc[2] for arc in path)), where
+
+
+@pytest.mark.parametrize("preprocess", [True, False])
+def test_range_resource_keeps_the_path_value_dominance_drops(preprocess):
+    """At node 3 the label of 0-1-3 (load 0, cost 0) is smaller and cheaper than that of
+    0-2-3 (load 2, cost 5), but only the second can reach the minimum of 2: value
+    dominance drops it and finds no path, the range keeps it."""
+    arcs = [(0, 1, 0.0, 0), (0, 2, 5.0, 2), (1, 3, 0.0, 0), (2, 3, 0.0, 0), (3, 4, 0.0, 0)]
+    bounds = {4: (2, 10)}
+
+    def with_value_dominance(rg):
+        rg.add_int_resource(
+            CapacityExtensionFunction(10),
+            MinMaxFeasibilityFunction(0, 10, bounds),
+            TrivialCostFunction(),
+            ValueDominanceFunction(),
+        )
+
+    for algorithm in ("simple", "pulling"):
+        rg, _ = _range_graph(with_value_dominance, 5, arcs, {4})
+        assert not rg.solve(algorithm=algorithm, preprocess=preprocess).solutions
+        rg, _ = _range_graph(
+            lambda g: presets.add_range_resource(g, "int", 10, minimum=2, min_at=[4]),
+            5,
+            arcs,
+            {4},
+        )
+        solutions = rg.solve(algorithm=algorithm, preprocess=preprocess).solutions
+        assert [s.cost for s in solutions] == pytest.approx([5.0])
+
+
+def test_range_resource_is_forward_only_with_a_minimum():
+    """A minimum above 0 cannot be checked backward: the backward and bidirectional solves are
+    refused. Without one the range is the capacity preset, and solves bidirectionally."""
+    arcs = [(0, 1, 1.0, 2), (1, 2, 1.0, 2)]
+    params = AlgorithmParams()
+    params.half_way_point = 2.0
+    params.critical_resource_index = 1
+
+    rg, _ = _range_graph(
+        lambda g: presets.add_range_resource(g, "int", 5, minimum=3, min_at=[2]), 3, arcs, {2}
+    )
+    assert rg.check_model("backward")
+    for direction in ("backward", "bidirectional"):
+        with pytest.raises(RuntimeError):
+            rg.solve(direction=direction, params=params)
+    assert [s.cost for s in rg.solve(direction="forward").solutions] == pytest.approx([2.0])
+
+    rg, _ = _range_graph(lambda g: presets.add_range_resource(g, "int", 5), 3, arcs, {2})
+    assert not rg.check_model("bidirectional")
+    by_capacity, _ = _range_graph(
+        lambda g: presets.add_capacity_resource(g, "int", 5), 3, arcs, {2}
+    )
+    assert _solved(rg) == _solved(by_capacity)
+    assert rg.solve(direction="bidirectional", params=params).solutions
+
+
+def test_range_resource_refuses_a_minimum_it_cannot_place():
+    rg = ResourceGraph()
+    presets.add_cost_resource(rg)
+    with pytest.raises(ValueError, match="min_at"):
+        presets.add_range_resource(rg, "int", 5, minimum=3)
+    with pytest.raises(ValueError, match="above the maximum"):
+        presets.add_range_resource(rg, "int", 5, minimum=6, min_at=[2])
 
 
 def test_every_public_preset_is_in_all():

@@ -14,6 +14,7 @@ from .resource import (
     AdditionExtensionFunction,
     CapacityExtensionFunction,
     IntersectionFeasibilityFunction,
+    MinMaxDominanceFunction,
     MinMaxFeasibilityFunction,
     NgPathExtensionFunction,
     SubsetDominanceFunction,
@@ -33,6 +34,7 @@ __all__ = [
     "add_cost_resource",
     "add_elementary_resource",
     "add_ng_path_resource",
+    "add_range_resource",
     "add_window_resource",
 ]
 
@@ -132,6 +134,64 @@ def add_capacity_resource(
         MinMaxFeasibilityFunction(0, capacity),
         TrivialCostFunction(),
         ValueDominanceFunction(),
+    )
+
+
+def add_range_resource(
+    graph: ResourceGraph,
+    resource_type: SignedResourceType,
+    maximum: float,
+    minimum: float = 0,
+    min_at: Iterable[int] = (),
+) -> None:
+    """Register a total in a range: at most *maximum* at every node, at least *minimum* at the
+    nodes of *min_at* (usually the sinks) -- the hard range.
+
+    Expands to ``graph.add_<resource_type>_resource(CapacityExtensionFunction(maximum),
+    MinMaxFeasibilityFunction(0, maximum, bounds), TrivialCostFunction(),
+    MinMaxDominanceFunction(0, maximum, bounds))``, where ``bounds`` is ``{v: (minimum,
+    maximum)}`` for each node ``v`` of *min_at*. ``MinMaxDominanceFunction``, not
+    ``ValueDominanceFunction``: a smaller total is the one less able to reach the minimum, and
+    value dominance may drop the only path that reaches it.
+
+    With a minimum of 0 this is :func:`add_capacity_resource`, and solves in every direction. A
+    minimum above 0 makes the model **forward only**: a backward label cannot check a floor, so a
+    backward or bidirectional solve raises ``RuntimeError`` (see ``ResourceGraph.check_model``).
+    Arc loads must be at least 0.
+
+    The C++ counterpart is ``rcspp::add_penalized_range_resource`` with its default hard sides,
+    which also takes soft ones.
+
+    Call :func:`add_cost_resource` before this one.
+
+    Args:
+        graph: The graph to register on.
+        resource_type: The resource type slot; must be signed (``"real"`` or ``"int"``).
+        maximum: The upper bound, at every node.
+        minimum: The lower bound, at the nodes of *min_at*.
+        min_at: The nodes where the minimum applies, usually the sinks.
+
+    Raises:
+        ValueError: If *minimum* is above 0 and *min_at* is empty, or above *maximum*.
+    """
+    nodes = set(min_at)
+    if minimum > 0 and not nodes:
+        raise ValueError(
+            "add_range_resource: a minimum needs the nodes where it applies (min_at), "
+            "usually the sinks"
+        )
+    if minimum > maximum:
+        raise ValueError("add_range_resource: the minimum is above the maximum")
+    if minimum <= 0:
+        add_capacity_resource(graph, resource_type, maximum)
+        return
+    bounds = dict.fromkeys(nodes, (minimum, maximum))
+    add = getattr(graph, f"add_{resource_type}_resource")
+    add(
+        CapacityExtensionFunction(maximum),
+        MinMaxFeasibilityFunction(0, maximum, bounds),
+        TrivialCostFunction(),
+        MinMaxDominanceFunction(0, maximum, bounds),
     )
 
 
