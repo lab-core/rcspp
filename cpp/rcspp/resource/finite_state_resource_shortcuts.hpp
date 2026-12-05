@@ -4,16 +4,22 @@
 
 #pragma once
 
+#include <algorithm>
+#include <cstddef>
+#include <map>
 #include <memory>
 #include <set>
 #include <stdexcept>
+#include <string>
 #include <utility>
 #include <vector>
 
 #include "rcspp/resource/concrete/finite_state_builders.hpp"
+#include "rcspp/resource/concrete/finite_state_corrections.hpp"
 #include "rcspp/resource/concrete/finite_state_machine.hpp"
 #include "rcspp/resource/concrete/finite_state_resource.hpp"
 #include "rcspp/resource/concrete/functions/cost/penalty_cost_function.hpp"
+#include "rcspp/resource/concrete/functions/dominance/corrected_finite_state_dominance_function.hpp"
 #include "rcspp/resource/concrete/functions/dominance/finite_state_dominance_function.hpp"
 #include "rcspp/resource/concrete/functions/dominance/min_max_dominance_function.hpp"
 #include "rcspp/resource/concrete/functions/extension/finite_state_extension_function.hpp"
@@ -29,12 +35,27 @@
 
 namespace rcspp {
 
+/// @brief How @ref add_finite_state_resource (and the builders' shortcuts) compare labels.
+struct FiniteStateOptions {
+        /// Compare labels in different states, by the machine's corrections
+        /// (@c CorrectedFiniteStateDominanceFunction), rather than labels in the same state only
+        /// (@c FiniteStateDominanceFunction). Computing the corrections costs
+        /// `states² × letters` per round, at registration.
+        bool corrected_dominance = false;
+        /// For the corrected dominance: the most letters a path from each node may still read (a
+        /// word counting as its length), for tighter corrections near the end of a horizon;
+        /// nodes not listed may read any number.
+        std::map<size_t, int> letters_left;
+};
+
 /// @brief Registers a @c FiniteStateResource moved by @p machine: each arc's value is its letter.
 ///
 /// Registers @c FiniteStateExtensionFunction, @c LiveStateFeasibilityFunction,
-/// @c FiniteStateDominanceFunction, and as the cost @c PenaltyCostFunction when some move charges
-/// a penalty, @c TrivialCostFunction when none does (a hard machine, which only forbids: its cost
-/// is then known to be 0, and the model keeps its completion bound and inferred cost order).
+/// @c FiniteStateDominanceFunction (@c CorrectedFiniteStateDominanceFunction with
+/// @c FiniteStateOptions::corrected_dominance), and as the cost @c PenaltyCostFunction when some
+/// move charges a penalty, @c TrivialCostFunction when none does (a hard machine, which only
+/// forbids: its cost is then known to be 0, and the model keeps its completion bound and inferred
+/// cost order).
 ///
 /// **Forward only**: a penalty depends on the state, which a backward label does not know, so a
 /// backward or bidirectional solve refuses the resource.
@@ -48,10 +69,13 @@ namespace rcspp {
 /// @tparam GraphType The graph type, deduced.
 /// @param graph   The graph to register the resource on.
 /// @param machine The machine; must not be null.
-/// @throws std::invalid_argument when @p machine is null, or has penalties on a graph not made by
-///         @c make_total_cost_graph.
+/// @param options How labels are compared.
+/// @throws std::invalid_argument when @p machine is null, has penalties on a graph not made by
+///         @c make_total_cost_graph, letters left are given without the corrected dominance, or a
+///         number of letters left is negative.
 template <typename GraphType>
-void add_finite_state_resource(GraphType& graph, const SharedFiniteStateMachine& machine) {
+void add_finite_state_resource(GraphType& graph, const SharedFiniteStateMachine& machine,
+                               const FiniteStateOptions& options = {}) {
     if (machine == nullptr) {
         throw std::invalid_argument("add_finite_state_resource: the machine must not be null");
     }
@@ -62,6 +86,11 @@ void add_finite_state_resource(GraphType& graph, const SharedFiniteStateMachine&
                 "would ignore; make the graph with make_total_cost_graph");
         }
     }
+    if (!options.corrected_dominance && !options.letters_left.empty()) {
+        throw std::invalid_argument(
+            "add_finite_state_resource: letters left are for the corrected dominance; set "
+            "corrected_dominance");
+    }
     constexpr PenaltyComparison kComparison = is_total_cost_graph_v<GraphType>
                                                   ? PenaltyComparison::ThroughTotalCost
                                                   : PenaltyComparison::Compared;
@@ -71,11 +100,31 @@ void add_finite_state_resource(GraphType& graph, const SharedFiniteStateMachine&
     } else {
         cost = std::make_unique<TrivialCostFunction<FiniteStateResource>>();
     }
+    std::unique_ptr<DominanceFunction<FiniteStateResource>> dominance;
+    if (options.corrected_dominance) {
+        int longest = 0;
+        for (const auto& [node_id, letters] : options.letters_left) {
+            if (letters < 0) {
+                throw std::invalid_argument("add_finite_state_resource: node " +
+                                            std::to_string(node_id) +
+                                            " has a negative number of letters left");
+            }
+            longest = std::max(longest, letters);
+        }
+        dominance = std::make_unique<CorrectedFiniteStateDominanceFunction>(
+            make_finite_state_corrections(*machine, longest),
+            kComparison,
+            options.letters_left.empty()
+                ? nullptr
+                : std::make_shared<const std::map<size_t, int>>(options.letters_left));
+    } else {
+        dominance = std::make_unique<FiniteStateDominanceFunction>(kComparison);
+    }
     graph.template add_resource<FiniteStateResource>(
         std::make_unique<FiniteStateExtensionFunction>(machine),
         std::make_unique<LiveStateFeasibilityFunction>(),
         std::move(cost),
-        std::make_unique<FiniteStateDominanceFunction>(kComparison));
+        std::move(dominance));
 }
 
 /// @brief Registers bounds on each run of a counted letter (@c make_bounded_runs), for arcs of one
@@ -90,12 +139,13 @@ void add_finite_state_resource(GraphType& graph, const SharedFiniteStateMachine&
 /// @param graph   The graph to register the resource on.
 /// @param bounds  The bounds on a run's length.
 /// @param options The first run's exemption and length.
+/// @param compare How labels are compared (@ref FiniteStateOptions).
 /// @return The letters, to give each arc its value.
 template <typename GraphType>
-auto add_bounded_runs_resource(GraphType& graph, const CountBounds& bounds, RunOptions options = {})
-    -> RunLetters {
+auto add_bounded_runs_resource(GraphType& graph, const CountBounds& bounds, RunOptions options = {},
+                               const FiniteStateOptions& compare = {}) -> RunLetters {
     auto built = make_bounded_runs(bounds, options);
-    add_finite_state_resource(graph, share_finite_state_machine(std::move(built.machine)));
+    add_finite_state_resource(graph, share_finite_state_machine(std::move(built.machine)), compare);
     return built.letters;
 }
 
@@ -104,12 +154,14 @@ auto add_bounded_runs_resource(GraphType& graph, const CountBounds& bounds, RunO
 ///
 /// @tparam GraphType The graph type, deduced.
 /// @param graph  The graph to register the resource on.
-/// @param bounds The bounds on the number of periods worked.
+/// @param bounds  The bounds on the number of periods worked.
+/// @param compare How labels are compared (@ref FiniteStateOptions).
 /// @return The letters, to give each arc its value.
 template <typename GraphType>
-auto add_period_count_resource(GraphType& graph, const CountBounds& bounds) -> PeriodLetters {
+auto add_period_count_resource(GraphType& graph, const CountBounds& bounds,
+                               const FiniteStateOptions& compare = {}) -> PeriodLetters {
     auto built = make_period_count(bounds);
-    add_finite_state_resource(graph, share_finite_state_machine(std::move(built.machine)));
+    add_finite_state_resource(graph, share_finite_state_machine(std::move(built.machine)), compare);
     return built.letters;
 }
 
@@ -120,12 +172,13 @@ auto add_period_count_resource(GraphType& graph, const CountBounds& bounds) -> P
 /// @param graph   The graph to register the resource on.
 /// @param bounds  The bounds on a run's length, in periods.
 /// @param options The first run's exemption and length, in periods.
+/// @param compare How labels are compared (@ref FiniteStateOptions).
 /// @return The letters, to give each arc its value.
 template <typename GraphType>
-auto add_period_runs_resource(GraphType& graph, const CountBounds& bounds, RunOptions options = {})
-    -> PeriodLetters {
+auto add_period_runs_resource(GraphType& graph, const CountBounds& bounds, RunOptions options = {},
+                              const FiniteStateOptions& compare = {}) -> PeriodLetters {
     auto built = make_period_runs(bounds, options);
-    add_finite_state_resource(graph, share_finite_state_machine(std::move(built.machine)));
+    add_finite_state_resource(graph, share_finite_state_machine(std::move(built.machine)), compare);
     return built.letters;
 }
 
@@ -137,13 +190,14 @@ auto add_period_runs_resource(GraphType& graph, const CountBounds& bounds, RunOp
 /// @param elements      The sequence: each element a set of symbols.
 /// @param alphabet_size The number of symbols.
 /// @param penalty       The cost of the number of occurrences.
+/// @param compare       How labels are compared (@ref FiniteStateOptions).
 /// @return The letters, to give each arc its value.
 template <typename GraphType>
 auto add_forbidden_sequence_resource(GraphType& graph, const std::vector<std::set<int>>& elements,
-                                     int alphabet_size, const SharedPenalty<int>& penalty)
-    -> SequenceLetters {
+                                     int alphabet_size, const SharedPenalty<int>& penalty,
+                                     const FiniteStateOptions& compare = {}) -> SequenceLetters {
     auto built = make_forbidden_sequence(elements, alphabet_size, penalty);
-    add_finite_state_resource(graph, share_finite_state_machine(std::move(built.machine)));
+    add_finite_state_resource(graph, share_finite_state_machine(std::move(built.machine)), compare);
     return built.letters;
 }
 

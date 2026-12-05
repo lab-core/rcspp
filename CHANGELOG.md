@@ -331,6 +331,15 @@ New features are summarised, with a pointer to where they are documented.
 
 ### Added
 
+- **Dominance between different states of a finite-state machine.** `FiniteStateCorrections`
+  (`make_finite_state_corrections`) computes, for each pair of states, the most a label in one may
+  still pay more than a label in the other on any word that follows (+∞ when it cannot follow it),
+  over every word and over words of at most `L` letters. `CorrectedFiniteStateDominanceFunction`
+  compares labels across states by it, per node over the letters a path may still read; through
+  the total cost, only pairs whose correction is 0. Chosen with `FiniteStateOptions`
+  (`corrected_dominance`, `letters_left`) on `add_finite_state_resource` and the builders'
+  shortcuts. Forward only; C++ only. See "Dominance between different states" in
+  `docs/cpp/concepts.md`.
 - **Builders of common finite-state machines.** `make_bounded_runs` (the length of each run of a
   counted letter), `make_period_count` (periods with a worked day, each counted once),
   `make_period_runs` (runs of such periods) and `make_forbidden_sequence` (the occurrences of a

@@ -351,21 +351,38 @@ inline double brute_force(const Instance& instance, const FiniteStateMachine& ma
 
 using ComponentWiseGraph = rcspp::ResourceGraph<RealResource, FiniteStateResource>;
 
-/// @brief Registers @p machine on @p graph: with the shortcut on a graph from
-///        @c make_total_cost_graph, or when the machine has no penalty; otherwise (a component-wise
-///        graph of the test's own, which the shortcut refuses) by hand, the shortcut's functions
-///        with a dominance that compares the penalties.
+/// @brief Registers @p machine on @p graph, comparing labels as @p options says: with the shortcut
+///        on a graph from @c make_total_cost_graph, or when the machine has no penalty; otherwise
+///        (a component-wise graph of the test's own, which the shortcut refuses) by hand, the
+///        shortcut's functions with a dominance that compares the penalties.
 template <typename GraphType>
-void add_machine(GraphType& graph, const rcspp::SharedFiniteStateMachine& machine) {
+void add_machine(GraphType& graph, const rcspp::SharedFiniteStateMachine& machine,
+                 const rcspp::FiniteStateOptions& options = {}) {
     if (rcspp::is_total_cost_graph_v<GraphType> || !machine->has_penalties()) {
-        rcspp::add_finite_state_resource(graph, machine);
+        rcspp::add_finite_state_resource(graph, machine, options);
         return;
+    }
+    std::unique_ptr<rcspp::DominanceFunction<FiniteStateResource>> dominance;
+    if (options.corrected_dominance) {
+        int longest = 0;
+        for (const auto& [node_id, letters] : options.letters_left) {
+            longest = std::max(longest, letters);
+        }
+        dominance = std::make_unique<rcspp::CorrectedFiniteStateDominanceFunction>(
+            rcspp::make_finite_state_corrections(*machine, longest),
+            rcspp::PenaltyComparison::Compared,
+            options.letters_left.empty()
+                ? nullptr
+                : std::make_shared<const std::map<size_t, int>>(options.letters_left));
+    } else {
+        dominance = std::make_unique<rcspp::FiniteStateDominanceFunction>(
+            rcspp::PenaltyComparison::Compared);
     }
     graph.template add_resource<FiniteStateResource>(
         std::make_unique<rcspp::FiniteStateExtensionFunction>(machine),
         std::make_unique<rcspp::LiveStateFeasibilityFunction>(),
         std::make_unique<rcspp::PenaltyCostFunction<FiniteStateResource>>(),
-        std::make_unique<rcspp::FiniteStateDominanceFunction>(rcspp::PenaltyComparison::Compared));
+        std::move(dominance));
 }
 
 inline std::unique_ptr<ComponentWiseGraph> make_component_wise_graph() {
