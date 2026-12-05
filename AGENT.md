@@ -384,6 +384,14 @@ include the penalties: `make_total_cost_graph`, else they throw), `MinMaxDominan
 minimum; the hard path uses it under a hard minimum above 0, the hard range, which is forward
 only), and `make_total_cost_graph` (cost = sum of components; `TotalCostDominanceFunction`).
 
+Finite-state resources (C++ only, forward only): a `FiniteStateMachine` (states, 0 initial;
+letters moving each state with a penalty, or to `kDead`; `word`, `minimized()`), shared with
+`share_finite_state_machine`; `FiniteStateResource` holds a label's state (an arc's letter);
+`add_finite_state_resource(graph, machine)` registers its four functions (cost
+`TrivialCostFunction` for a machine without penalties; one with penalties needs
+`make_total_cost_graph`, else it throws). See "Finite-state resources" in
+`docs/cpp/concepts.md`.
+
 ---
 
 ## Build
