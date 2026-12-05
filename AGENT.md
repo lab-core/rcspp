@@ -381,7 +381,8 @@ Soft and hard bounds (C++ only): `Penalty<V>` (abstract; `Penalty<V>::hard()`,
 `add_penalized_range_resource` (today's functions when every side is hard and the lower sides
 all wait or none does; otherwise `PenaltyExtensionFunction`, forward only; the graph's cost must
 include the penalties: `make_total_cost_graph`, else they throw), `MinMaxDominanceFunction` (sound with a positive
-minimum), and `make_total_cost_graph` (cost = sum of components; `TotalCostDominanceFunction`).
+minimum; the hard path uses it under a hard minimum above 0, the hard range, which is forward
+only), and `make_total_cost_graph` (cost = sum of components; `TotalCostDominanceFunction`).
 
 ---
 

@@ -26,6 +26,7 @@
 #include "rcspp/resource/concrete/penalty.hpp"
 #include "rcspp/resource/concrete/penalty_bounds.hpp"
 #include "rcspp/resource/functions/cost/trivial_cost_function.hpp"
+#include "rcspp/resource/functions/dominance/dominance_function.hpp"
 #include "rcspp/resource/functions/node_bounds.hpp"
 #include "rcspp/resource/total_cost_resource_graph.hpp"
 
@@ -58,7 +59,10 @@ using NodeIntervals = std::map<size_t, std::pair<V, V>>;
 ///   `TimeWindowExtensionFunction`, `TimeWindowFeasibilityFunction` (a time window). None waiting:
 ///   `CapacityExtensionFunction` (`AdditionExtensionFunction` for an unsigned value),
 ///   `MinMaxFeasibilityFunction` (a capacity or a range). Both with `TrivialCostFunction` and
-///   `ValueDominanceFunction`.
+///   `ValueDominanceFunction`, except under a hard minimum above 0 (a range whose total must
+///   reach 3 at the sink, arrivals before an opening refused): `MinMaxDominanceFunction`, since a
+///   smaller value is the one less able to reach a minimum. A hard minimum makes the model
+///   forward only: a backward label cannot check a floor, and the model checks refuse it.
 /// - **Otherwise:** `PenaltyExtensionFunction(rule)`,
 /// `MinMaxFeasibilityFunction(rule.hard_bounds())`,
 ///   `PenaltyCostFunction` (`TrivialCostFunction` when no side charges) and
@@ -76,22 +80,14 @@ using NodeIntervals = std::map<size_t, std::pair<V, V>>;
 /// @tparam ValueType    The resource's value type.
 /// @param graph The graph to register the resource on.
 /// @param rule  The rule.
-/// @throws std::invalid_argument when @p rule is null, can charge on a graph not made by
-///         @c make_total_cost_graph, or has a hard minimum above 0: rcspp's feasibility
-///         preprocessor is unsound for one, until its fix (S2) lands. A soft minimum (a
-///         @c LinearPenalty, say) is accepted.
+/// @throws std::invalid_argument when @p rule is null, or can charge on a graph not made by
+///         @c make_total_cost_graph.
 template <typename ResourceType, typename GraphType,
           typename ValueType = std::decay_t<decltype(std::declval<ResourceType>().get_value())>>
     requires CarriesPenalty<ResourceType>
 void add_penalized_resource(GraphType& graph, const SharedPenaltyBounds<ValueType>& rule) {
     if (rule == nullptr) {
         throw std::invalid_argument("add_penalized_resource: the rule must not be null");
-    }
-    if (rule->has_hard_minimum()) {
-        throw std::invalid_argument(
-            "add_penalized_resource: the rule has a hard minimum above 0, which rcspp's "
-            "feasibility preprocessor cannot handle yet (it may remove arcs of feasible paths); "
-            "make the minimum soft (LinearPenalty), or wait for the preprocessor's fix");
     }
     if (!rule->can_charge() && rule->all_wait()) {
         graph.template add_resource<ResourceType>(
@@ -103,6 +99,14 @@ void add_penalized_resource(GraphType& graph, const SharedPenaltyBounds<ValueTyp
         return;
     }
     if (!rule->can_charge() && rule->none_waits()) {
+        // Under a minimum, a smaller value may be the one that cannot reach it.
+        std::unique_ptr<DominanceFunction<ResourceType>> dominance;
+        if (rule->has_hard_minimum()) {
+            dominance =
+                std::make_unique<MinMaxDominanceFunction<ResourceType, ValueType>>(rule->bounds());
+        } else {
+            dominance = std::make_unique<ValueDominanceFunction<ResourceType>>();
+        }
         if constexpr (std::is_signed_v<ValueType>) {
             graph.template add_resource<ResourceType>(
                 std::make_unique<CapacityExtensionFunction<ResourceType, ValueType>>(
@@ -110,14 +114,14 @@ void add_penalized_resource(GraphType& graph, const SharedPenaltyBounds<ValueTyp
                 std::make_unique<MinMaxFeasibilityFunction<ResourceType, ValueType>>(
                     rule->bounds()),
                 std::make_unique<TrivialCostFunction<ResourceType>>(),
-                std::make_unique<ValueDominanceFunction<ResourceType>>());
+                std::move(dominance));
         } else {
             graph.template add_resource<ResourceType>(
                 std::make_unique<AdditionExtensionFunction<ResourceType>>(),
                 std::make_unique<MinMaxFeasibilityFunction<ResourceType, ValueType>>(
                     rule->bounds()),
                 std::make_unique<TrivialCostFunction<ResourceType>>(),
-                std::make_unique<ValueDominanceFunction<ResourceType>>());
+                std::move(dominance));
         }
         return;
     }
@@ -194,8 +198,9 @@ struct PenaltyRange {
 ///
 /// The rule: the maximum applies at every node, and its excess is charged once, for the largest
 /// (@c Charge::Worst: a total that only grows exceeds one maximum). The minimum applies at the
-/// nodes of @p min_at only, usually the sinks, where a shortfall is charged (or refused, once the
-/// feasibility preprocessor's fix lands). Loads must be at least 0.
+/// nodes of @p min_at only, usually the sinks, where a shortfall is charged, or refused with the
+/// default hard side (the hard range: forward only, see @ref add_penalized_resource). Loads must
+/// be at least 0.
 ///
 /// @tparam ResourceType A resource that carries a penalty, such as @c PenalizedIntResource.
 /// @tparam GraphType    The graph type, deduced.

@@ -305,9 +305,13 @@ add_penalized_range_resource<Load>(*graph, {.max = Q});             // a hard ca
   other component must cost 0 unless it charges a penalty**: the presets and the shortcuts register
   `TrivialCostFunction` for what does not charge, but a cost function registered by hand (a
   `ValueCostFunction` on a time, say) is added to the objective, and no check tells it.
-- **A hard minimum above 0** (a total that must reach 3 at the sink; arrivals before an opening
-  refused rather than waited for) is refused for now: rcspp's feasibility preprocessor may remove
-  arcs of feasible paths under such a minimum. A soft minimum is accepted.
+- **A hard minimum above 0** (the hard range: a total that must reach 3 at the sink; arrivals
+  before an opening refused rather than waited for). With every side hard, the shortcuts register
+  today's functions with `MinMaxDominanceFunction` in place of `ValueDominanceFunction`, which
+  loses feasible paths under a minimum (a smaller value is the one less able to reach it). Such a
+  model is **forward only**: a backward label cannot check a floor, and the model checks refuse
+  it. The graph preprocessing leaves minimums out (`is_feasible_for_reduction`), so it keeps the
+  paths that meet them.
 
 ---
 

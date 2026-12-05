@@ -605,7 +605,7 @@ TEST(PenaltyBounds, HardAndRequirementBoundsFollowTheSides) {
     EXPECT_FALSE(hard->can_charge());
     EXPECT_EQ(hard->hard_bounds()->at(3), (std::pair<int, int>{0, 10}));
 
-    // A hard minimum above 0 is flagged (the feasibility preprocessor cannot take it yet).
+    // A hard minimum above 0 is flagged (the shortcuts then use MinMaxDominanceFunction).
     const auto minimum = rcspp::make_penalty_bounds<int>({{9, {4, 10}}}, {}, 0, 10);
     EXPECT_TRUE(minimum->has_hard_minimum());
 }
@@ -986,6 +986,124 @@ TEST(PenalizedShortcuts, SoftModelsMatchBruteForce) {
 }
 
 // ============================================================================
+// The hard range: a hard minimum above 0
+// ============================================================================
+
+/// @brief Hard minimums (a total that must reach a minimum at the sink, arrivals too early refused,
+///        a soft shortfall with a limit beyond which it is refused), alone and next to
+///        soft sides, against every path: both label dominances, Simple and Pulling, three
+///        containers, preprocessing on and off, and a bound just above the optimum.
+TEST(PenalizedShortcuts, HardMinimumsMatchBruteForce) {
+    namespace pt = penalty_test;
+    std::vector<std::pair<std::string, pt::Model>> models;
+    {
+        pt::Model model;
+        model.min_load = 4;
+        models.emplace_back("hard range", model);
+    }
+    {
+        pt::Model model;
+        model.late = rcspp::LinearPenalty<double>::make(2.0);
+        model.max_load = 5;
+        model.min_load = 3;
+        models.emplace_back("hard range, soft windows", model);
+    }
+    {
+        pt::Model model;
+        model.max_load = 4;
+        model.over = rcspp::LinearPenalty<int>::make(1.5);
+        model.min_load = 3;
+        models.emplace_back("hard minimum, soft excess", model);
+    }
+    {
+        pt::Model model;
+        model.max_load = 7;
+        model.min_load = 5;
+        model.under = rcspp::LinearPenalty<int>::make(2.0, 2);
+        models.emplace_back("soft shortfall refused beyond 2", model);
+    }
+    {
+        pt::Model model;
+        model.late = rcspp::LinearPenalty<double>::make(1.0);
+        model.early = rcspp::LinearPenalty<double>::make(1.0, 4.0);
+        models.emplace_back("arrivals more than 4 before an opening refused", model);
+    }
+    size_t feasible = 0;
+    for (const auto& [name, model] : models) {
+        size_t feasible_here = 0;
+        for (unsigned seed = 0; seed < 12; ++seed) {
+            const auto instance = pt::random_instance(seed);
+            const double expected = pt::brute_force(instance, model);
+            if (!std::isinf(expected)) {
+                ++feasible_here;
+            }
+            pt::expect_all_solves_find(instance,
+                                       model,
+                                       expected,
+                                       name + ", seed " + std::to_string(seed));
+        }
+        EXPECT_GE(feasible_here, 3U) << name << ": too few feasible instances";
+        feasible += feasible_here;
+    }
+    EXPECT_GT(feasible, 30U);
+}
+
+namespace penalty_test {
+
+/// @brief The path 0-1-2-3 (cost 1, load 1 per arc) and a shortcut 0-2 (cost 1, load 1), with a
+///        hard range: at least 3 at sink 3, at most 10. Only the long path reaches 3; at node 2,
+///        the shortcut's label (load 1, cost 1) is cheaper and smaller, so a value dominance
+///        drops the long path's (load 2, cost 2).
+inline auto make_hard_minimum_graph() {
+    auto graph = std::make_unique<rcspp::ResourceGraph<RealResource, PenalizedIntResource>>();
+    rcspp::presets::add_cost_resource<RealResource>(*graph);
+    rcspp::add_penalized_range_resource<PenalizedIntResource>(*graph, {.min = 3, .max = 10}, {3});
+    for (size_t node = 0; node < 4; ++node) {
+        graph->add_node(node, node == 0, node == 3);
+    }
+    for (const auto& [origin, destination] :
+         std::vector<std::pair<size_t, size_t>>{{0, 1}, {1, 2}, {2, 3}, {0, 2}}) {
+        graph->add_arc<RealResource, PenalizedIntResource>({1.0, 1}, origin, destination, 1.0);
+    }
+    return graph;
+}
+
+}  // namespace penalty_test
+
+/// @brief The hard range registers MinMaxDominanceFunction, not ValueDominanceFunction: the only
+///        path that meets the minimum is kept, with preprocessing on (twice: the reduction's
+///        removals are kept) and off.
+TEST(PenalizedShortcuts, AHardMinimumKeepsThePathAValueDominanceWouldDrop) {
+    namespace pt = penalty_test;
+    for (const bool preprocess : {false, true}) {
+        auto graph = pt::make_hard_minimum_graph();
+        for (int round = 0; round < 2; ++round) {
+            for (const auto& result :
+                 {graph->solve<rcspp::strategy::Simple>(rcspp::AlgorithmBaseParams{},
+                                                        pt::kInfinity,
+                                                        preprocess),
+                  graph->solve<rcspp::strategy::Pulling>(rcspp::AlgorithmBaseParams{},
+                                                         pt::kInfinity,
+                                                         preprocess)}) {
+                ASSERT_EQ(result.solutions.size(), 1U)
+                    << "preprocess " << preprocess << ", solve " << round;
+                EXPECT_DOUBLE_EQ(result.solutions.front().cost, 3.0);
+            }
+        }
+    }
+}
+
+/// @brief A hard minimum makes the model forward only: a backward label cannot check a floor, and
+///        the model checks say so.
+TEST(PenalizedShortcuts, AHardMinimumIsForwardOnly) {
+    namespace pt = penalty_test;
+    auto graph = pt::make_hard_minimum_graph();
+    EXPECT_TRUE(graph->check_model(rcspp::SearchDirection::Forward).ok());
+    EXPECT_FALSE(graph->check_model(rcspp::SearchDirection::Backward).ok());
+    EXPECT_FALSE(graph->check_model(rcspp::SearchDirection::Bidirectional).ok());
+}
+
+// ============================================================================
 // Refusals
 // ============================================================================
 
@@ -1004,14 +1122,8 @@ TEST(PenalizedShortcuts, RefuseWhatTheyCannotSolve) {
     EXPECT_FALSE(graph->check_model(rcspp::SearchDirection::Backward).ok());
     EXPECT_FALSE(graph->check_model(rcspp::SearchDirection::Bidirectional).ok());
 
-    // A hard minimum above 0, until the feasibility preprocessor's fix.
-    rcspp::ResourceGraph<pt::RealResource, pt::PenalizedIntResource> range;
-    EXPECT_THROW(
-        rcspp::add_penalized_range_resource<pt::PenalizedIntResource>(range,
-                                                                      {.min = 3, .max = 10},
-                                                                      {7}),
-        std::invalid_argument);
     // A minimum with nowhere to apply.
+    rcspp::ResourceGraph<pt::RealResource, pt::PenalizedIntResource> range;
     EXPECT_THROW(rcspp::add_penalized_range_resource<pt::PenalizedIntResource>(
                      range,
                      {.min = 3, .below = rcspp::LinearPenalty<int>::make(1.0), .max = 10}),

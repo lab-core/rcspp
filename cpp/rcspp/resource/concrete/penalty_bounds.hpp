@@ -204,8 +204,9 @@ class PenaltyBounds {
 
         /// @brief Whether some lower side has a hard minimum above 0: a value below it is refused.
         ///
-        /// rcspp's feasibility preprocessor, which tests arcs from the values one step from a
-        /// source, is unsound for such a minimum (it may remove arcs on feasible paths).
+        /// Such a minimum needs @c MinMaxDominanceFunction rather than @c ValueDominanceFunction
+        /// (a smaller value is the one less able to reach it), and makes the model forward only:
+        /// a backward label cannot check a floor.
         [[nodiscard]] auto has_hard_minimum() const -> bool { return has_hard_minimum_; }
 
     private:

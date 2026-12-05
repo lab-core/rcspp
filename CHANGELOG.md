@@ -346,9 +346,10 @@ New features are summarised, with a pointer to where they are documented.
   `add_penalized_window_resource` and `add_penalized_range_resource`, which refuse a rule that
   charges on a graph not made by `make_total_cost_graph`. With hard penalties the
   shortcuts register today's functions, so a hard model solves as with the presets, backward and
-  bidirectionally; soft models are forward only. A hard minimum above 0 is refused until the
-  feasibility preprocessor handles one. C++ only. See "Soft and hard bounds" in
-  `docs/cpp/concepts.md`.
+  bidirectionally; soft models are forward only. A hard minimum above 0 (the hard range: a total
+  that must reach 3 at the sink) registers `MinMaxDominanceFunction` in place of
+  `ValueDominanceFunction`, and makes the model forward only. C++ only. See "Soft and hard
+  bounds" in `docs/cpp/concepts.md`.
 - **A numerical resource that carries its penalties.** `PenalizedResource<R, Tag>` derives from
   the numerical resource `R` and adds `penalty()`, the penalties paid for it
   (`PenalizedIntResource`, `PenalizedRealResource`, `PenalizedUIntResource`), and
