@@ -183,7 +183,8 @@ day runs from 0 to 12, so the halves meet at $H = 6$. The forward search builds 
 backward one their evenings.
 
 `check_model` accepts the model, and the bidirectional search, with the split in force, gives the same five
-iterations as above.
+iterations as above. At iteration 0 it also finds (4,5) at −2, as cheap as (2). The search returns duties of equal
+reduced cost in no fixed order, so the scripts break the tie by the tasks, and add (2) as before.
 
 ---
 

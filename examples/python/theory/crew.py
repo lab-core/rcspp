@@ -145,6 +145,15 @@ def found(result):
     ]
 
 
+def best(routes):
+    """The duty to add: the cheapest, and among equal reduced costs the first by its tasks.
+
+    A solve lists duties of equal reduced cost in no fixed order, and the order can differ
+    between platforms. Breaking the tie by the tasks makes every run add the same duty.
+    """
+    return min(routes)
+
+
 def column_generation(direction: str = "forward"):
     """From the plan START, add the best duty per iteration until pricing finds none."""
     rg = pricing_graph()
@@ -164,7 +173,7 @@ def column_generation(direction: str = "forward"):
         if not routes:
             used = {d: v for d, v in zip(columns, x) if v > toy.EPSILON}
             return history, columns, used
-        columns.append(routes[0][1])
+        columns.append(best(routes)[1])
 
 
 def has_cycle() -> bool:
@@ -241,7 +250,7 @@ def numbers() -> dict:
     both, _, _ = column_generation(direction="bidirectional")
 
     def path(h):
-        return [(it["value"], it["found"][0][1] if it["found"] else None) for it in h]
+        return [(it["value"], best(it["found"])[1] if it["found"] else None) for it in h]
 
     out["bidirectional_same"] = path(both) == path(history)
     rg = pricing_graph()

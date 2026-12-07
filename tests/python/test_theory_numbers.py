@@ -376,7 +376,7 @@ def test_crew_master(cs):
 def test_crew_column_generation(cs):
     """Column generation from the plan of cost 4: the table, the LP solution, the proof."""
     rows = [
-        (it["value"], it["duals"], it["found"][0] if it["found"] else None, it["status"])
+        (it["value"], it["duals"], crew.best(it["found"]) if it["found"] else None, it["status"])
         for it in cs["column_generation"]
     ]
     assert rows == [
