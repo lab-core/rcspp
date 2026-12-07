@@ -6,6 +6,9 @@
 #include <algorithm>
 #include <csignal>
 #include <cstdint>
+#include <limits>
+#include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -95,6 +98,29 @@ static py::array_t<T> to_numpy(const std::vector<T>& values) {
     return py::array_t<T>(static_cast<py::ssize_t>(values.size()), values.data());
 }
 
+// Appends one column's entries in row order, a row listed twice given the sum of its entries.
+static void append_entries(std::vector<std::pair<int64_t, double>>& entries,
+                           std::vector<int64_t>& row_indices, std::vector<double>& values) {
+    // A graph's column is usually in order already: checked first, sorted only when not.
+    const auto by_row = [](const auto& left, const auto& right) {
+        return left.first < right.first;
+    };
+
+    if (!std::is_sorted(entries.begin(), entries.end(), by_row)) {
+        std::sort(entries.begin(), entries.end(), by_row);
+    }
+    const size_t first_entry = row_indices.size();
+
+    for (const auto& [index, value] : entries) {
+        if (row_indices.size() > first_entry && row_indices.back() == index) {
+            values.back() += value;
+        } else {
+            row_indices.push_back(index);
+            values.push_back(value);
+        }
+    }
+}
+
 static ColumnArrays column_arrays(const SolveResult& result, double threshold) {
     std::vector<double> costs;
     std::vector<double> reduced_costs;
@@ -140,33 +166,13 @@ static ColumnArrays column_arrays(const SolveResult& result, double threshold) {
             continue;
         }
 
-        // In row order, a row listed twice given the sum of its entries.
         entries.clear();
 
         for (const Row& row : solution.column.rows) {
             entries.emplace_back(static_cast<int64_t>(row.index),
                                  static_cast<double>(row.coefficient));
         }
-
-        // A graph's column is usually in order already: checked first, sorted only when not.
-        const auto by_row = [](const auto& left, const auto& right) {
-            return left.first < right.first;
-        };
-
-        if (!std::is_sorted(entries.begin(), entries.end(), by_row)) {
-            std::sort(entries.begin(), entries.end(), by_row);
-        }
-        const size_t first_entry = row_indices.size();
-
-        for (const auto& [index, value] : entries) {
-            if (row_indices.size() > first_entry && row_indices.back() == index) {
-                values.back() += value;
-            } else {
-                row_indices.push_back(index);
-                values.push_back(value);
-            }
-        }
-
+        append_entries(entries, row_indices, values);
         starts.push_back(static_cast<int64_t>(row_indices.size()));
         costs.push_back(solution.column.cost);
         reduced_costs.push_back(solution.cost);
@@ -189,6 +195,155 @@ static ColumnArrays column_arrays(const SolveResult& result, double threshold) {
                         to_numpy(node_ids),
                         best,
                         result.proven};
+}
+
+// One-dimensional numbers from Python (anything numpy reads as an array, a list too), copied;
+// integers only when integral is set. An empty list is accepted whatever its dtype (numpy makes it
+// float64).
+template <typename T>
+static std::vector<T> copy_numbers(const py::object& given, const char* name, bool integral) {
+    const auto array = py::array::ensure(given);
+
+    if (!array) {
+        throw py::value_error(std::string("ColumnArrays: ") + name + " must be an array");
+    }
+    if (array.ndim() != 1) {
+        throw py::value_error(std::string("ColumnArrays: ") + name + " must be one-dimensional");
+    }
+    const char kind = array.dtype().kind();
+    const bool integer_kind = kind == 'i' || kind == 'u';
+
+    if (array.size() > 0 && !(integer_kind || (!integral && kind == 'f'))) {
+        throw py::value_error(std::string("ColumnArrays: ") + name + " must hold " +
+                              (integral ? "integers" : "numbers"));
+    }
+    const auto converted = py::array_t<T, py::array::c_style | py::array::forcecast>::ensure(array);
+
+    if (!converted) {
+        throw py::value_error(std::string("ColumnArrays: ") + name + " cannot be read");
+    }
+    return std::vector<T>(converted.data(), converted.data() + converted.size());
+}
+
+// Checks one CSR cut: one start per column plus one, from 0, never falling, ending at the length
+// of what it cuts.
+static void check_starts(const std::vector<int64_t>& starts, size_t columns, size_t length,
+                         const char* name) {
+    const std::string prefix = std::string("ColumnArrays: ") + name;
+
+    if (starts.size() != columns + 1) {
+        throw py::value_error(prefix + " must hold one entry per column plus one (" +
+                              std::to_string(columns + 1) + "), not " +
+                              std::to_string(starts.size()));
+    }
+    if (starts.front() != 0 || !std::is_sorted(starts.begin(), starts.end()) ||
+        starts.back() != static_cast<int64_t>(length)) {
+        throw py::value_error(prefix + " must start at 0, never fall, and end at " +
+                              std::to_string(length));
+    }
+}
+
+static void check_not_negative(const std::vector<int64_t>& ids, const char* name) {
+    if (std::any_of(ids.begin(), ids.end(), [](int64_t id) { return id < 0; })) {
+        throw py::value_error(std::string("ColumnArrays: ") + name + " must not be negative");
+    }
+}
+
+// One CSR cut of ids given by Python, or, with neither array, no ids for any column.
+static void read_ids(const std::optional<py::object>& starts_in,
+                     const std::optional<py::object>& ids_in, size_t columns,
+                     const char* starts_name, const char* ids_name, std::vector<int64_t>& starts,
+                     std::vector<int64_t>& ids) {
+    if (starts_in.has_value() != ids_in.has_value()) {
+        throw py::value_error(std::string("ColumnArrays: ") + starts_name + " and " + ids_name +
+                              " go together");
+    }
+    if (!starts_in) {
+        starts.assign(columns + 1, 0);
+        ids.clear();
+        return;
+    }
+    starts = copy_numbers<int64_t>(*starts_in, starts_name, true);
+    ids = copy_numbers<int64_t>(*ids_in, ids_name, true);
+    check_starts(starts, columns, ids.size(), starts_name);
+    check_not_negative(ids, ids_name);
+}
+
+// Columns a Python pricer built, checked and copied, their rows put in the same order as
+// column_arrays puts them.
+static ColumnArrays make_column_arrays(
+    const py::object& costs_in, const py::object& reduced_costs_in, const py::object& starts_in,
+    const py::object& row_indices_in, const py::object& values_in,
+    const std::optional<py::object>& path_starts_in, const std::optional<py::object>& arc_ids_in,
+    const std::optional<py::object>& node_starts_in, const std::optional<py::object>& node_ids_in,
+    std::optional<double> best_reduced_cost, bool proven) {
+    const auto costs = copy_numbers<double>(costs_in, "costs", false);
+    const auto reduced_costs = copy_numbers<double>(reduced_costs_in, "reduced_costs", false);
+    const auto given_starts = copy_numbers<int64_t>(starts_in, "starts", true);
+    const auto given_rows = copy_numbers<int64_t>(row_indices_in, "row_indices", true);
+    const auto given_values = copy_numbers<double>(values_in, "values", false);
+    const size_t columns = costs.size();
+
+    if (reduced_costs.size() != columns) {
+        throw py::value_error("ColumnArrays: reduced_costs must hold one entry per column (" +
+                              std::to_string(columns) + "), not " +
+                              std::to_string(reduced_costs.size()));
+    }
+    if (given_values.size() != given_rows.size()) {
+        throw py::value_error("ColumnArrays: values must hold one entry per row index (" +
+                              std::to_string(given_rows.size()) + "), not " +
+                              std::to_string(given_values.size()));
+    }
+    check_starts(given_starts, columns, given_rows.size(), "starts");
+    check_not_negative(given_rows, "row_indices");
+
+    std::vector<int64_t> path_starts;
+    std::vector<int64_t> arc_ids;
+    std::vector<int64_t> node_starts;
+    std::vector<int64_t> node_ids;
+    read_ids(path_starts_in, arc_ids_in, columns, "path_starts", "arc_ids", path_starts, arc_ids);
+    read_ids(node_starts_in,
+             node_ids_in,
+             columns,
+             "node_starts",
+             "node_ids",
+             node_starts,
+             node_ids);
+
+    std::vector<int64_t> starts{0};
+    std::vector<int64_t> row_indices;
+    std::vector<double> values;
+    std::vector<std::pair<int64_t, double>> entries;
+    starts.reserve(columns + 1);
+    row_indices.reserve(given_rows.size());
+    values.reserve(given_values.size());
+
+    for (size_t column = 0; column < columns; ++column) {
+        entries.clear();
+
+        for (auto entry = given_starts[column]; entry < given_starts[column + 1]; ++entry) {
+            entries.emplace_back(given_rows[entry], given_values[entry]);
+        }
+        append_entries(entries, row_indices, values);
+        starts.push_back(static_cast<int64_t>(row_indices.size()));
+    }
+
+    // Without a best given, the best of the columns; +inf when there is none.
+    const double best = best_reduced_cost.value_or(
+        reduced_costs.empty() ? std::numeric_limits<double>::infinity()
+                              : *std::min_element(reduced_costs.begin(), reduced_costs.end()));
+
+    return ColumnArrays{to_numpy(costs),
+                        to_numpy(reduced_costs),
+                        to_numpy(starts),
+                        to_numpy(row_indices),
+                        to_numpy(values),
+                        to_numpy(path_starts),
+                        to_numpy(arc_ids),
+                        to_numpy(node_starts),
+                        to_numpy(node_ids),
+                        best,
+                        proven};
 }
 
 // ─── init_graph ───────────────────────────────────────────────────────────────
@@ -312,6 +467,27 @@ void init_graph(py::module_& m) {
         "entries are row_indices[starts[j]:starts[j + 1]] with the matching values, its arcs "
         "arc_ids[path_starts[j]:path_starts[j + 1]], its nodes "
         "node_ids[node_starts[j]:node_starts[j + 1]].")
+        .def(py::init(&make_column_arrays),
+             py::arg("costs"),
+             py::arg("reduced_costs"),
+             py::arg("starts"),
+             py::arg("row_indices"),
+             py::arg("values"),
+             py::kw_only(),
+             py::arg("path_starts") = py::none(),
+             py::arg("arc_ids") = py::none(),
+             py::arg("node_starts") = py::none(),
+             py::arg("node_ids") = py::none(),
+             py::arg("best_reduced_cost") = py::none(),
+             py::arg("proven") = false,
+             "Columns built in Python, as SolveResult.column_arrays gives them: one cost and one "
+             "reduced cost per column, its rows row_indices[starts[j]:starts[j + 1]] with the "
+             "matching values. The paths are optional: path_starts with arc_ids, node_starts "
+             "with node_ids, each pair given together; without them, no column has a path. "
+             "Every array is checked and copied, and each column's rows put in order, a row "
+             "listed twice given the sum of its entries. best_reduced_cost defaults to the "
+             "lowest of reduced_costs (+inf without columns); proven says whether it is optimal. "
+             "Raises ValueError on arrays that do not fit together.")
         .def_readonly("costs", &ColumnArrays::costs, "Each column's cost (Column.cost).")
         .def_readonly("reduced_costs",
                       &ColumnArrays::reduced_costs,

@@ -282,6 +282,25 @@ class ColumnArrays:
     A solve's paths below a threshold as arrays (SolveResult.column_arrays): column j's entries are row_indices[starts[j]:starts[j + 1]] with the matching values, its arcs arc_ids[path_starts[j]:path_starts[j + 1]], its nodes node_ids[node_starts[j]:node_starts[j + 1]].
     """
 
+    def __init__(
+        self,
+        costs: numpy.typing.ArrayLike,
+        reduced_costs: numpy.typing.ArrayLike,
+        starts: numpy.typing.ArrayLike,
+        row_indices: numpy.typing.ArrayLike,
+        values: numpy.typing.ArrayLike,
+        *,
+        path_starts: numpy.typing.ArrayLike | None = None,
+        arc_ids: numpy.typing.ArrayLike | None = None,
+        node_starts: numpy.typing.ArrayLike | None = None,
+        node_ids: numpy.typing.ArrayLike | None = None,
+        best_reduced_cost: float | None = None,
+        proven: bool = False,
+    ) -> None:
+        """
+        Columns built in Python, as SolveResult.column_arrays gives them: one cost and one reduced cost per column, its rows row_indices[starts[j]:starts[j + 1]] with the matching values. The paths are optional: path_starts with arc_ids, node_starts with node_ids, each pair given together; without them, no column has a path. Every array is checked and copied, and each column's rows put in order, a row listed twice given the sum of its entries. best_reduced_cost defaults to the lowest of reduced_costs (+inf without columns); proven says whether it is optimal. Raises ValueError on arrays that do not fit together.
+        """
+
     def __len__(self) -> int: ...
     @property
     def costs(self) -> numpy.typing.NDArray[numpy.float64]: ...

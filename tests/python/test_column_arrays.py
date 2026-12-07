@@ -1,17 +1,26 @@
 #  Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment
 #  and contributors.
 #  SPDX-License-Identifier: MIT
-"""SolveResult.column_arrays: a solve's paths below a threshold as column arrays, in one
-call."""
+"""ColumnArrays: a solve's paths below a threshold as column arrays, in one call
+(SolveResult.column_arrays), and columns built in Python."""
 
+import math
 import os
 import sys
+from typing import Any
 
 import numpy as np
+import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../python/src"))
 
-from rcspp._core.graph import Column, Row, Solution, SolveResult  # noqa: E402
+from rcspp._core.graph import (  # noqa: E402
+    Column,
+    ColumnArrays,
+    Row,
+    Solution,
+    SolveResult,
+)
 from rcspp.graph import ResourceGraph  # noqa: E402
 from rcspp.resource import (  # noqa: E402
     AdditionExtensionFunction,
@@ -130,3 +139,95 @@ def test_a_real_solve_gives_its_solutions_columns() -> None:
         arcs = arrays.arc_ids[arrays.path_starts[position] : arrays.path_starts[position + 1]]
         assert nodes.tolist() == list(solution.path_node_ids)
         assert arcs.tolist() == list(solution.path_arc_ids)
+
+
+def _built(**changes: Any) -> ColumnArrays:
+    """Two columns built in Python: rows 0, 2 and row 1, each with a path; *changes* replace
+    any argument."""
+    arguments: dict[str, Any] = {
+        "costs": np.array([10.0, 12.0]),
+        "reduced_costs": np.array([-3.0, -1.0]),
+        "starts": np.array([0, 2, 3]),
+        "row_indices": np.array([0, 2, 1]),
+        "values": np.array([1.0, 1.0, 1.0]),
+        "path_starts": np.array([0, 2, 3]),
+        "arc_ids": np.array([4, 5, 8]),
+        "node_starts": np.array([0, 3, 5]),
+        "node_ids": np.array([0, 1, 9, 0, 9]),
+    }
+    arguments.update(changes)
+    return ColumnArrays(**arguments)
+
+
+def test_columns_built_in_python_keep_their_arrays() -> None:
+    arrays = _built(best_reduced_cost=-4.0, proven=True)
+
+    assert len(arrays) == 2
+    np.testing.assert_array_equal(arrays.costs, [10.0, 12.0])
+    np.testing.assert_array_equal(arrays.reduced_costs, [-3.0, -1.0])
+    np.testing.assert_array_equal(arrays.starts, [0, 2, 3])
+    np.testing.assert_array_equal(arrays.row_indices, [0, 2, 1])
+    np.testing.assert_array_equal(arrays.values, [1.0, 1.0, 1.0])
+    np.testing.assert_array_equal(arrays.path_starts, [0, 2, 3])
+    np.testing.assert_array_equal(arrays.arc_ids, [4, 5, 8])
+    np.testing.assert_array_equal(arrays.node_starts, [0, 3, 5])
+    np.testing.assert_array_equal(arrays.node_ids, [0, 1, 9, 0, 9])
+    assert arrays.best_reduced_cost == -4.0
+    assert arrays.proven
+
+
+def test_columns_built_in_python_get_their_rows_in_order() -> None:
+    arrays = _built(row_indices=np.array([7, 3, 7]), starts=np.array([0, 3, 3]))
+
+    np.testing.assert_array_equal(arrays.starts, [0, 2, 2])
+    np.testing.assert_array_equal(arrays.row_indices, [3, 7])
+    np.testing.assert_array_equal(arrays.values, [1.0, 2.0])
+
+
+def test_columns_built_in_python_need_no_path() -> None:
+    arrays = ColumnArrays([1.0], [-2.0], [0, 1], [4], [1.0])
+
+    np.testing.assert_array_equal(arrays.path_starts, [0, 0])
+    assert arrays.arc_ids.size == 0
+    np.testing.assert_array_equal(arrays.node_starts, [0, 0])
+    assert arrays.node_ids.size == 0
+    assert arrays.best_reduced_cost == -2.0
+    assert not arrays.proven
+
+
+def test_no_columns_built_in_python_has_no_best() -> None:
+    arrays = ColumnArrays([], [], [0], [], [])
+
+    assert len(arrays) == 0
+    assert arrays.best_reduced_cost == math.inf
+
+
+def test_columns_built_in_python_are_copied() -> None:
+    costs = np.array([10.0, 12.0])
+    arrays = _built(costs=costs, row_indices=np.array([0, 2, 1], dtype=np.int32))
+    costs[0] = 99.0
+
+    assert arrays.costs[0] == 10.0
+    assert arrays.row_indices.dtype == np.int64
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"reduced_costs": np.array([-3.0])}, "reduced_costs must hold one entry per column"),
+        ({"values": np.array([1.0, 1.0])}, "values must hold one entry per row index"),
+        ({"starts": np.array([0, 3])}, "starts must hold one entry per column plus one"),
+        ({"starts": np.array([1, 2, 3])}, "starts must start at 0"),
+        ({"starts": np.array([0, 2, 1])}, "starts must start at 0, never fall, and end at 3"),
+        ({"row_indices": np.array([0, -2, 1])}, "row_indices must not be negative"),
+        ({"row_indices": np.array([0.0, 2.0, 1.0])}, "row_indices must hold integers"),
+        ({"costs": np.array([[10.0, 12.0]])}, "costs must be one-dimensional"),
+        ({"arc_ids": None}, "path_starts and arc_ids go together"),
+        ({"node_ids": np.array([0, 1, 9])}, "node_starts must start at 0, never fall, and end"),
+    ],
+)
+def test_columns_built_in_python_that_do_not_fit_are_refused(
+    changes: dict[str, Any], message: str
+) -> None:
+    with pytest.raises(ValueError, match=message):
+        _built(**changes)
