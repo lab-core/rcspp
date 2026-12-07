@@ -134,9 +134,11 @@
   \centering\footnotesize
   \begin{tabular}{lrrrrrr}
     \toprule
-    & & \multicolumn{2}{c}{whole run time (s)} & package's extra & \multicolumn{2}{c}{package's extra, whole run} \\
-    \cmidrule(lr){3-4}\cmidrule(lr){6-7}
-    instance & iterations & C++ & package & per iteration (ms) & (s) & (\% of C++'s run) \\
+    & & & & \multicolumn{3}{c}{package's extra time} \\
+    \cmidrule(lr){5-7}
+    & & \multicolumn{2}{c}{whole run time (s)} & per & over the & compared with the C++ \\
+    \cmidrule(lr){3-4}
+    instance & iterations & C++ & package & iteration (ms) & whole run (s) & example's whole run \\
     \midrule
     C101\_25 & 16 & 0.036 & 0.065 & +1.8 & +0.029 & +81\,\% \\
     C201\_50 & 60 & 2.348 & 3.584 & \textbf{+20.6} & \textbf{+1.236} & \textbf{+53\,\%} \\
@@ -204,10 +206,11 @@ master.add_column_arrays(pricer, arrays)
   \setlength{\tabcolsep}{4pt}
   \begin{tabular}{llrrrrrrr}
     \toprule
-    & & & \multicolumn{2}{c}{whole run time (s)} & \multicolumn{2}{c}{package's extra, per iteration}
-      & \multicolumn{2}{c}{package's extra, whole run} \\
-    \cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
-    pricing & instance & iterations & C++ & package & (ms) & (\%) & (ms) & (\%) \\
+    & & & & & \multicolumn{4}{c}{package's extra time outside LP solves and search} \\
+    \cmidrule(lr){6-9}
+    & & & \multicolumn{2}{c}{whole run (s)} & per & over the & \multicolumn{2}{c}{in \% of the C++ example's} \\
+    \cmidrule(lr){4-5}\cmidrule(lr){8-9}
+    pricing & instance & iter. & C++ & package & iteration (ms) & run (ms) & own time & whole run \\
     \midrule
     \inputrows after.tex
     \bottomrule
@@ -215,10 +218,9 @@ master.add_column_arrays(pricer, arrays)
 
   \vspace{0.2em}
   \raggedright\scriptsize
-  Home server, 5 rounds, medians. Extra per iteration in \%: of the C++ example's own time outside LP solves and
-  search; extra over the whole run in \%: of the C++ example's whole run.
-  \textbf{Per iteration}, the package needs 18 to 406\,\% more there: \textbf{0.6 to 1.2\,ms}. \textbf{Over the
-  whole run}, that adds 0.01 to 2.9\,\% of the C++ example's run (17.7\,\% on the 0.08\,s C101\_25).
+  Home server, 5 rounds, medians. The package's own work takes 18 to 406\,\% more: \textbf{0.6 to 1.2\,ms per
+  iteration}; in the end, 0.01 to 2.9\,\% of the whole run (17.7\,\% on the 0.08\,s C101\_25). Whole runs also differ
+  by up to 3\,\% in the search and LP solves, either way: the same engine and HiGHS, compiled separately per version.
 \end{frame}
 
 %--------------------------------------------------------------

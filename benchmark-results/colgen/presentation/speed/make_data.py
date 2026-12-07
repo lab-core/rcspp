@@ -95,8 +95,9 @@ for pricing in PRICINGS:
         after_rows.append(
             f"{PRICING_NAMES[pricing]} & {tex(instance)} & {iterations:.0f} "
             f"& {median(cpp, 'solve'):.2f} & {median(package, 'solve'):.2f} "
-            f"& {extra_iteration:.2f} & {100.0 * extra_iteration / per_iteration_ms(cpp):+.0f}\\,\\% "
-            f"& {1000.0 * extra:.0f} & {100.0 * extra / median(cpp, 'solve'):+.2f}\\,\\%" + EOL
+            f"& {extra_iteration:.2f} & {1000.0 * extra:.0f} "
+            f"& {100.0 * extra / median(cpp, 'outside'):+.0f}\\,\\% "
+            f"& {100.0 * extra / median(cpp, 'solve'):+.2f}\\,\\%" + EOL
         )
         bars.append(
             f"{index},{tex(instance)},{per_iteration_ms(package):.3f},{per_iteration_ms(cpp):.3f},"
