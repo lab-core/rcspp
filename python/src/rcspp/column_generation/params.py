@@ -19,16 +19,13 @@ from .types import RelaxationParams
 class ColumnGenerationParams:
     """Options of a run.
 
-    ``tolerances`` and ``initialization`` take an object or a name (see
-    :mod:`rcspp.column_generation.registry`), built by :class:`ColumnGeneration`.
-
     Args:
         max_iterations: Maximum number of iterations (LP solves); no limit by default.
         timeout_s: Wall-clock limit of the run, in seconds.
         relaxation: Options of every LP solve; its time limit is capped by what is left of
             ``timeout_s``.
-        tolerances: The tolerances, or their name.
-        initialization: How the first LP becomes solvable, or its name.
+        tolerances: The tolerances.
+        initialization: How the first LP becomes solvable.
         statistics: Which statistics to collect.
         absolute_gap: Stop (``AbsoluteGapLimit``) when the LP value minus the lower bound
             (:attr:`IterationInfo.lower_bound`) is at most this; 0 (the default) is off.
@@ -61,8 +58,8 @@ class ColumnGenerationParams:
     max_iterations: float = math.inf
     timeout_s: float = math.inf
     relaxation: RelaxationParams = field(default_factory=RelaxationParams)
-    tolerances: Tolerances | str = field(default_factory=AbsoluteTolerances)
-    initialization: MasterInitialization | str = field(default_factory=ArtificialColumns)
+    tolerances: Tolerances = field(default_factory=AbsoluteTolerances)
+    initialization: MasterInitialization = field(default_factory=ArtificialColumns)
     statistics: StatisticsParams = field(default_factory=StatisticsParams)
     absolute_gap: float = 0.0
     relative_gap: float = 0.0

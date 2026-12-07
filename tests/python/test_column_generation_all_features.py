@@ -51,6 +51,7 @@ from rcspp.column_generation import (  # noqa: E402
     MasterProblem,
     PricingChanges,
     PricingStage,
+    RelativeTolerances,
     SolverStatus,
 )
 from rcspp.graph import BucketAlgorithmParams, ResourceGraph  # noqa: E402
@@ -287,7 +288,7 @@ def test_every_feature_together_gives_the_lp_and_a_plan(
 
     # Every debug check on: the master solver and the pricers agree at every iteration.
     params = ColumnGenerationParams(
-        tolerances="relative",
+        tolerances=RelativeTolerances(),
         on_iteration=seen.append,
         on_converged=on_converged,
         debug_checks=DebugChecks(

@@ -40,6 +40,7 @@ from rcspp.column_generation import (  # noqa: E402
     IterationInfo,
     MasterProblem,
     MasterSolver,
+    NoInitialization,
     PricingStage,
     RelaxationParams,
     SolverStatus,
@@ -431,7 +432,7 @@ def interrupted_run(master: MasterProblem, interrupter: Callable[[threading.Even
     pricer = ScriptedPricer()
     master.add_pricer(pricer)
     params = ColumnGenerationParams(
-        initialization="none", relaxation=RelaxationParams(timeout_s=120.0)
+        initialization=NoInitialization(), relaxation=RelaxationParams(timeout_s=120.0)
     )
     done = threading.Event()
     thread = threading.Thread(target=interrupter, args=(done,))

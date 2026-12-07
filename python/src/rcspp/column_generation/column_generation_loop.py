@@ -26,7 +26,6 @@ from .master_initialization import MasterInitialization
 from .master_problem import ColumnTag, MasterProblem
 from .params import ColumnGenerationParams
 from .pricer import PricingRequest, PricingResult, PricingStatus
-from .registry import make_initialization, make_tolerances
 from .statistics import IterationInfo, PricerIterationInfo, Statistics, StatisticsParams
 from .tolerances import ToleranceContext, Tolerances
 from .types import FloatArray, IdArray, IntegerParams, SolverStatus
@@ -163,15 +162,8 @@ class ColumnGeneration:
                 raise TypeError(f"ColumnGeneration: expected {name}")
 
         self._master = master
-        tolerances, initialization = params.tolerances, params.initialization
-        self._tolerances = (
-            make_tolerances(tolerances) if isinstance(tolerances, str) else tolerances
-        )
-        self._initialization = (
-            make_initialization(initialization)
-            if isinstance(initialization, str)
-            else initialization
-        )
+        self._tolerances = params.tolerances
+        self._initialization = params.initialization
         components: list[tuple[object, type, str]] = [
             (self._tolerances, Tolerances, "tolerances must be Tolerances"),
             (
@@ -183,11 +175,9 @@ class ColumnGeneration:
 
         for component, expected, rule in components:
             if not isinstance(component, expected):
-                raise TypeError(f"ColumnGeneration: {rule} or a name")
+                raise TypeError(f"ColumnGeneration: {rule}")
 
-        self._params = replace(
-            params, tolerances=self._tolerances, initialization=self._initialization
-        )
+        self._params = params
         self._context = ToleranceContext()
         self._initialized = False
 
