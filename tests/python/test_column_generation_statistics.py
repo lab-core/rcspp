@@ -34,7 +34,6 @@ from rcspp.column_generation import (  # noqa: E402
     PricingResult,
     PricingStatus,
     SolverStatus,
-    StatisticsParams,
 )
 from rcspp.column_generation.types import FloatArray  # noqa: E402
 from rcspp.graph import ResourceGraph  # noqa: E402
@@ -105,83 +104,50 @@ def run(**options: object) -> tuple[Toy, ColumnGenerationResult, list[IterationI
     return toy, toy.loop(params).run(), seen
 
 
-# MARK: The switches
+# MARK: What an iteration shows
 
 
-def test_by_default_only_the_times_are_added() -> None:
+def test_an_iteration_shows_its_times_its_pricers_and_its_duals() -> None:
     toy, result, seen = run()
 
-    assert result.iterations == 2
-    assert all(info.relaxation_seconds is not None for info in seen)
-    assert all(info.pricing_seconds is not None for info in seen)
+    assert result.iterations == 2 and len(seen) == 2
 
-    for info in seen:
-        assert info.pricers is None
-        assert info.duals is None
-
-    # Pricers are not asked for their details.
-    assert not any(request.search_details for request in toy.pricer.requests)
-
-
-def test_without_timers_there_are_no_times() -> None:
-    _, _, seen = run(statistics=StatisticsParams(timers=False))
-    assert all(info.relaxation_seconds is None for info in seen)
-    assert all(info.pricing_seconds is None for info in seen)
+    for info, duals in zip(seen, toy.pricer.seen_duals, strict=True):
+        assert info.master_seconds >= 0.0 and info.pricing_seconds >= 0.0
+        assert len(info.pricers) == 1
+        assert info.duals.tolist() == duals.tolist()
 
 
 def test_the_times_of_an_iteration_add_up_to_the_runs() -> None:
     _, result, seen = run()
-    relaxation = sum(info.relaxation_seconds or 0.0 for info in seen)
-    pricing = sum(info.pricing_seconds or 0.0 for info in seen)
+    master = sum(info.master_seconds for info in seen)
+    pricing = sum(info.pricing_seconds for info in seen)
 
-    assert relaxation == pytest.approx(result.statistics.relaxation_seconds)
+    assert master == pytest.approx(result.statistics.master_seconds)
     assert pricing == pytest.approx(result.statistics.pricing_seconds)
 
 
 def test_each_pricer_says_what_it_did() -> None:
-    toy, _, seen = run(statistics=StatisticsParams(pricers=True))
+    _, _, seen = run()
     first, second = (info.pricers for info in seen)
 
-    assert first is not None and second is not None
-    assert len(first) == len(second) == 1
     assert first[0].status == PricingStatus.Optimal
     assert first[0].new_columns == 1
     # The path's reduced cost 10 - 100, minus the convexity dual.
     assert first[0].min_reduced_cost == PATH_COST - START_COST - CONVEXITY_DUAL
     assert first[0].seconds >= 0.0
-    # A pricer without stages gives no details.
-    assert first[0].search_details == ()
+    # A pricer without stages lists none.
+    assert first[0].stages == ()
     assert second[0].new_columns == 0
     assert second[0].min_reduced_cost is None
-    assert all(request.search_details for request in toy.pricer.requests)
-
-
-def test_the_search_counts_need_the_pricers() -> None:
-    with pytest.raises(ValueError, match="search needs pricers"):
-        StatisticsParams(search=True)
-
-    StatisticsParams(pricers=True, search=True)
 
 
 def test_the_duals_are_the_ones_priced_and_a_copy() -> None:
-    toy, _, seen = run(statistics=StatisticsParams(duals=True))
+    toy, _, seen = run()
 
-    assert seen[0].duals is not None
     np.testing.assert_array_equal(seen[0].duals, [START_COST, CONVEXITY_DUAL])
     np.testing.assert_array_equal(seen[0].duals, toy.pricer.seen_duals[0])
     assert seen[0].duals is not toy.pricer.seen_duals[0]
-
-
-def test_the_switches_change_nothing_else() -> None:
-    _, plain, plain_seen = run(statistics=StatisticsParams(timers=False))
-    _, full, full_seen = run(statistics=StatisticsParams(pricers=True, search=True, duals=True))
-
-    assert (plain.status, plain.objective, plain.iterations) == (
-        full.status,
-        full.objective,
-        full.iterations,
-    )
-    assert [info.objective for info in plain_seen] == [info.objective for info in full_seen]
 
 
 # MARK: The log
@@ -219,26 +185,6 @@ def test_a_log_line_shows_the_lp_value(caplog: pytest.LogCaptureFixture) -> None
     assert first.endswith("LP value 100") and second.endswith("LP value 10")
 
 
-def test_unmeasured_times_are_logged_as_a_dash(caplog: pytest.LogCaptureFixture) -> None:
-    solver = ScriptedMasterSolver()
-    solver.make_rows(1, 1.0)
-    params = ColumnGenerationParams(
-        log_frequency=1, statistics=StatisticsParams(timers=False), max_iterations=1
-    )
-    cg = ColumnGeneration(solver, params)
-    cg.add_pricer(
-        ScriptedPricer(lambda duals, request: PricingResult(status=PricingStatus.SolverLimit))
-    )
-
-    with caplog.at_level(logging.INFO, logger="rcspp.column_generation"):
-        result = cg.run()
-
-    line, end = (record.getMessage() for record in caplog.records)
-    assert result.status == ColumnGenerationStatus.NotProven
-    assert "LP -  pricing -" in line
-    assert end.startswith("NotProven after 1 iterations")
-
-
 def test_a_run_without_an_iteration_logs_its_end(caplog: pytest.LogCaptureFixture) -> None:
     toy = Toy()
 
@@ -263,7 +209,7 @@ def test_a_negative_log_frequency_is_refused() -> None:
 # MARK: A graph pricer in the loop
 
 
-def covering_run(statistics: StatisticsParams) -> list[IterationInfo]:
+def covering_run() -> list[IterationInfo]:
     """Two rows "cover >= 1", each covered at first by a variable of the user's at cost
     100, then by one path of a graph pricer; the iterations seen."""
     graph = ResourceGraph()
@@ -291,7 +237,7 @@ def covering_run(statistics: StatisticsParams) -> list[IterationInfo]:
         model.addCol(START_COST, 0.0, highspy.kHighsInf, 1, [row], [1.0])
 
     seen: list[IterationInfo] = []
-    params = ColumnGenerationParams(statistics=statistics, on_iteration=seen.append)
+    params = ColumnGenerationParams(on_iteration=seen.append)
     cg = ColumnGeneration(HighspyMasterSolver(model), params)
     cg.add_pricer(GraphPricer(graph))
     result = cg.run()
@@ -299,22 +245,19 @@ def covering_run(statistics: StatisticsParams) -> list[IterationInfo]:
     return seen
 
 
-def test_a_graph_pricer_gives_its_stages_and_the_counts_when_asked() -> None:
-    with_counts = covering_run(StatisticsParams(pricers=True, search=True))
-    without = covering_run(StatisticsParams(pricers=True))
+def test_a_graph_pricer_gives_its_stages_and_their_counts() -> None:
+    seen = covering_run()
 
-    for seen, counted in ((with_counts, True), (without, False)):
-        for info in seen:
-            assert info.pricers is not None
-            (pricer,) = info.pricers
-            (stage,) = pricer.search_details
-            assert stage.stage == 0 and stage.new_columns == pricer.new_columns
-            assert (stage.extended_labels is not None) == counted
-            assert stage.bidirectional is None
+    for info in seen:
+        (pricer,) = info.pricers
+        (stage,) = pricer.stages
+        assert stage.stage == 0 and stage.new_columns == pricer.new_columns
+        assert stage.extended_labels is not None
+        assert stage.bidirectional is None
 
     # The first search finds a path, so it extends labels; the last one, where no path beats
     # the threshold, may find nothing to extend once the graph is reduced.
-    first = with_counts[0].pricers
-    assert first is not None and first[0].new_columns > 0
-    labels = first[0].search_details[0].extended_labels
+    first = seen[0].pricers
+    assert first[0].new_columns > 0
+    labels = first[0].stages[0].extended_labels
     assert labels is not None and labels > 0

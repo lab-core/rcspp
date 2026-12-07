@@ -1,7 +1,7 @@
 #  Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment
 #  and contributors.
 #  SPDX-License-Identifier: MIT
-"""What a column generation run collects and what its hooks see."""
+"""What a column generation run measures and what its hook sees."""
 
 from dataclasses import dataclass
 
@@ -9,52 +9,22 @@ from .pricer import PricingStageInfo, PricingStatus
 from .types import FloatArray
 
 
-@dataclass(frozen=True, kw_only=True)
-class StatisticsParams:
-    """Which statistics a run collects.
-
-    The result itself is always filled, and so are the fields of :class:`IterationInfo` that
-    name no switch. Each switch fills its fields of :class:`IterationInfo`, ``None`` when off.
-
-    Raises:
-        ValueError: When ``search`` is on without ``pricers``.
-    """
-
-    #: Time spent in LP solves and in pricing, over the run and at each iteration (two clock
-    #: reads per iteration for each).
-    timers: bool = True
-    #: What each pricer did at each iteration (:attr:`IterationInfo.pricers`): one clock read
-    #: per pricer, and the stages a pricer that has them ran.
-    pricers: bool = False
-    #: The search engine's counts in each stage's details (extended labels, the bidirectional
-    #: search's half-way point and join); needs ``pricers``.
-    search: bool = False
-    #: The duals of each iteration (:attr:`IterationInfo.duals`): one copy per iteration.
-    duals: bool = False
-
-    def __post_init__(self) -> None:
-        # The counts sit in the pricers' details: alone, they would silently give nothing.
-        if self.search and not self.pricers:
-            raise ValueError("StatisticsParams: search needs pricers")
-
-
 @dataclass(frozen=True, eq=False, kw_only=True)
 class Statistics:
-    """Counters and times of one run (times only when ``StatisticsParams.timers`` is
-    set)."""
+    """Counters and times of one run."""
 
     #: Columns added by the pricers during the run.
     generated_columns: int
     #: Wall-clock time of the run, in seconds.
     total_seconds: float
-    #: Time spent in LP solves, in seconds (0 when timers are off).
-    relaxation_seconds: float
-    #: Time spent in pricing, in seconds (0 when timers are off).
+    #: Time spent in the master's LP solves, in seconds.
+    master_seconds: float
+    #: Time spent in pricing, the columns' addition to the master included, in seconds.
     pricing_seconds: float
 
 
 @dataclass(frozen=True, eq=False, kw_only=True)
-class PricerIterationInfo:
+class PricerInfo:
     """What one pricer did at one iteration, measured by the loop around its call."""
 
     #: How its call ended.
@@ -66,14 +36,13 @@ class PricerIterationInfo:
     min_reduced_cost: float | None
     #: Time of its call, in seconds.
     seconds: float
-    #: Its own account of the call (:attr:`PricingResult.search_details`): for a
-    #: :class:`GraphPricer`, the stages it ran; empty from a pricer without stages.
-    search_details: tuple[PricingStageInfo, ...] = ()
+    #: The stages it ran (:attr:`PricingResult.stages`); empty from a pricer without stages.
+    stages: tuple[PricingStageInfo, ...] = ()
 
 
 @dataclass(frozen=True, eq=False, kw_only=True)
 class IterationInfo:
-    """What the iteration hook sees."""
+    """What the iteration hook and the log see; built only for them."""
 
     #: Iteration number, from 1.
     iteration: int
@@ -81,16 +50,16 @@ class IterationInfo:
     objective: float
     #: Columns the pricers added at this iteration.
     new_columns: int
-    #: Columns in the master after this iteration.
+    #: Columns the loop generated so far, this iteration's included.
     total_columns: int
     #: Time since the run started, in seconds.
     elapsed_seconds: float
-    #: Time of this iteration's LP solve, in seconds (``StatisticsParams.timers``).
-    relaxation_seconds: float | None = None
+    #: Time of this iteration's LP solve, in seconds.
+    master_seconds: float
     #: Time of this iteration's pricing, the columns' addition to the master included, in
-    #: seconds (``StatisticsParams.timers``).
-    pricing_seconds: float | None = None
-    #: One entry per pricer, in the master's order (``StatisticsParams.pricers``).
-    pricers: tuple[PricerIterationInfo, ...] | None = None
-    #: The LP's duals, one per row, as the pricers received them (``StatisticsParams.duals``).
-    duals: FloatArray | None = None
+    #: seconds.
+    pricing_seconds: float
+    #: One entry per pricer, in the order they were added.
+    pricers: tuple[PricerInfo, ...]
+    #: The LP's duals, one per row, as the pricers received them (a copy).
+    duals: FloatArray

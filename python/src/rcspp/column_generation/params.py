@@ -1,13 +1,13 @@
 #  Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment
 #  and contributors.
 #  SPDX-License-Identifier: MIT
-"""The options of a column generation run, with components by name."""
+"""The options of a column generation run."""
 
 import math
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
-from .statistics import IterationInfo, StatisticsParams
+from .statistics import IterationInfo
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -22,7 +22,6 @@ class ColumnGenerationParams:
             (:meth:`MasterSolver.dual_tolerance`): the LP solver would leave a column improving
             by less out of its basis, and pricing would return it again and again. For costs
             far from 1, use a larger tolerance.
-        statistics: Which statistics to collect.
         log_frequency: Log a line every this many iterations, the last one too, and one
             when the run ends, to the logger ``rcspp.column_generation`` at level INFO; 0 (the
             default) logs nothing.
@@ -41,7 +40,6 @@ class ColumnGenerationParams:
     max_iterations: float = math.inf
     timeout_s: float = math.inf
     reduced_cost_tolerance: float = 1e-9
-    statistics: StatisticsParams = field(default_factory=StatisticsParams)
     log_frequency: int = 0
     on_iteration: Callable[[IterationInfo], bool | None] | None = None
 
