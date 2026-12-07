@@ -69,6 +69,14 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   `test/column-generation-column-arrays` (`5ef999c62` the binding, `ec039165e` the package; from `0f66c914`; pushed
   as a test at the user's request, no PR). Open `Q-115`-`Q-118`. **Next:** the user's answers, then L0.5 on the new
   stack.
+- **The precise speed measurement (2026-12-06, `refactor.md` L0.9):** `speed-measurement.md`; files in
+  `benchmark-results/colgen/speed-measurement/`. Every layer now reports the engine's search and the column add apart,
+  overhead = total - LP solves - search (`F-250`); code `99bf42d50` on `test/column-generation-column-arrays` in
+  `C:\dev\rcspp-options`, committed locally, **not pushed** (the user's go). Plan `speed.toml` (9 instances x 2 pricing
+  x 3 layers x 5 rounds), `speed_table.py`; the trial on C101_25 adds up: the package's run 1.06-1.11x the bindings',
+  its overhead 4.4-4.8x (`F-251`). Open `Q-140` (masters, the bucket graph). **Next:** the push, then the server
+  (§6: `timing.toml` first, the cut rule), the results into `home-server/speed-measurement/`, the tables and
+  `Q-106`'s threshold on the overhead per iteration.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);
@@ -203,6 +211,7 @@ Colleague-facing summaries (2026-10-21): French <https://claude.ai/artifact/CZfD
 | `simplification-layers.md` | the review of each layer: the master solver, the convexity row, the pricer and stages, the loop's parameters | before reworking a layer |
 | `refactor.md` | `T-1.40`'s task list: the 2026-12-04 feedback, the replay's speed gap, branches, the row mapping, tasks L0-L6 with status | picking up any refactor task |
 | `feature-list.md` | every column generation feature with its proposed status, for the colleagues (generated with its page) | before the colleagues' review, or deciding a feature's fate |
+| `speed-measurement.md` | `refactor.md` L0.9: the timers of each layer (search, column add, overhead), the plan, the trial, the server's commands and cut rule, the results | before timing the layers or deciding `Q-106` |
 | `home-server-runs.md` | the home server's benchmarks and their analysis (`layers-50`), findings for the benchmark | before reading or running a benchmark there |
 
 ## Project conventions that apply here

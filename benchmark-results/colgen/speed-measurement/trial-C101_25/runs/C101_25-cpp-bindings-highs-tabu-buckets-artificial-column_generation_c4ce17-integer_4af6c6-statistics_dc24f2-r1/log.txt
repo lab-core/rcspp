@@ -1,0 +1,2 @@
+[33m[2026-12-06 19:44:04.287][WARN ] BidirectionalLabellingAlgorithm: the half-way point is off because no half_way_point was given; set it to about half the critical resource's range. The solve stays correct, but it runs a full forward search, a full backward search and a join -- more work than a forward algorithm on the same model. (Reported once per process; later solves log it at DEBUG.)
+[0mC101_25-cpp-bindings-highs-pricing_74eeef-artificial-column_generation_c4ce17-integer_4af6c6-statistics_dc24f2: Optimal, objective 191.8136197786562

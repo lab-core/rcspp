@@ -1,0 +1,58 @@
+# The precise speed measurement (refactor.md L0.9, speed-measurement.md): where each layer spends its time
+# around the LP solves and the search, per run and per iteration. From benchmarks/column_generation of the
+# column arrays worktree (test/column-generation-column-arrays):
+#   python benchmark.py <this file> --build <build> --output results/speed-measurement --processes 1
+#
+# result.json: master_seconds (LP solves), search_seconds (the engine's own searches), column_add_seconds,
+# overhead_seconds = solve_seconds - master_seconds - search_seconds. iterations.jsonl: the same per iteration.
+
+[benchmark]
+repeats = 5
+timeout = 2100                  # kills a run's process 5 minutes after its own limit
+
+# (a) The exact forward search on ng-routes.
+[pricing.forward]
+stages = [{ algorithm = "simple" }]
+
+# (b) A capped tabu search, then the replay slide's bucket stage: no half-way point, so both searches run to
+# their ends and the join returns many paths (the many-column case).
+[pricing.tabu-buckets]
+stages = [
+  { algorithm = "tabu", max_solutions = 20, max_iterations = 1000 },
+  { algorithm = "simple", direction = "bidirectional", bucket_width = 20, bucket_resource = "time" },
+]
+
+[defaults]
+start = { type = "artificial" }
+column_generation = { timeout_s = 1800 }
+integer = { solve = false }
+statistics = { iterations = ["times"] }
+
+# The package and the C++ example's bindings, the C++ example natively as the reference; each layer's
+# HiGHS master: the package's highspy, the C++ example's own HiGHS adapter in the two others (an all-C++
+# loop, as a user would copy it). Forward on ng 8, the buckets on the full graph.
+[[matrix]]
+instance = ["C101_25", "R201_25", "RC201_25", "C101_50", "R201_50", "RC201_50", "C101", "R201", "RC201"]
+layer = ["package"]
+master = ["highspy"]
+pricing = ["forward"]
+graph = [{ relaxation = "ng", ng_size = 8 }]
+
+[[matrix]]
+instance = ["C101_25", "R201_25", "RC201_25", "C101_50", "R201_50", "RC201_50", "C101", "R201", "RC201"]
+layer = ["cpp-bindings", "cpp-native"]
+master = ["highs"]
+pricing = ["forward"]
+graph = [{ relaxation = "ng", ng_size = 8 }]
+
+[[matrix]]
+instance = ["C101_25", "R201_25", "RC201_25", "C101_50", "R201_50", "RC201_50", "C101", "R201", "RC201"]
+layer = ["package"]
+master = ["highspy"]
+pricing = ["tabu-buckets"]
+
+[[matrix]]
+instance = ["C101_25", "R201_25", "RC201_25", "C101_50", "R201_50", "RC201_50", "C101", "R201", "RC201"]
+layer = ["cpp-bindings", "cpp-native"]
+master = ["highs"]
+pricing = ["tabu-buckets"]

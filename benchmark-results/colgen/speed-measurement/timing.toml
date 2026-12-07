@@ -1,0 +1,30 @@
+# One 100-customer bucket run, timed before the plan (speed-measurement.md §6): R201, the package, tabu then buckets.
+#   python benchmark.py timing.toml --processes 1 --machine home-server
+
+[benchmark]
+repeats = 1
+timeout = 2100                  # kills a run's process 5 minutes after its own limit
+
+# (a) The exact forward search on ng-routes.
+[pricing.forward]
+stages = [{ algorithm = "simple" }]
+
+# (b) A capped tabu search, then the replay slide's bucket stage: no half-way point, so both searches run to
+# their ends and the join returns many paths (the many-column case).
+[pricing.tabu-buckets]
+stages = [
+  { algorithm = "tabu", max_solutions = 20, max_iterations = 1000 },
+  { algorithm = "simple", direction = "bidirectional", bucket_width = 20, bucket_resource = "time" },
+]
+
+[defaults]
+start = { type = "artificial" }
+column_generation = { timeout_s = 1800 }
+integer = { solve = false }
+statistics = { iterations = ["times"] }
+
+[[runs]]
+instance = "R201"
+layer = "package"
+master = "highspy"
+pricing = "tabu-buckets"
