@@ -26,7 +26,12 @@ class ColumnGenerationParams:
         log_frequency: Log a line every this many iterations, the last one too, and one
             when the run ends, to the logger ``rcspp.column_generation`` at level INFO; 0 (the
             default) logs nothing.
-        on_iteration: Called after every iteration with an :class:`IterationInfo`.
+        on_iteration: Called after every complete iteration (an LP solve, then pricing and
+            the columns added) with an :class:`IterationInfo`, before the loop checks whether
+            to stop. Returning ``True`` stops the run, with the status ``Stopped``; any other
+            answer (``None`` too) lets it go on. To change the model, stop, change it, and
+            :meth:`ColumnGeneration.run` again. An exception in it ends the run and is
+            raised from :meth:`ColumnGeneration.run`.
 
     Raises:
         ValueError: When ``log_frequency`` is negative.
@@ -38,7 +43,7 @@ class ColumnGenerationParams:
     reduced_cost_tolerance: float = 1e-9
     statistics: StatisticsParams = field(default_factory=StatisticsParams)
     log_frequency: int = 0
-    on_iteration: Callable[[IterationInfo], None] | None = None
+    on_iteration: Callable[[IterationInfo], bool | None] | None = None
 
     def __post_init__(self) -> None:
         # A float would never divide the iteration count evenly.
