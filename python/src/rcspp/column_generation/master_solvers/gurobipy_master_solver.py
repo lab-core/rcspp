@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Generator, Sequence
+from collections.abc import Generator
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any
 
@@ -63,34 +63,28 @@ class GurobipyMasterSolver(MasterSolver):
     and reads its duals: when the run ends, the model holds the generated columns,
     continuous, or of the integer solve's type when that solve came last. During a run the
     model is the master solver's: what it holds between two solves must not be relied on.
-    When the run ends, the user's variable types come back (:meth:`restore_user_model`).
     Needs gurobipy (``pip install rcspp[gurobipy]``).
 
     - **Sense:** a maximizing model works too: the master solver negates the costs it adds,
       the objective and the duals, so that the master is seen as a minimization.
-    - **Integrality:** every LP solve relaxes the model's integer variables in place, those
-      the user adds during the run included, a binary kept within 0 and 1 by bounds whatever
-      its own; the integer solve restores them and gives the generated columns the requested
-      type. The model must become an LP once relaxed (no SOS or general constraints). The
-      types restored are those the variables had when first seen, and variables must not be
-      deleted during the run.
+    - **An LP:** the model has no integer, semi-continuous or semi-integer variable, SOS or
+      general constraint. The integer solve gives the generated columns the requested type;
+      the next LP solve makes them continuous again.
     - **Solver options:** an LP solve sets ``TimeLimit`` only, and uses primal simplex while
       ``Method`` is automatic; the integer solve also sets ``Threads``, ``OutputFlag`` and
       ``MIPGap`` from its parameters. Each puts the user's values back after it.
-    - **Errors:** Gurobi's own errors are raised as ``gurobipy.GurobiError``, except a
-      refused option (``ValueError``, as for every master solver).
     - **Ctrl-C:** Gurobi catches it during a solve and stops with the status ``INTERRUPTED``;
       the solve then raises ``KeyboardInterrupt``, so that a run ends as it does under any
       other solver.
 
     Args:
-        model: The user's master.
-        rows: Its constraints that columns enter: ``=``, ``>=`` or ``<=`` linear
-            constraints (not ranges), in master row order; every linear constraint by
-            default.
+        model: The user's master, an LP; its rows are its linear constraints.
+
+    Raises:
+        ValueError: When the model is not an LP.
     """
 
-    def __init__(self, model: gp.Model, rows: Sequence[gp.Constr] | None = None) -> None:
+    def __init__(self, model: gp.Model) -> None:
         try:
             import gurobipy  # noqa: F401  # pyright: ignore[reportUnusedImport]
         except ImportError as error:
@@ -100,24 +94,22 @@ class GurobipyMasterSolver(MasterSolver):
 
         super().__init__()
 
-        # Rows created just before are pending until an update.
+        # What the user created just before is pending until an update.
         model.update()
+
+        if model.IsMIP:
+            raise ValueError(
+                "GurobipyMasterSolver: the model must be an LP, without integer, semi-continuous "
+                "or semi-integer variables, SOS or general constraints"
+            )
+
         self._model = model
-        self._rows: list[gp.Constr] = list(rows) if rows is not None else model.getConstrs()
 
         # The generated columns, in the order they were added.
         self._columns: list[gp.Var] = []
 
-        # The user's non-continuous variables and their types, and how many of the model's
-        # variables have been looked at.
-        self._user_types: list[tuple[gp.Var, str]] = []
-        self._recorded_variables = 0
-
-        # Every variable is continuous (an LP solve came last).
-        self._relaxed = False
-
-        # The user's binaries made continuous, with their own bounds.
-        self._relaxed_binaries: list[tuple[gp.Var, float, float]] = []
+        # The last integer solve gave the generated columns its type.
+        self._generated_integer = False
 
     @property
     def model(self) -> gp.Model:
@@ -135,7 +127,8 @@ class GurobipyMasterSolver(MasterSolver):
         # Variables the user added are pending until an update; the new ones come after them.
         self._model.update()
         first: int = self._model.NumVars
-        check_columns(costs, row_indices, values, len(self._rows))
+        rows = self._model.getConstrs()
+        check_columns(costs, row_indices, values, len(rows))
 
         # Gurobi has no batch call for columns: one variable each.
         cost_list = (self._sense_sign() * costs).tolist()
@@ -145,9 +138,7 @@ class GurobipyMasterSolver(MasterSolver):
 
         for position, cost in enumerate(cost_list):
             begin, end = start_list[position], start_list[position + 1]
-            entries = gp.Column(
-                value_list[begin:end], [self._rows[row] for row in row_list[begin:end]]
-            )
+            entries = gp.Column(value_list[begin:end], [rows[row] for row in row_list[begin:end]])
             self._columns.append(
                 self._model.addVar(
                     lb=0.0, ub=GRB.INFINITY, obj=cost, vtype=GRB.CONTINUOUS, column=entries
@@ -162,7 +153,7 @@ class GurobipyMasterSolver(MasterSolver):
     def solve(self, timeout_s: float = math.inf) -> SolverStatus:
         from gurobipy import GRB
 
-        self._relax()
+        self._make_generated_continuous()
 
         with self._solve_options(timeout_s):
             # After columns are added the last basis stays primal feasible, so primal simplex
@@ -176,7 +167,11 @@ class GurobipyMasterSolver(MasterSolver):
     def solve_integer(self, params: IntegerParams = IntegerParams()) -> SolverStatus:
         from gurobipy import GRB
 
-        self._restore(GRB.BINARY if params.column_type == ColumnType.Binary else GRB.INTEGER)
+        kind = GRB.BINARY if params.column_type == ColumnType.Binary else GRB.INTEGER
+
+        if self._columns:
+            self._model.setAttr(GRB.Attr.VType, self._columns, [kind] * len(self._columns))
+            self._generated_integer = True
 
         with (
             self._solve_options(params.timeout_s, params.threads, params.verbose),
@@ -191,10 +186,12 @@ class GurobipyMasterSolver(MasterSolver):
     def duals(self) -> FloatArray:
         from gurobipy import GRB
 
-        if not self._rows:
+        rows = self._model.getConstrs()
+
+        if not rows:
             return np.zeros(0)
 
-        duals = np.array(self._model.getAttr(GRB.Attr.Pi, self._rows), dtype=np.float64)
+        duals = np.array(self._model.getAttr(GRB.Attr.Pi, rows), dtype=np.float64)
         return self._sense_sign() * duals
 
     # MARK: The rest of the interface
@@ -203,19 +200,6 @@ class GurobipyMasterSolver(MasterSolver):
         """Gurobi's ``OptimalityTol``, read from the model."""
         tolerance: float = self._model.Params.OptimalityTol
         return tolerance
-
-    def restore_user_model(self) -> None:
-        """Puts back the types of the user's variables, after an LP solve relaxed them;
-        the generated columns stay continuous, or of the integer solve's type when that
-        solve came last.
-
-        Gurobi applies the types at the model's next update (or optimize): until then,
-        the last solve's values can still be read.
-        """
-        from gurobipy import GRB
-
-        if self._relaxed:
-            self._restore(GRB.CONTINUOUS)
 
     # MARK: Inside
 
@@ -246,99 +230,15 @@ class GurobipyMasterSolver(MasterSolver):
         with _temporary_parameters(self._model, **parameters):
             yield
 
-    def _relax(self) -> None:
-        """Makes every variable continuous: the generated columns, and the user's
-        variables that are not (recorded with their types, to put back)."""
+    def _make_generated_continuous(self) -> None:
+        """Makes the generated columns continuous again, after an integer solve."""
         from gurobipy import GRB
 
-        recorded_before = len(self._user_types)
-        self._record_new_user_types()
-
-        # Not relaxed yet: the model holds the types of the user's variables, and the
-        # generated columns hold those of the last integer solve. Relaxed already: everything
-        # is continuous but the variables the user added since, recorded just now.
-        if self._relaxed:
-            to_relax: list[gp.Var] = []
-            user_types = self._user_types[recorded_before:]
-        else:
-            to_relax = list(self._columns)
-            user_types = self._user_types
-
-        binaries: list[gp.Var] = []
-
-        for variable, kind in user_types:
-            to_relax.append(variable)
-
-            if kind == GRB.BINARY:
-                binaries.append(variable)
-
-        self._relaxed = True
-
-        if not to_relax:
+        if not self._generated_integer:
             return
 
-        self._model.setAttr(GRB.Attr.VType, to_relax, [GRB.CONTINUOUS] * len(to_relax))
-        self._bound_binaries(binaries)
-
-    def _bound_binaries(self, binaries: list[gp.Var]) -> None:
-        """Bounds the user's binaries within 0 and 1 while they are continuous, keeping
-        their own bounds to put back."""
-        from gurobipy import GRB
-
-        if not binaries:
-            return
-
-        # Gurobi keeps a binary within 0 and 1 by its type alone, whatever bounds the user set
-        # after creating it: once continuous, it needs them as bounds.
-        lower = self._model.getAttr(GRB.Attr.LB, binaries)
-        upper = self._model.getAttr(GRB.Attr.UB, binaries)
-        self._relaxed_binaries.extend(zip(binaries, lower, upper))
-        self._model.setAttr(GRB.Attr.LB, binaries, [max(value, 0.0) for value in lower])
-        self._model.setAttr(GRB.Attr.UB, binaries, [min(value, 1.0) for value in upper])
-
-    def _restore(self, kind: str) -> None:
-        """Gives back the user's types, and ``kind`` to the generated columns."""
-        from gurobipy import GRB
-
-        self._record_new_user_types()
-
-        variables = list(self._columns)
-        kinds = [kind] * len(variables)
-
-        for variable, user_kind in self._user_types:
-            variables.append(variable)
-            kinds.append(user_kind)
-
-        if variables:
-            self._model.setAttr(GRB.Attr.VType, variables, kinds)
-
-        # The user's binaries get their own bounds back.
-        for variable, lower, upper in self._relaxed_binaries:
-            variable.LB = lower
-            variable.UB = upper
-
-        self._relaxed_binaries.clear()
-        self._relaxed = False
-
-    def _record_new_user_types(self) -> None:
-        """Records the user's non-continuous variables added since the last call; called
-        before changing any type."""
-        from gurobipy import GRB
-
-        # Variables the user added are pending until an update.
-        self._model.update()
-        variables = self._model.getVars()[self._recorded_variables :]
-
-        if not variables:
-            return
-
-        # A generated column is continuous whenever this runs: added so, and made integer only
-        # by the integer solve, after this. Every other type belongs to a variable of the user.
-        kinds = self._model.getAttr(GRB.Attr.VType, variables)
-        self._user_types.extend(
-            (variable, kind) for variable, kind in zip(variables, kinds) if kind != GRB.CONTINUOUS
-        )
-        self._recorded_variables += len(variables)
+        self._model.setAttr(GRB.Attr.VType, self._columns, [GRB.CONTINUOUS] * len(self._columns))
+        self._generated_integer = False
 
     def _optimize(self) -> SolverStatus:
         """Optimizes; an "infeasible or unbounded" answer is solved again without dual

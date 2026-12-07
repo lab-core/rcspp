@@ -439,14 +439,14 @@ def interrupted_run(master: MasterProblem, interrupter: Callable[[threading.Even
 
 
 @needs_gurobi
-def test_ctrl_c_stops_a_run_over_gurobi_and_the_model_is_the_users_again() -> None:
+def test_ctrl_c_stops_a_run_over_gurobi() -> None:
     import gurobipy
 
     model = gurobipy.Model()
     model.Params.OutputFlag = 0
     model.Params.Presolve = 0
     cost = np.random.default_rng(0).random((ASSIGNMENT_SIZE, ASSIGNMENT_SIZE))
-    x = model.addMVar((ASSIGNMENT_SIZE, ASSIGNMENT_SIZE), vtype=gurobipy.GRB.BINARY, obj=cost)
+    x = model.addMVar((ASSIGNMENT_SIZE, ASSIGNMENT_SIZE), obj=cost)
     model.addConstr(x.sum(axis=0) == 1)
     model.addConstr(x.sum(axis=1) == 1)
 
@@ -462,10 +462,6 @@ def test_ctrl_c_stops_a_run_over_gurobi_and_the_model_is_the_users_again() -> No
 
     assert model.Status == gurobipy.GRB.INTERRUPTED
     assert model.Params.Method == gurobipy.GRB.METHOD_AUTO and model.Params.TimeLimit == math.inf
-
-    # The user's binaries are binaries again (once Gurobi applies the pending changes).
-    model.update()
-    assert set(model.getAttr(gurobipy.GRB.Attr.VType, model.getVars())) == {gurobipy.GRB.BINARY}
 
 
 @needs_highspy
