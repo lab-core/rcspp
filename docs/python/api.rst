@@ -29,6 +29,16 @@ All built-in extension, feasibility, dominance, and cost function descriptors.
    :undoc-members:
    :show-inheritance:
 
+rcspp.column\_generation
+------------------------
+
+The column generation loop over a highspy or gurobipy model, its pricers and its master solvers.
+
+.. automodule:: rcspp.column_generation
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 rcspp.pricing\_pool
 -------------------
 
