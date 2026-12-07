@@ -5,9 +5,8 @@
 
 from dataclasses import dataclass
 
-from .master_problem import MasterColumn
 from .pricer import PricingStageInfo, PricingStatus
-from .types import FloatArray, IdArray
+from .types import FloatArray
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -32,11 +31,6 @@ class StatisticsParams:
     search: bool = False
     #: The duals of each iteration (:attr:`IterationInfo.duals`): one copy per iteration.
     duals: bool = False
-    #: The nonzero values of each iteration's LP solution
-    #: (:attr:`IterationInfo.master_values`): one read of every column's value per iteration.
-    master_values: bool = False
-    #: The columns each iteration added (:attr:`IterationInfo.added_columns`).
-    columns: bool = False
 
     def __post_init__(self) -> None:
         # The counts sit in the pricers' details: alone, they would silently give nothing.
@@ -100,10 +94,3 @@ class IterationInfo:
     pricers: tuple[PricerIterationInfo, ...] | None = None
     #: The LP's duals, one per row, as the pricers received them (``StatisticsParams.duals``).
     duals: FloatArray | None = None
-    #: The LP solution's nonzero values: the columns' ids in the master solver (their positions
-    #: in :attr:`MasterProblem.columns`) and their values, read
-    #: before this iteration's columns were added (``StatisticsParams.master_values``).
-    master_values: tuple[IdArray, FloatArray] | None = None
-    #: The columns this iteration added, each with its id, pricer and solution
-    #: (``StatisticsParams.columns``).
-    added_columns: tuple[MasterColumn, ...] | None = None
