@@ -67,7 +67,7 @@ Branch `feature/column-generation-v2-prerequisites`. The core changes the packag
 | 0 | `feat(python): a solve's columns as arrays, and the core changes the column generation package needs` (**move**) | as is: the 4 core commits above (extended labels, the comment, the `graph.py` helpers) and the prototype's part 1 (`5ef999c62`: `SolveResult.column_arrays(threshold) -> ColumnArrays`, its stub, node ids included) | `test_bidirectional.py`'s 2 tests, `test_column_arrays.py` (7) |
 | ~~1~~ | dropped: the node ids stay (`D-566`, the user, 2026-12-06) | | |
 | 2 | `feat(python): ColumnArrays from numpy arrays` | a constructor taking the 9 arrays, `best_reduced_cost`, `proven`; checked (lengths, `starts` rising, ends matching); copies once; for Python pricers (`D-562`) | shapes accepted and refused |
-| 3 | `perf(python): column arrays without a copy` (if it pays) | the vectors handed to numpy, owned by a capsule, instead of copied (`F-237`'s next gain) | the same; kept only if a timing on the prototype first shows the copy is 5 % of the call or more |
+| 3 | `perf(python): column arrays without a copy` | the vectors handed to numpy, owned by a capsule, instead of copied (`F-237`'s next gain) | one test that an array outlives its `ColumnArrays`. **Timed 2026-12-06:** the copy was 31 % of the call on the slide's bucket cell (0.057 of 0.183 s, 14 vectors, 421,599 columns, 225 MB; prototype build, the 9 arrays copied again after the call); after it, a synthetic 30,000-path result's 14 calls take 0.068 s instead of 0.105 (35 % less). Kept |
 
 `ColumnArrays` (node ids kept, `D-566`):
 
