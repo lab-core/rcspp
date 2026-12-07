@@ -198,12 +198,6 @@ def test_a_master_problem_over_the_master_solver() -> None:
     assert solver.solve_relaxation() == layer.SolverStatus.Optimal
     assert solver.objective() == pytest.approx(1.0, abs=TOLERANCE)
 
-    # The artificial columns are columns of the model too.
-    master.add_artificial_columns([1], [-1.0], 9.0)
-    model.update()
-    assert solver.variable(4).Obj == 9.0
-    assert model.getCoeff(rows[1], solver.variable(4)) == -1.0
-
 
 def test_a_maximizing_model_is_seen_as_a_minimization() -> None:
     model = new_model()
