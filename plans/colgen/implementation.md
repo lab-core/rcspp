@@ -171,6 +171,9 @@ every commit, both solvers).
 L2 pushed (the user, 2026-12-07), then joined to L1 in PR #144 (`D-575`): `feature/column-generation-v2-package`
 fast-forwarded to `d42d0d65f`, #146 closed.
 
+The review fixes of #144 (`D-577`), local until the user's review: `7efe894e3`, `460970e92`, `c5a2ba7bb`,
+`89e96fda7`, `6c3d4c1cd`, `2b2977ebd` (after the docs commit `1d477cccf`).
+
 After commit 12, not commits: L2.5 (the per-iteration Python cost on C201_50) and L1.8 (`Q-106`'s rule, `D-572`,
 on `speed.toml`), results in `speed-measurement.md`.
 
