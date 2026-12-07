@@ -3,7 +3,11 @@
 // SPDX-License-Identifier: MIT
 
 // graph_impl.hpp defines PYBIND11_USE_SMART_HOLDER_AS_DEFAULT before the pybind11 includes.
+#include <algorithm>
 #include <csignal>
+#include <cstdint>
+#include <utility>
+#include <vector>
 
 #include "graph_impl.hpp"
 
@@ -66,6 +70,126 @@ void init_sigint_handler() {
 using RealRC = ResourceTypeComposition<RealResource>;
 using RealGraph = Graph<RealRC>;
 using RealRG = ResourceGraph<RealResource>;
+
+// ─── Column arrays ────────────────────────────────────────────────────────────
+// A solve's paths below a threshold, as the arrays a master takes, built in one call: no Python
+// object per path. Column j's entries are row_indices[starts[j]:starts[j + 1]]; its arcs and
+// nodes are cut the same way by path_starts and node_starts.
+
+struct ColumnArrays {
+        py::array_t<double> costs;
+        py::array_t<double> reduced_costs;
+        py::array_t<int64_t> starts;
+        py::array_t<int64_t> row_indices;
+        py::array_t<double> values;
+        py::array_t<int64_t> path_starts;
+        py::array_t<int64_t> arc_ids;
+        py::array_t<int64_t> node_starts;
+        py::array_t<int64_t> node_ids;
+        double best_reduced_cost = 0.0;
+        bool proven = false;
+};
+
+template <typename T>
+static py::array_t<T> to_numpy(const std::vector<T>& values) {
+    return py::array_t<T>(static_cast<py::ssize_t>(values.size()), values.data());
+}
+
+static ColumnArrays column_arrays(const SolveResult& result, double threshold) {
+    std::vector<double> costs;
+    std::vector<double> reduced_costs;
+    std::vector<int64_t> starts{0};
+    std::vector<int64_t> row_indices;
+    std::vector<double> values;
+    std::vector<int64_t> path_starts{0};
+    std::vector<int64_t> arc_ids;
+    std::vector<int64_t> node_starts{0};
+    std::vector<int64_t> node_ids;
+    std::vector<std::pair<int64_t, double>> entries;
+    double best = threshold;
+
+    // Sizes first, so that no array grows by copies.
+    size_t kept = 0;
+    size_t kept_entries = 0;
+    size_t kept_arcs = 0;
+    size_t kept_nodes = 0;
+
+    for (const Solution& solution : result.solutions) {
+        if (solution.cost < threshold) {
+            ++kept;
+            kept_entries += solution.column.rows.size();
+            kept_arcs += solution.path_arc_ids.size();
+            kept_nodes += solution.path_node_ids.size();
+        }
+    }
+
+    costs.reserve(kept);
+    reduced_costs.reserve(kept);
+    starts.reserve(kept + 1);
+    path_starts.reserve(kept + 1);
+    node_starts.reserve(kept + 1);
+    row_indices.reserve(kept_entries);
+    values.reserve(kept_entries);
+    arc_ids.reserve(kept_arcs);
+    node_ids.reserve(kept_nodes);
+
+    for (const Solution& solution : result.solutions) {
+        best = std::min(best, solution.cost);
+
+        if (!(solution.cost < threshold)) {
+            continue;
+        }
+
+        // In row order, a row listed twice given the sum of its entries.
+        entries.clear();
+
+        for (const Row& row : solution.column.rows) {
+            entries.emplace_back(static_cast<int64_t>(row.index),
+                                 static_cast<double>(row.coefficient));
+        }
+
+        // A graph's column is usually in order already: checked first, sorted only when not.
+        const auto by_row = [](const auto& left, const auto& right) {
+            return left.first < right.first;
+        };
+
+        if (!std::is_sorted(entries.begin(), entries.end(), by_row)) {
+            std::sort(entries.begin(), entries.end(), by_row);
+        }
+        const size_t first_entry = row_indices.size();
+
+        for (const auto& [index, value] : entries) {
+            if (row_indices.size() > first_entry && row_indices.back() == index) {
+                values.back() += value;
+            } else {
+                row_indices.push_back(index);
+                values.push_back(value);
+            }
+        }
+
+        starts.push_back(static_cast<int64_t>(row_indices.size()));
+        costs.push_back(solution.column.cost);
+        reduced_costs.push_back(solution.cost);
+        arc_ids.insert(arc_ids.end(), solution.path_arc_ids.begin(), solution.path_arc_ids.end());
+        path_starts.push_back(static_cast<int64_t>(arc_ids.size()));
+        node_ids.insert(node_ids.end(),
+                        solution.path_node_ids.begin(),
+                        solution.path_node_ids.end());
+        node_starts.push_back(static_cast<int64_t>(node_ids.size()));
+    }
+
+    return ColumnArrays{to_numpy(costs),
+                        to_numpy(reduced_costs),
+                        to_numpy(starts),
+                        to_numpy(row_indices),
+                        to_numpy(values),
+                        to_numpy(path_starts),
+                        to_numpy(arc_ids),
+                        to_numpy(node_starts),
+                        to_numpy(node_ids),
+                        best,
+                        result.proven};
+}
 
 // ─── init_graph ───────────────────────────────────────────────────────────────
 
@@ -181,8 +305,39 @@ void init_graph(py::module_& m) {
 
     // ── SolveResult ───────────────────────────────────────────────────────────
 
+    py::class_<ColumnArrays>(
+        m,
+        "ColumnArrays",
+        "A solve's paths below a threshold as arrays (SolveResult.column_arrays): column j's "
+        "entries are row_indices[starts[j]:starts[j + 1]] with the matching values, its arcs "
+        "arc_ids[path_starts[j]:path_starts[j + 1]], its nodes "
+        "node_ids[node_starts[j]:node_starts[j + 1]].")
+        .def_readonly("costs", &ColumnArrays::costs, "Each column's cost (Column.cost).")
+        .def_readonly("reduced_costs",
+                      &ColumnArrays::reduced_costs,
+                      "Each column's reduced cost (Solution.cost).")
+        .def_readonly("starts", &ColumnArrays::starts)
+        .def_readonly("row_indices", &ColumnArrays::row_indices)
+        .def_readonly("values", &ColumnArrays::values)
+        .def_readonly("path_starts", &ColumnArrays::path_starts)
+        .def_readonly("arc_ids", &ColumnArrays::arc_ids)
+        .def_readonly("node_starts", &ColumnArrays::node_starts)
+        .def_readonly("node_ids", &ColumnArrays::node_ids)
+        .def_readonly("best_reduced_cost",
+                      &ColumnArrays::best_reduced_cost,
+                      "The lowest reduced cost of any path of the solve, kept or not; the "
+                      "threshold when none is lower.")
+        .def_readonly("proven", &ColumnArrays::proven, "The solve's SolveResult.proven.")
+        .def("__len__", [](const ColumnArrays& arrays) { return arrays.costs.size(); });
+
     py::class_<SolveResult>(m, "SolveResult")
         .def(py::init<>())
+        .def("column_arrays",
+             &column_arrays,
+             py::arg("threshold"),
+             "The solutions whose cost is below threshold as columns, in arrays (a "
+             "ColumnArrays), in one call, rows in order; a row listed twice in a column gets the "
+             "sum of its entries.")
         .def_readwrite("solutions", &SolveResult::solutions)
         .def_readwrite("status", &SolveResult::status)
         .def_readonly("bidirectional",
@@ -215,6 +370,12 @@ void init_graph(py::module_& m) {
                       "made an arc tabu), 'incumbent_prune' (prune_by_incumbent with no valid "
                       "completion bound) or 'memory_pressure'. ('arcs_masked' comes only from "
                       "the C++ arc masks.)")
+        .def_readonly("extended_labels",
+                      &SolveResult::extended_labels,
+                      "How many labels this solve extended (each extension that drew a label), a "
+                      "measure of work that does not depend on the machine. Every algorithm "
+                      "counts, in every direction; a bidirectional solve adds its two searches, "
+                      "not the join's pairs.")
         .def("status_string", &SolveResult::status_string)
         // Sequence protocol — lets existing code treat SolveResult like list[Solution].
         .def("__len__", [](const SolveResult& r) { return r.solutions.size(); })

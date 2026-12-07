@@ -22,6 +22,7 @@ __all__: list[str] = [
     "BidirectionalStats",
     "BucketAlgorithmParams",
     "Column",
+    "ColumnArrays",
     "Graph",
     "Node",
     "ResourceGraph",
@@ -276,6 +277,35 @@ class BidirectionalStats:
         How many distinct complete paths came only from the join, that is, paths neither search completed on its own. Zero means every solution came from the forward search reaching a sink or the backward one reaching a source.
         """
 
+class ColumnArrays:
+    """
+    A solve's paths below a threshold as arrays (SolveResult.column_arrays): column j's entries are row_indices[starts[j]:starts[j + 1]] with the matching values, its arcs arc_ids[path_starts[j]:path_starts[j + 1]], its nodes node_ids[node_starts[j]:node_starts[j + 1]].
+    """
+
+    def __len__(self) -> int: ...
+    @property
+    def costs(self) -> numpy.typing.NDArray[numpy.float64]: ...
+    @property
+    def reduced_costs(self) -> numpy.typing.NDArray[numpy.float64]: ...
+    @property
+    def starts(self) -> numpy.typing.NDArray[numpy.int64]: ...
+    @property
+    def row_indices(self) -> numpy.typing.NDArray[numpy.int64]: ...
+    @property
+    def values(self) -> numpy.typing.NDArray[numpy.float64]: ...
+    @property
+    def path_starts(self) -> numpy.typing.NDArray[numpy.int64]: ...
+    @property
+    def arc_ids(self) -> numpy.typing.NDArray[numpy.int64]: ...
+    @property
+    def node_starts(self) -> numpy.typing.NDArray[numpy.int64]: ...
+    @property
+    def node_ids(self) -> numpy.typing.NDArray[numpy.int64]: ...
+    @property
+    def best_reduced_cost(self) -> float: ...
+    @property
+    def proven(self) -> bool: ...
+
 class SolveResult:
     status: AlgorithmStatus
     def __bool__(self) -> bool: ...
@@ -285,10 +315,21 @@ class SolveResult:
     def __len__(self) -> int: ...
     def __repr__(self) -> str: ...
     def status_string(self) -> str: ...
+    def column_arrays(self, threshold: typing.SupportsFloat) -> ColumnArrays:
+        """
+        The solutions whose cost is below threshold as columns, in arrays (a ColumnArrays), in one call, rows in order; a row listed twice in a column gets the sum of its entries.
+        """
+
     @property
     def bidirectional(self) -> BidirectionalStats | None:
         """
         Statistics of a bidirectional solve (a BidirectionalStats): whether the half-way point was in force, and what the join produced. None unless the search ran bidirectionally.
+        """
+
+    @property
+    def extended_labels(self) -> int:
+        """
+        How many labels this solve extended (each extension that drew a label), a measure of work that does not depend on the machine. Every algorithm counts, in every direction; a bidirectional solve adds its two searches, not the join's pairs.
         """
 
     @property
