@@ -86,21 +86,22 @@ Status: `-` todo, `~` in progress, `x` done. Sizes: S < 200 lines changed, M < 1
 | L0.2 | The new branch from `main` (name: `Q-108`) | S | - |
 | L0.3 | **Speed baseline on the old stack**, while it runs: the replay of §2, 3 rounds, on C101_25 and R201_25 (+ heuristic pricing on C101_25's 56 iterations); the dual files saved under `benchmark-results/colgen/` for later | S | x |
 | L0.4 | **Profile the package's replay** (buckets and forward): the share of reduced costs, column conversion, result building | S | x |
-| L0.5 | One binding call: a `SolveResult` to column and path arrays (§2.1, `D-536`); prototyped on the old stack by the replay-speed chat (`replay-speed.md`) | M | ~ |
-| L0.6 | Any other binding the profile asks for (e.g. reduced costs from a dual vector and an index array) | S | - |
+| L0.5 | One binding call, `SolveResult.column_arrays(threshold) -> ColumnArrays` (`D-536`, `D-562`): prototype part 1 (`replay-speed.md` §5) ported with its tests, minus node ids; next gain if wanted: arrays written into numpy directly | M | ~ |
+| L0.6 | Any other binding the profile asks for: none (`update_reduced_costs` 0.001 s per 14 calls) | - | x |
 | L0.7 | The core and binding changes the package needs, ported (`solution.hpp`, `solve_result.hpp`, `active_call.hpp`, `graph.py`) | M | - |
 | L0.8 | A small timing script that outlives the benchmark: a dual file priced by the package and by the C++ example's bindings, one table (`Q-106`'s check) | S | - |
+| L0.9 | **The precise measurement (the user, 2026-12-06):** on the prototype (`test/column-generation-column-arrays`), the home server; per run master (LP solves), search (the engine's `graph.solve`), column add and **overhead** (total minus master minus search), in total, per iteration and per 1,000 columns, package against C++ bindings (native as reference); C101, R201, RC201 at 25, 50, 100; (a) forward exact ng 8, (b) a heuristic stage then buckets without half-way; 5 rounds, median and spread, 30 min limit. Decides `Q-106`'s rule, stated on the overhead; repeated at L1.8 and L5.2 by L0.8's script. IDs for its chat: `D-570`+, `Q-140`+, `F-250`+ | M | - |
 
 ### L1. Contracts (reviewed: `D-520`-`D-523`, `D-527`-`D-529`, `D-531`)
 
 | # | task | size | status |
 |---|---|---|---|
 | L1.1 | `MasterSolver`: 3 required, the rest optional (`D-527`); `row_bounds` out with the bound (`D-534`) | M | - |
-| L1.2 | `HighspyMasterSolver`, `GurobipyMasterSolver` cut to it; one `addCols` call per batch, CSR as is | M | - |
+| L1.2 | `HighspyMasterSolver`, `GurobipyMasterSolver` cut to it; one `addCols` call per batch, int64 cast once; ids in a numpy array, no dict; gurobipy's `addVar` loop the documented exception (F-234) | M | - |
 | L1.3 | The model taken as is (`D-531`) | S | - |
-| L1.4 | `Pricer`, `PricingResult` (`D-528`): `proved`, columns as arrays | S | - |
-| L1.5 | `GraphPricer`, `PricingStage`, callable stages (`D-529`), on L0.5's call | M | - |
-| L1.6 | The column store, numpy arrays (`D-523`); a column's path only when asked | M | - |
+| L1.4 | `Pricer`, `PricingResult` (`D-528`, `D-562`): `proved`, `columns` a `ColumnArrays` for every pricer (a constructor from numpy arrays for Python pricers) | S | - |
+| L1.5 | `GraphPricer`, `PricingStage`, callable stages (`D-529`), on L0.5's call; `.solutions` never read (F-233) | M | - |
+| L1.6 | The column store, numpy arrays (`D-523`); `cg.columns` built when read, node ids from the arcs (`D-562`) | M | - |
 | L1.7 | The row mapping: none for now (`D-537`) | - | x |
 | L1.9 | The convexity row: kept, optional, its dual as the threshold and the 1 added in numpy by the loop (`D-538`) | S | - |
 | L1.8 | L0.8 again: the package's pricing within the rule of `Q-106` on the replay | S | - |
@@ -150,7 +151,7 @@ Status: `-` todo, `~` in progress, `x` done. Sizes: S < 200 lines changed, M < 1
 
 | ID | question | proposal |
 |---|---|---|
-| Q-106 | "Clearly as fast": the rule to drop the C++ example | the package's pricing within 10 % of the C++ bindings' on every replay cell (3 rounds, median), and a whole VRP run within `python-layer-comparison.md`'s cell rule (`P - C <= max(5 % C, 0.25 s)`) |
+| Q-106 | "Clearly as fast": the rule to drop the C++ example | the overhead (total minus LP solves minus search) per iteration, package against C++ bindings, plus whole runs; the threshold set from L0.9's numbers (the user, 2026-12-06: a small share of a long run can still hide a large overhead gap) |
 | Q-107 | The row mapping | → `D-537`: identity only for now |
 | Q-108 | The new branch's name (`D-12`) | `feature/column-generation-v2`, each layer's PR branch `feature/column-generation-v2-<layer>` |
 | Q-130 | The master's handling | → `D-556` (and `D-555`, the minimal integer solve) |

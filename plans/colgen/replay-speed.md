@@ -152,7 +152,12 @@ pricer + highspy path, statistics off. Still per column:
 | Q-117 | Index types (numpy, `D-523`): the call gives int64 `starts` and `row_indices`; `ColumnBatch` holds uint32, highspy wants int32 `starts` | int64 from the call, kept in the store; each adapter casts once per batch (one numpy cast, already done for highspy's `starts`); `ColumnBatch`'s uint32 dropped with L1.2 |
 | Q-118 | The package's shape on the call (prototyped as §5 part 2) | for the new stack: `PricingResult.columns` a `ColumnArrays` for every pricer (a Python pricer builds one: `ColumnArrays` needs a constructor from arrays), no `list[Solution]` beside it; the loop adds the convexity 1 in numpy (`D-538`); the store keeps the arrays and makes Python objects for the used columns only; the master adapters keep ids in a numpy array |
 
+Answered by `D-562` (the user, 2026-12-06): as proposed, but `Q-116` no (arc ids only, node ids from the arcs when
+read).
+
 ## 8. To port into `refactor.md`
+
+Ported into `refactor.md` (L0.5, L0.6, L1.2, L1.4-L1.6; L0.8 with L0.9) on 2026-12-06.
 
 | task | what |
 |---|---|
