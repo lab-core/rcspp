@@ -1,0 +1,23 @@
+# rcspp CMake package, installed in the rcspp wheel (site-packages/rcspp/share/cmake/rcspp).
+#
+# Provides:
+#   rcspp::rcspp             header-only target: the include directory and C++23
+#   RCSPP_VERSION            the rcspp version this package comes from
+#   RCSPP_PYBIND11_VERSION   the pybind11 version rcspp's Python module was built with
+
+get_filename_component(_rcspp_prefix "${CMAKE_CURRENT_LIST_DIR}/../../.." ABSOLUTE)
+
+set(RCSPP_VERSION "@RCSPP_VERSION@")
+set(RCSPP_PYBIND11_VERSION "@RCSPP_PYBIND11_VERSION@")
+set(RCSPP_INCLUDE_DIR "${_rcspp_prefix}/include")
+
+if(NOT TARGET rcspp::rcspp)
+  add_library(rcspp::rcspp INTERFACE IMPORTED)
+  set_target_properties(rcspp::rcspp PROPERTIES
+    INTERFACE_INCLUDE_DIRECTORIES "${RCSPP_INCLUDE_DIR}"
+    INTERFACE_COMPILE_FEATURES cxx_std_23
+  )
+endif()
+
+unset(_rcspp_prefix)
+

@@ -37,6 +37,11 @@ Homepage = "https://github.com/lab-core/rcspp"
 Repository = "https://github.com/lab-core/rcspp"
 Issues = "https://github.com/lab-core/rcspp/issues"
 
+# Lets scikit-build-core find rcspp's CMake package (find_package(rcspp)) when it builds an
+# extension, with no path to pass.
+[project.entry-points."cmake.prefix"]
+rcspp = "rcspp"
+
 [tool.scikit-build]
 cmake.version = ">=3.26"
 build-dir = "build/{wheel_tag}"

@@ -498,7 +498,7 @@ Whether a name is spelled out, and says what it does, is left to review.
 - **Constants** are `kCamelCase` (`kNoId`, `kDefaultMemoryCheckInterval`). The static members of
   traits and policies follow the standard library instead (`value`, `kind`, `records_at_take`).
   A few older constants are still in SCREAMING_CASE: the `FNV_*` constants,
-  `DEFAULT_LABEL_POOL_SIZE`, and the `timer.cpp` constants.
+  `DEFAULT_LABEL_POOL_SIZE`, and the constants of `Timer::elapsed_to_hms`.
 - **Member types** follow the standard library too: `snake_case` (`value_type`, `container_type`,
   and a `SearchParts`' `schedule`, `admission` and `retention`), so that code can read them from any
   type it is given. A type alias at namespace scope is `CamelCase`.

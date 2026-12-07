@@ -57,10 +57,10 @@ endif()
 target_include_directories(${PYTHON_EXTENSION_NAME} PRIVATE ${CMAKE_SOURCE_DIR}/cpp)
 
 # Link the core C++ library
-target_link_libraries(${PYTHON_EXTENSION_NAME} PRIVATE rcspp_objects)
+target_link_libraries(${PYTHON_EXTENSION_NAME} PRIVATE rcspp)
 
-# Instrument the binding TUs themselves for coverage (rcspp_objects already
-# propagates the flags for the core, but the bindings/*.cpp are _core's own sources).
+# Instrument the binding TUs for coverage: the library is header-only, so they are where its
+# templates are instantiated.
 if(USE_COVERAGE)
   target_link_libraries(${PYTHON_EXTENSION_NAME} PRIVATE rcspp_coverage)
 endif()
