@@ -29,7 +29,6 @@ from rcspp.column_generation import (  # noqa: E402
     ColumnType,
     HighspyMasterSolver,
     IntegerParams,
-    RelaxationParams,
     RowBatch,
     SolverStatus,
 )
@@ -525,7 +524,7 @@ def test_the_retry_has_what_is_left_of_the_time_limit() -> None:
         return patched_run()
 
     model.run = run
-    assert solver.solve_relaxation(RelaxationParams(timeout_s=5.0)) == SolverStatus.Optimal
+    assert solver.solve_relaxation(5.0) == SolverStatus.Optimal
 
     (limit, clock), (retry_limit, retry_clock) = seen
     assert retry_limit == limit < INFINITY
@@ -582,7 +581,7 @@ def test_a_thread_count_highs_refuses_runs_with_the_count_in_force() -> None:
     model.run = run
 
     with pytest.warns(RuntimeWarning, match="asked for 3 threads") as caught:
-        assert solver.solve_relaxation(RelaxationParams(threads=3)) == SolverStatus.Optimal
+        assert solver.solve_integer(IntegerParams(threads=3)) == SolverStatus.Optimal
 
     # The warning points at the line that asked for the solve.
     assert caught[0].filename == __file__
@@ -592,7 +591,7 @@ def test_a_thread_count_highs_refuses_runs_with_the_count_in_force() -> None:
 
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        assert solver.solve_relaxation(RelaxationParams(threads=3)) == SolverStatus.Optimal
+        assert solver.solve_integer(IntegerParams(threads=3)) == SolverStatus.Optimal
 
     with pytest.warns(RuntimeWarning, match="asked for 2 threads"):
         assert solver.solve_integer(IntegerParams(threads=2)) == SolverStatus.Optimal
@@ -763,9 +762,7 @@ def test_every_solve_sets_its_options_and_puts_the_users_back() -> None:
         return real_run()
 
     model.run = run
-    assert solver.solve_relaxation(RelaxationParams(timeout_s=5.0, verbose=True)) == (
-        SolverStatus.Optimal
-    )
+    assert solver.solve_relaxation(5.0) == SolverStatus.Optimal
     assert solver.solve_integer(IntegerParams(timeout_s=7.0, relative_gap=0.25)) == (
         SolverStatus.Optimal
     )
@@ -775,7 +772,7 @@ def test_every_solve_sets_its_options_and_puts_the_users_back() -> None:
 
     # The time limit counts all the solves of the model: the time run already, plus the solve's.
     assert 5.0 <= relaxation["time_limit"] <= 5.0 + model.getRunTime()
-    assert relaxation["output_flag"] and relaxation["solve_relaxation"]
+    assert not relaxation["output_flag"] and relaxation["solve_relaxation"]  # the user's log
     assert 7.0 <= integer["time_limit"] <= 7.0 + model.getRunTime()
     assert not integer["output_flag"] and not integer["solve_relaxation"]
     assert integer["mip_rel_gap"] == 0.25
@@ -798,7 +795,7 @@ def test_a_negative_time_limit_is_zero() -> None:
         return real_run()
 
     model.run = run
-    solver.solve_relaxation(RelaxationParams(timeout_s=-3.0))
+    solver.solve_relaxation(-3.0)
     assert 0.0 <= seen[0] <= model.getRunTime()
 
 

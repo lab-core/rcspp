@@ -27,7 +27,6 @@ from ..types import (
     IdArray,
     IntegerParams,
     OptionValue,
-    RelaxationParams,
     RowBatch,
     SolverStatus,
 )
@@ -166,16 +165,16 @@ class HighspyMasterSolver(MasterSolver):
       with an upper bound of at most 1 and at most its own, until the next LP solve or the end
       of the run, which put its own back). Semi-continuous and semi-integer columns are
       refused.
-    - **Solver options:** every solve sets ``time_limit``, ``threads``, ``output_flag``,
-      ``solve_relaxation`` (and ``mip_rel_gap`` for the integer solve) from its parameters, and
-      puts the user's values back after it. HiGHS counts its time limit over all the model's
-      solves, and highspy cannot zero that clock: a solve sets the limit to the time already
-      run plus its own. HiGHS's MIP solver overruns that limit, so the integer solve also
-      interrupts itself from HiGHS's MIP interrupt callback once its time is up (a model whose
-      callbacks were disabled stops later, at HiGHS's own limit). HiGHS fixes its thread
-      count at its first solve in the process and refuses a run asking for another: the
-      master solver then runs with the count in force and warns. The simplex method is left
-      to HiGHS, which takes primal simplex after added columns.
+    - **Solver options:** an LP solve sets ``time_limit`` and ``solve_relaxation`` only; the
+      integer solve also sets ``threads``, ``output_flag`` and ``mip_rel_gap`` from its
+      parameters. Each puts the user's values back after it. HiGHS counts its time limit over
+      all the model's solves, and highspy cannot zero that clock: a solve sets the limit to the
+      time already run plus its own. HiGHS's MIP solver overruns that limit, so the integer
+      solve also interrupts itself from HiGHS's MIP interrupt callback once its time is up (a
+      model whose callbacks were disabled stops later, at HiGHS's own limit). HiGHS fixes its
+      thread count at its first solve in the process and refuses a run asking for another: the
+      master solver then runs with the count in force and warns. The simplex method is left to
+      HiGHS, which takes primal simplex after added columns.
     - **Status:** "infeasible or unbounded" is solved again once without presolve to tell the
       two apart. An LP solve that ends with an error or an unknown status, or that HiGHS
       refused to run, is solved again once from scratch on a cleared solver, within what is
@@ -345,14 +344,11 @@ class HighspyMasterSolver(MasterSolver):
 
     # MARK: The solves
 
-    def solve_relaxation(self, params: RelaxationParams = RelaxationParams()) -> SolverStatus:
+    def solve_relaxation(self, timeout_s: float = math.inf) -> SolverStatus:
         self._restore_upper_bounds()
 
-        with (
-            _ctrl_c_held_back(),
-            self._solve_options(params.timeout_s, params.threads, params.verbose, True),
-        ):
-            self._requested_threads = params.threads
+        with _ctrl_c_held_back(), self._solve_options(timeout_s, relaxation=True):
+            self._requested_threads = 0
             return self._run(integer=False)
 
     def solve_integer(self, params: IntegerParams = IntegerParams()) -> SolverStatus:
@@ -364,7 +360,9 @@ class HighspyMasterSolver(MasterSolver):
         # the solve's end.
         with (
             _ctrl_c_held_back() as ctrl_c,
-            self._solve_options(params.timeout_s, params.threads, params.verbose, False),
+            self._solve_options(
+                params.timeout_s, relaxation=False, threads=params.threads, verbose=params.verbose
+            ),
             _temporary_options(self._model, mip_rel_gap=params.relative_gap),
             _mip_deadline(self._model, params.timeout_s, ctrl_c) as interrupted,
         ):
@@ -490,21 +488,30 @@ class HighspyMasterSolver(MasterSolver):
 
     @contextmanager
     def _solve_options(
-        self, timeout_s: float, threads: int, verbose: bool, relaxation: bool
+        self,
+        timeout_s: float,
+        relaxation: bool,
+        threads: int | None = None,
+        verbose: bool | None = None,
     ) -> Generator[None, None, None]:
-        """The options every solve sets from its parameters, for the duration of the
-        solve: the user's values come back after it.
+        """The options a solve sets, for the duration of the solve: the user's values
+        come back after it. Threads and the log stay the user's when not given.
 
         HiGHS compares its time limit with a clock that counts all the model's solves,
         so the limit is what has run already plus this solve's.
         """
-        with _temporary_options(
-            self._model,
-            time_limit=self._model.getRunTime() + max(0.0, timeout_s),
-            threads=threads,
-            output_flag=verbose,
-            solve_relaxation=relaxation,
-        ):
+        options: dict[str, Any] = {
+            "time_limit": self._model.getRunTime() + max(0.0, timeout_s),
+            "solve_relaxation": relaxation,
+        }
+
+        if threads is not None:
+            options["threads"] = threads
+
+        if verbose is not None:
+            options["output_flag"] = verbose
+
+        with _temporary_options(self._model, **options):
             yield
 
     def _restore_upper_bounds(self) -> None:

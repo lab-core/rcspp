@@ -64,16 +64,6 @@ class Capabilities:
 
 
 @dataclass(frozen=True, kw_only=True)
-class RelaxationParams:
-    """Options of one LP solve."""
-
-    timeout_s: float = math.inf
-    #: Number of threads; 0: the solver's.
-    threads: int = 0
-    verbose: bool = False
-
-
-@dataclass(frozen=True, kw_only=True)
 class IntegerParams:
     """Options of the integer solve of the master."""
 

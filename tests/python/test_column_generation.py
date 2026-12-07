@@ -74,10 +74,6 @@ def test_option_defaults_and_attributes() -> None:
     with pytest.raises(TypeError):
         layer.Capabilities(True)  # type: ignore[call-arg]  # pyright: ignore[reportCallIssue]
 
-    relaxation = layer.RelaxationParams()
-    assert (relaxation.timeout_s, relaxation.threads, relaxation.verbose) == (math.inf, 0, False)
-    assert layer.RelaxationParams(timeout_s=2.5, verbose=True).timeout_s == 2.5
-
     integer = layer.IntegerParams()
     assert integer.timeout_s == math.inf and integer.relative_gap == layer.DEFAULT_RELATIVE_GAP
     assert integer.column_type == layer.ColumnType.Integer
@@ -96,7 +92,6 @@ def test_the_option_records_are_frozen() -> None:
     # A default instance is shared by every call that takes it, so none may change.
     records: list[Any] = [
         layer.Capabilities(),
-        layer.RelaxationParams(),
         layer.IntegerParams(),
         layer.PricingRequest(),
         layer.PricingChanges(),
@@ -106,8 +101,8 @@ def test_the_option_records_are_frozen() -> None:
         with pytest.raises(FrozenInstanceError):
             record.verbose = True
 
-    relaxation = replace(layer.RelaxationParams(), threads=4)
-    assert relaxation.threads == 4 and layer.RelaxationParams().threads == 0
+    integer = replace(layer.IntegerParams(), threads=4)
+    assert integer.threads == 4 and layer.IntegerParams().threads == 0
     assert layer.IntegerParams(threads=2) == layer.IntegerParams(threads=2)
 
 
@@ -274,9 +269,7 @@ class Doubler(layer.MasterSolver):
     def add_columns(self, columns: layer.ColumnBatch) -> None:
         pass
 
-    def solve_relaxation(
-        self, params: layer.RelaxationParams = layer.RelaxationParams()
-    ) -> layer.SolverStatus:
+    def solve_relaxation(self, timeout_s: float = math.inf) -> layer.SolverStatus:
         return layer.SolverStatus.Optimal
 
     def objective(self) -> float:

@@ -41,7 +41,6 @@ from rcspp.column_generation import (  # noqa: E402
     PricingRequest,
     PricingResult,
     PricingStatus,
-    RelaxationParams,
     RowSense,
     SolverStatus,
     Statistics,
@@ -194,7 +193,6 @@ def test_limits_statistics_and_the_integer_solve() -> None:
     toy = CoverOneRow()
     params = ColumnGenerationParams(
         max_iterations=1,
-        relaxation=RelaxationParams(threads=2, verbose=True),
         statistics=StatisticsParams(timers=False),
     )
     loop = ColumnGeneration(toy.master, params)
@@ -204,8 +202,6 @@ def test_limits_statistics_and_the_integer_solve() -> None:
     assert result.iterations == 1
     assert result.statistics.relaxation_seconds == 0.0
     assert result.statistics.pricing_seconds == 0.0
-    assert toy.solver.relaxation_calls[0].threads == 2
-    assert toy.solver.relaxation_calls[0].verbose
 
     status = loop.solve_restricted_master_integer(
         IntegerParams(column_type=ColumnType.Binary, relative_gap=0.01, timeout_s=5.0)
@@ -248,23 +244,16 @@ def test_the_default_run_has_no_limit() -> None:
     assert params.max_iterations == math.inf and params.timeout_s == math.inf
     toy = CoverOneRow()
     ColumnGeneration(toy.master).run()
-    assert toy.solver.relaxation_calls[0].timeout_s == math.inf
+    assert toy.solver.relaxation_calls[0] == math.inf
     assert toy.pricer.requests[0].timeout_s == math.inf
 
 
 def test_the_time_left_caps_the_lp_solves_and_the_pricing() -> None:
     toy = CoverOneRow()
-    params = ColumnGenerationParams(timeout_s=30.0, relaxation=RelaxationParams(timeout_s=100.0))
-    ColumnGeneration(toy.master, params).run()
+    ColumnGeneration(toy.master, ColumnGenerationParams(timeout_s=30.0)).run()
 
-    assert 29.0 < toy.solver.relaxation_calls[0].timeout_s <= 30.0
+    assert 29.0 < toy.solver.relaxation_calls[0] <= 30.0
     assert 29.0 < toy.pricer.requests[0].timeout_s <= 30.0
-
-    # The LP's own limit when it is the smaller.
-    other = CoverOneRow()
-    params = ColumnGenerationParams(timeout_s=30.0, relaxation=RelaxationParams(timeout_s=5.0))
-    ColumnGeneration(other.master, params).run()
-    assert other.solver.relaxation_calls[0].timeout_s == 5.0
 
 
 def test_the_pricing_gets_the_time_the_lp_solve_left(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -281,7 +270,7 @@ def test_the_pricing_gets_the_time_the_lp_solve_left(monkeypatch: pytest.MonkeyP
     toy.solver.on_solve = slow
     ColumnGeneration(toy.master, ColumnGenerationParams(timeout_s=30.0)).run()
 
-    assert toy.solver.relaxation_calls[0].timeout_s == 30.0
+    assert toy.solver.relaxation_calls[0] == 30.0
     assert toy.pricer.requests[0].timeout_s == 20.0
 
 
@@ -395,7 +384,7 @@ def test_the_default_params_are_filled_in() -> None:
 
 def test_the_loop_keeps_the_params_it_was_given() -> None:
     toy = CoverOneRow()
-    params = ColumnGenerationParams(max_iterations=1, relaxation=RelaxationParams(threads=2))
+    params = ColumnGenerationParams(max_iterations=1, reduced_cost_tolerance=1e-4)
     loop = ColumnGeneration(toy.master, params)
 
     # Frozen: a changed copy is another set of params, which the loop does not see.
@@ -405,16 +394,7 @@ def test_the_loop_keeps_the_params_it_was_given() -> None:
     assert replace(params, max_iterations=5).max_iterations == 5
     assert loop.params == params
     assert loop.run().status == ColumnGenerationStatus.IterationLimit
-    assert toy.solver.relaxation_calls[0].threads == 2
-
-
-def test_the_options_of_an_lp_solve_are_the_loops_own_copy() -> None:
-    toy = CoverOneRow()
-    relaxation = RelaxationParams(threads=3)
-    ColumnGeneration(toy.master, ColumnGenerationParams(relaxation=relaxation)).run()
-    first, second = toy.solver.relaxation_calls
-    assert first is not relaxation and first is not second
-    assert relaxation.timeout_s == math.inf
+    assert toy.pricer.requests[0].reduced_cost_threshold == -1e-4
 
 
 def test_a_second_run_continues_from_the_columns_it_has() -> None:
@@ -657,13 +637,12 @@ def test_params_read_back_and_change_by_copy() -> None:
     changed = replace(
         params,
         max_iterations=7,
-        relaxation=RelaxationParams(timeout_s=1.0),
         statistics=StatisticsParams(timers=False),
         reduced_cost_tolerance=1e-6,
         on_iteration=seen.append,
     )
     assert changed.max_iterations == 7 and changed.timeout_s == 60.0
-    assert changed.relaxation.timeout_s == 1.0 and not changed.statistics.timers
+    assert not changed.statistics.timers
     assert changed.reduced_cost_tolerance == 1e-6
     assert callable(changed.on_iteration)
     assert params.max_iterations == 5 and params.on_iteration is None
@@ -672,7 +651,7 @@ def test_params_read_back_and_change_by_copy() -> None:
 def test_the_defaults_of_the_params() -> None:
     params = ColumnGenerationParams()
     assert params.max_iterations == math.inf and params.timeout_s == math.inf
-    assert params.relaxation.timeout_s == math.inf and params.statistics.timers
+    assert params.statistics.timers
     assert params.reduced_cost_tolerance == 1e-9
     assert params.on_iteration is None
 
