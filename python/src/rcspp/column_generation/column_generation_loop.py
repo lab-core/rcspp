@@ -9,7 +9,6 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from enum import Enum, auto
-from typing import cast
 
 import numpy as np
 
@@ -17,7 +16,6 @@ from .master_problem import MasterProblem
 from .params import ColumnGenerationParams
 from .pricer import PricingRequest, PricingResult, PricingStatus
 from .statistics import IterationInfo, PricerIterationInfo, Statistics, StatisticsParams
-from .tolerances import ToleranceContext, Tolerances
 from .types import FloatArray, IdArray, IntegerParams, SolverStatus
 
 #: Where the progress log goes (``ColumnGenerationParams.log_frequency``).
@@ -111,7 +109,6 @@ class ColumnGeneration:
     Raises:
         TypeError: When ``master`` is not a :class:`MasterProblem` or ``params`` not
             :class:`ColumnGenerationParams`.
-        TypeError: When ``params.tolerances`` is not :class:`Tolerances`.
     """
 
     def __init__(
@@ -128,16 +125,7 @@ class ColumnGeneration:
                 raise TypeError(f"ColumnGeneration: expected {name}")
 
         self._master = master
-        # Checked: a wrong component would otherwise fail deep inside the first run.
-        tolerances = cast(object, params.tolerances)
-
-        if not isinstance(tolerances, Tolerances):
-            raise TypeError("ColumnGeneration: tolerances must be Tolerances")
-
-        self._tolerances = tolerances
         self._params = params
-        self._context = ToleranceContext()
-        self._initialized = False
 
     def run(self) -> ColumnGenerationResult:
         """Runs column generation until convergence or a limit, then has the master
@@ -170,13 +158,8 @@ class ColumnGeneration:
 
     @property
     def params(self) -> ColumnGenerationParams:
-        """The options, with the components built from their names."""
+        """The options."""
         return self._params
-
-    @property
-    def tolerance_context(self) -> ToleranceContext:
-        """The cost scale and other inputs of the tolerances, set by the first run."""
-        return self._context
 
     # MARK: Inside
 
@@ -188,13 +171,9 @@ class ColumnGeneration:
         relaxing = _Stopwatch(params.statistics.timers)
         pricing = _Stopwatch(params.statistics.timers)
 
-        self._initialize()
-
         # Never below the LP solver's own tolerance, or a column it leaves out would come back
         # forever.
-        reduced_cost_tolerance = max(
-            self._tolerances.reduced_cost(self._context), solver.dual_tolerance()
-        )
+        reduced_cost_tolerance = max(params.reduced_cost_tolerance, solver.dual_tolerance())
 
         status = ColumnGenerationStatus.SolverError
         objective: float | None = None
@@ -318,14 +297,6 @@ class ColumnGeneration:
 
         return result
 
-    def _initialize(self) -> None:
-        """On this loop's first run: sets the tolerances' inputs."""
-        if self._initialized:
-            return
-
-        self._context = self._compute_tolerance_context()
-        self._initialized = True
-
     def _price(
         self,
         duals: FloatArray,
@@ -372,23 +343,6 @@ class ColumnGeneration:
             master.add_columns(index, priced.columns)
 
         return new_columns, proven, tuple(pricers) if collect else None
-
-    def _compute_tolerance_context(self) -> ToleranceContext:
-        """At least 1: the largest pricer cost scale, starting column cost and cost of the
-        user's own variables."""
-        master = self._master
-        scale = 1.0
-
-        for entry in master.pricers:
-            scale = max(scale, entry.pricer.cost_scale())
-
-        for column in master.columns:
-            scale = max(scale, abs(column.solution.column.cost))
-
-        # Starting columns the user built in their own model.
-        scale = max(scale, master.solver.largest_user_cost())
-
-        return ToleranceContext(cost_scale=scale)
 
     def _nonzero_values(self) -> tuple[IdArray, FloatArray]:
         """The ids and values of the columns the last LP solution uses."""
