@@ -21,7 +21,6 @@ from column_generation_fakes import (  # noqa: E402
 )
 
 from rcspp.column_generation import (  # noqa: E402
-    ColumnBatch,
     ColumnGeneration,
     ColumnGenerationParams,
     ColumnGenerationResult,
@@ -52,15 +51,6 @@ START_COST = 100.0
 CONVEXITY_DUAL = 2.0
 
 
-class ForgetfulMasterSolver(ScriptedMasterSolver):
-    """Forgets its LP solution once columns are added, as gurobipy may once its model
-    changes."""
-
-    def add_columns(self, columns: ColumnBatch) -> None:
-        super().add_columns(columns)
-        self.values = {}
-
-
 class Toy:
     """One row "cover >= 1" with a starting column of cost 100, and a pricer with a
     convexity row (at most 1 path) that offers a path of cost 10 while its reduced cost
@@ -71,7 +61,7 @@ class Toy:
     """
 
     def __init__(self) -> None:
-        self.solver = ForgetfulMasterSolver()
+        self.solver = ScriptedMasterSolver()
         self.master = MasterProblem(self.solver)
         self.master.add_rows(1, RowSense.GreaterEqual, 1.0)
         self.pricer = ScriptedPricer(self.respond)
@@ -123,8 +113,6 @@ def test_by_default_only_the_times_are_added() -> None:
     for info in seen:
         assert info.pricers is None
         assert info.duals is None
-        assert info.master_values is None
-        assert info.added_columns is None
 
     # Pricers are not asked for their details.
     assert not any(request.search_details for request in toy.pricer.requests)
@@ -179,37 +167,9 @@ def test_the_duals_are_the_ones_priced_and_a_copy() -> None:
     assert seen[0].duals is not toy.pricer.seen_duals[0]
 
 
-def test_the_master_values_are_read_before_the_columns_go_in() -> None:
-    # The solver forgets its solution once the path is added: the values must come first.
-    _, _, seen = run(statistics=StatisticsParams(master_values=True))
-    first, second = (info.master_values for info in seen)
-
-    assert first is not None and second is not None
-    np.testing.assert_array_equal(first[0], [0])
-    np.testing.assert_array_equal(first[1], [1.0])
-    assert first[0].dtype == np.uint64
-    np.testing.assert_array_equal(second[0], [1])
-    np.testing.assert_array_equal(second[1], [1.0])
-
-
-def test_the_added_columns_are_the_masters() -> None:
-    toy, _, seen = run(statistics=StatisticsParams(columns=True))
-    first, second = (info.added_columns for info in seen)
-
-    assert first is not None and len(first) == 1
-    assert first[0] is toy.master.columns[1]
-    assert first[0].id == 1 and first[0].pricer == 0
-    assert first[0].solution.column.cost == PATH_COST
-    assert second == ()
-
-
 def test_the_switches_change_nothing_else() -> None:
     _, plain, plain_seen = run(statistics=StatisticsParams(timers=False))
-    _, full, full_seen = run(
-        statistics=StatisticsParams(
-            pricers=True, search=True, duals=True, master_values=True, columns=True
-        )
-    )
+    _, full, full_seen = run(statistics=StatisticsParams(pricers=True, search=True, duals=True))
 
     assert (plain.status, plain.objective, plain.iterations) == (
         full.status,

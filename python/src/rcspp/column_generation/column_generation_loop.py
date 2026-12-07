@@ -16,7 +16,7 @@ from .master_problem import MasterProblem
 from .params import ColumnGenerationParams
 from .pricer import PricingRequest, PricingResult, PricingStatus
 from .statistics import IterationInfo, PricerIterationInfo, Statistics, StatisticsParams
-from .types import FloatArray, IdArray, IntegerParams, SolverStatus
+from .types import FloatArray, IntegerParams, SolverStatus
 
 #: Where the progress log goes (``ColumnGenerationParams.log_frequency``).
 logger = logging.getLogger("rcspp.column_generation")
@@ -215,13 +215,7 @@ class ColumnGeneration:
                     f"{duals.size}"
                 )
 
-            # The LP solution, read before the new columns change the model.
-            master_values = (
-                self._nonzero_values() if wants_info and statistics.master_values else None
-            )
-
             # Price the duals and add the columns found.
-            columns_before = master.number_of_columns
             relaxation_seconds = relaxing.seconds - relaxation_before
             pricing_before = pricing.seconds
 
@@ -244,10 +238,6 @@ class ColumnGeneration:
                     pricing_seconds=pricing.seconds - pricing_before if timers else None,
                     pricers=pricers,
                     duals=duals.copy() if statistics.duals else None,
-                    master_values=master_values,
-                    added_columns=(
-                        tuple(master.columns[columns_before:]) if statistics.columns else None
-                    ),
                 )
 
                 if params.log_frequency > 0 and iterations % params.log_frequency == 0:
@@ -339,13 +329,6 @@ class ColumnGeneration:
             master.add_columns(index, priced.columns)
 
         return new_columns, proven, tuple(pricers) if collect else None
-
-    def _nonzero_values(self) -> tuple[IdArray, FloatArray]:
-        """The ids and values of the columns the last LP solution uses."""
-        ids = np.arange(self._master.number_of_columns, dtype=np.uint64)
-        values = np.asarray(self._master.solver.primal(ids), dtype=np.float64)
-        used = values != 0.0
-        return ids[used], values[used]
 
 
 # MARK: Statistics and the log
