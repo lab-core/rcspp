@@ -942,11 +942,6 @@ def test_a_master_problem_over_the_master_solver() -> None:
     assert solver.solve_relaxation() == SolverStatus.Optimal
     assert solver.objective() == pytest.approx(1.0)
 
-    # The artificial columns are columns of the model too.
-    master.add_artificial_columns([1], [-1.0], 9.0)
-    assert model.getLp().col_cost_[solver.column(4)] == 9.0
-    assert entries(model)[:, solver.column(4)].tolist() == [0.0, -1.0, 0.0, 0.0]
-
 
 def test_the_class_is_the_one_of_the_package() -> None:
     assert layer.HighspyMasterSolver is HighspyMasterSolver

@@ -9,12 +9,12 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from enum import Enum, auto
+from typing import cast
 
 import numpy as np
 
 from .convergence import ConvergenceAction, ConvergenceContext
-from .master_initialization import MasterInitialization
-from .master_problem import ColumnTag, MasterProblem
+from .master_problem import MasterProblem
 from .params import ColumnGenerationParams
 from .pricer import PricingRequest, PricingResult, PricingStatus
 from .statistics import IterationInfo, PricerIterationInfo, Statistics, StatisticsParams
@@ -28,16 +28,12 @@ logger = logging.getLogger("rcspp.column_generation")
 class ColumnGenerationStatus(Enum):
     """How a run ended."""
 
-    #: Proven: no improving column exists, and no artificial column is used.
+    #: Proven: no improving column exists.
     Optimal = auto()
     #: No new column, but some pricer did not prove it found the best ones.
     NotProven = auto()
-    #: Converged with an artificial column still in use: no solution exists at the artificial
-    #: cost used (``Statistics.artificial_cost``). A solution whose columns cost more than that
-    #: per row could still exist: see :class:`ArtificialColumns`.
-    Infeasible = auto()
     #: The master LP, with the columns it has so far, has no feasible solution. This does not
-    #: prove the problem infeasible. Add starting columns, or use :class:`ArtificialColumns`.
+    #: prove the problem infeasible: give the master starting columns that make it feasible.
     RestrictedMasterInfeasible = auto()
     #: The master LP is unbounded: some column can be used without limit at a negative cost.
     #: More columns cannot bound it, so the problem itself is unbounded; look for a missing
@@ -107,19 +103,16 @@ class ColumnGeneration:
     """The column generation loop: solve the master LP, price its duals, add columns.
 
     Holds the master: the caller may keep using it. :meth:`run` may be called again, e.g. after
-    the master or a pricer changed. The master is initialized once, by the first run of any
-    loop over it.
+    the master or a pricer changed.
 
     Args:
         master: The master, with its rows, pricers and any starting columns.
-        params: Options; a tolerances or initialization name is built here.
+        params: Options.
 
     Raises:
         TypeError: When ``master`` is not a :class:`MasterProblem` or ``params`` not
             :class:`ColumnGenerationParams`.
-        TypeError: When ``params.tolerances`` or ``params.initialization`` is neither an
-            object of its kind nor a name.
-        ValueError: For an unknown tolerances or initialization name.
+        TypeError: When ``params.tolerances`` is not :class:`Tolerances`.
     """
 
     def __init__(
@@ -136,21 +129,13 @@ class ColumnGeneration:
                 raise TypeError(f"ColumnGeneration: expected {name}")
 
         self._master = master
-        self._tolerances = params.tolerances
-        self._initialization = params.initialization
-        components: list[tuple[object, type, str]] = [
-            (self._tolerances, Tolerances, "tolerances must be Tolerances"),
-            (
-                self._initialization,
-                MasterInitialization,
-                "initialization must be a MasterInitialization",
-            ),
-        ]
+        # Checked: a wrong component would otherwise fail deep inside the first run.
+        tolerances = cast(object, params.tolerances)
 
-        for component, expected, rule in components:
-            if not isinstance(component, expected):
-                raise TypeError(f"ColumnGeneration: {rule}")
+        if not isinstance(tolerances, Tolerances):
+            raise TypeError("ColumnGeneration: tolerances must be Tolerances")
 
+        self._tolerances = tolerances
         self._params = params
         self._context = ToleranceContext()
         self._initialized = False
@@ -323,12 +308,7 @@ class ColumnGeneration:
                 if params.on_converged(context) == ConvergenceAction.Continue:
                     continue
 
-            # An artificial column still in use means no real solution exists.
-            if self._uses_artificial_columns():
-                status = ColumnGenerationStatus.Infeasible
-            else:
-                status = ColumnGenerationStatus.Optimal
-
+            status = ColumnGenerationStatus.Optimal
             break
 
         result = ColumnGenerationResult(
@@ -337,8 +317,6 @@ class ColumnGeneration:
             iterations=iterations,
             statistics=Statistics(
                 generated_columns=generated_columns,
-                artificial_columns=len(master.artificial_column_ids),
-                artificial_cost=master.artificial_cost,
                 total_seconds=time.perf_counter() - start,
                 relaxation_seconds=relaxing.seconds,
                 pricing_seconds=pricing.seconds,
@@ -355,17 +333,11 @@ class ColumnGeneration:
         return result
 
     def _initialize(self) -> None:
-        """On this loop's first run: sets the tolerances' inputs, and initializes the
-        master unless another loop did."""
+        """On this loop's first run: sets the tolerances' inputs."""
         if self._initialized:
             return
 
         self._context = self._compute_tolerance_context()
-
-        if not self._master.initialized:
-            self._initialization.initialize(self._master, self._context)
-            self._master.mark_initialized()
-
         self._initialized = True
 
     def _price(
@@ -425,8 +397,7 @@ class ColumnGeneration:
             scale = max(scale, entry.pricer.cost_scale())
 
         for column in master.columns:
-            if column.tag == ColumnTag.Real:
-                scale = max(scale, abs(column.solution.column.cost))
+            scale = max(scale, abs(column.solution.column.cost))
 
         # Starting columns the user built in their own model.
         scale = max(scale, master.solver.largest_user_cost())
@@ -444,16 +415,6 @@ class ColumnGeneration:
         values = np.asarray(self._master.solver.primal(ids), dtype=np.float64)
         used = values != 0.0
         return ids[used], values[used]
-
-    def _uses_artificial_columns(self) -> bool:
-        """Whether the last LP solution uses an artificial column."""
-        ids = self._master.artificial_column_ids
-
-        if len(ids) == 0:
-            return False
-
-        values = np.asarray(self._master.solver.primal(ids), dtype=np.float64)
-        return bool((values > self._tolerances.feasibility(self._context)).any())
 
 
 # MARK: Statistics and the log

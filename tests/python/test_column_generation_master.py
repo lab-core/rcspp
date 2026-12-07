@@ -1,9 +1,8 @@
 #  Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment
 #  and contributors.
 #  SPDX-License-Identifier: MIT
-"""The master problem, the tolerances, the initializations and the master solver self-
-test (the cases of the example's C++ tests and test_cpp_column_generation.py, and
-more)."""
+"""The master problem and the tolerances (the cases of the example's C++ tests and
+test_cpp_column_generation.py, and more)."""
 
 import math
 import os
@@ -186,10 +185,9 @@ def test_add_columns_sends_one_batch() -> None:
 
     assert master.number_of_columns == 2
     column = master.columns[1]
-    assert (column.id, column.pricer, column.tag) == (1, k, layer.ColumnTag.Real)
+    assert (column.id, column.pricer) == (1, k)
     assert column.solution.cost == -4.0
     assert column.solution.column.cost == 9.0
-    assert master.artificial_column_ids.tolist() == []
 
     # Later columns go on from the ids.
     master.add_columns(k, [make_path(1.0, [(2, 1.0)], 0.0)])
@@ -302,72 +300,10 @@ def test_a_refused_batch_records_no_column() -> None:
     assert solver.columns[0].id == 0
 
 
-def test_add_artificial_columns() -> None:
-    master, solver = master_with_rows(2)
-    pricer = ScriptedPricer()
-    master.add_pricer(pricer)
-    master.add_columns(0, [make_path(4.0, [(0, 1.0)], 0.0)])
-
-    with pytest.raises(ValueError):
-        master.add_artificial_columns([0, 1], [1.0], 5.0)
-
-    with pytest.raises(IndexError):
-        master.add_artificial_columns([2], [1.0], 5.0)
-
-    # Rows are numbers of rows: a fraction or a bool is no row.
-    for rows in ([0.7, 1.2], np.array([0.0, 1.0]), [True, False]):
-        with pytest.raises(TypeError, match="add_artificial_columns: rows must be integers"):
-            master.add_artificial_columns(rows, [1.0, 1.0], 5.0)
-
-    assert master.number_of_columns == 1
-
-    master.add_artificial_columns([0, 1], [1.0, -1.0], 5.0)
-    assert master.number_of_columns == 3
-    columns = master.columns
-    assert [column.tag for column in columns] == [
-        layer.ColumnTag.Real,
-        layer.ColumnTag.Artificial,
-        layer.ColumnTag.Artificial,
-    ]
-    assert columns[1].pricer is None
-
-    # Each keeps its column, without a path.
-    kept = [
-        (
-            column.solution.column.cost,
-            [(row.index, row.coefficient) for row in column.solution.column.rows],
-        )
-        for column in columns[1:]
-    ]
-    assert kept == [(5.0, [(0, 1.0)]), (5.0, [(1, -1.0)])]
-    assert columns[2].solution.path_arc_ids == []
-    assert [(column.id, column.cost, column.entries) for column in solver.columns[1:]] == [
-        (1, 5.0, [(0, 1.0)]),
-        (2, 5.0, [(1, -1.0)]),
-    ]
-    assert master.artificial_column_ids.tolist() == [1, 2]
-    assert master.artificial_cost == 5.0
-
-
-def test_no_artificial_column_adds_nothing() -> None:
-    master, solver = master_with_rows(1)
-    master.add_artificial_columns([], [], 5.0)
-
-    # No batch is sent at all.
-    assert solver.columns == [] and master.number_of_columns == 0
-    assert master.artificial_cost is None
-    assert master.artificial_column_ids.tolist() == []
-
-
 def test_the_state_of_a_new_master() -> None:
     master = layer.MasterProblem(ScriptedMasterSolver())
     assert master.number_of_rows == 0 and master.number_of_columns == 0
     assert master.pricers == () and master.columns == []
-    assert master.artificial_column_ids.tolist() == [] and master.artificial_cost is None
-
-    assert not master.initialized
-    master.mark_initialized()
-    assert master.initialized
 
 
 def test_the_master_ranges_and_columns_are_plain_records() -> None:
@@ -458,18 +394,15 @@ def test_add_columns_takes_any_iterable() -> None:
     assert master.number_of_columns == 2
 
 
-def test_tolerances_and_initializations_need_their_methods() -> None:
+def test_tolerances_need_their_methods() -> None:
     assert layer.Tolerances.__abstractmethods__ == {
         "reduced_cost",
         "feasibility",
         "optimality_gap",
     }
-    assert layer.MasterInitialization.__abstractmethods__ == {"initialize"}
-    abstract: list[Any] = [layer.Tolerances, layer.MasterInitialization]
 
-    for base in abstract:
-        with pytest.raises(TypeError, match="abstract"):
-            base()
+    with pytest.raises(TypeError, match="abstract"):
+        layer.Tolerances()  # type: ignore[abstract]
 
 
 # MARK: Tolerances
@@ -531,116 +464,6 @@ def test_tolerances_written_in_python() -> None:
     assert tolerances.reduced_cost(layer.ToleranceContext(cost_scale=4.0)) == 2.0
     assert tolerances.feasibility(layer.ToleranceContext()) == 1e-6
     assert tolerances.optimality_gap(layer.ToleranceContext()) == 1e-6
-
-
-# MARK: Initializations
-
-
-def test_the_cost_of_the_artificial_columns() -> None:
-    context = layer.ToleranceContext(cost_scale=2.0)
-    assert (
-        layer.ArtificialColumns().cost(context)
-        == 2.0 * layer.ArtificialColumns.AUTOMATIC_COST_FACTOR
-    )
-    assert layer.ArtificialColumns(5.0).cost(context) == 5.0
-    assert layer.ArtificialColumns(None).cost(context) == layer.ArtificialColumns().cost(context)
-
-
-@pytest.mark.parametrize("cost", [0.0, -1.0, math.inf, math.nan])
-def test_an_artificial_cost_that_is_not_positive_and_finite_is_refused(cost: float) -> None:
-    with pytest.raises(ValueError, match="positive and finite"):
-        layer.ArtificialColumns(cost)
-
-
-def test_initializations_print_as_the_call_that_builds_them() -> None:
-    initializations = [
-        layer.ArtificialColumns(),
-        layer.ArtificialColumns(2.5),
-        layer.NoInitialization(),
-    ]
-    assert [repr(initialization) for initialization in initializations] == [
-        "ArtificialColumns()",
-        "ArtificialColumns(2.5)",
-        "NoInitialization()",
-    ]
-
-    # Evaluating the repr builds an equal object (the text is the layer's own).
-    for initialization in initializations:
-        assert eval(repr(initialization), dict(vars(layer))) == initialization  # nosec B307
-
-    assert layer.ArtificialColumns(2.5) != layer.ArtificialColumns()
-    assert layer.ArtificialColumns() != layer.NoInitialization()
-    assert layer.NoInitialization() != "none"
-    assert len({layer.ArtificialColumns(1.0), layer.ArtificialColumns(1.0)}) == 1
-    assert len({layer.NoInitialization(), layer.NoInitialization()}) == 1
-
-
-def test_the_automatic_factor() -> None:
-    assert layer.ArtificialColumns.AUTOMATIC_COST_FACTOR == 1e4
-    assert layer.ArtificialColumns().cost(layer.ToleranceContext(cost_scale=3.0)) == (3e4)
-
-
-def test_artificial_columns_cover_the_rows_x_equal_zero_violates() -> None:
-    solver = ScriptedMasterSolver()
-    master = layer.MasterProblem(solver)
-
-    # >= 1, <= -1, = 2 (violated by x = 0 from below), = -2, >= 0, <= 3, free, = 0.
-    lower = [1.0, -math.inf, 2.0, -2.0, 0.0, -math.inf, -math.inf, 0.0]
-    upper = [math.inf, -1.0, 2.0, -2.0, math.inf, 3.0, math.inf, 0.0]
-    master.add_rows_between(lower, upper)
-
-    layer.ArtificialColumns(3.0).initialize(master, layer.ToleranceContext())
-
-    assert [(column.cost, column.entries) for column in solver.columns] == [
-        (3.0, [(0, 1.0)]),
-        (3.0, [(1, -1.0)]),
-        (3.0, [(2, 1.0)]),
-        (3.0, [(3, -1.0)]),
-    ]
-    assert master.artificial_column_ids.tolist() == [0, 1, 2, 3]
-    assert master.artificial_cost == 3.0
-
-
-def test_the_automatic_artificial_cost_follows_the_scale() -> None:
-    master, solver = master_with_rows(1)
-    context = layer.ToleranceContext(cost_scale=7.0)
-    layer.ArtificialColumns().initialize(master, context)
-    assert solver.columns[0].cost == 7.0 * layer.ArtificialColumns.AUTOMATIC_COST_FACTOR
-
-
-def test_nothing_to_cover_adds_nothing() -> None:
-    solver = ScriptedMasterSolver()
-    master = layer.MasterProblem(solver)
-    master.add_rows(2, layer.RowSense.LessEqual, 1.0)
-    layer.ArtificialColumns().initialize(master, layer.ToleranceContext())
-    assert solver.add_columns_calls == 0 and master.number_of_columns == 0
-
-
-def test_no_initialization_leaves_the_master_as_it_is() -> None:
-    master, solver = master_with_rows(2)
-    layer.NoInitialization().initialize(master, layer.ToleranceContext())
-    assert solver.columns == [] and master.number_of_columns == 0
-
-
-def test_an_initialization_written_in_python() -> None:
-    class StartingPath(layer.MasterInitialization):
-        """Adds a path as a starting column."""
-
-        def __init__(self) -> None:
-            super().__init__()  # pyright: ignore[reportUnknownMemberType]
-            self.calls: list[tuple[Any, float]] = []
-
-        def initialize(self, master: Any, context: Any) -> None:
-            self.calls.append((master, context.cost_scale))
-            master.add_columns(0, [make_path(4.0, [(0, 1.0)], 0.0)])
-
-    master, solver = master_with_rows(1)
-    master.add_pricer(ScriptedPricer())
-    initialization = StartingPath()
-    initialization.initialize(master, layer.ToleranceContext(cost_scale=2.0))
-
-    assert initialization.calls[0][0] is master and initialization.calls[0][1] == 2.0
-    assert [column.cost for column in solver.columns] == [4.0]
 
 
 def test_add_rows_refuses_a_sense_of_another_type() -> None:

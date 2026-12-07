@@ -8,19 +8,17 @@ import operator
 import warnings
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
-from enum import Enum, auto
 from typing import Any, Protocol, cast
 
 import numpy as np
 
-from .._core.graph import Column, Row, Solution
+from .._core.graph import Solution
 from .master_solver import MasterSolver
 from .pricer import Pricer
 from .types import (
     ArrayLike,
     ColumnBatch,
     FloatArray,
-    IntArrayLike,
     RowBatch,
     RowSense,
 )
@@ -33,15 +31,6 @@ class _ColumnArrays(Protocol):
     def to_arrays(self) -> tuple[float, np.ndarray[Any, np.dtype[np.int64]], FloatArray]:
         """The cost, the row indices and the row coefficients."""
         ...
-
-
-class ColumnTag(Enum):
-    """Where a master column comes from."""
-
-    #: A column found by a pricer, or a starting column given for one.
-    Real = auto()
-    #: A placeholder that makes the first LP feasible (:class:`MasterInitialization`).
-    Artificial = auto()
 
 
 @dataclass(frozen=True)
@@ -60,11 +49,9 @@ class MasterColumn:
 
     #: Its id in the master solver.
     id: int
-    #: Index of the pricer it belongs to; ``None`` for an artificial column.
-    pricer: int | None
-    tag: ColumnTag
-    #: The pricer's solution: for a graph pricer, the path and its column. An artificial
-    #: column has no path, and its column holds its cost and its one entry.
+    #: Index of the pricer it belongs to.
+    pricer: int
+    #: The pricer's solution: for a graph pricer, the path and its column.
     solution: Solution = field(default_factory=Solution)
 
 
@@ -126,10 +113,7 @@ class MasterProblem:
         self._solver = solver
         self._pricers: list[PricerEntry] = []
         self._columns: list[MasterColumn] = []
-        self._artificial_column_ids: list[int] = []
-        self._artificial_cost: float | None = None
         self._warned_repeated_rows = False
-        self._initialized = False
 
     # MARK: The rows
 
@@ -284,60 +268,7 @@ class MasterProblem:
         self._send(costs, row_indices, values, lengths)
 
         for solution in columns:
-            self._columns.append(MasterColumn(len(self._columns), pricer, ColumnTag.Real, solution))
-
-    def add_artificial_columns(
-        self, rows: IntArrayLike, coefficients: ArrayLike, cost: float
-    ) -> None:
-        """Adds artificial columns: one per row, each with a single entry.
-
-        Args:
-            rows: The row of each column.
-            coefficients: Its coefficient in that row.
-            cost: The cost of every column.
-
-        Raises:
-            TypeError: When the rows are not integers.
-            ValueError: When the sizes differ.
-            IndexError: When a row does not exist.
-        """
-        row_indices = np.asarray(rows)
-
-        if row_indices.size > 0 and (
-            row_indices.dtype == np.bool_ or not np.issubdtype(row_indices.dtype, np.integer)
-        ):
-            raise TypeError("MasterProblem.add_artificial_columns: rows must be integers")
-
-        row_indices = row_indices.astype(np.int64)
-        values = np.asarray(coefficients, dtype=np.float64)
-
-        if row_indices.shape != values.shape or row_indices.ndim != 1:
-            raise ValueError(
-                "MasterProblem.add_artificial_columns: rows and coefficients must have the same "
-                "size"
-            )
-
-        if len(row_indices) == 0:
-            return
-
-        if np.min(row_indices) < 0 or np.max(row_indices) >= self._solver.number_of_rows():
-            raise IndexError("MasterProblem.add_artificial_columns: not a row of the master")
-
-        count = len(row_indices)
-        self._send(np.full(count, cost), row_indices, values, np.ones(count, dtype=np.int64))
-        self._artificial_column_ids.extend(range(len(self._columns), len(self._columns) + count))
-        self._artificial_cost = cost
-
-        # Each keeps its entry, so that its column can be read back like a real one.
-        for row, value in zip(row_indices.tolist(), values.tolist(), strict=True):
-            column = Column()
-            column.cost = cost
-            column.rows = [Row(index=row, coefficient=value)]
-            solution = Solution()
-            solution.column = column
-            self._columns.append(
-                MasterColumn(len(self._columns), None, ColumnTag.Artificial, solution)
-            )
+            self._columns.append(MasterColumn(len(self._columns), pricer, solution))
 
     # MARK: What the master holds
 
@@ -348,7 +279,7 @@ class MasterProblem:
 
     @property
     def number_of_columns(self) -> int:
-        """Number of columns, artificial ones included."""
+        """Number of columns."""
         return len(self._columns)
 
     @property
@@ -361,26 +292,6 @@ class MasterProblem:
     def columns(self) -> list[MasterColumn]:
         """Every column, in id order (a copy)."""
         return list(self._columns)
-
-    @property
-    def artificial_column_ids(self) -> np.ndarray[Any, np.dtype[np.uint64]]:
-        """Ids of the artificial columns."""
-        return np.array(self._artificial_column_ids, dtype=np.uint64)
-
-    @property
-    def artificial_cost(self) -> float | None:
-        """Cost of the artificial columns; ``None`` when there are none."""
-        return self._artificial_cost
-
-    @property
-    def initialized(self) -> bool:
-        """Whether a loop has initialized this master (e.g. added artificial
-        columns)."""
-        return self._initialized
-
-    def mark_initialized(self) -> None:
-        """Records that the master is initialized, so no other loop does it again."""
-        self._initialized = True
 
     @property
     def solver(self) -> MasterSolver:

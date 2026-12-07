@@ -4,10 +4,10 @@
 """The package's column generation with many features at once, over each master solver:
 two vehicle types, each its own graph and convexity row, priced by several stages each
 (greedy, tabu, a bidirectional search with a half-way point, label buckets, the
-incumbent prune, ng-routes, a backward A* without preprocessing), from the artificial
-start, with relative tolerances, both hooks and the integer solve after (the threads,
-which HiGHS fixes per process, are the benchmark's). The LP and the best plan are
-checked against every route enumerated.
+incumbent prune, ng-routes, a backward A* without preprocessing), from a start of the
+user's own variables, with relative tolerances, both hooks and the integer solve after
+(the threads, which HiGHS fixes per process, are the benchmark's). The LP and the best
+plan are checked against every route enumerated.
 
 The benchmark's all-features test covers the features a benchmark file can set; this one adds
 what only code can: several pricers and the hooks. A new feature of the package that the
@@ -27,6 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from column_generation_fakes import ScriptedPricer, make_path  # noqa: E402
 from test_column_generation_end_to_end import (  # noqa: E402
+    START_COST,
     GurobipyModel,
     HighspyModel,
     UserModel,
@@ -262,7 +263,7 @@ def test_every_feature_together_gives_the_lp_and_a_plan(
     lp = lp_of_every_route(make_model())
 
     model = make_model()
-    add_customer_rows(model, CUSTOMERS)
+    add_customer_rows(model, CUSTOMERS, START_COST)
     master = MasterProblem(model.solver())
     large = GraphPricer(routing_graph(LARGE, "elementary"), large_stages())
     small = GraphPricer(routing_graph(SMALL, "ng"), small_stages(), preprocess=False)
@@ -293,10 +294,9 @@ def test_every_feature_together_gives_the_lp_and_a_plan(
     loop = ColumnGeneration(master, params)
     result = loop.run()
 
-    # The LP of every route, reached by pricing from the artificial columns alone.
+    # The LP of every route, reached by pricing from the user's start alone.
     assert result.status == ColumnGenerationStatus.Optimal
     assert result.objective == pytest.approx(lp, rel=TOLERANCE)
-    assert result.statistics.artificial_columns == CUSTOMERS  # the start's, none left in use
 
     # Every iteration reached the iteration hook; the convergence hook ran twice, the second
     # time on the same LP.

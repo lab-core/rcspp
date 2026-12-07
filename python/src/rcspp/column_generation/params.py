@@ -8,7 +8,6 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from .convergence import ConvergenceAction, ConvergenceContext
-from .master_initialization import ArtificialColumns, MasterInitialization
 from .statistics import IterationInfo, StatisticsParams
 from .tolerances import AbsoluteTolerances, Tolerances
 from .types import RelaxationParams
@@ -24,7 +23,6 @@ class ColumnGenerationParams:
         relaxation: Options of every LP solve; its time limit is capped by what is left of
             ``timeout_s``.
         tolerances: The tolerances.
-        initialization: How the first LP becomes solvable.
         statistics: Which statistics to collect.
         log_frequency: Log a line every this many iterations, the last one too, and one
             when the run ends, to the logger ``rcspp.column_generation`` at level INFO; 0 (the
@@ -42,7 +40,6 @@ class ColumnGenerationParams:
     timeout_s: float = math.inf
     relaxation: RelaxationParams = field(default_factory=RelaxationParams)
     tolerances: Tolerances = field(default_factory=AbsoluteTolerances)
-    initialization: MasterInitialization = field(default_factory=ArtificialColumns)
     statistics: StatisticsParams = field(default_factory=StatisticsParams)
     log_frequency: int = 0
     on_iteration: Callable[[IterationInfo], None] | None = None

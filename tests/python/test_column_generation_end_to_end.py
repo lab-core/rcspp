@@ -39,7 +39,6 @@ from rcspp.column_generation import (  # noqa: E402
     IntegerParams,
     MasterProblem,
     MasterSolver,
-    NoInitialization,
     PricingStage,
     RelaxationParams,
     SolverStatus,
@@ -151,8 +150,11 @@ def routing_graph(
 class UserModel(Protocol):
     """A master the user built in their LP solver: rows first, then its master solver."""
 
-    def add_row(self, lower: float, upper: float, name: str) -> None:
-        """A row the user builds, empty: the columns fill it."""
+    def add_row(
+        self, lower: float, upper: float, name: str, start_cost: float | None = None
+    ) -> None:
+        """A row the user builds, for the columns to fill; with `start_cost`, a variable
+        of the user's covers it at that cost, so that the first LP is feasible."""
         ...
 
     def solver(self) -> MasterSolver:
@@ -170,10 +172,16 @@ class HighspyModel:
         self.model.setOptionValue("output_flag", False)
         self._solver: MasterSolver | None = None
 
-    def add_row(self, lower: float, upper: float, name: str) -> None:
+    def add_row(
+        self, lower: float, upper: float, name: str, start_cost: float | None = None
+    ) -> None:
         assert self._solver is None, "rows come before the master solver"
         self.model.addRow(lower, upper, 0, [], [])
-        self.model.passRowName(self.model.getNumRow() - 1, name)
+        row = self.model.getNumRow() - 1
+        self.model.passRowName(row, name)
+
+        if start_cost is not None:
+            self.model.addCol(start_cost, 0.0, math.inf, 1, [row], [1.0])
 
     def solver(self) -> MasterSolver:
         if self._solver is None:
@@ -192,11 +200,16 @@ class GurobipyModel:
         self.model.Params.OutputFlag = 0
         self._solver: MasterSolver | None = None
 
-    def add_row(self, lower: float, upper: float, name: str) -> None:
+    def add_row(
+        self, lower: float, upper: float, name: str, start_cost: float | None = None
+    ) -> None:
         import gurobipy
 
         assert self._solver is None, "rows come before the master solver"
         expression = gurobipy.LinExpr()
+
+        if start_cost is not None:
+            expression += self.model.addVar(obj=start_cost)
 
         if lower == upper:
             self.model.addLConstr(expression, gurobipy.GRB.EQUAL, lower, name)
@@ -253,10 +266,15 @@ def make_model(request: pytest.FixtureRequest) -> Callable[[], UserModel]:
 # MARK: Helpers
 
 
-def add_customer_rows(model: UserModel, customers: int) -> None:
-    """The user's rows "customer i is visited once", one per customer."""
+# The cost of the user's own variable that serves a customer before any route does.
+START_COST = 1000.0
+
+
+def add_customer_rows(model: UserModel, customers: int, start_cost: float | None = None) -> None:
+    """The user's rows "customer i is visited once", one per customer; with
+    `start_cost`, each served at first by a variable of the user's at that cost."""
     for customer in range(1, customers + 1):
-        model.add_row(1.0, 1.0, f"customer {customer}")
+        model.add_row(1.0, 1.0, f"customer {customer}", start_cost)
 
 
 def column_values(solver: MasterSolver, count: int) -> list[float]:
@@ -272,10 +290,11 @@ def master_from_scratch(
     vehicles: float | None = None,
     stages: list[PricingStage] | None = None,
 ) -> MasterProblem:
-    """A master priced over `graph`, with no route at all: the user's customer rows and,
-    with `vehicles`, their row "at most that many routes", which the master fills as the
+    """A master priced over `graph`, with no route at all: the user's customer rows,
+    each served at first by a variable of the user's at START_COST, and, with
+    `vehicles`, their row "at most that many routes", which the master fills as the
     pricer's convexity row."""
-    add_customer_rows(model, customers)
+    add_customer_rows(model, customers, START_COST)
     fleet = ConvexityRow()
 
     if vehicles is not None:
@@ -340,7 +359,7 @@ def test_the_toy_from_scratch(make_model: Callable[[], UserModel]) -> None:
     graph = routing_graph(Toy.capacity, Toy.demands, Toy.distances)
     result = from_scratch(make_model(), graph, Toy.customers)
 
-    assert result.status == ColumnGenerationStatus.Optimal  # no artificial column used
+    assert result.status == ColumnGenerationStatus.Optimal
     assert result.objective == pytest.approx(Toy.lp, abs=TOLERANCE)
     assert result.statistics.generated_columns > 0
 
@@ -373,9 +392,11 @@ def test_the_toy_with_a_fleet_limit(make_model: Callable[[], UserModel]) -> None
     assert with_two.status == ColumnGenerationStatus.Optimal
     assert with_two.objective == pytest.approx(Toy.lp, abs=TOLERANCE)
 
-    # One vehicle is not: the three customers weigh 15, more than its capacity.
+    # One vehicle is not: a route serves at most two customers, so the user's own variables
+    # still serve a customer's worth.
     with_one = from_scratch(make_model(), graph, Toy.customers, 1.0)
-    assert with_one.status == ColumnGenerationStatus.Infeasible
+    assert with_one.status == ColumnGenerationStatus.Optimal
+    assert with_one.objective is not None and with_one.objective >= START_COST - TOLERANCE
 
 
 def test_routes_that_visit_each_customer_once(make_model: Callable[[], UserModel]) -> None:
@@ -397,9 +418,7 @@ def interrupted_run(master: MasterProblem, interrupter: Callable[[threading.Even
     set when the run ends, and checks that the run raises KeyboardInterrupt."""
     pricer = ScriptedPricer()
     master.add_pricer(pricer)
-    params = ColumnGenerationParams(
-        initialization=NoInitialization(), relaxation=RelaxationParams(timeout_s=120.0)
-    )
+    params = ColumnGenerationParams(relaxation=RelaxationParams(timeout_s=120.0))
     done = threading.Event()
     thread = threading.Thread(target=interrupter, args=(done,))
     thread.start()

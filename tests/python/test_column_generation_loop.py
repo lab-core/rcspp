@@ -30,7 +30,6 @@ from column_generation_fakes import (  # noqa: E402
 from rcspp.column_generation import (  # noqa: E402
     DEFAULT_REDUCED_COST_TOLERANCE,
     AbsoluteTolerances,
-    ArtificialColumns,
     ColumnGeneration,
     ColumnGenerationParams,
     ColumnGenerationResult,
@@ -42,9 +41,7 @@ from rcspp.column_generation import (  # noqa: E402
     GraphPricer,
     IntegerParams,
     IterationInfo,
-    MasterInitialization,
     MasterProblem,
-    NoInitialization,
     PricingChanges,
     PricingRequest,
     PricingResult,
@@ -69,13 +66,16 @@ from rcspp.resource import (  # noqa: E402
 
 PATH_COST = 10.0
 
+# The cost of the user's own variable that covers a row before any path does.
+START_COST = 1e4
+
 
 class CoverOneRow:
-    """The smallest master with a real choice: one row "cover >= 1"; the pricer offers one path
+    """The smallest master with a real choice: one row "cover >= 1", covered at first by a
+    variable of the user's model (which the master does not see); the pricer offers one path
     of cost 10 covering it while its dual is above 10 and the path is allowed.
 
-    With only the artificial column, the LP pays the artificial cost; once the path is in, it
-    costs 10.
+    Before the path is in, the LP pays the user's variable; once it is, it costs 10.
     """
 
     def __init__(self, solver: ScriptedMasterSolver | None = None) -> None:
@@ -89,11 +89,10 @@ class CoverOneRow:
 
     @staticmethod
     def solve(lp: ScriptedMasterSolver) -> SolverStatus:
-        has_path = len(lp.columns) > 1
-        artificial_cost = lp.columns[0].cost
-        lp.objective_value = PATH_COST if has_path else artificial_cost
+        has_path = len(lp.columns) > 0
+        lp.objective_value = PATH_COST if has_path else START_COST
         lp.dual_values = [lp.objective_value]
-        lp.values = {0: 0.0 if has_path else 1.0, 1: 1.0}
+        lp.values = {0: 1.0}
         return SolverStatus.Optimal
 
 
@@ -141,7 +140,7 @@ def run_with_answer(answer: PricingResult) -> ColumnGenerationResult:
 # MARK: The loop
 
 
-def test_converges_and_pushes_the_artificial_column_out() -> None:
+def test_converges_to_the_path() -> None:
     toy = CoverOneRow()
     result = ColumnGeneration(toy.master).run()
 
@@ -149,20 +148,11 @@ def test_converges_and_pushes_the_artificial_column_out() -> None:
     assert result.iterations == 2
     assert result.objective == PATH_COST
     assert result.statistics.generated_columns == 1
-    assert result.statistics.artificial_columns == 1
-    assert result.statistics.artificial_cost == ArtificialColumns.AUTOMATIC_COST_FACTOR
     assert result.statistics.total_seconds >= 0.0
 
     # The rows came through add_rows, the columns through add_columns.
     assert toy.solver.lower == [1.0] and toy.solver.upper == [math.inf]
-    assert toy.solver.columns[0] == (
-        0,
-        ArtificialColumns.AUTOMATIC_COST_FACTOR,
-        0.0,
-        math.inf,
-        [(0, 1.0)],
-    )
-    assert toy.solver.columns[1] == (1, PATH_COST, 0.0, math.inf, [(0, 1.0)])
+    assert toy.solver.columns == [(0, PATH_COST, 0.0, math.inf, [(0, 1.0)])]
 
     # No convexity row: the threshold is minus the reduced-cost tolerance.
     assert len(toy.pricer.requests) == 2
@@ -200,7 +190,7 @@ def test_the_iteration_hook_keeps_what_it_is_given() -> None:
 
     assert [info.iteration for info in seen] == [1, 2]
     assert [info.new_columns for info in seen] == [1, 0]
-    assert [info.total_columns for info in seen] == [2, 2]
+    assert [info.total_columns for info in seen] == [1, 1]
     assert seen[1].objective == PATH_COST
     assert seen[1].elapsed_seconds >= seen[0].elapsed_seconds >= 0.0
 
@@ -230,10 +220,10 @@ def test_the_convergence_hook_can_restart_the_loop() -> None:
     assert result.objective == PATH_COST
     assert len(seen) == 2
     iteration, objective, duals, values = seen[0]
-    assert (iteration, objective) == (1, ArtificialColumns.AUTOMATIC_COST_FACTOR)
-    assert duals.tolist() == [ArtificialColumns.AUTOMATIC_COST_FACTOR]
-    assert values.tolist() == [1.0]
-    assert seen[1][0] == 3 and seen[1][3].tolist() == [0.0, 1.0]
+    assert (iteration, objective) == (1, START_COST)
+    assert duals.tolist() == [START_COST]
+    assert values.tolist() == []
+    assert seen[1][0] == 3 and seen[1][3].tolist() == [1.0]
     assert len(toy.pricer.updates) == 1 and toy.pricer.updates[0].structure
 
 
@@ -416,21 +406,19 @@ def test_a_status_that_is_not_a_solver_status_is_refused() -> None:
     assert toy.solver.restore_calls == 1
 
 
-def test_no_initialization_keeps_the_model_as_it_is() -> None:
+def test_an_infeasible_start_is_left_as_it_is() -> None:
     solver = ScriptedMasterSolver()
     master = MasterProblem(solver)
     master.add_rows(1, RowSense.GreaterEqual, 1.0)
     master.add_pricer(ScriptedPricer())
     solver.on_solve = lambda lp: SolverStatus.Infeasible
-    params = ColumnGenerationParams(initialization=NoInitialization())
-    result = ColumnGeneration(master, params).run()
+    result = ColumnGeneration(master).run()
 
     assert result.status == ColumnGenerationStatus.RestrictedMasterInfeasible
     assert solver.columns == []
-    assert master.initialized
 
 
-def test_no_initialization_runs_a_feasible_model_as_it_is() -> None:
+def test_a_starting_column_of_the_master_is_kept() -> None:
     toy = CoverOneRow()
     toy.master.add_columns(0, [make_path(12.0, [(0, 1.0)], 0.0)])
 
@@ -442,12 +430,9 @@ def test_no_initialization_runs_a_feasible_model_as_it_is() -> None:
         return SolverStatus.Optimal
 
     toy.solver.on_solve = solve
-    params = ColumnGenerationParams(initialization=NoInitialization())
-    result = ColumnGeneration(toy.master, params).run()
+    result = ColumnGeneration(toy.master).run()
 
     assert result.status == ColumnGenerationStatus.Optimal and result.objective == PATH_COST
-    assert result.statistics.artificial_columns == 0
-    assert toy.master.artificial_column_ids.tolist() == []
     assert toy.master.number_of_columns == 2
 
 
@@ -459,10 +444,7 @@ def test_components_and_the_scale_reach_the_loop() -> None:
     master.add_rows(1, RowSense.GreaterEqual, 1.0)
     pricer = ScaledPricer(20.0)
     master.add_pricer(pricer)
-    params = ColumnGenerationParams(
-        tolerances=RelativeTolerances(1e-9),
-        initialization=ArtificialColumns(7.0),
-    )
+    params = ColumnGenerationParams(tolerances=RelativeTolerances(1e-9))
     loop = ColumnGeneration(master, params)
     assert loop.tolerance_context.cost_scale == 1.0  # set by the first run
     result = loop.run()
@@ -470,11 +452,7 @@ def test_components_and_the_scale_reach_the_loop() -> None:
     # The scale is the largest of the pricer's and the user's costs.
     assert loop.tolerance_context.cost_scale == 50.0
     assert isinstance(loop.params.tolerances, RelativeTolerances)
-    assert isinstance(loop.params.initialization, ArtificialColumns)
-    assert result.statistics.artificial_cost == 7.0
-    assert solver.columns[0].cost == 7.0
-    assert master.artificial_cost == 7.0
-    assert master.artificial_column_ids.tolist() == [0]
+    assert result.status == ColumnGenerationStatus.Optimal
 
 
 def test_the_columns_of_the_master_count_in_the_scale() -> None:
@@ -512,9 +490,8 @@ def test_the_scale_is_the_largest_cost_magnitude() -> None:
     assert loop.tolerance_context.cost_scale == 20.0
     assert master.pricers[0].pricer.updates == []
 
-    loop, master = scale_of([0.5], None, 30.0)
+    loop, _ = scale_of([0.5], None, 30.0)
     assert loop.tolerance_context.cost_scale == 30.0
-    assert master.artificial_cost == ArtificialColumns.AUTOMATIC_COST_FACTOR * 30.0
 
 
 def test_the_tolerance_context_is_frozen() -> None:
@@ -545,7 +522,6 @@ def test_the_default_components_are_filled_in() -> None:
     toy = CoverOneRow()
     loop = ColumnGeneration(toy.master)
     assert isinstance(loop.params.tolerances, AbsoluteTolerances)
-    assert isinstance(loop.params.initialization, ArtificialColumns)
     assert loop.params.on_iteration is None
     assert loop.params.on_converged is None
 
@@ -583,40 +559,10 @@ def test_a_second_run_continues_from_the_columns_it_has() -> None:
     assert result.status == ColumnGenerationStatus.Optimal
     assert result.iterations == 1 and result.statistics.generated_columns == 0
     assert toy.solver.restore_calls == 2
-    assert len(toy.solver.columns) == 2
-
-
-def test_the_master_is_initialized_by_the_first_loop_only() -> None:
-    toy = CoverOneRow()
-    ColumnGeneration(toy.master).run()
-    ColumnGeneration(toy.master).run()
-    assert len(toy.solver.columns) == 2 and toy.master.artificial_column_ids.tolist() == [0]
+    assert len(toy.solver.columns) == 1
 
 
 # MARK: What proves convergence
-
-
-def test_an_artificial_column_in_use_at_convergence_is_infeasible() -> None:
-    toy = CoverOneRow()
-    toy.path_allowed = False
-    result = ColumnGeneration(toy.master).run()
-
-    assert result.status == ColumnGenerationStatus.Infeasible
-    assert result.objective == ArtificialColumns.AUTOMATIC_COST_FACTOR
-
-
-def test_an_artificial_column_below_the_feasibility_tolerance_is_not_in_use() -> None:
-    toy = CoverOneRow()
-    toy.path_allowed = False
-
-    def tiny(lp: ScriptedMasterSolver) -> SolverStatus:
-        status = CoverOneRow.solve(lp)
-        lp.values = {0: 1e-7}
-        return status
-
-    toy.solver.on_solve = tiny
-    result = ColumnGeneration(toy.master).run()
-    assert result.status == ColumnGenerationStatus.Optimal
 
 
 def test_a_pricer_proves_with_an_exact_stage_that_finished() -> None:
@@ -644,21 +590,6 @@ def test_a_second_pricer_without_a_path_does_not_block_the_proof(answer: Pricing
     assert result.status == ColumnGenerationStatus.Optimal and result.objective == PATH_COST
 
 
-def test_no_path_with_an_artificial_column_in_use_is_infeasible() -> None:
-    solver = ScriptedMasterSolver()
-
-    def solve(lp: ScriptedMasterSolver) -> SolverStatus:
-        lp.values = {0: 1.0}
-        return SolverStatus.Optimal
-
-    solver.on_solve = solve
-    master = MasterProblem(solver)
-    master.add_rows(1, RowSense.GreaterEqual, 1.0)
-    infeasible = PricingResult(status=PricingStatus.Infeasible, exact_stage=True)
-    master.add_pricer(ScriptedPricer(lambda duals, request: infeasible))
-    assert ColumnGeneration(master).run().status == ColumnGenerationStatus.Infeasible
-
-
 @pytest.mark.parametrize(
     "answer",
     [
@@ -682,9 +613,7 @@ def test_every_pricer_is_priced_and_all_must_prove() -> None:
     master.add_pricer(proving, ConvexityRow(max_paths=3.0))
     master.add_pricer(unproven)
     solver.dual_values = [0.0, 0.0, 5.0]
-    result = ColumnGeneration(
-        master, ColumnGenerationParams(initialization=NoInitialization())
-    ).run()
+    result = ColumnGeneration(master).run()
 
     assert result.status == ColumnGenerationStatus.NotProven
     assert len(proving.requests) == 1 and len(unproven.requests) == 1
@@ -715,9 +644,7 @@ def test_the_columns_found_go_to_the_pricer_that_found_them() -> None:
 
     master.add_pricer(ScriptedPricer(respond("first", first_path)), ConvexityRow(max_paths=1.0))
     master.add_pricer(ScriptedPricer(respond("second", second_path)))
-    result = ColumnGeneration(
-        master, ColumnGenerationParams(initialization=NoInitialization())
-    ).run()
+    result = ColumnGeneration(master).run()
 
     assert result.iterations == 2 and result.statistics.generated_columns == 2
 
@@ -866,13 +793,11 @@ def test_params_read_back_and_change_by_copy() -> None:
         relaxation=RelaxationParams(timeout_s=1.0),
         statistics=StatisticsParams(timers=False),
         tolerances=RelativeTolerances(),
-        initialization=NoInitialization(),
         on_iteration=seen.append,
     )
     assert changed.max_iterations == 7 and changed.timeout_s == 60.0
     assert changed.relaxation.timeout_s == 1.0 and not changed.statistics.timers
     assert isinstance(changed.tolerances, RelativeTolerances)
-    assert isinstance(changed.initialization, NoInitialization)
     assert callable(changed.on_iteration)
     assert params.max_iterations == 5 and params.on_iteration is None
 
@@ -882,7 +807,6 @@ def test_the_defaults_of_the_params() -> None:
     assert params.max_iterations == math.inf and params.timeout_s == math.inf
     assert params.relaxation.timeout_s == math.inf and params.statistics.timers
     assert isinstance(params.tolerances, AbsoluteTolerances)
-    assert isinstance(params.initialization, ArtificialColumns)
     assert params.on_iteration is None and params.on_converged is None
 
     # Each set of params has its own components.
@@ -899,8 +823,6 @@ def test_the_statistics_and_the_result_are_frozen_records() -> None:
         iterations=2,
         statistics=Statistics(
             generated_columns=1,
-            artificial_columns=0,
-            artificial_cost=None,
             total_seconds=0.5,
             relaxation_seconds=0.25,
             pricing_seconds=0.125,
@@ -923,7 +845,6 @@ def test_the_statuses_and_actions() -> None:
     assert list(ColumnGenerationStatus.__members__) == [
         "Optimal",
         "NotProven",
-        "Infeasible",
         "RestrictedMasterInfeasible",
         "Unbounded",
         "TimeLimit",
@@ -933,7 +854,7 @@ def test_the_statuses_and_actions() -> None:
     assert list(ConvergenceAction.__members__) == ["Stop", "Continue"]
 
 
-# MARK: Tolerances and initializations written in Python
+# MARK: Tolerances written in Python
 
 
 class HalfTolerances(Tolerances):
@@ -954,18 +875,6 @@ class HalfTolerances(Tolerances):
         return 1e-6
 
 
-class StartingPath(MasterInitialization):
-    """An initialization written in Python: the path of CoverOneRow as a starting column."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.calls: list[tuple[MasterProblem, float]] = []
-
-    def initialize(self, master: MasterProblem, context: ToleranceContext) -> None:
-        self.calls.append((master, context.cost_scale))
-        master.add_columns(0, [make_path(PATH_COST, [(0, 1.0)], 0.0)])
-
-
 def test_python_tolerances_set_the_threshold() -> None:
     toy = CoverOneRow()
     loop = ColumnGeneration(toy.master, ColumnGenerationParams(tolerances=HalfTolerances()))
@@ -975,25 +884,6 @@ def test_python_tolerances_set_the_threshold() -> None:
     assert isinstance(tolerances, HalfTolerances)
     assert tolerances.contexts[0].cost_scale == 1.0
     assert toy.pricer.requests[0].reduced_cost_threshold == -0.5
-
-
-def test_a_python_initialization_starts_the_master() -> None:
-    toy = CoverOneRow()
-    initialization = StartingPath()
-    loop = ColumnGeneration(toy.master, ColumnGenerationParams(initialization=initialization))
-    result = loop.run()
-
-    # The path is in from the start: no artificial column, and nothing better to price.
-    assert result.status == ColumnGenerationStatus.Optimal
-    assert result.objective == PATH_COST
-    assert result.statistics.artificial_columns == 0
-    assert len(initialization.calls) == 1
-    master, cost_scale = initialization.calls[0]
-    assert master is toy.master and cost_scale == 1.0
-
-    # Once per master.
-    loop.run()
-    assert len(initialization.calls) == 1
 
 
 # MARK: The graph pricer in the loop
@@ -1024,32 +914,32 @@ def two_path_graph() -> ResourceGraph:
 
 
 def test_column_generation_from_scratch_with_a_graph_pricer() -> None:
-    # Rows "cover row 0 >= 1" and "cover row 1 >= 1"; the master starts from two artificial
-    # columns, ids 0 and 1, one per row.
+    # Rows "cover row 0 >= 1" and "cover row 1 >= 1", each covered at first by a variable of the
+    # user's model, which the master does not see.
     solver = ScriptedMasterSolver()
     master = MasterProblem(solver)
     master.add_rows(2, RowSense.GreaterEqual, 1.0)
 
     def solve(lp: ScriptedMasterSolver) -> SolverStatus:
-        # The LP's answer: each row is covered by its path once found, else by its artificial
-        # column; its dual is the cost of what covers it.
-        covering = {row: column.cost for column in lp.columns[2:] for row, _ in column.entries}
-        lp.dual_values = [covering.get(row, lp.columns[row].cost) for row in range(2)]
+        # The LP's answer: each row is covered by its path once found, else by the user's
+        # variable; its dual is the cost of what covers it.
+        covering = {row: column.cost for column in lp.columns for row, _ in column.entries}
+        lp.dual_values = [covering.get(row, START_COST) for row in range(2)]
         lp.objective_value = sum(lp.dual_values)
-        lp.values = {row: 0.0 if row in covering else 1.0 for row in range(2)}
-        lp.values.update({column.id: 1.0 for column in lp.columns[2:]})
+        lp.values = {column.id: 1.0 for column in lp.columns}
         return SolverStatus.Optimal
 
     solver.on_solve = solve
     master.add_pricer(GraphPricer(two_path_graph()))
     result = ColumnGeneration(master).run()
 
-    # A first (it dominates B while both duals are artificial), then B, then the proof.
+    # A first (it dominates B while both rows are covered at the start cost), then B, then the
+    # proof.
     assert result.status == ColumnGenerationStatus.Optimal
     assert result.iterations == 3
     assert result.objective == COST_A + COST_B
     assert result.statistics.generated_columns == 2
-    assert [column.cost for column in solver.columns[2:]] == [COST_A, COST_B]
+    assert [column.cost for column in solver.columns] == [COST_A, COST_B]
 
 
 def test_components_of_the_wrong_type_are_refused() -> None:
@@ -1058,6 +948,3 @@ def test_components_of_the_wrong_type_are_refused() -> None:
 
     with pytest.raises(TypeError, match="^ColumnGeneration: tolerances must be Tolerances$"):
         ColumnGeneration(master, ColumnGenerationParams(tolerances=nothing))
-
-    with pytest.raises(TypeError, match="^ColumnGeneration: initialization must be a Master"):
-        ColumnGeneration(master, ColumnGenerationParams(initialization=nothing))

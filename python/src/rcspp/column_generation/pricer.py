@@ -127,5 +127,5 @@ class Pricer(ABC):
 
     def cost_scale(self) -> float:
         """The typical magnitude of the costs its columns are made of, the scale of
-        automatic artificial costs and relative tolerances (1 by default)."""
+        relative tolerances (1 by default)."""
         return 1.0

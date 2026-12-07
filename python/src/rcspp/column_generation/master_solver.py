@@ -138,8 +138,8 @@ class MasterSolver(ABC):
         user's own, e.g. starting columns built in the model. 0 when there are none (the
         default).
 
-        With the pricers' :meth:`Pricer.cost_scale`, it sets the scale of the automatic
-        artificial cost and of relative tolerances.
+        With the pricers' :meth:`Pricer.cost_scale`, it sets the scale of relative
+        tolerances.
         """
         return 0.0
 
