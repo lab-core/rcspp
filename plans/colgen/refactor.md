@@ -122,7 +122,7 @@ Status: `-` todo, `~` in progress, `x` done. Sizes: S < 200 lines changed, M < 1
 | # | task | size | status |
 |---|---|---|---|
 | L3.1 | Several pricers (exists, `T-1.9`), ported | S | - |
-| L3.2 | Stabilization (`T-2.4`): a design pass (smoothing, one `alpha`, mispricing without the bound: `D-534`), then the code | M | - |
+| L3.2 | Stabilization as a plug, none provided (`T-2.4`, `D-564`): the `stabilization` callable, `StabilizationContext`, the mispricing retry, the proof at the LP's duals, the 10-mispricing fallback, the docs' Neame example and its test | S | - |
 | L3.3 | The column pool (`T-2.2`): parked, with column removal (`D-539`) | - | x |
 
 ### L4. Docs and the example
