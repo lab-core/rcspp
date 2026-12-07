@@ -75,7 +75,8 @@ Built-in resource types: `RealResource` (double), `IntResource` (int),
 `UIntResource`, `SetResource<T>`, `BitsetResource`, and `PenalizedResource<R, Tag>`
 (`PenalizedIntResource`, `PenalizedRealResource`, `PenalizedUIntResource`: the numerical
 resource `R` plus `penalty()`, the penalties paid for it; C++ only; today's functions work on it
-and leave the penalty at 0, and a cost that reads the penalty is forward only).
+and leave the penalty at 0, and a cost that reads the penalty is forward only, but for a soft
+range or a machine given its sources).
 
 ### Labels
 
@@ -375,6 +376,7 @@ meets by collecting more) overrides it to leave the minimum out, as `MinMax`, `S
 | `ValueCostFunction<T>` | `double(value)` |
 | `PenaltyCostFunction<T>` | the penalty of a `PenalizedResource` (not additive: forward only) |
 | `FiniteStateCostFunction` | a machine's penalty read both ways; the join charges what the forward state owes (`CostKind::Joined`) |
+| `JoinedPenaltyCostFunction<T>` | a soft range's penalty read both ways; the join charges what the two totals owe together (`CostKind::Joined`) |
 
 Soft and hard bounds (C++ only): `Penalty<V>` (abstract; `Penalty<V>::hard()`,
 `LinearPenalty`, `PiecewiseLinearPenalty`, `QuadraticPenalty`, each by its `make`, shared as
@@ -385,7 +387,11 @@ Soft and hard bounds (C++ only): `Penalty<V>` (abstract; `Penalty<V>::hard()`,
 all wait or none does; otherwise `PenaltyExtensionFunction`, forward only; the graph's cost must
 include the penalties: `make_total_cost_graph`, else they throw), `MinMaxDominanceFunction` (sound with a positive
 minimum; the hard path uses it under a hard minimum above 0, the hard range, which is forward
-only), and `make_total_cost_graph` (cost = sum of components; `TotalCostDominanceFunction`).
+only), and `make_total_cost_graph` (cost = sum of components; `TotalCostDominanceFunction`). A
+soft range reads backward (`PenaltyBounds::reads_backward`: `Charge::Worst`, one upper side, at
+most one minimum, charged): each half pays its own excess, the join
+(`JoinedPenaltyCostFunction`) the crossing excess and the shortfall, so its minimum must apply at
+every sink and nowhere else; `JoinCheck` probes a joined cost on arc pairs into a sink.
 
 Finite-state resources (C++ only; forward only, unless given the sources): a
 `FiniteStateMachine` (states, 0 initial;

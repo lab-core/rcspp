@@ -11,6 +11,7 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <type_traits>
@@ -118,6 +119,10 @@ struct PenaltyOptions {
 /// meet (@ref requirement_bounds). When no side charges, the shortcuts register today's hard
 /// functions instead (@c add_penalized_resource).
 ///
+/// A soft range reads backward (@ref reads_backward): each half of a path pays the growth of its
+/// own excess, and the join what the two halves' totals owe together
+/// (@c JoinedPenaltyCostFunction).
+///
 /// Shared by the functions it builds (@ref SharedPenaltyBounds), as @ref SharedNodeBounds is.
 ///
 /// @tparam V The value type.
@@ -153,6 +158,7 @@ class PenaltyBounds {
                 check_worst();
             }
             build_derived_bounds();
+            build_backward_reading();
         }
 
         /// @brief The bounds, as given.
@@ -209,6 +215,39 @@ class PenaltyBounds {
         /// a backward label cannot check a floor.
         [[nodiscard]] auto has_hard_minimum() const -> bool { return has_hard_minimum_; }
 
+        /// @brief Whether a backward or bidirectional search can read the rule: a soft range.
+        ///
+        /// That is a total that only grows (@c Charge::Worst), with:
+        /// - the default upper bound and upper side at every node (no per-node upper bound, hard or
+        ///   not: a backward label does not know the total a prefix reached);
+        /// - at most one minimum above 0, the same with the same lower side at every node that has
+        ///   one, and charged, not refused (@ref has_hard_minimum): **those nodes must be the
+        ///   sinks**, as a backward label pays no shortfall and the join charges it as at a sink;
+        /// - a default lower bound of at most 0, so that no other node charges a total of at
+        ///   least 0.
+        ///
+        /// Each half of a path then pays the growth of its own excess over the upper bound, and the
+        /// join what the two totals owe together on top: the excess of their sum, less the halves'
+        /// own, and the shortfall of the sum under the minimum (@c JoinedPenaltyCostFunction).
+        /// That the minimum applies at the sinks only is not checked here (the rule does not know
+        /// the graph): @c JoinCheck compares, on arcs into a sink, the forward cost of a path with
+        /// the join of its halves, and @c BackwardExtensionCheck with its backward cost.
+        [[nodiscard]] auto reads_backward() const -> bool { return join_bounds_ != nullptr; }
+
+        /// @brief The minimum a backward reading charges at the join, if any (@ref reads_backward).
+        [[nodiscard]] auto sink_minimum() const -> std::optional<V> { return sink_minimum_; }
+
+        /// @brief What a shortfall under @ref sink_minimum costs; hard when there is none.
+        [[nodiscard]] auto sink_shortfall() const -> const Penalty<V>& { return *sink_shortfall_; }
+
+        /// @brief For a backward reading (@ref reads_backward), the hard limits of a total of at
+        ///        least 0, as one window for every node: `[0, upper + the upper side's limit]`.
+        ///        What a feasibility function needs to join two halves by their sum
+        ///        (@c MinMaxFeasibilityFunction). Null for a rule that does not read backward.
+        [[nodiscard]] auto join_bounds() const -> const SharedNodeBounds<V>& {
+            return join_bounds_;
+        }
+
     private:
         SharedNodeBounds<V> bounds_;
         PenaltySides<V> default_sides_;
@@ -220,6 +259,9 @@ class PenaltyBounds {
         bool all_wait_ = true;
         bool none_waits_ = true;
         bool has_hard_minimum_ = false;
+        SharedNodeBounds<V> join_bounds_;  ///< null unless the rule reads backward
+        std::optional<V> sink_minimum_;
+        SharedPenalty<V> sink_shortfall_ = Penalty<V>::hard();
 
         static void check_bound(V lower, V upper, const std::string& what) {
             if constexpr (std::is_floating_point_v<V>) {
@@ -367,6 +409,42 @@ class PenaltyBounds {
             requirement_bounds_ = make_node_bounds(default_requirement.first,
                                                    default_requirement.second,
                                                    std::move(requirement_by_node));
+        }
+
+        /// @brief Sets the backward reading when the rule is a soft range (@ref reads_backward).
+        void build_backward_reading() {
+            // A waiting side is refused under Charge::Worst; a hard minimum cannot be read
+            // backward.
+            if (charge_ != Charge::Worst || has_hard_minimum_ || bounds_->default_lower() > V{}) {
+                return;
+            }
+            const V upper = bounds_->default_upper();
+            const Penalty<V>& above = *default_sides_.above;
+            std::optional<V> minimum;
+            const SharedPenalty<V>* shortfall = nullptr;
+            for (const auto& [node_id, unused] : nodes_of_their_own()) {
+                const auto& node_sides = sides(node_id);
+                if (bounds_->upper(node_id) != upper || !(*node_sides.above == above)) {
+                    return;
+                }
+                const V lower = bounds_->lower(node_id);
+                if (lower <= V{}) {
+                    continue;  // a total of at least 0 meets it
+                }
+                if (!minimum.has_value()) {
+                    minimum = lower;
+                    shortfall = &node_sides.below.shared_penalty();
+                } else if (lower != *minimum || !(node_sides.below.penalty() == **shortfall)) {
+                    return;
+                }
+            }
+            if (minimum.has_value()) {
+                sink_minimum_ = minimum;
+                sink_shortfall_ = *shortfall;
+            }
+            const V hard_upper = above.limit().has_value() ? plus(upper, *above.limit())
+                                                           : std::numeric_limits<V>::max();
+            join_bounds_ = make_node_bounds(V{}, hard_upper);
         }
 };
 

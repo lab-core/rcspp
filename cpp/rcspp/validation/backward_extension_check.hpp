@@ -161,9 +161,10 @@ class BackwardExtensionCheck final : public ModelCheck<ResourceType> {
         /// along `b` then `a` must cost what the forward start extended along `a` then `b` costs
         /// (@c arc_pair_probe::is_close). For a cost the join completes (@c CostKind::Joined), the
         /// backward label is first joined with the forward start, as at a source
-        /// (@c detail::SourceJoin), and only feasible pairs whose `b` enters a sink are compared: a
-        /// backward label starts at a sink, a forward cost elsewhere may still miss what a sink
-        /// charges, and a path the forward search refuses has no cost to match. An addition passes;
+        /// (@c detail::SourceJoin), and only feasible pairs whose `b` enters a sink and `a` does
+        /// not are compared: a backward label starts at a sink, a forward cost elsewhere may still
+        /// miss what a sink charges, the forward search never leaves a sink, and a path it refuses
+        /// has no cost to match. An addition passes;
         /// a maximum (a bottleneck) passes too, as it reads the same in either order; a floor or a
         /// ceiling on an addition does not, though it may declare
         /// @c DirectionalResourceKind::Accumulate. A clamp the extension declares
@@ -200,7 +201,10 @@ class BackwardExtensionCheck final : public ModelCheck<ResourceType> {
                             second_arc.destination->resource == nullptr) {
                             return true;
                         }
-                        if (joined && !second_arc.destination->sink) {
+                        // A joined cost is read on paths into a sink, which the forward search
+                        // never leaves: an arc paired with itself would pass one twice.
+                        if (joined &&
+                            (!second_arc.destination->sink || first_arc.destination->sink)) {
                             return true;
                         }
                         // Forward: from the start value along the first arc, then the second.

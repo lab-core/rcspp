@@ -122,6 +122,7 @@
 #include "rcspp/resource/concrete/finite_state_resource.hpp"
 #include "rcspp/resource/concrete/finite_state_reversal.hpp"
 #include "rcspp/resource/concrete/functions/cost/finite_state_cost_function.hpp"
+#include "rcspp/resource/concrete/functions/cost/joined_penalty_cost_function.hpp"
 #include "rcspp/resource/concrete/functions/cost/penalty_cost_function.hpp"
 #include "rcspp/resource/concrete/functions/cost/value_cost_function.hpp"
 #include "rcspp/resource/concrete/functions/dominance/corrected_finite_state_dominance_function.hpp"

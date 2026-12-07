@@ -13,6 +13,7 @@
 #include <type_traits>
 #include <utility>
 
+#include "rcspp/resource/concrete/functions/cost/joined_penalty_cost_function.hpp"
 #include "rcspp/resource/concrete/functions/cost/penalty_cost_function.hpp"
 #include "rcspp/resource/concrete/functions/dominance/min_max_dominance_function.hpp"
 #include "rcspp/resource/concrete/functions/dominance/value_dominance_function.hpp"
@@ -37,8 +38,9 @@
 /// When no side of the rule charges, these register today's hard functions, so a hard model is
 /// solved exactly as with @c presets::add_window_resource or @c presets::add_capacity_resource,
 /// backward and bidirectional searches included. When a side charges, they register
-/// @c PenaltyExtensionFunction, which makes the model forward only; for that reason they live
-/// here, not in @c presets.hpp, whose presets all have a backward reading.
+/// @c PenaltyExtensionFunction, which makes the model forward only, but for a soft range
+/// (@c PenaltyBounds::reads_backward); for that reason they live here, not in @c presets.hpp,
+/// whose presets all have a backward reading.
 
 namespace rcspp {
 
@@ -69,6 +71,12 @@ using NodeIntervals = std::map<size_t, std::pair<V, V>>;
 ///   `MinMaxDominanceFunction(rule.requirement_bounds())`. Forward only. On a graph from
 ///   @c make_total_cost_graph, the dominance leaves the penalties to the total cost
 ///   (@c PenaltyComparison::ThroughTotalCost).
+/// - **A soft range** (@c PenaltyBounds::reads_backward, as @ref add_penalized_range_resource
+///   makes with a soft side and the minimum at the sinks): the same, read both ways. The
+///   feasibility function's window is `rule.join_bounds()` (no floor; the same verdicts on a total
+///   of at least 0), so that the join tests the sum of the halves, and the cost
+///   `JoinedPenaltyCostFunction(rule)`: the join pays what the halves' totals owe together, the
+///   minimum's shortfall among it. Its minimum must apply at every sink and nowhere else.
 ///
 /// **A rule that charges needs a graph from @c make_total_cost_graph**, whose cost includes the
 /// penalties: on any other, this throws. rcspp's default graph (`ResourceGraph<...>()`) counts the
@@ -135,15 +143,20 @@ void add_penalized_resource(GraphType& graph, const SharedPenaltyBounds<ValueTyp
     constexpr PenaltyComparison kComparison = is_total_cost_graph_v<GraphType>
                                                   ? PenaltyComparison::ThroughTotalCost
                                                   : PenaltyComparison::Compared;
+    auto extension = std::make_unique<PenaltyExtensionFunction<ResourceType>>(rule);
+    const bool reads_backward = extension->reads_backward();
     std::unique_ptr<CostFunction<ResourceType>> cost;
-    if (rule->can_charge()) {
-        cost = std::make_unique<PenaltyCostFunction<ResourceType>>();
-    } else {
+    if (!rule->can_charge()) {
         cost = std::make_unique<TrivialCostFunction<ResourceType>>();
+    } else if (reads_backward) {
+        cost = std::make_unique<JoinedPenaltyCostFunction<ResourceType>>(rule);
+    } else {
+        cost = std::make_unique<PenaltyCostFunction<ResourceType>>();
     }
     graph.template add_resource<ResourceType>(
-        std::make_unique<PenaltyExtensionFunction<ResourceType>>(rule),
-        std::make_unique<MinMaxFeasibilityFunction<ResourceType, ValueType>>(rule->hard_bounds()),
+        std::move(extension),
+        std::make_unique<MinMaxFeasibilityFunction<ResourceType, ValueType>>(
+            reads_backward ? rule->join_bounds() : rule->hard_bounds()),
         std::move(cost),
         std::make_unique<MinMaxDominanceFunction<ResourceType, ValueType>>(
             rule->requirement_bounds(),
@@ -201,6 +214,12 @@ struct PenaltyRange {
 /// nodes of @p min_at only, usually the sinks, where a shortfall is charged, or refused with the
 /// default hard side (the hard range: forward only, see @ref add_penalized_resource). Loads must
 /// be at least 0.
+///
+/// A soft range reads backward (@c PenaltyBounds::reads_backward): backward and bidirectional
+/// searches accept it, with the minimum's shortfall charged at the join, so **@p min_at must then
+/// be the graph's sinks**, every one of them (or empty without a minimum). The model checks
+/// compare, on the model's arcs, the forward cost of paths into a sink with their backward and
+/// joined costs, which tells a sink left out, but only on the arcs probed.
 ///
 /// @tparam ResourceType A resource that carries a penalty, such as @c PenalizedIntResource.
 /// @tparam GraphType    The graph type, deduced.

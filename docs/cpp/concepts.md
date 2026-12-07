@@ -76,8 +76,10 @@ to 0; `set_value(value, penalty)` sets both. A second template argument, a tag, 
 own with the same layout (`PenalizedResource<IntResource, MyTag>`), so that functions and
 compositions tell apart resources that store different things.
 
-- **Forward only.** A penalty depends on everything before it, so the cost is not additive: a
-  model whose cost reads it is solved forward only (a backward or bidirectional solve refuses it).
+- **Forward only, unless the join completes the cost.** A penalty depends on everything before
+  it, so the cost is not additive: a model whose cost reads it is solved forward only (a backward
+  or bidirectional solve refuses it), but for a soft range ("Soft and hard bounds") and a machine
+  given its sources ("Finite-state resources"), whose join completes their cost.
 - **A penalty is never negative.** An extension may only add a penalty of at least 0. The graph
   preprocessing and the pruning bounds read the other cost components only: a negative penalty (a
   reward) can make a solve with a finite upper bound miss the best path.
@@ -140,7 +142,7 @@ Built-in implementations:
 | `AdditionExtensionFunction<T>` | `result = current + arc_value` |
 | `TimeWindowExtensionFunction<T>` | `result = max(current + travel, ready_time)` |
 | `CapacityExtensionFunction<T>` | `result = current + arc_value`, as a *threshold* (a capacity read backward) |
-| `PenaltyExtensionFunction<T>(rule)` | `result = current + arc_value`, lifted to the node's lower bound when the rule waits; adds the rule's charges to the penalty (forward only; see "Soft and hard bounds") |
+| `PenaltyExtensionFunction<T>(rule)` | `result = current + arc_value`, lifted to the node's lower bound when the rule waits; adds the rule's charges to the penalty (forward only, but for a soft range; see "Soft and hard bounds") |
 | `UnionExtensionFunction<T>` | `result = current ∪ arc_value` |
 | `IntersectionExtensionFunction<T>` | `result = current ∩ arc_value` |
 | `DifferenceExtensionFunction<T>` | `result = current ∖ arc_value` (containers only) |
@@ -219,6 +221,7 @@ Built-in implementations:
 | `ValueCostFunction<T>` | `static_cast<double>(resource.value)` |
 | `PenaltyCostFunction<T>` | the penalty of a penalized resource (`resource.penalty()`); not additive |
 | `FiniteStateCostFunction` | a machine's penalty, read both ways: the join charges what the forward state owes (`CostKind::Joined`) |
+| `JoinedPenaltyCostFunction<T>(rule)` | a soft range's penalty, read both ways: the join charges what the two totals owe together (`CostKind::Joined`) |
 
 A label's cost, the cost function of its composed resource, is evaluated once after its
 components change and kept until they change again: an extension, a reset, or any mutable access
@@ -260,14 +263,18 @@ cost declares `CostKind::Joined`, and overrides `join_cost(forward, backward)`:
   a finished path, is priced joined with the source's forward start label (the type default under
   the source's functions);
 - it gives **no completion bound**: what an arc adds depends on the label it extends, so
-  `prune_by_threshold` refuses the model, and `prune_by_incumbent` compares the cost alone.
+  `prune_by_threshold` refuses the model, and `prune_by_incumbent` compares the cost alone;
+- the model checks compare, on the model's pairs of arcs into a sink, the forward cost of a path
+  with its backward cost joined at the source (`BackwardExtensionCheck`), and with its two halves
+  joined where they meet (`JoinCheck`, for a bidirectional solve): a sample, not a proof.
 
 `CompositionCostFunction` sums its components' join costs, and `ComponentCostFunction`, the
 default graph's, passes on its one component's: the join adds only what the graph's cost counts. A
 composition cost function of your own adds nothing at the join, and a backward solve refuses a
 component it reads that declares `Joined`, unless it overrides `is_joinable` and `join_cost`.
-`FiniteStateCostFunction` is the built-in one (see "Backward and bidirectional" under
-"Finite-state resources"). A total priced by its square, for example:
+`FiniteStateCostFunction` and `JoinedPenaltyCostFunction` are the built-in ones (see "Backward
+and bidirectional" under "Finite-state resources", and "Soft and hard bounds"). A total priced by
+its square, for example:
 
 <!-- docs-check: skip -->
 
@@ -333,11 +340,25 @@ add_penalized_range_resource<Load>(*graph, {.max = Q});             // a hard ca
   sides wait, `Capacity*` and `MinMaxFeasibilityFunction` otherwise), so a hard model solves
   exactly as with the presets, backward and bidirectionally. When a side charges, it registers `PenaltyExtensionFunction`,
   `MinMaxFeasibilityFunction` on the hard limits, `PenaltyCostFunction` and
-  `MinMaxDominanceFunction`: the model is then **forward only**. A rule that charges needs a
-  graph from `make_total_cost_graph`, and throws on any other: rcspp's default graph counts the
-  first component only, and would ignore the penalties.
+  `MinMaxDominanceFunction`: the model is then **forward only**, but for a soft range (below). A
+  rule that charges needs a graph from `make_total_cost_graph`, and throws on any other: rcspp's
+  default graph counts the first component only, and would ignore the penalties.
   `add_penalized_window_resource` and `add_penalized_range_resource` build the usual rules; a
   range's maximum applies at every node, its minimum at the nodes given (the sinks).
+- **A soft range reads backward.** A rule that charges a total that only grows once, for its
+  largest excess (`Charge::Worst`), with the same upper bound and upper side at every node and at
+  most one minimum, the same at every node that has one and charged rather than refused
+  (`PenaltyBounds::reads_backward`; `add_penalized_range_resource` makes one with a soft side), is
+  solved backward and bidirectionally too. Each half of a path pays the growth of its own excess,
+  and the join (`JoinedPenaltyCostFunction`, `CostKind::Joined`; see "A cost the join completes")
+  what the two totals `a` and `b` owe together:
+  `above(a + b - max) - above(a - max) - above(b - max) + below(min - (a + b))`. The join charges
+  the shortfall as at a sink, so **the minimum must apply at every sink and nowhere else**: the
+  model checks compare, on the model's arcs into a sink, the forward cost of a path with its
+  backward and joined costs, which tells a sink left out, but only on the arcs they probe. The
+  feasibility function's window is then `[0, max + the excess limit]` at every node
+  (`join_bounds()`): the same verdicts on a total of at least 0, and a join that tests `a + b`. A
+  per-node upper bound, two different minimums or a hard minimum keep the rule forward only.
 - **`make_total_cost_graph<Rs...>()`**: a graph whose label cost is the sum of every component's,
   penalties included (rcspp's default graph counts the objective only, and would ignore them), and
   whose dominance compares that total cost (`TotalCostDominanceFunction`): a soft constraint then

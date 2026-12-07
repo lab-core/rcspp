@@ -343,6 +343,22 @@ New features are summarised, with a pointer to where they are documented.
   counts; a composition cost function of your own adds nothing at the join and refuses such a
   component unless it overrides `is_joinable` and `join_cost`. Models whose cost is additive are
   solved as before. See "A cost the join completes" in `docs/cpp/concepts.md`.
+- **Soft ranges read backward.** A rule that charges a total once for its largest excess
+  (`Charge::Worst`), with the same upper bound and upper side at every node and at most one
+  minimum, charged (`PenaltyBounds::reads_backward`, as `add_penalized_range_resource` makes with a
+  soft side), is now accepted by backward and bidirectional searches: `PenaltyExtensionFunction`
+  declares `DirectionalResourceKind::Accumulate` for it and, going backward, pays the growth of
+  the suffix's own excess; the new `JoinedPenaltyCostFunction` (`CostKind::Joined`) charges at the
+  join what the two totals owe together, the minimum's shortfall among it; the feasibility
+  function's window is `PenaltyBounds::join_bounds()`. The minimum must apply at every sink and
+  nowhere else. Other soft rules stay forward only. See "Soft and hard bounds" in
+  `docs/cpp/concepts.md`.
+- **`JoinCheck` probes a joined cost.** For a cost the join completes, a bidirectional solve's
+  model checks compare, on the model's pairs of arcs into a sink, the forward cost of the path with
+  its two halves joined where they meet ("the join does not cost what the forward search does"),
+  which tells a soft minimum missing at a sink. `BackwardExtensionCheck`'s reversal probe no
+  longer pairs an arc into a sink with itself for such a cost (a path through a sink, which no
+  search builds, charged the sink twice).
 - **Finite-state machines with penalties read backward.** Given the graph's sources
   (`FiniteStateOptions::sources`), a soft machine is now accepted by backward and bidirectional
   searches, as a hard one: `FiniteStateReversal` holds, for a backward label, what the rest of its
