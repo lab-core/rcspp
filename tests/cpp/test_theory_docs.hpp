@@ -282,8 +282,8 @@ TEST(TheoryDocs, Page3NoWaitingDominanceIsUnsafe) {
     // does.
     const auto solve = [](ResourceGraph<RealResource>* graph) {
         return graph->solve<strategy::Simple>(AlgorithmBaseParams{},
-                                                      std::numeric_limits<double>::infinity(),
-                                                      /*preprocess=*/false);
+                                              std::numeric_limits<double>::infinity(),
+                                              /*preprocess=*/false);
     };
 
     // A dominates B at node 1, A arrives at 2 at 14, too early: nothing is found.

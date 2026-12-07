@@ -228,7 +228,7 @@ def test_page4_early_stops(p4):
 
 
 def test_page4_truncated_status(p4):
-    """Section 4.5: a truncated search misses the route, reports truncated, and is not a proof."""
+    """Section 4.5: a truncated search misses the route, and is not a proof."""
     status, proven, found = p4["truncated_status"]["exact"]
     assert status == "complete" and proven and [c for c, _ in found] == approx([-0.5])
     assert p4["truncated_status"]["truncated"] == ("truncated", False, [])
