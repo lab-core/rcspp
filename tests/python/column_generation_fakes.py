@@ -55,7 +55,7 @@ def make_path(cost: float, rows: Sequence[tuple[int, float]], reduced_cost: floa
 
 def proven_none() -> PricingResult:
     """No column, proven by an exact stage."""
-    return PricingResult(status=PricingStatus.Optimal, exact_stage=True)
+    return PricingResult(status=PricingStatus.Optimal)
 
 
 class ReceivedColumn(NamedTuple):
@@ -153,10 +153,7 @@ class ScriptedMasterSolver(MasterSolver):
 
 
 class ScriptedPricer(Pricer):
-    """A pricer that records each call and answers what the test scripts.
-
-    Keeps the base class's update and cost_scale.
-    """
+    """A pricer that records each call and answers what the test scripts."""
 
     def __init__(self, respond: Respond | None = None) -> None:
         super().__init__()

@@ -36,7 +36,6 @@ from rcspp.column_generation import (  # noqa: E402
     IntegerParams,
     IterationInfo,
     MasterProblem,
-    PricingChanges,
     PricingRequest,
     PricingResult,
     PricingStatus,
@@ -71,7 +70,7 @@ class CoverOneRow:
         self.solver = solver if solver else ScriptedMasterSolver()
         self.master = MasterProblem(self.solver)
         self.solver.make_rows(1, 1.0)
-        self.pricer = ScaledPricerWithPath(self)
+        self.pricer = PricerWithPath(self)
         self.master.add_pricer(self.pricer)
         self.path_allowed = True
         self.solver.on_solve = self.solve
@@ -84,13 +83,12 @@ class CoverOneRow:
         return SolverStatus.Optimal
 
 
-class ScaledPricerWithPath(ScriptedPricer):
-    """The pricer of CoverOneRow: counts updates too."""
+class PricerWithPath(ScriptedPricer):
+    """The pricer of CoverOneRow."""
 
     def __init__(self, toy: CoverOneRow) -> None:
         super().__init__(self.respond_with_path)
         self.toy = toy
-        self.updates: list[PricingChanges] = []
 
     def respond_with_path(self, duals: FloatArray, request: PricingRequest) -> PricingResult:
         result = proven_none()
@@ -100,9 +98,6 @@ class ScaledPricerWithPath(ScriptedPricer):
             result.columns = [make_path(PATH_COST, [(0, 1.0)], reduced_cost)]
 
         return result
-
-    def update(self, changes: PricingChanges) -> None:
-        self.updates.append(changes)
 
 
 class MisbehavingMasterSolver(ScriptedMasterSolver):
@@ -408,9 +403,9 @@ def test_a_second_run_continues_from_the_columns_it_has() -> None:
 # MARK: What proves convergence
 
 
-def test_a_pricer_proves_with_an_exact_stage_that_finished() -> None:
+def test_a_pricer_proves_with_a_search_that_finished() -> None:
     assert run_with_answer(proven_none()).status == ColumnGenerationStatus.Optimal
-    infeasible = PricingResult(status=PricingStatus.Infeasible, exact_stage=True)
+    infeasible = PricingResult(status=PricingStatus.Infeasible)
     assert run_with_answer(infeasible).status == ColumnGenerationStatus.Optimal
 
 
@@ -422,7 +417,7 @@ def test_a_pricer_with_nothing_to_price_proves_nothing_is_missing() -> None:
 @pytest.mark.parametrize(
     "answer",
     [
-        PricingResult(status=PricingStatus.Infeasible, exact_stage=True),
+        PricingResult(status=PricingStatus.Infeasible),
         PricingResult(status=PricingStatus.NotApplicable),
     ],
 )
@@ -436,11 +431,9 @@ def test_a_second_pricer_without_a_path_does_not_block_the_proof(answer: Pricing
 @pytest.mark.parametrize(
     "answer",
     [
-        PricingResult(status=PricingStatus.SolverLimit, exact_stage=True),
+        PricingResult(status=PricingStatus.SolverLimit),
         PricingResult(status=PricingStatus.Unknown),
-        PricingResult(status=PricingStatus.Optimal, exact_stage=False),
         PricingResult(),
-        PricingResult(status=PricingStatus.Infeasible),
     ],
 )
 def test_anything_else_proves_nothing(answer: PricingResult) -> None:

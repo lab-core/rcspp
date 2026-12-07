@@ -66,6 +66,9 @@ _STATUS_AFTER_FAILED_SOLVE = {
     SolverStatus.Other: ColumnGenerationStatus.SolverError,
 }
 
+# The pricing answers that prove no improving column exists.
+_PROOFS = (PricingStatus.Optimal, PricingStatus.Infeasible, PricingStatus.NotApplicable)
+
 
 def _checked(status: object) -> SolverStatus:
     """The status of an LP solve, checked: a master solver written in Python may answer
@@ -317,13 +320,10 @@ class ColumnGeneration:
                 seconds = time.perf_counter() - pricing_start
                 pricers.append(_pricer_info(priced, convexity_dual, seconds, statistics))
 
-            # Only an exact stage that finished proves there is no improving column. No path at
-            # all (Infeasible) proves it too: no column of any cost exists. A pricer with
-            # nothing to price holds no improving column.
-            finished = priced.status in (PricingStatus.Optimal, PricingStatus.Infeasible)
-            nothing_to_price = priced.status == PricingStatus.NotApplicable
-            proved = nothing_to_price or (priced.exact_stage and finished)
-            proven = proven and proved
+            # Only a search that finished proves there is no improving column. No path at all
+            # (Infeasible) proves it too: no column of any cost exists. A pricer with nothing
+            # to price holds no improving column.
+            proven = proven and priced.status in _PROOFS
 
             new_columns += len(priced.columns)
             master.add_columns(index, priced.columns)

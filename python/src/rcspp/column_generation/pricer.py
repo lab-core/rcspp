@@ -15,13 +15,13 @@ from .types import FloatArray
 class PricingStatus(Enum):
     """How a pricing call ended.
 
-    A pricer proves that no improving column exists with an exact stage
-    (:attr:`PricingResult.exact_stage`) that ended ``Optimal`` or ``Infeasible``, or with
-    ``NotApplicable``. Any other answer, from a heuristic stage or a search that stopped
-    early, proves nothing. The loop adds the columns returned and solves the master again;
-    when no pricer returns a column, the run is optimal only if every pricer proved it, and
-    ends ``NotProven`` otherwise (``TimeLimit`` when its time is up). A pricer that stopped
-    before the end of its search answers ``SolverLimit``, never ``Optimal``.
+    A pricer proves that no improving column exists by answering ``Optimal`` or
+    ``Infeasible`` (its search finished) or ``NotApplicable``. Any other answer proves
+    nothing; a heuristic search, which may miss a column, never answers ``Optimal``. The
+    loop adds the columns returned and solves the master again; when no pricer returns a
+    column, the run is optimal only if every pricer proved it, and ends ``NotProven``
+    otherwise (``TimeLimit`` when its time is up). A pricer that stopped before the end of
+    its search answers ``SolverLimit``, never ``Optimal``.
     """
 
     #: The search finished: no column better than those returned exists.
@@ -74,39 +74,19 @@ class PricingResult:
 
     #: The new columns; each ``Solution.column`` holds its cost and rows.
     columns: list[Solution] = field(default_factory=list[Solution])
+    #: Optimal, Infeasible or NotApplicable proves that no improving column exists.
     status: PricingStatus = PricingStatus.Unknown
-    #: Only an exact call that is Optimal or Infeasible, or a call answering NotApplicable,
-    #: proves that no improving column exists.
-    exact_stage: bool = False
     #: The stages the call ran, in order, the last one the stage it ended with; filled when
     #: :attr:`PricingRequest.search_details` asks for it, and empty from a pricer without
     #: stages.
     search_details: tuple[PricingStageInfo, ...] = ()
 
 
-@dataclass(frozen=True, kw_only=True)
-class PricingChanges:
-    """What changed in the pricing problem since the last call, passed to
-    :meth:`Pricer.update`.
-
-    The loop never sends it: the duals reach the pricer through :meth:`Pricer.price`. It is
-    for the code that changes a pricer's problem between calls, e.g. a branching rule that
-    removes arcs, so that a pricer can refresh what it caches.
-    """
-
-    #: Arc costs changed.
-    costs: bool = False
-    #: Resource bounds changed.
-    bounds: bool = False
-    #: Nodes or arcs were added or removed.
-    structure: bool = False
-
-
 class Pricer(ABC):
     """Finds columns with a negative reduced cost for one block of the master.
 
     Subclass it to price in Python: implement :meth:`price`, returning a
-    :class:`PricingResult`; :meth:`update` and :meth:`cost_scale` are optional.
+    :class:`PricingResult`.
     """
 
     @abstractmethod
@@ -121,10 +101,3 @@ class Pricer(ABC):
         Returns:
             The columns found, the status and a bound.
         """
-
-    def update(self, changes: PricingChanges) -> None:
-        """Tells the pricer its problem changed, so it can refresh cached state."""
-
-    def cost_scale(self) -> float:
-        """The typical magnitude of the costs its columns are made of (1 by default)."""
-        return 1.0
