@@ -187,6 +187,31 @@ def test_the_iteration_hook_keeps_what_it_is_given() -> None:
         seen[0].iteration = 5  # type: ignore[misc]
 
 
+def test_the_iteration_hook_can_stop_the_run() -> None:
+    # The hook stops the first run once; the second runs to the end.
+    toy = CoverOneRow()
+    stops = [True]
+    loop = toy.loop(ColumnGenerationParams(on_iteration=lambda info: bool(stops and stops.pop())))
+    result = loop.run()
+
+    # Stopped after the first complete iteration: its column is in, not yet solved over.
+    assert result.status == ColumnGenerationStatus.Stopped
+    assert result.iterations == 1 and result.objective == START_COST
+    assert len(loop.columns) == 1 and toy.solver.restore_calls == 1
+
+    # Run again: it goes on from that column.
+    result = loop.run()
+    assert result.status == ColumnGenerationStatus.Optimal and result.objective == PATH_COST
+    assert len(loop.columns) == 1 and toy.solver.restore_calls == 2
+
+
+@pytest.mark.parametrize("answer", [None, False, 1, "yes"])
+def test_only_true_stops_the_run(answer: Any) -> None:
+    toy = CoverOneRow()
+    result = toy.loop(ColumnGenerationParams(on_iteration=lambda info: answer)).run()
+    assert result.status == ColumnGenerationStatus.Optimal and result.iterations == 2
+
+
 def test_limits_statistics_and_the_integer_solve() -> None:
     toy = CoverOneRow()
     params = ColumnGenerationParams(
@@ -682,6 +707,7 @@ def test_the_statuses() -> None:
         "Unbounded",
         "TimeLimit",
         "IterationLimit",
+        "Stopped",
         "SolverError",
     ]
 
