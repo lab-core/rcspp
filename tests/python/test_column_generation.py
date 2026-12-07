@@ -9,6 +9,7 @@ import math
 import os
 import subprocess
 import sys
+import textwrap
 from dataclasses import FrozenInstanceError, replace
 from typing import Any
 
@@ -186,11 +187,20 @@ def test_a_python_pricer() -> None:
 
 def test_importing_the_layer_loads_no_lp_solver_package() -> None:
     # A new process: this one may have loaded them already.
-    code = (
-        "import sys, rcspp.column_generation as layer;"
-        "layer.HighspyMasterSolver;"
-        "print('gurobipy' in sys.modules, 'highspy' in sys.modules)"
-    )
+    # Telling a model apart imports neither package either.
+    code = textwrap.dedent("""
+        import sys
+        import rcspp.column_generation as layer
+
+        layer.HighspyMasterSolver
+
+        try:
+            layer.ColumnGeneration(object())
+        except TypeError:
+            pass
+
+        print("gurobipy" in sys.modules, "highspy" in sys.modules)
+        """)
     loaded = subprocess.run(
         [sys.executable, "-c", code],
         capture_output=True,
