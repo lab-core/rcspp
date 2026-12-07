@@ -137,12 +137,19 @@ writes the reduced costs into the graph's cost component, then runs its stages f
 stops at the first stage that finds a path below the threshold, or whose search proves that none
 exists.  Order the stages from the cheapest to the most exact.  A stage is:
 
-- a `PricingStage(algorithm, params, direction, exact)`: an algorithm with the arguments of
-  `ResourceGraph.solve`.  The dives and the tabu searches are heuristics, the other algorithms
-  exact (`exact` overrides that); a tabu stage needs a finite `params.max_iterations`;
+- a `PricingStage(algorithm, params, direction)`: an algorithm with the arguments of
+  `ResourceGraph.solve`; a tabu stage needs a finite `params.max_iterations`;
 - or a function `stage(graph, request)` of yours, e.g. several calls of `solve`: it searches the
-  graph as the `StageRequest` asks and returns a `SolveResult`, whose `proven` says whether it
-  proves that no better path exists.
+  graph as the `StageRequest` asks and returns one of its `SolveResult`s.
+
+A stage proves that no path below the threshold exists, beyond those it returned, when its
+search's result says so (`SolveResult.proven`).  The engine sets it for every algorithm: a search
+is a proof when it finished and dropped no label that could hide a path.  So an exact search
+proves unless a limit cut it short, and a heuristic proves only when it ran out of paths to try: a
+dive that tried every path is a proof, one cut short by its budget is not, and neither is a tabu
+search once it made an arc tabu.  A function stage proves what the result it returns proves:
+return a result for the graph as the pricer gave it, since a search on a graph you changed proves
+nothing about the pricer's.  To decide the proof yourself, write your own pricer (below).
 
 `pricer.last_stage_index` tells which stage the last call ended with.
 
@@ -153,7 +160,7 @@ A run ends with one of these statuses (`ColumnGenerationStatus`):
 | status | meaning |
 |---|---|
 | `Optimal` | no pricer found a column, and every one proved that none exists: the LP is optimal |
-| `NotProven` | no pricer found a column, but some pricer did not prove it (a heuristic stage never proves) |
+| `NotProven` | no pricer found a column, but some pricer did not prove it (a search cut short, a tabu search...) |
 | `RestrictedMasterInfeasible` | the master LP, with the columns it has, is infeasible: add starting columns or slacks |
 | `Unbounded` | the master LP is unbounded: look for a missing convexity row or bound |
 | `TimeLimit`, `IterationLimit` | `ColumnGenerationParams.timeout_s` or `max_iterations` was reached |
@@ -199,7 +206,23 @@ A pricer of your own subclasses `Pricer`: `price(duals, request)` returns a `Pri
 its columns as a `ColumnArrays` (built from numpy arrays: `ColumnArrays(costs, reduced_costs,
 starts, row_indices, values)`) and `proved=True` when it proves that no column below
 `request.reduced_cost_threshold` exists beyond those returned.  The reduced costs leave out the
-convexity dual, which the threshold already holds.
+convexity dual, which the threshold already holds.  It can still search a graph with the engine,
+and give the proof its own rule:
+
+```python
+from rcspp.column_generation import Pricer, PricingRequest, PricingResult
+
+
+class MyPricer(Pricer):
+    def __init__(self, graph):
+        self.graph = graph
+
+    def price(self, duals, request=PricingRequest()):
+        self.graph.update_reduced_costs(duals, 0)
+        searched = self.graph.solve("simple", request.reduced_cost_threshold)
+        columns = searched.column_arrays(request.reduced_cost_threshold)
+        return PricingResult(columns=columns, proved=searched.proven and my_own_rule())
+```
 
 ---
 

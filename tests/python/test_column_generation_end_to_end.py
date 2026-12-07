@@ -36,9 +36,13 @@ from rcspp.column_generation import (  # noqa: E402
     GurobipyMasterSolver,
     HighspyMasterSolver,
     MasterSolver,
+    Pricer,
+    PricingRequest,
+    PricingResult,
     PricingStage,
     SolverStatus,
 )
+from rcspp.column_generation.types import FloatArray  # noqa: E402
 from rcspp.graph import ResourceGraph  # noqa: E402
 
 # Accuracy of the values checked: within what LP solvers return.
@@ -393,6 +397,38 @@ def test_a_heuristic_stage_before_the_exact_one_gives_the_same_lp(
     new_columns, stage = seen[0]
     assert new_columns > 0 and stage == 0
     assert result.status == ColumnGenerationStatus.Optimal
+    assert result.objective == pytest.approx(Toy.lp, abs=TOLERANCE)
+
+
+class OwnProof(Pricer):
+    """A pricer of the user's over a graph: the engine's search, the user's proof."""
+
+    def __init__(self, graph: ResourceGraph, proves: bool) -> None:
+        self.graph = graph
+        self.proves = proves
+
+    def price(self, duals: FloatArray, request: PricingRequest = PricingRequest()) -> PricingResult:
+        self.graph.update_reduced_costs(duals, 0)
+        searched = self.graph.solve("simple", request.reduced_cost_threshold)
+        columns = searched.column_arrays(request.reduced_cost_threshold)
+        return PricingResult(columns=columns, proved=self.proves)
+
+
+@pytest.mark.parametrize(
+    ("proves", "status"),
+    [(True, ColumnGenerationStatus.Optimal), (False, ColumnGenerationStatus.NotProven)],
+)
+def test_a_pricer_of_the_users_decides_its_proof(
+    make_model: Callable[[], UserModel], proves: bool, status: ColumnGenerationStatus
+) -> None:
+    model = make_model()
+    add_customer_rows(model, Toy.customers, START_COST)
+    loop = ColumnGeneration(model.solver())
+    loop.add_pricer(OwnProof(routing_graph(Toy.capacity, Toy.demands, Toy.distances), proves))
+    result = loop.run()
+
+    # The same LP either way; only the proof differs.
+    assert result.status == status
     assert result.objective == pytest.approx(Toy.lp, abs=TOLERANCE)
 
 
