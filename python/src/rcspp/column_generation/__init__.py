@@ -17,7 +17,6 @@ solver.
 """
 
 from .column_generation_loop import ColumnGeneration, ColumnGenerationResult, ColumnGenerationStatus
-from .convergence import ConvergenceAction, ConvergenceContext
 from .graph_pricer import GraphPricer, PricingStage, Search, StageRequest
 from .master_problem import (
     ConvexityRow,
@@ -68,8 +67,6 @@ __all__ = [
     "ColumnGenerationResult",
     "ColumnGenerationStatus",
     "ColumnType",
-    "ConvergenceAction",
-    "ConvergenceContext",
     "ConvexityRow",
     "GraphPricer",
     "GurobipyMasterSolver",
