@@ -14,7 +14,7 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   (`T-2.5`), #128 (`T-1.29`), #131 (`T-2.7`), #132 (`T-1.23`), #137 (`T-1.26`, the head `0f66c914`). #139 closed
   (`D-516`). All drafts; review and merge order are the user's. `main` takes squash merges only: after each, the next
   PR is rebased with `--onto origin/main <parent's old head>`.
-- **This branch:** the plan block on #137's head (`D-370`). #60 (theory docs) conflicts with `main`.
+- **This branch:** the plan, on #137's head (`D-565`). #60 (theory docs) conflicts with `main`.
 - **Worktrees:** `../rcspp-dev` on `feature/column-generation-pricing-schedule` (#139's branch, rebased locally to
   `595a75a3`, pushed 2026-12-04; build `build/`), `../rcspp-options` on #137
   (`feature/column-generation-replay`; its own `.venv` and build `build-python/`), `../rcspp-rebase` detached on
@@ -128,15 +128,12 @@ Task:
     C++ CSR (`D-16`);
   - any new name: full words (`D-12`).
 - These files are not shipped docs. User-facing docs go in `docs/` once the code exists.
-- **This branch's layout (`D-370`):** `feature/column-generation` = the code stack's head, then every plan commit on
-  top (`plans/`, `benchmark-results/`, the markdownlint excludes in `.pre-commit-config.yaml`); never interleaved,
-  never mixed in one commit. Code is written and committed on its PR branch (own worktree). Commit the plan docs as
-  you go. Whenever the PR branch moves (new commit, fixup, rebase), move the plan block onto its head:
-  `git rebase --autostash --onto <new code head> <old code head> feature/column-generation`, after checking that
-  `git log --oneline <old code head>..feature/column-generation -- . ':!plans' ':!benchmark-results'
-  ':!.pre-commit-config.yaml'` prints nothing. Sibling code branches (parallel chats on the same base): the one
-  finishing second rebases onto the other, so the plan branch sits on one stack. The user force-pushes. Rebasing onto
-  another chat's branch or head: propose it to the user first, with what it keeps and drops (`D-373`).
+- **This branch's layout (`D-565`, supersedes `D-370` from 2026-12-06):** `feature/column-generation` holds the
+  plan; it stays on #137's head and is **not** rebased onto the code any more. The new stack's code lives on
+  `feature/column-generation-v2` and its layer branches (`D-563`), each in its own worktree; code commits never
+  touch `plans/`, plan commits hold only `plans/` and `benchmark-results/`. Commit the plan docs as you go,
+  staging and committing in one command (parallel chats share this working copy). Rebasing onto another chat's
+  branch or head: propose it to the user first (`D-373`). The user force-pushes.
 - **A new feature adds itself to the all-features test (`D-372`):** its runs in the benchmark's two all-features
   files and its check in their test; a package-only feature in the package's all-features test.
 
