@@ -35,12 +35,7 @@ from .pricer import (
     PricingStatus,
 )
 from .statistics import IterationInfo, PricerInfo, Statistics
-from .types import (
-    DEFAULT_RELATIVE_GAP,
-    ColumnType,
-    IntegerParams,
-    SolverStatus,
-)
+from .types import SolverStatus
 
 __all__ = [
     "ColumnArrays",
@@ -48,11 +43,9 @@ __all__ = [
     "ColumnGenerationParams",
     "ColumnGenerationResult",
     "ColumnGenerationStatus",
-    "ColumnType",
     "GraphPricer",
     "GurobipyMasterSolver",
     "HighspyMasterSolver",
-    "IntegerParams",
     "IterationInfo",
     "MasterColumn",
     "MasterSolver",
@@ -66,5 +59,4 @@ __all__ = [
     "SolverStatus",
     "StageRequest",
     "Statistics",
-    "DEFAULT_RELATIVE_GAP",
 ]
