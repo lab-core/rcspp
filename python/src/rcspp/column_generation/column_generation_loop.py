@@ -13,7 +13,6 @@ from typing import cast
 
 import numpy as np
 
-from .convergence import ConvergenceAction, ConvergenceContext
 from .master_problem import MasterProblem
 from .params import ColumnGenerationParams
 from .pricer import PricingRequest, PricingResult, PricingStatus
@@ -295,19 +294,6 @@ class ColumnGeneration:
                 )
                 break
 
-            # Proven convergence: the hook may change a pricer and ask for more.
-            if params.on_converged is not None:
-                context = ConvergenceContext(
-                    master=master,
-                    iteration=iterations,
-                    objective=objective,
-                    duals=duals,
-                    values=self._column_values(),
-                )
-
-                if params.on_converged(context) == ConvergenceAction.Continue:
-                    continue
-
             status = ColumnGenerationStatus.Optimal
             break
 
@@ -403,11 +389,6 @@ class ColumnGeneration:
         scale = max(scale, master.solver.largest_user_cost())
 
         return ToleranceContext(cost_scale=scale)
-
-    def _column_values(self) -> FloatArray:
-        """The value of every column, indexed like ``MasterProblem.columns``."""
-        ids = np.array([column.id for column in self._master.columns], dtype=np.uint64)
-        return np.asarray(self._master.solver.primal(ids), dtype=np.float64)
 
     def _nonzero_values(self) -> tuple[IdArray, FloatArray]:
         """The ids and values of the columns the last LP solution uses."""
