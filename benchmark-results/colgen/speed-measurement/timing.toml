@@ -11,7 +11,7 @@ timeout = 2100                  # kills a run's process 5 minutes after its own 
 [pricing.tabu-buckets-r]
 stages = [
   { algorithm = "tabu", max_solutions = 20, max_iterations = 1000 },
-  { algorithm = "simple", direction = "bidirectional", bucket_width = 20, bucket_resource = "time", half_way_point = 500, critical_resource_index = 1 },
+  { algorithm = "simple", direction = "bidirectional", bucket_width = 20, bucket_resource = "time", half_way_point = 500, critical_resource_index = 1, max_solutions = 1000 },
 ]
 
 [defaults]

@@ -73,11 +73,12 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   `benchmark-results/colgen/speed-measurement/`. Every layer now reports the engine's search and the column add apart,
   overhead = total - LP solves - search (`F-250`); code `99bf42d50` and `RC201_25` (`a6a3ba08c`, `F-255`) on
   `test/column-generation-column-arrays` in `C:\dev\rcspp-options`, committed locally; the user pushes it. Plan
-  `speed.toml` (9 instances x 2 pricing x 3 layers x 5 rounds), `speed_table.py`; the trials add up: the package's run
-  0.95-1.39x the bindings', its overhead 1.8-5.7x (`F-251`). The first server run ran out of memory (`F-254`): both
-  pricings on ng 8, the buckets with a half-way point, a memory cap (`D-570`). **Next:** the push, then the server
-  (§6: `timing.toml` first, the cut rule), the results into `home-server/speed-measurement/`, the tables and
-  `Q-106`'s threshold on the overhead per iteration.
+  `speed.toml` (48 runs x 5 rounds), `speed_table.py`; the trials add up: the package's run 0.95-1.39x the bindings',
+  its overhead 1.8-5.7x (`F-251`). The first server run ran out of memory (`F-254`): both pricings on ng 8, the
+  buckets with a half-way point, a memory cap (`D-570`); the exact stages capped at 1,000 columns per round, forward
+  without R201 and RC201 at 100 (`D-571`, proposed; `F-256`, `F-257`). **Next:** the push, then the server (§6:
+  `timing.toml` first, the cut rule), the results into `home-server/speed-measurement/`, the tables and `Q-106`'s
+  threshold on the overhead per iteration.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);

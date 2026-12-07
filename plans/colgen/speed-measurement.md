@@ -46,12 +46,12 @@ two checks (not built here: `USE_TESTS=OFF`).
 | what | value |
 |---|---|
 | instances | C101, R201, RC201 at 25, 50 and 100 customers (9) |
-| pricing | (a) `forward`: exact `simple`; (b) `tabu-buckets-c`, `-r`, `-rc`: tabu (20 solutions, 1000 iterations), then a bidirectional bucket stage (`bucket_width = 20` on time) whose halves meet at half the depot's closing time on the time (`half_way_point` 618 for C1, 500 for R2, 480 for RC2, `critical_resource_index = 1`); both on ng 8 (`D-570`) |
+| pricing | (a) `forward`: exact `simple`, without R201 and RC201 at 100 customers (`F-257`); (b) `tabu-buckets-c`, `-r`, `-rc`: tabu (20 solutions, 1000 iterations), then a bidirectional bucket stage (`bucket_width = 20` on time) whose halves meet at half the depot's closing time on the time (`half_way_point` 618 for C1, 500 for R2, 480 for RC2, `critical_resource_index = 1`); both on ng 8 (`D-570`); every exact stage capped at 1,000 columns per round (`max_solutions`, `D-571`) |
 | layers, masters | `package` + `highspy`; `cpp-bindings` + `highs`, `cpp-native` + `highs` (the C++ example's own HiGHS adapter: an all-C++ loop, as a user would copy it; `D-570`) |
 | start, integer | artificial; no integer solve |
 | rounds, limits | 5; `column_generation.timeout_s = 1800`, the process killed at 2100 s |
 | records | `statistics.iterations = ["times"]`; the solution kept (its LP check) |
-| size | 9 x 2 x 3 = 54 runs, 270 rounds |
+| size | (9 + 7) x 3 = 48 runs, 240 rounds |
 
 Analysis: `speed_table.py <folder>`: per run, the medians of solve, master, search, column add; the overhead in
 total, per iteration (ms) and per 1,000 columns, each median [min-max]; then package / bindings on the overhead, per
@@ -88,6 +88,8 @@ iteration 0.47-0.94 ms against the bindings' 0.13-0.38 (1.8-5.7x), its run 0.95-
 | F-253 | The benchmark names `forward` `exact` in run names (a single `simple` stage is the default pricing's content): the analysis reads the pricing from `pricing.stages` |
 | F-254 | **The bucket stage without a half-way point does not fit 6 GB at 100 customers:** the first server timing run (R201, package, full graph, both searches to their ends) passed 7.5 GB, the kernel killed it at 01:41 UTC 2026-12-07 and its tmux scope with it, ssh lost while it swapped. Hence `D-570`: ng 8, a half-way point, and a memory cap so that one run cannot take the machine down |
 | F-255 | **`RC201_25` had no instance file** (`instances/` holds `RC201_12`, `_50`, `_75`): its 30 runs would have crashed; `--check options` does not read the instances. Added on the prototype (`a6a3ba08c`, the first 25 customers, as the other subsets) |
+| F-256 | **The bucket stage returns every negative path, also with a half-way point:** R201 (package, ng 8, laptop) added 220,735 columns in one iteration, 864,000 by iteration 21, and outlasted its limit with the machine's memory full. Capped at 1,000 per round: Optimal in 108 iterations, 60,273 columns, 280 s (master 81, search 199, overhead 0.42), 231 MB peak |
+| F-257 | **Forward exact does not finish R201 or RC201 at 100 customers:** its first search alone outlasts the limit (R201: 900 s for one iteration; RC201: 2 iterations in 600 s), so those runs would measure only the limit. It finishes C101 (54 iterations, 3 s), R201_50 (41, 146 s) and RC201_50 (44, 11 s); laptop, package, capped |
 
 ## 6. The home server
 
@@ -106,4 +108,5 @@ user's go; the push from the laptop by the user). Then, over ssh (`server-setup.
 x 5) plus the rest, T from step 2 (at most 1800 s). T up to ~20 min: the whole plan. Above: the 100-customer instances
 at 3 rounds (a second file, `speed-100.toml`, with the 100-customer instances and `repeats = 3`, the first file
 without them); T at the limit (1800 s, the run cut): the 100-customer bucket stage dropped, as its
-runs would only measure the limit.
+runs would only measure the limit. On the laptop T is 280 s (`F-256`), and R201_50's forward run 146 s: the whole
+plan is about 5-6 hours there, so even at 2-3x on the server it fits a day.
