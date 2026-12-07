@@ -30,9 +30,14 @@ classifiers = [
 ]
 dependencies = [
   "networkx>=3,<4",
-  # rcspp.pricing_pool imports numpy, and the bindings' column arrays are numpy arrays.
+  # rcspp.pricing_pool imports numpy, and column generation works on numpy arrays.
   "numpy>=1.24",
 ]
+
+[project.optional-dependencies]
+# The master solvers over a model the user builds with these packages.
+highspy = ["highspy>=1.15"]
+gurobipy = ["gurobipy>=13"]
 
 [project.urls]
 Homepage = "https://github.com/lab-core/rcspp"
@@ -73,3 +78,17 @@ exclude = ".git,__pycache__,build,dist,venv"
 profile = "black"
 line_length = 100
 known_first_party = ["rcspp"]
+
+[tool.pyright]
+# Strict, as the editors' Pylance; the package is read from the sources, its compiled core from
+# the virtual environment (whose stubs sit next to the sources, hence no missing-source warning).
+typeCheckingMode = "strict"
+extraPaths = [
+  "python/src",
+  "tests/python",
+  "examples/python",
+]
+venvPath = "."
+venv = ".venv"
+exclude = ["build*", "**/__pycache__", ".venv", "venv", "third_party"]
+reportMissingModuleSource = false
