@@ -1,0 +1,80 @@
+{
+  "record": {
+    "source": {
+      "commit": "99bf42d50c492595123ab13d02bb2c464e4c0d78",
+      "uncommitted_changes": false,
+      "changes_digest": null,
+      "branch": "test/column-generation-column-arrays"
+    },
+    "code": {
+      "rcspp": "C:\\dev\\rcspp-options\\build-python\\python\\rcspp\\__init__.py",
+      "core": "C:\\dev\\rcspp-options\\build-python\\python\\rcspp\\_core.cp314-win_amd64.pyd",
+      "core_file": {
+        "bytes": 11305472,
+        "modified": "2026-12-07T00:38:25.848536+00:00"
+      },
+      "build": "C:\\dev\\rcspp-options\\build-python",
+      "generator": "Visual Studio 18 2026",
+      "build_type": "Release",
+      "compiler": "C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/bin/Hostx64/x64/cl.exe",
+      "compiler_id": "MSVC",
+      "compiler_version": "19.51.36260.0",
+      "options": {
+        "USE_COLUMN_GENERATION_EXAMPLE": "ON",
+        "USE_COLUMN_GENERATION_EXAMPLE_GUROBI": "OFF",
+        "USE_COLUMN_GENERATION_EXAMPLE_HIGHS": "ON",
+        "USE_COVERAGE": "OFF",
+        "USE_DOTNET_STD_21": "ON",
+        "USE_EXAMPLES": "ON",
+        "USE_PYTHON": "ON",
+        "USE_TESTS": "OFF"
+      }
+    },
+    "versions": {
+      "python": "3.14.0",
+      "rcspp": "0.0.2.dev1",
+      "numpy": "2.5.3",
+      "highspy": "1.15.1",
+      "highspy_highs": "1.15.1",
+      "highs": "1.15.1"
+    },
+    "machine": {
+      "label": null,
+      "system": "Windows-11-10.0.26300-SP0",
+      "processor": "11th Gen Intel(R) Core(TM) i7-1165G7 @ 2.80GHz",
+      "physical_cores": 4,
+      "logical_cores": 8,
+      "memory_bytes": 12606803968
+    },
+    "benchmark": {
+      "processes": 1,
+      "solver_threads": null,
+      "integer_threads": null
+    }
+  },
+  "events": [
+    {
+      "time": "2026-12-07T03:07:31.933+00:00",
+      "event": "started",
+      "total": 18,
+      "finished": 0,
+      "to_run": 18,
+      "unfinished": 0,
+      "timeouts_to_run_again": 0,
+      "crashes_to_run_again": 0
+    },
+    {
+      "time": "2026-12-07T03:07:54.374+00:00",
+      "event": "finished",
+      "total": 18,
+      "finished": 18,
+      "timeouts": 0,
+      "failed_checks": 0,
+      "crashed": 0
+    }
+  ],
+  "processes": 1,
+  "runs": 18,
+  "rounds": 1,
+  "dropped": []
+}

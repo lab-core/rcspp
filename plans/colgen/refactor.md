@@ -91,7 +91,7 @@ built (files, commits, tests): `implementation.md`, one layer at a time.
 | L0.6 | Any other binding the profile asks for: none (`update_reduced_costs` 0.001 s per 14 calls) | - | x |
 | L0.7 | The core and binding changes the package needs, ported (`solution.hpp`, `solve_result.hpp`, `active_call.hpp`, `graph.py`) | M | - |
 | L0.8 | A small timing script that outlives the benchmark (`Q-106`'s check): **moved to L5.2** (`implementation.md` L0: neither the package nor the C++ example's bindings exist on the new stack before L2, L5) | S | - |
-| L0.9 | **The precise measurement (the user, 2026-12-06):** on the prototype (`test/column-generation-column-arrays`), the home server; per run master (LP solves), search (the engine's `graph.solve`), column add and **overhead** (total minus master minus search), in total, per iteration and per 1,000 columns, package against C++ bindings (native as reference); C101, R201, RC201 at 25, 50, 100; (a) forward exact ng 8, (b) a heuristic stage then buckets without half-way; 5 rounds, median and spread, 30 min limit. Decides `Q-106`'s rule, stated on the overhead; repeated at L1.8 and L5.2 by L0.8's script. IDs for its chat: `D-570`+, `Q-140`+, `F-250`+. **2026-12-06:** timers in every layer (`99bf42d50` on the prototype, local), plan, analysis and trial done (`speed-measurement.md`); next the server run | M | ~ |
+| L0.9 | **The precise measurement (the user, 2026-12-06):** on the prototype (`test/column-generation-column-arrays`), the home server; per run master (LP solves), search (the engine's `graph.solve`), column add and **overhead** (total minus master minus search), in total, per iteration and per 1,000 columns, package against C++ bindings (native as reference); C101, R201, RC201 at 25, 50, 100; (a) forward exact ng 8, (b) a heuristic stage then buckets without half-way; 5 rounds, median and spread, 30 min limit. Decides `Q-106`'s rule, stated on the overhead; repeated at L1.8 and L5.2 by L0.8's script. IDs for its chat: `D-570`+, `Q-140`+, `F-250`+. **2026-12-06:** timers in every layer (`99bf42d50` on the prototype, local), plan, analysis and trial done (`speed-measurement.md`); the first server run ran out of memory (buckets without half-way on the full graph, `F-254`): both pricings on ng 8, the buckets with a half-way point (`D-570`); next the server run | M | ~ |
 
 ### L1. Contracts (reviewed: `D-520`-`D-523`, `D-527`-`D-529`, `D-531`)
 
@@ -159,5 +159,5 @@ built (files, commits, tests): `implementation.md`, one layer at a time.
 | Q-110 | The convexity row | → `D-538`: kept, `convexity_row=k` |
 | Q-131 | Starting columns as `(cost, rows)` | → `D-558`: no `add_columns`, the user's own variables |
 | Q-132 | `run(solve_integer=True)`'s details | → `D-560` |
-| Q-140 | The speed measurement's choices: the C++ layers' master, the bucket setup's graph | `highs`; the full graph (`speed-measurement.md` §3) |
+| Q-140 | The speed measurement's choices: the C++ layers' master, the bucket setup | → `D-570` |
 | Q-109 | The column pool | → `D-539`: parked, with column removal |

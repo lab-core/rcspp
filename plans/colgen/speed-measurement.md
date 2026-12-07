@@ -46,8 +46,8 @@ two checks (not built here: `USE_TESTS=OFF`).
 | what | value |
 |---|---|
 | instances | C101, R201, RC201 at 25, 50 and 100 customers (9) |
-| pricing | (a) `forward`: exact `simple`, ng 8; (b) `tabu-buckets`: tabu (20 solutions, 1000 iterations), then the replay slide's bucket stage (bidirectional, `bucket_width = 20` on time, no half-way point), full graph |
-| layers, masters | `package` + `highspy`; `cpp-bindings` + `highs`, `cpp-native` + `highs` (the C++ example's own HiGHS adapter: an all-C++ loop, as a user would copy it) |
+| pricing | (a) `forward`: exact `simple`; (b) `tabu-buckets-c`, `-r`, `-rc`: tabu (20 solutions, 1000 iterations), then a bidirectional bucket stage (`bucket_width = 20` on time) whose halves meet at half the depot's closing time on the time (`half_way_point` 618 for C1, 500 for R2, 480 for RC2, `critical_resource_index = 1`); both on ng 8 (`D-570`) |
+| layers, masters | `package` + `highspy`; `cpp-bindings` + `highs`, `cpp-native` + `highs` (the C++ example's own HiGHS adapter: an all-C++ loop, as a user would copy it; `D-570`) |
 | start, integer | artificial; no integer solve |
 | rounds, limits | 5; `column_generation.timeout_s = 1800`, the process killed at 2100 s |
 | records | `statistics.iterations = ["times"]`; the solution kept (its LP check) |
@@ -73,6 +73,11 @@ pricing, overhead >= 0).
 | tabu, buckets | C++ bindings | 40, 861 | 0.213 | 0.021 | 0.188 | 0.001 | 0.003 | 0.08 |
 | tabu, buckets | C++ native | 40, 861 | 0.214 | 0.021 | 0.191 | 0.001 | 0.003 | 0.06 |
 
+A second trial on `D-570`'s setup (`trial-25-half-way/`, tables in `trial-25-half-way-tables.md`; the three
+25-customer instances, both pricings, every layer, one round, with the `pricers` and `search` records): every round
+Optimal and adding up, every bucket stage with `half_way_used` true in all three layers. The package's overhead per
+iteration 0.47-0.94 ms against the bindings' 0.13-0.38 (1.8-5.7x), its run 0.95-1.39x the bindings'.
+
 ## 5. Findings
 
 | ID | finding |
@@ -81,13 +86,16 @@ pricing, overhead >= 0).
 | F-251 | **The whole run hides the overhead, as the user said:** on the trial the package's run is 1.06-1.11x the bindings', its overhead 4.4-4.8x (0.38-0.48 ms per iteration against 0.08-0.11); one round on a laptop, to be measured on the server |
 | F-252 | **Bindings and native differ by ~0.02-0.03 ms per iteration** on the trial (the same C++ loop; the iteration hook's record in Python against C++): the bindings stand for the C++ example as Python users run it |
 | F-253 | The benchmark names `forward` `exact` in run names (a single `simple` stage is the default pricing's content): the analysis reads the pricing from `pricing.stages` |
+| F-254 | **The bucket stage without a half-way point does not fit 6 GB at 100 customers:** the first server timing run (R201, package, full graph, both searches to their ends) passed 7.5 GB, the kernel killed it at 01:41 UTC 2026-12-07 and its tmux scope with it, ssh lost while it swapped. Hence `D-570`: ng 8, a half-way point, and a memory cap so that one run cannot take the machine down |
+| F-255 | **`RC201_25` had no instance file** (`instances/` holds `RC201_12`, `_50`, `_75`): its 30 runs would have crashed; `--check options` does not read the instances. Added on the prototype (`a6a3ba08c`, the first 25 customers, as the other subsets) |
 
 ## 6. The home server
 
-Needs the timer commit there: `test/column-generation-column-arrays` pushed with `99bf42d50` (the user's go). Then, over
-ssh (`server-setup.md` §8's form):
+Needs the timer commit there: `test/column-generation-column-arrays` pushed with `99bf42d50` and `a6a3ba08c` (the
+user's go; the push from the laptop by the user). Then, over ssh (`server-setup.md` §8's form):
 
-1. Update and build, in `tmux new -s speed`: `git status --short` (clean), `git fetch origin`,
+1. Update and build, in `systemd-run --user --scope -p MemoryMax=4500M -p MemorySwapMax=0 tmux new -s speed` (a run
+   past the cap is killed alone and recorded as crashed; `F-254`): `git status --short` (clean), `git fetch origin`,
    `git switch test/column-generation-column-arrays` (or `-c ... --track origin/...` the first time), `git pull`,
    `git lfs pull`, `git submodule update --init --recursive`, `cmake --build build-python --parallel 2`.
 2. One 100-customer bucket run timed: `timing.toml`, R201, `package`, `tabu-buckets` (the most columns, the slowest

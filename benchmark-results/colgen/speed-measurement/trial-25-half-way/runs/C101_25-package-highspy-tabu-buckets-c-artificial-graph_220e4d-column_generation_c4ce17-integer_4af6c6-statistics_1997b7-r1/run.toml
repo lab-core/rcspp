@@ -1,0 +1,48 @@
+layer = "package"
+
+[instance]
+type = "solomon"
+name = "C101_25"
+
+[master]
+type = "highspy"
+
+[master.parameters]
+
+[[pricing.stages]]
+algorithm = "tabu"
+max_solutions = 20
+max_iterations = 1000
+
+[[pricing.stages]]
+algorithm = "simple"
+direction = "bidirectional"
+bucket_width = 20
+bucket_resource = "time"
+half_way_point = 618
+critical_resource_index = 1
+
+[start]
+type = "artificial"
+cost_factor = 10000.0
+
+[graph]
+relaxation = "ng"
+ng_size = 8
+
+[column_generation]
+timeout_s = 1800.0
+
+[integer]
+solve = false
+timeout_s = 60.0
+column_type = "binary"
+
+[statistics]
+process = true
+solution = true
+iterations = [
+    "times",
+    "pricers",
+    "search",
+]

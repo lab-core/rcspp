@@ -71,10 +71,11 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   stack.
 - **The precise speed measurement (2026-12-06, `refactor.md` L0.9):** `speed-measurement.md`; files in
   `benchmark-results/colgen/speed-measurement/`. Every layer now reports the engine's search and the column add apart,
-  overhead = total - LP solves - search (`F-250`); code `99bf42d50` on `test/column-generation-column-arrays` in
-  `C:\dev\rcspp-options`, committed locally, **not pushed** (the user's go). Plan `speed.toml` (9 instances x 2 pricing
-  x 3 layers x 5 rounds), `speed_table.py`; the trial on C101_25 adds up: the package's run 1.06-1.11x the bindings',
-  its overhead 4.4-4.8x (`F-251`). Open `Q-140` (masters, the bucket graph). **Next:** the push, then the server
+  overhead = total - LP solves - search (`F-250`); code `99bf42d50` and `RC201_25` (`a6a3ba08c`, `F-255`) on
+  `test/column-generation-column-arrays` in `C:\dev\rcspp-options`, committed locally; the user pushes it. Plan
+  `speed.toml` (9 instances x 2 pricing x 3 layers x 5 rounds), `speed_table.py`; the trials add up: the package's run
+  0.95-1.39x the bindings', its overhead 1.8-5.7x (`F-251`). The first server run ran out of memory (`F-254`): both
+  pricings on ng 8, the buckets with a half-way point, a memory cap (`D-570`). **Next:** the push, then the server
   (§6: `timing.toml` first, the cut rule), the results into `home-server/speed-measurement/`, the tables and
   `Q-106`'s threshold on the overhead per iteration.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch

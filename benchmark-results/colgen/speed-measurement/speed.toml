@@ -1,7 +1,7 @@
 # The precise speed measurement (refactor.md L0.9, speed-measurement.md): where each layer spends its time
 # around the LP solves and the search, per run and per iteration. From benchmarks/column_generation of the
 # column arrays worktree (test/column-generation-column-arrays):
-#   python benchmark.py <this file> --build <build> --output results/speed-measurement --processes 1
+#   python benchmark.py <this file> --processes 1 --machine home-server
 #
 # result.json: master_seconds (LP solves), search_seconds (the engine's own searches), column_add_seconds,
 # overhead_seconds = solve_seconds - master_seconds - search_seconds. iterations.jsonl: the same per iteration.
@@ -10,49 +10,84 @@
 repeats = 5
 timeout = 2100                  # kills a run's process 5 minutes after its own limit
 
-# (a) The exact forward search on ng-routes.
+# (a) The exact forward search.
 [pricing.forward]
 stages = [{ algorithm = "simple" }]
 
-# (b) A capped tabu search, then the replay slide's bucket stage: no half-way point, so both searches run to
-# their ends and the join returns many paths (the many-column case).
-[pricing.tabu-buckets]
+# (b) A capped tabu search, then a bidirectional bucket stage, the halves meeting at half the depot's closing
+# time (resource 1, the time): C1 closes at 1236, R2 at 1000, RC2 at 960.
+[pricing.tabu-buckets-c]
 stages = [
   { algorithm = "tabu", max_solutions = 20, max_iterations = 1000 },
-  { algorithm = "simple", direction = "bidirectional", bucket_width = 20, bucket_resource = "time" },
+  { algorithm = "simple", direction = "bidirectional", bucket_width = 20, bucket_resource = "time", half_way_point = 618, critical_resource_index = 1 },
+]
+
+[pricing.tabu-buckets-r]
+stages = [
+  { algorithm = "tabu", max_solutions = 20, max_iterations = 1000 },
+  { algorithm = "simple", direction = "bidirectional", bucket_width = 20, bucket_resource = "time", half_way_point = 500, critical_resource_index = 1 },
+]
+
+[pricing.tabu-buckets-rc]
+stages = [
+  { algorithm = "tabu", max_solutions = 20, max_iterations = 1000 },
+  { algorithm = "simple", direction = "bidirectional", bucket_width = 20, bucket_resource = "time", half_way_point = 480, critical_resource_index = 1 },
 ]
 
 [defaults]
 start = { type = "artificial" }
+graph = { relaxation = "ng", ng_size = 8 }
 column_generation = { timeout_s = 1800 }
 integer = { solve = false }
 statistics = { iterations = ["times"] }
 
 # The package and the C++ example's bindings, the C++ example natively as the reference; each layer's
 # HiGHS master: the package's highspy, the C++ example's own HiGHS adapter in the two others (an all-C++
-# loop, as a user would copy it). Forward on ng 8, the buckets on the full graph.
+# loop, as a user would copy it). Both pricings on ng 8.
 [[matrix]]
 instance = ["C101_25", "R201_25", "RC201_25", "C101_50", "R201_50", "RC201_50", "C101", "R201", "RC201"]
 layer = ["package"]
 master = ["highspy"]
 pricing = ["forward"]
-graph = [{ relaxation = "ng", ng_size = 8 }]
 
 [[matrix]]
 instance = ["C101_25", "R201_25", "RC201_25", "C101_50", "R201_50", "RC201_50", "C101", "R201", "RC201"]
 layer = ["cpp-bindings", "cpp-native"]
 master = ["highs"]
 pricing = ["forward"]
-graph = [{ relaxation = "ng", ng_size = 8 }]
 
 [[matrix]]
-instance = ["C101_25", "R201_25", "RC201_25", "C101_50", "R201_50", "RC201_50", "C101", "R201", "RC201"]
+instance = ["C101_25", "C101_50", "C101"]
 layer = ["package"]
 master = ["highspy"]
-pricing = ["tabu-buckets"]
+pricing = ["tabu-buckets-c"]
 
 [[matrix]]
-instance = ["C101_25", "R201_25", "RC201_25", "C101_50", "R201_50", "RC201_50", "C101", "R201", "RC201"]
+instance = ["C101_25", "C101_50", "C101"]
 layer = ["cpp-bindings", "cpp-native"]
 master = ["highs"]
-pricing = ["tabu-buckets"]
+pricing = ["tabu-buckets-c"]
+
+[[matrix]]
+instance = ["R201_25", "R201_50", "R201"]
+layer = ["package"]
+master = ["highspy"]
+pricing = ["tabu-buckets-r"]
+
+[[matrix]]
+instance = ["R201_25", "R201_50", "R201"]
+layer = ["cpp-bindings", "cpp-native"]
+master = ["highs"]
+pricing = ["tabu-buckets-r"]
+
+[[matrix]]
+instance = ["RC201_25", "RC201_50", "RC201"]
+layer = ["package"]
+master = ["highspy"]
+pricing = ["tabu-buckets-rc"]
+
+[[matrix]]
+instance = ["RC201_25", "RC201_50", "RC201"]
+layer = ["cpp-bindings", "cpp-native"]
+master = ["highs"]
+pricing = ["tabu-buckets-rc"]
