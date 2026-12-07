@@ -25,7 +25,7 @@ sys.path.insert(
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from column_generation_fakes import ScriptedPricer, make_path  # noqa: E402
+from column_generation_fakes import ScriptedPricer, make_path, master_solver_script  # noqa: E402
 
 import rcspp.column_generation as layer  # noqa: E402
 
@@ -122,55 +122,6 @@ def lp_solver(model: Any = None) -> Any:
     return solver
 
 
-def self_test_script(solver: Any) -> None:
-    """What the master solver self-test checks, on a master solver over an empty model:
-
-    rows, columns under ids that are not their positions, values read in another order,
-    a column added after a solve, the integer solve with integer, binary, then integer
-    columns.
-    """
-    solver.add_rows(layer.RowBatch([2.0, 1.0, -math.inf], [2.0, math.inf, 1.5]))
-    lower, upper = solver.row_bounds()
-    assert lower.tolist() == [2.0, 1.0, -math.inf] and upper.tolist() == [2.0, math.inf, 1.5]
-
-    solver.add_columns(
-        layer.ColumnBatch(
-            ids=[7, 3, 5],
-            cost=[1.0, 3.0, 1.0],
-            lower=[0.0, 0.0, 0.0],
-            upper=[math.inf] * 3,
-            starts=[0, 2, 4, 6],
-            row_indices=[0, 2, 0, 1, 1, 2],
-            values=[1.0] * 6,
-        )
-    )
-    assert solver.solve_relaxation(layer.RelaxationParams()) == layer.SolverStatus.Optimal
-    assert solver.objective() == pytest.approx(3.75)
-    assert solver.duals() == pytest.approx([1.5, 1.5, -0.5])
-    ids = np.array([5, 7, 3], dtype=np.uint64)
-    assert solver.primal(ids) == pytest.approx([0.25, 1.25, 0.75])
-
-    solver.add_columns(column(9, 0.5, [(0, 1.0), (1, 1.0)]))
-    assert solver.solve_relaxation(layer.RelaxationParams()) == layer.SolverStatus.Optimal
-    assert solver.objective() == pytest.approx(1.0)
-    assert solver.duals() == pytest.approx([0.5, 0.0, 0.0])
-    assert solver.primal(np.array([9, 7], dtype=np.uint64)) == pytest.approx([2.0, 0.0])
-
-    # The relaxation gives 0.55; the integer optimum stays 1.0.
-    solver.add_columns(column(11, 0.2, [(0, 4.0)]))
-    assert solver.solve_integer(layer.IntegerParams()) == layer.SolverStatus.Optimal
-    assert solver.objective() == pytest.approx(1.0)
-    assert solver.primal(np.array([11, 9, 7], dtype=np.uint64)) == pytest.approx([0.0, 2.0, 0.0])
-
-    # Binary columns: x4 can no longer be 2. Then integer ones again.
-    binary = layer.IntegerParams(column_type=layer.ColumnType.Binary)
-    assert solver.solve_integer(binary) == layer.SolverStatus.Optimal
-    assert solver.objective() == pytest.approx(1.5)
-    assert solver.primal(np.array([11, 9, 7], dtype=np.uint64)) == pytest.approx([0.0, 1.0, 1.0])
-    assert solver.solve_integer(layer.IntegerParams()) == layer.SolverStatus.Optimal
-    assert solver.objective() == pytest.approx(1.0)
-
-
 def test_row_bounds_from_the_model() -> None:
     model = new_model()
     solver = layer.GurobipyMasterSolver(model, lp_rows(model))
@@ -205,21 +156,12 @@ def test_every_constraint_by_default() -> None:
     assert layer.GurobipyMasterSolver(model).number_of_rows() == 3
 
 
-def test_passes_the_script_of_the_master_solver_self_test() -> None:
-    self_test_script(layer.GurobipyMasterSolver(new_model()))
+def test_passes_the_master_solver_script() -> None:
+    master_solver_script(layer.GurobipyMasterSolver(new_model()))
 
     maximizing = new_model()
     maximizing.ModelSense = GRB.MAXIMIZE
-    self_test_script(layer.GurobipyMasterSolver(maximizing))
-
-
-def test_passes_the_master_solver_self_test() -> None:
-    maximizing = new_model()
-    maximizing.ModelSense = GRB.MAXIMIZE
-    report = layer.master_solver_self_test(
-        layer.GurobipyMasterSolver(new_model()), layer.GurobipyMasterSolver(maximizing)
-    )
-    assert report.failures == ()
+    master_solver_script(layer.GurobipyMasterSolver(maximizing))
 
 
 def test_a_master_problem_over_the_master_solver() -> None:

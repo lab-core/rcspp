@@ -7,13 +7,14 @@ generation layer.
 Each records what it is given and answers what the test scripts.
 """
 
+import math
 import os
 import sys
 from collections.abc import Callable, Sequence
-from enum import Enum, auto
 from typing import NamedTuple, TypeAlias
 
 import numpy as np
+import pytest
 
 sys.path.insert(
     0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "python", "src")
@@ -208,131 +209,66 @@ class ScaledPricer(Pricer):
         return self.scale
 
 
-# The answers of the self-test's LP (see master_solver_self_test), as a minimization; values
-# in the order the columns are added: with x1, x2, x3 (first), then with x4 too (second).
-FIRST_OBJECTIVE = 3.75
-FIRST_DUALS = [1.5, 1.5, -0.5]
-FIRST_VALUES = [1.25, 0.75, 0.25]
-SECOND_OBJECTIVE = 1.0
-SECOND_DUALS = [0.5, 0.0, 0.0]
-SECOND_VALUES = [0.0, 0.0, 0.0, 2.0]
-
-# With x5 too: the integer optimum.
-INTEGER_OBJECTIVE = 1.0
-INTEGER_VALUES = [0.0, 0.0, 0.0, 2.0, 0.0]
-
-# The LP optimum with x5: what an integer solve that solves the relaxation answers.
-RELAXED_OBJECTIVE = 0.55
-RELAXED_VALUES = [0.0, 0.0, 0.0, 1.0, 0.25]
-
-# With binary columns.
-BINARY_OBJECTIVE = 1.5
-BINARY_VALUES = [1.0, 0.0, 0.0, 1.0, 0.0]
+# MARK: The master solver script
 
 
-class Mistake(Enum):
-    """What SelfTestMasterSolver gets wrong."""
+def master_solver_script(solver: MasterSolver) -> None:
+    """Checks a master solver over an empty model on an LP whose answers are known.
 
-    NONE = auto()
-    CANNOT_ADD_ROWS = auto()
-    FLIPS_LESS_EQUAL_DUAL = auto()
-    KEEPS_MAXIMIZATION = auto()
-    VALUES_BY_POSITION = auto()
-    IGNORES_ADDED_COLUMN = auto()
-    SOLVES_THE_RELAXATION = auto()
-    IGNORES_BINARY = auto()
-    KEEPS_BINARY_BOUNDS = auto()
+    Rows, columns under ids that are not their positions, values read in another order,
+    a column added after a solve, the integer solve with integer, binary, then integer
+    columns.
+    """
+    solver.add_rows(RowBatch([2.0, 1.0, -math.inf], [2.0, math.inf, 1.5]))
+    lower, upper = solver.row_bounds()
+    assert lower.tolist() == [2.0, 1.0, -math.inf] and upper.tolist() == [2.0, math.inf, 1.5]
+
+    solver.add_columns(
+        ColumnBatch(
+            ids=[7, 3, 5],
+            cost=[1.0, 3.0, 1.0],
+            lower=[0.0, 0.0, 0.0],
+            upper=[math.inf] * 3,
+            starts=[0, 2, 4, 6],
+            row_indices=[0, 2, 0, 1, 1, 2],
+            values=[1.0] * 6,
+        )
+    )
+    assert solver.solve_relaxation(RelaxationParams()) == SolverStatus.Optimal
+    assert solver.objective() == pytest.approx(3.75)
+    assert solver.duals() == pytest.approx([1.5, 1.5, -0.5])
+    ids = np.array([5, 7, 3], dtype=np.uint64)
+    assert solver.primal(ids) == pytest.approx([0.25, 1.25, 0.75])
+
+    solver.add_columns(_one_column(9, 0.5, [(0, 1.0), (1, 1.0)]))
+    assert solver.solve_relaxation(RelaxationParams()) == SolverStatus.Optimal
+    assert solver.objective() == pytest.approx(1.0)
+    assert solver.duals() == pytest.approx([0.5, 0.0, 0.0])
+    assert solver.primal(np.array([9, 7], dtype=np.uint64)) == pytest.approx([2.0, 0.0])
+
+    # The relaxation gives 0.55; the integer optimum stays 1.0.
+    solver.add_columns(_one_column(11, 0.2, [(0, 4.0)]))
+    assert solver.solve_integer(IntegerParams()) == SolverStatus.Optimal
+    assert solver.objective() == pytest.approx(1.0)
+    assert solver.primal(np.array([11, 9, 7], dtype=np.uint64)) == pytest.approx([0.0, 2.0, 0.0])
+
+    # Binary columns: x4 can no longer be 2. Then integer ones again, without that bound.
+    binary = IntegerParams(column_type=ColumnType.Binary)
+    assert solver.solve_integer(binary) == SolverStatus.Optimal
+    assert solver.objective() == pytest.approx(1.5)
+    assert solver.primal(np.array([11, 9, 7], dtype=np.uint64)) == pytest.approx([0.0, 1.0, 1.0])
+    assert solver.solve_integer(IntegerParams()) == SolverStatus.Optimal
+    assert solver.objective() == pytest.approx(1.0)
 
 
-class SelfTestMasterSolver(MasterSolver):
-    """Answers what a correct master solver would on the self-test's LP, except for its
-    mistake (a Python port of a part of the C++ fake)."""
-
-    def __init__(self, mistake: Mistake = Mistake.NONE, maximizing: bool = False) -> None:
-        super().__init__()
-        self.mistake = mistake
-        self.maximizing = maximizing
-        self.lower: list[float] = []
-        self.upper: list[float] = []
-        self.ids: list[int] = []
-        self.objective_value = 0.0
-        self.dual_values: list[float] = []
-        self.values: list[float] = []
-        self.binary_solved = False
-
-    def number_of_rows(self) -> int:
-        return len(self.lower)
-
-    def row_bounds(self) -> tuple[FloatArray, FloatArray]:
-        return np.array(self.lower, dtype=np.float64), np.array(self.upper, dtype=np.float64)
-
-    def add_rows(self, rows: RowBatch) -> None:
-        self.lower.extend(float(value) for value in rows.lower)
-        self.upper.extend(float(value) for value in rows.upper)
-
-    def add_columns(self, columns: ColumnBatch) -> None:
-        if self.mistake == Mistake.IGNORES_ADDED_COLUMN and self.ids:
-            return
-
-        self.ids.extend(int(column_id) for column_id in columns.ids)
-
-    def solve_relaxation(self, params: RelaxationParams = RelaxationParams()) -> SolverStatus:
-        if len(self.ids) == len(FIRST_VALUES):
-            self._answer(FIRST_OBJECTIVE, FIRST_DUALS, FIRST_VALUES)
-        else:
-            self._answer(SECOND_OBJECTIVE, SECOND_DUALS, SECOND_VALUES)
-
-        return SolverStatus.Optimal
-
-    def objective(self) -> float:
-        return self._sign() * self.objective_value
-
-    def duals(self) -> FloatArray:
-        duals = [self._sign() * dual for dual in self.dual_values]
-
-        if self.mistake == Mistake.FLIPS_LESS_EQUAL_DUAL:
-            duals[2] = -duals[2]
-
-        return np.array(duals, dtype=np.float64)
-
-    # An id it never received reads as 0.
-    def primal(self, ids: IdArray) -> FloatArray:
-        out: list[float] = []
-
-        for index, column_id in enumerate(ids):
-            if self.mistake == Mistake.VALUES_BY_POSITION:
-                position = index
-            else:
-                position = self.ids.index(int(column_id)) if int(column_id) in self.ids else -1
-
-            out.append(self.values[position] if 0 <= position < len(self.values) else 0.0)
-
-        return np.array(out, dtype=np.float64)
-
-    def solve_integer(self, params: IntegerParams = IntegerParams()) -> SolverStatus:
-        binary = params.column_type == ColumnType.Binary and self.mistake != Mistake.IGNORES_BINARY
-        self.binary_solved = binary or self.binary_solved
-
-        if self.mistake == Mistake.SOLVES_THE_RELAXATION:
-            self._answer(RELAXED_OBJECTIVE, [], RELAXED_VALUES)
-        elif binary or (self.binary_solved and self.mistake == Mistake.KEEPS_BINARY_BOUNDS):
-            self._answer(BINARY_OBJECTIVE, [], BINARY_VALUES)
-        else:
-            self._answer(INTEGER_OBJECTIVE, [], INTEGER_VALUES)
-
-        return SolverStatus.Optimal
-
-    def set_option(self, name: str, value: OptionValue) -> None:
-        pass
-
-    def capabilities(self) -> Capabilities:
-        return Capabilities(add_rows=self.mistake != Mistake.CANNOT_ADD_ROWS, integer_solve=True)
-
-    def _answer(self, objective: float, duals: list[float], values: list[float]) -> None:
-        self.objective_value = objective
-        self.dual_values = list(duals)
-        self.values = list(values)
-
-    # A maximizing model that forgets to negate reports the values of the maximization.
-    def _sign(self) -> float:
-        return -1.0 if self.maximizing and self.mistake == Mistake.KEEPS_MAXIMIZATION else 1.0
+def _one_column(column_id: int, cost: float, entries: list[tuple[int, float]]) -> ColumnBatch:
+    """One column bounded by 0 and infinity."""
+    return ColumnBatch(
+        ids=[column_id],
+        cost=[cost],
+        lower=[0.0],
+        upper=[math.inf],
+        starts=[0, len(entries)],
+        row_indices=[row for row, _ in entries],
+        values=[value for _, value in entries],
+    )
