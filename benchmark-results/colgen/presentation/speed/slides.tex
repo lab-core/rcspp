@@ -1,0 +1,329 @@
+% The package's own time around the LP solves and the search, before and after the column arrays.
+% Data: python make_data.py (writes after.tex, per_iteration.dat, scatter-*.dat, fit.tex, fit_rows.tex),
+% then latexmk -pdf slides.tex
+\documentclass[aspectratio=169]{beamer}
+
+\usetheme{Boadilla}
+\usecolortheme{default}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+\definecolor{GLBlue}{RGB}{22,63,95}
+\definecolor{GLGray}{RGB}{96,104,114}
+\definecolor{GLLight}{RGB}{232,240,248}
+\definecolor{GLOrange}{RGB}{214,110,30}
+\definecolor{GLRed}{RGB}{190,40,40}
+
+\setbeamercolor{normal text}{fg=black,bg=white}
+\setbeamercolor{title}{fg=GLBlue}
+\setbeamercolor{subtitle}{fg=GLGray}
+\setbeamercolor{frametitle}{fg=GLBlue,bg=GLBlue!6}
+\setbeamercolor{titlelike}{fg=GLBlue}
+\setbeamercolor{author}{fg=GLGray}
+\setbeamercolor{date}{fg=GLGray}
+\setbeamercolor{structure}{fg=GLBlue}
+\setbeamercolor{itemize item}{fg=GLBlue}
+\setbeamercolor{itemize subitem}{fg=GLGray}
+\setbeamercolor{block title}{fg=white,bg=GLBlue}
+\setbeamercolor{block body}{fg=black,bg=GLLight}
+
+\setbeamerfont{title}{size=\LARGE,series=\bfseries}
+\setbeamerfont{subtitle}{size=\normalsize}
+\setbeamerfont{frametitle}{size=\Large,series=\bfseries}
+
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{headline}{}
+\setbeamertemplate{footline}[frame number]
+\setbeamertemplate{itemize subitem}[triangle]
+
+\lstset{
+  language=Python,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{GLBlue}\bfseries,
+  commentstyle=\color{GLGray}\itshape,
+  stringstyle=\color{GLBlue!70!black},
+  backgroundcolor=\color{GLLight},
+  frame=single,
+  rulecolor=\color{GLBlue},
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  xleftmargin=4pt,
+  xrightmargin=4pt,
+}
+
+\makeatletter\let\inputrows\@@input\makeatother
+\input{fit.tex}
+
+\title{The Python package's own time, measured}
+\subtitle{Where column generation spends its time around the LP solves and the search,\\
+  before and after passing the columns as arrays}
+\author{Leo Marbehan}
+\date{December 7, 2026}
+
+\begin{document}
+
+\begin{frame}[plain]
+  \titlepage
+\end{frame}
+
+%--------------------------------------------------------------
+\begin{frame}{The issue: Python work for every column}
+  On the earlier slide's bucket search (R201\_25, no half-way point), the package priced \textbf{1.46 times slower}
+  than native C++. One pricing call there returns up to 421,599 columns:
+
+  \vspace{0.5em}
+  \centering\small
+  \begin{tabular}{lr}
+    \toprule
+    step of one pricing call (package, laptop) & seconds \\
+    \midrule
+    the search itself (the C++ engine) & 1.86 \\
+    reading the paths into Python objects & 0.28 \\
+    the Python loop over the columns (cost, threshold, best) & 0.65 \\
+    \midrule
+    \textbf{pricing call in total} & \textbf{2.72} \\
+    then: turning the columns into arrays for the LP, one by one & 1.45 \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{0.6em}
+  \raggedright
+  The search took the same time as native C++ (1.86 against 1.91\,s). The gap was all \textbf{Python per column}.
+
+  \vspace{0.4em}
+  \begin{block}{Why a whole run is not enough to see it}
+    3\,s of the package's own time against 10\,s is a 3.3 times gap, even inside a 30-minute run whose time is
+    the LP and the search. So we measure the time \emph{around} the LP solves and the search directly.
+  \end{block}
+\end{frame}
+
+%--------------------------------------------------------------
+\begin{frame}{How we measure}
+  \begin{block}{Every run, and every iteration}
+    \centering\small
+    whole run time \;=\; time in LP solves \;+\; time in the search \;+\; \textbf{time outside LP solves and search}
+  \end{block}
+
+  \vspace{0.3em}
+  \begin{itemize}\small
+    \item The last part is the layer's own work: reading the paths, adding the columns to the LP, the loop
+    \item New timers in all three versions: \textbf{the Python package}, \textbf{the C++ example run from Python},
+      \textbf{the C++ example, native}
+    \item \textbf{The package's extra time} = its time outside LP solves and search $-$ the C++ example's (from
+      Python), both on the same LP and search: same iterations, same columns, same LP value
+    \item Plan: C101, R201, RC201 at 25, 50 and 100 customers; forward exact pricing, and tabu then bidirectional
+      buckets (at most 1,000 columns per pricing call); 5 rounds each
+    \item Home server, one run at a time: \textbf{240 runs, all optimal, and in every one the three parts add up to the
+      whole run time}
+  \end{itemize}
+
+  \vspace{0.3em}
+  \scriptsize Forward exact pricing on R201 and RC201 at 100 customers was left out: its first search alone takes
+  longer than the 30-minute limit.
+\end{frame}
+
+%--------------------------------------------------------------
+\begin{frame}{Before the fix}
+  \framesubtitle{Whole runs, laptop, 3 rounds, medians (forward exact pricing, HiGHS)}
+  \centering\footnotesize
+  \begin{tabular}{lrrrrrr}
+    \toprule
+    & & \multicolumn{2}{c}{whole run time (s)} & package's extra & \multicolumn{2}{c}{package's extra, whole run} \\
+    \cmidrule(lr){3-4}\cmidrule(lr){6-7}
+    instance & iterations & C++ & package & per iteration (ms) & (s) & (\% of C++'s run) \\
+    \midrule
+    C101\_25 & 16 & 0.036 & 0.065 & +1.8 & +0.029 & +81\,\% \\
+    C201\_50 & 60 & 2.348 & 3.584 & \textbf{+20.6} & \textbf{+1.236} & \textbf{+53\,\%} \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{0.8em}
+  \raggedright\small
+  C201\_50 adds 13,025 columns: the package spent 20\,ms more than the C++ example per iteration, on average.
+
+  \vspace{0.6em}
+  \textbf{Per column} (the old code with today's timers, laptop, one round, 25 customers): the package's extra time
+  outside LP solves and search grows by \textbf{5 to 16 microseconds per new column}; of that, adding them to the
+  LP alone 3 to 10.
+
+  \vspace{0.6em}
+  \scriptsize No full ``before'' with the new timers yet: the same 240-run plan on the old code is running on the
+  server now.
+\end{frame}
+
+%--------------------------------------------------------------
+\begin{frame}[fragile]{The fix: all the columns in one call}
+  \begin{columns}[T]
+    \begin{column}{0.49\textwidth}
+      \textbf{Before}: every path through Python
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize]
+searched = stage.search(graph, request)
+# each path copied into Python objects
+for path in searched.solutions:
+    if path.cost < threshold:
+        columns.append(path)
+# each column to arrays, then joined
+master.add_columns(pricer, columns)
+\end{lstlisting}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \textbf{After}: one C++ pass, numpy arrays
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize]
+searched = stage.search(graph, request)
+# one C++ pass: numpy arrays
+arrays = searched.column_arrays(threshold)
+# one addCols call to HiGHS
+master.add_column_arrays(pricer, arrays)
+\end{lstlisting}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.6em}
+  \begin{itemize}\small
+    \item \texttt{column\_arrays} keeps the columns under the threshold in C++ and returns their costs, rows and paths
+      as numpy arrays, ready for the LP
+    \item No Python loop over columns, arcs or paths in an iteration
+    \item On the 421,599 columns of the earlier slide: \textbf{2.38\,s $\rightarrow$ 0.185\,s} (13 times faster)
+  \end{itemize}
+
+  \vspace{0.3em}
+  \scriptsize Same session, whole runs: C201\_50 3.58\,s $\rightarrow$ 2.28\,s, the C++ example 2.35\,s; C101\_25
+  0.065\,s $\rightarrow$ 0.036\,s, the C++ example 0.028--0.036\,s.
+\end{frame}
+
+%--------------------------------------------------------------
+\begin{frame}{After the fix: the package against the C++ example}
+  \centering\scriptsize
+  \renewcommand{\arraystretch}{0.85}
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{llrrrrrrr}
+    \toprule
+    & & & \multicolumn{2}{c}{whole run time (s)} & \multicolumn{2}{c}{package's extra, per iteration}
+      & \multicolumn{2}{c}{package's extra, whole run} \\
+    \cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
+    pricing & instance & iterations & C++ & package & (ms) & (\%) & (ms) & (\%) \\
+    \midrule
+    \inputrows after.tex
+    \bottomrule
+  \end{tabular}
+
+  \vspace{0.2em}
+  \raggedright\scriptsize
+  Home server, 5 rounds, medians. Extra per iteration in \%: of the C++ example's own time outside LP solves and
+  search; extra over the whole run in \%: of the C++ example's whole run.
+  \textbf{Per iteration}, the package needs 18 to 406\,\% more there: \textbf{0.6 to 1.2\,ms}. \textbf{Over the
+  whole run}, that adds 0.01 to 2.9\,\% of the C++ example's run (17.7\,\% on the 0.08\,s C101\_25).
+\end{frame}
+
+%--------------------------------------------------------------
+\begin{frame}{After the fix: about 1\,ms per iteration, at every size}
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[ybar, width=\textwidth, height=0.62\textheight, bar width=4pt,
+        ymin=0, ylabel={outside LP and search (ms / iteration)}, ylabel style={font=\small},
+        xtick=data, xticklabels from table={per_iteration.dat}{label}, table/col sep=comma,
+        x tick label style={font=\scriptsize, rotate=45, anchor=east}, y tick label style={font=\scriptsize},
+        enlarge x limits=0.04, ymajorgrids, grid style={gray!20},
+        legend style={font=\scriptsize, at={(0.5,1.03)}, anchor=south, legend columns=3,
+          /tikz/every even column/.append style={column sep=8pt}}, legend cell align=left]
+      \addplot[fill=GLOrange, draw=GLOrange] table[x=index, y=package] {per_iteration.dat};
+      \addplot[fill=GLBlue, draw=GLBlue] table[x=index, y=cpp] {per_iteration.dat};
+      \addplot[fill=GLBlue!35, draw=GLBlue!35] table[x=index, y=native] {per_iteration.dat};
+      \legend{Python package, C++ example from Python, C++ example native}
+      \draw[gray, dashed] (axis cs:6.5,0) -- (axis cs:6.5,4.4);
+      \node[font=\scriptsize, GLGray, anchor=north] at (axis cs:3,4.4) {forward exact};
+      \node[font=\scriptsize, GLGray, anchor=north] at (axis cs:11,4.4) {tabu, then buckets};
+    \end{axis}
+  \end{tikzpicture}
+
+  \scriptsize The C++ example's own time grows with the columns per iteration (up to 3.5\,ms at 560 columns per
+  iteration on R201 and RC201); the package's stays about 1\,ms above it.
+\end{frame}
+
+%--------------------------------------------------------------
+\begin{frame}{After the fix: fixed per iteration, not per column}
+  \framesubtitle{R201\_50, forward exact: every iteration of the 5 rounds}
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[width=0.82\textwidth, height=0.56\textheight, xmin=0, xmax=1050,
+        xlabel={new columns in the iteration}, ylabel={time outside LP solves and search (ms)},
+        ylabel style={font=\small}, xlabel style={font=\small}, tick label style={font=\scriptsize},
+        grid=major, grid style={gray!20},
+        legend style={font=\scriptsize, at={(0.02,0.98)}, anchor=north west}, legend cell align=left]
+      \addplot[only marks, mark=*, mark size=1.2pt, GLOrange, opacity=0.6] table[x=columns, y=ms] {scatter-package.dat};
+      \addplot[only marks, mark=*, mark size=1.2pt, GLBlue, opacity=0.6] table[x=columns, y=ms] {scatter-cpp.dat};
+      \addplot[GLOrange, thick, domain=0:1050] {\packagefixed + \packagecolumn * x};
+      \addplot[GLBlue, thick, domain=0:1050] {\cppfixed + \cppcolumn * x};
+      \legend{Python package, C++ example from Python,
+        package: 1.25\,ms + 2.53\,µs per column, C++: 0.55\,ms + 2.54\,µs per column}
+    \end{axis}
+  \end{tikzpicture}
+
+  \scriptsize Two parallel lines: the package costs \textbf{0.70\,ms more per iteration and nothing more per column}.
+  On all 16 runs: 0.66 to 0.81\,ms more per iteration, of which about 0.45\,ms is the single call adding the columns
+  to the LP; per column $-0.7$ to $+0.8$\,µs, against 1.1 to 4.3\,µs per column in the C++ example itself.
+\end{frame}
+
+%--------------------------------------------------------------
+\begin{frame}{Conclusion}
+  \begin{itemize}
+    \item \textbf{The cost per column is gone}: the package does the same work per column as the C++ example
+    \item \textbf{What remains is fixed}: 0.6 to 1.2\,ms per iteration, whatever the size and the pricing
+    \item Large in relative terms (+18 to +406\,\% of the C++ example's own time), small in the end:
+      \textbf{at most 1.1\,\% of any run over 5\,s}
+  \end{itemize}
+
+  \vspace{0.3em}
+  \begin{block}{Proposal: when is the package ``as fast'' as the C++ example?}
+    On every run of this plan (median of 5 rounds), the package's extra time is at most \textbf{2\,ms per iteration},
+    and on the 100-customer bucket runs at most \textbf{5\,ms per 1,000 columns}.
+    Today: 0.64 to 1.16\,ms per iteration, 1.1 to 1.9\,ms per 1,000 columns: \textbf{it passes}.
+  \end{block}
+
+  \vspace{0.3em}
+  \footnotesize Next: the same 240 runs on the old code (running on the server) for a before/after on one machine; the
+  same plan again on the new package as it is built.
+\end{frame}
+
+%--------------------------------------------------------------
+\appendix
+\begin{frame}{Backup: fixed time and time per column, all 16 runs}
+  \centering\scriptsize
+  \renewcommand{\arraystretch}{0.85}
+  \begin{tabular}{llrrrr}
+    \toprule
+    & & new columns per & \multicolumn{2}{c}{package's extra} & C++ example, \\
+    pricing & instance & iteration: median, max & fixed (ms / iteration) & per column (µs) & per column (µs) \\
+    \midrule
+    \inputrows fit_rows.tex
+    \bottomrule
+  \end{tabular}
+
+  \vspace{0.6em}
+  \raggedright
+  A straight line through every iteration of the 5 rounds (the first left out: it holds the start): time outside LP
+  solves and search = fixed time + time per new column $\times$ new columns. C101\_25 forward has at most 113 columns per
+  iteration, a loose fit; on R201 and RC201 with buckets almost every iteration has 1,000 columns.
+\end{frame}
+
+\begin{frame}{Backup: setup and caveats}
+  \begin{itemize}\small
+    \item Home server: an old laptop (Celeron 2950M), one run at a time, other programs 3\,\% of the processor
+      on average; largest run 270\,MB
+    \item HiGHS 1.15.1 in all three versions (highspy for the package, the C++ example's own adapter otherwise);
+      ng-routes with 8 neighbours; artificial start; no integer solve; 30-minute limit
+    \item Buckets: bidirectional, bucket width 20 on the time, the halves meeting at half the depot's closing time
+    \item ``Before'' numbers come from the laptop (December 4), ``after'' from the server: compare within a slide,
+      not across slides
+    \item Native C++ took 15\,\% longer in the search than the C++ example from Python on R201\_25 forward, and another
+      path on two R201 runs (same LP value): it is a reference for the time outside, not for the search
+  \end{itemize}
+\end{frame}
+
+\end{document}
