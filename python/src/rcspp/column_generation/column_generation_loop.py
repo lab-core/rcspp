@@ -74,9 +74,7 @@ def _checked(status: object) -> SolverStatus:
     """The status of an LP solve, checked: a master solver written in Python may answer
     anything, which would fail far from its cause."""
     if not isinstance(status, SolverStatus):
-        raise TypeError(
-            f"MasterSolver.solve_relaxation: expected a SolverStatus, got {type(status).__name__}"
-        )
+        raise TypeError(f"MasterSolver.solve: expected a SolverStatus, got {type(status).__name__}")
 
     return status
 
@@ -136,7 +134,8 @@ class ColumnGeneration:
         when the run ends with an exception, Ctrl-C included.
 
         Raises:
-            ValueError: When the master solver gives a number of duals other than the rows.
+            ValueError: When the master solver's duals are not one value per row.
+            IndexError: When a pricer's convexity row is not a row of the master.
             TypeError: When an LP solve of the master solver answers anything but a
                 :class:`SolverStatus`.
         """
@@ -201,7 +200,7 @@ class ColumnGeneration:
             relaxation_before = relaxing.seconds
 
             with relaxing.measure():
-                solver_status = _checked(solver.solve_relaxation(remaining))
+                solver_status = _checked(solver.solve(remaining))
 
             if solver_status != SolverStatus.Optimal:
                 status = _STATUS_AFTER_FAILED_SOLVE[solver_status]
@@ -212,11 +211,18 @@ class ColumnGeneration:
             objective = solver.objective()
             duals = np.asarray(solver.duals(), dtype=np.float64)
 
-            if duals.shape != (master.number_of_rows,):
-                raise ValueError(
-                    f"MasterSolver.duals: expected {master.number_of_rows} values, got "
-                    f"{duals.size}"
-                )
+            if duals.ndim != 1:
+                raise ValueError("MasterSolver.duals: expected one value per row")
+
+            # The duals give the number of rows, which a convexity row must be one of.
+            for entry in master.pricers:
+                row = entry.convexity_row
+
+                if row is not None and not 0 <= row < len(duals):
+                    raise IndexError(
+                        f"ColumnGeneration: the convexity row {row} is not a row of the master "
+                        f"({len(duals)} rows)"
+                    )
 
             # Price the duals and add the columns found.
             relaxation_seconds = relaxing.seconds - relaxation_before

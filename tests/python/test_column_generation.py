@@ -21,7 +21,7 @@ sys.path.insert(
 
 import rcspp.column_generation as layer  # noqa: E402
 from rcspp._core.graph import Column, Row, Solution  # noqa: E402
-from rcspp.column_generation.types import FloatArray  # noqa: E402
+from rcspp.column_generation.types import FloatArray, IntArray  # noqa: E402
 
 
 def make_path(cost: float, rows: list[tuple[int, float]], reduced_cost: float) -> Solution:
@@ -99,96 +99,6 @@ def test_a_pricing_result() -> None:
     assert result.columns[0].column.cost == 5.0 and len(result.columns) == 2
 
 
-# MARK: Batches
-
-GOOD_COLUMNS: dict[str, Any] = dict(
-    ids=[0], cost=[1.0], lower=[0.0], upper=[1.0], starts=[0, 1], row_indices=[0], values=[1.0]
-)
-
-
-def test_a_column_batch() -> None:
-    batch = layer.ColumnBatch(**GOOD_COLUMNS)
-    assert len(batch) == 1
-    assert batch.ids.dtype == np.uint64 and batch.starts.dtype == np.uint32
-    assert batch.row_indices.dtype == np.uint32
-    assert batch.cost.dtype == batch.lower.dtype == batch.upper.dtype == np.float64
-    assert batch.values.dtype == np.float64
-    assert batch.ids.tolist() == [0] and batch.cost.tolist() == [1.0]
-    assert batch.lower.tolist() == [0.0] and batch.upper.tolist() == [1.0]
-    assert batch.starts.tolist() == [0, 1] and batch.row_indices.tolist() == [0]
-    assert batch.values.tolist() == [1.0]
-
-    with pytest.raises(AttributeError):
-        setattr(batch, "ids", np.zeros(1))  # a read-only property
-
-    # Positional arguments, numpy inputs, no column at all.
-    second = layer.ColumnBatch(
-        np.array([7, 3]),
-        np.array([1, 2]),
-        [0, 0],
-        [math.inf, 1],
-        (0, 1, 3),
-        [0, 0, 1],
-        [1.0, 2.0, 3.0],
-    )
-    assert second.ids.tolist() == [7, 3] and second.cost.tolist() == [1.0, 2.0]
-    assert second.upper.tolist() == [math.inf, 1.0]
-    empty = layer.ColumnBatch([], [], [], [], [0], [], [])
-    assert len(empty) == 0
-    assert repr(second) == "ColumnBatch(2 columns, 3 entries)"
-    assert repr(empty) == "ColumnBatch(0 columns, 0 entries)"
-
-
-def test_the_arrays_of_a_batch_cannot_be_written() -> None:
-    cost, lower, upper = np.array([1.0]), np.array([0.0]), np.array([1.0])
-    columns = layer.ColumnBatch(
-        np.array([0], dtype=np.uint64),
-        cost,
-        lower,
-        upper,
-        np.array([0, 1], dtype=np.uint32),
-        np.array([0], dtype=np.uint32),
-        np.array([1.0]),
-    )
-    arrays = [columns.ids, columns.cost, columns.lower, columns.upper, columns.starts]
-    arrays += [columns.row_indices, columns.values]
-
-    for array in arrays:
-        with pytest.raises(ValueError, match="read-only"):
-            array[0] = 0
-
-    # The caller's own arrays stay writable, and a batch keeps what it was given: it holds copies.
-    cost[0] = 2.0
-    lower[0] = -1.0
-    assert cost.flags.writeable and lower.flags.writeable
-    assert columns.cost[0] == 1.0 and columns.lower[0] == 0.0
-    assert not np.shares_memory(columns.cost, cost)
-
-
-def test_a_column_batch_is_checked() -> None:
-    wrong_sizes: list[dict[str, Any]] = [{"cost": [1.0, 2.0]}, {"starts": [0]}, {"values": []}]
-
-    for change in wrong_sizes:
-        with pytest.raises(ValueError, match="one value per id"):
-            layer.ColumnBatch(**(GOOD_COLUMNS | change))
-
-    for starts in ([1, 1], [0, 0], [0, 2]):
-        with pytest.raises(ValueError, match="starts must rise"):
-            layer.ColumnBatch(**(GOOD_COLUMNS | {"starts": starts}))
-
-    for name in ("ids", "cost", "starts", "values"):
-        with pytest.raises(ValueError, match=f"ColumnBatch.{name}: expected a one-dimensional"):
-            wrong: dict[str, Any] = GOOD_COLUMNS | {name: [[1]]}
-            layer.ColumnBatch(**wrong)
-
-    with pytest.raises(ValueError, match="one-dimensional"):
-        scalar: dict[str, Any] = GOOD_COLUMNS | {"lower": 0.0}
-        layer.ColumnBatch(**scalar)
-
-    with pytest.raises(TypeError):
-        layer.ColumnBatch(ids=[0])  # type: ignore[call-arg]  # pyright: ignore[reportCallIssue]
-
-
 # MARK: The master solver
 
 
@@ -199,41 +109,33 @@ class Doubler(layer.MasterSolver):
         super().__init__()
         self.rows = rows
 
-    def number_of_rows(self) -> int:
-        return self.rows
+    def add_columns(
+        self, costs: FloatArray, starts: IntArray, row_indices: IntArray, values: FloatArray
+    ) -> int:
+        return 0
 
-    def add_columns(self, columns: layer.ColumnBatch) -> None:
-        pass
-
-    def solve_relaxation(self, timeout_s: float = math.inf) -> layer.SolverStatus:
+    def solve(self, timeout_s: float = math.inf) -> layer.SolverStatus:
         return layer.SolverStatus.Optimal
-
-    def objective(self) -> float:
-        return 2.0
 
     def duals(self) -> FloatArray:
         return np.full(self.rows, 2.0)
 
-    def solve_integer(
-        self, params: layer.IntegerParams = layer.IntegerParams()
-    ) -> layer.SolverStatus:
-        return layer.SolverStatus.Optimal
+    def objective(self) -> float:
+        return 2.0
 
 
 def test_a_class_missing_a_required_method_cannot_be_built() -> None:
     assert layer.MasterSolver.__abstractmethods__ == {
-        "number_of_rows",
         "add_columns",
-        "solve_relaxation",
-        "objective",
+        "solve",
         "duals",
-        "solve_integer",
+        "objective",
     }
     assert layer.Pricer.__abstractmethods__ == {"price"}
 
     class WithoutObjective(layer.MasterSolver):
-        def number_of_rows(self) -> int:
-            return 0
+        def duals(self) -> FloatArray:
+            return np.zeros(0)
 
     with pytest.raises(TypeError, match="abstract"):
         WithoutObjective()  # type: ignore[abstract]  # pyright: ignore[reportAbstractUsage]
@@ -247,11 +149,17 @@ def test_the_optional_methods_have_defaults() -> None:
     assert solver.dual_tolerance() == 0.0
     solver.restore_user_model()
 
+    with pytest.raises(NotImplementedError, match="^Doubler has no integer solve"):
+        solver.solve_integer()
+
 
 def test_a_python_master_solver() -> None:
     solver = Doubler(rows=2)
-    assert solver.number_of_rows() == 2
-    assert solver.solve_relaxation() == layer.SolverStatus.Optimal
+    assert (
+        solver.add_columns(np.zeros(0), np.zeros(1, np.int64), np.zeros(0, np.int64), np.zeros(0))
+        == 0
+    )
+    assert solver.solve() == layer.SolverStatus.Optimal
     assert solver.objective() == 2.0 and solver.duals().tolist() == [2.0, 2.0]
 
 

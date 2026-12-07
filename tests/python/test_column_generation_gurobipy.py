@@ -25,7 +25,12 @@ sys.path.insert(
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from column_generation_fakes import ScriptedPricer, make_path, master_solver_script  # noqa: E402
+from column_generation_fakes import (  # noqa: E402
+    ScriptedPricer,
+    add_columns,
+    make_path,
+    master_solver_script,
+)
 
 import rcspp.column_generation as layer  # noqa: E402
 
@@ -69,76 +74,59 @@ def lp_rows(model: Any) -> list[Any]:
     ]
 
 
-def column(
-    column_id: int,
-    cost: float,
-    entries: list[tuple[int, float]],
-    lower: float = 0.0,
-    upper: float = math.inf,
-) -> Any:
-    """A batch of one column."""
-    return layer.ColumnBatch(
-        ids=[column_id],
-        cost=[cost],
-        lower=[lower],
-        upper=[upper],
-        starts=[0, len(entries)],
-        row_indices=[row for row, _ in entries],
-        values=[value for _, value in entries],
-    )
+# X1, x2, x3 of the LP, for add_columns.
+LP_COLUMNS = [(1.0, [(0, 1.0), (2, 1.0)]), (3.0, [(0, 1.0), (1, 1.0)]), (1.0, [(1, 1.0), (2, 1.0)])]
 
 
-def lp_columns() -> Any:
-    """X1, x2, x3 as one batch, under the ids 0, 1, 2."""
-    return layer.ColumnBatch(
-        ids=[0, 1, 2],
-        cost=[1.0, 3.0, 1.0],
-        lower=[0.0] * 3,
-        upper=[math.inf] * 3,
-        starts=[0, 2, 4, 6],
-        row_indices=[0, 2, 0, 1, 1, 2],
-        values=[1.0] * 6,
-    )
+def one_entry_columns(rows: list[int]) -> list[tuple[float, list[tuple[int, float]]]]:
+    """Columns of cost 1, each with a coefficient 1 in its row, for add_columns."""
+    return [(1.0, [(row, 1.0)]) for row in rows]
 
 
-def one_entry_columns(ids: list[int], rows: list[int]) -> Any:
-    """Columns of cost 1, each with a coefficient 1 in its row."""
-    return layer.ColumnBatch(
-        ids=ids,
-        cost=[1.0] * len(ids),
-        lower=[0.0] * len(ids),
-        upper=[math.inf] * len(ids),
-        starts=list(range(len(ids) + 1)),
-        row_indices=rows,
-        values=[1.0] * len(ids),
-    )
+def variable(solver: Any, index: int) -> Any:
+    """The variable at ``index`` in the master solver's model (the master solver updates
+    the model after adding columns)."""
+    return solver.model.getVars()[index]
 
 
 def lp_solver(model: Any = None) -> Any:
     """A master solver over the LP's rows, with its columns added."""
     model = model if model is not None else new_model()
     solver = layer.GurobipyMasterSolver(model, lp_rows(model))
-    solver.add_columns(lp_columns())
+    add_columns(solver, LP_COLUMNS)
     return solver
 
 
 def test_the_rows_of_the_model() -> None:
+    # Only the rows given, in their order: x = 2 and x <= 1.5. The user covers the third,
+    # x >= 1, with a variable of their own at cost 1.
     model = new_model()
-    solver = layer.GurobipyMasterSolver(model, lp_rows(model))
-    assert solver.number_of_rows() == 3
+    rows = lp_rows(model)
+    model.addVar(obj=1.0, column=gp.Column([1.0], [rows[1]]))
+    solver = layer.GurobipyMasterSolver(model, [rows[2], rows[0]])
     assert solver.model is model
+
+    # A column entering master row 1 enters the model's row 0.
+    assert add_columns(solver, [(1.0, [(1, 1.0)])]) == 1
+    assert model.getCoeff(rows[0], variable(solver, 1)) == 1.0
+    assert solver.solve() == layer.SolverStatus.Optimal
+    assert solver.objective() == pytest.approx(3.0, abs=TOLERANCE)
+    assert solver.duals().tolist() == pytest.approx([0.0, 1.0], abs=TOLERANCE)
 
 
 def test_a_master_with_no_row() -> None:
     solver = layer.GurobipyMasterSolver(new_model())
-    assert solver.solve_relaxation() == layer.SolverStatus.Optimal
+    assert solver.solve() == layer.SolverStatus.Optimal
     assert solver.duals().tolist() == []
 
 
 def test_every_constraint_by_default() -> None:
     model = new_model()
     lp_rows(model)
-    assert layer.GurobipyMasterSolver(model).number_of_rows() == 3
+    solver = layer.GurobipyMasterSolver(model)
+    add_columns(solver, LP_COLUMNS)
+    assert solver.solve() == layer.SolverStatus.Optimal
+    assert len(solver.duals()) == 3
 
 
 def test_passes_the_master_solver_script() -> None:
@@ -168,7 +156,7 @@ def test_a_master_problem_over_the_master_solver() -> None:
             make_path(1.0, [(1, 1.0), (2, 1.0)], 0.0),
         ],
     )
-    assert solver.solve_relaxation() == layer.SolverStatus.Optimal
+    assert solver.solve() == layer.SolverStatus.Optimal
     assert solver.objective() == pytest.approx(3.75, abs=TOLERANCE)
     assert solver.duals().tolist() == pytest.approx([1.5, 1.5, -0.5, 0.0], abs=TOLERANCE)
 
@@ -183,9 +171,9 @@ def test_a_master_problem_over_the_master_solver() -> None:
 
     model.update()
     rows = model.getConstrs()
-    assert model.getCoeff(rows[0], solver.variable(3)) == 1.0
-    assert model.getCoeff(rows[3], solver.variable(3)) == 1.0
-    assert solver.solve_relaxation() == layer.SolverStatus.Optimal
+    assert model.getCoeff(rows[0], variable(solver, 3)) == 1.0
+    assert model.getCoeff(rows[3], variable(solver, 3)) == 1.0
+    assert solver.solve() == layer.SolverStatus.Optimal
     assert solver.objective() == pytest.approx(1.0, abs=TOLERANCE)
 
 
@@ -194,10 +182,10 @@ def test_a_maximizing_model_is_seen_as_a_minimization() -> None:
     model.ModelSense = GRB.MAXIMIZE
     solver = lp_solver(model)
 
-    assert solver.solve_relaxation() == layer.SolverStatus.Optimal
+    assert solver.solve() == layer.SolverStatus.Optimal
 
     # Gurobi maximizes the negated costs; the master solver reports the minimization.
-    assert solver.variable(1).Obj == pytest.approx(-3.0, abs=TOLERANCE)
+    assert variable(solver, 1).Obj == pytest.approx(-3.0, abs=TOLERANCE)
     assert model.ObjVal == pytest.approx(-3.75, abs=TOLERANCE)
     assert solver.objective() == pytest.approx(3.75, abs=TOLERANCE)
     assert solver.duals().tolist() == pytest.approx([1.5, 1.5, -0.5], abs=TOLERANCE)
@@ -211,16 +199,16 @@ def test_infeasible_and_unbounded_are_told_apart() -> None:
         model.addLConstr(gp.LinExpr(), GRB.LESS_EQUAL, 1.0),
     ]
     infeasible = layer.GurobipyMasterSolver(model, rows)
-    infeasible.add_columns(column(0, 1.0, [(0, 1.0), (1, 1.0)]))
-    assert infeasible.solve_relaxation() == layer.SolverStatus.Infeasible
+    add_columns(infeasible, [(1.0, [(0, 1.0), (1, 1.0)])])
+    assert infeasible.solve() == layer.SolverStatus.Infeasible
 
     # min -y with y >= 1 only.
     unbounded_model = new_model()
     unbounded = layer.GurobipyMasterSolver(
         unbounded_model, [unbounded_model.addLConstr(gp.LinExpr(), GRB.GREATER_EQUAL, 1.0)]
     )
-    unbounded.add_columns(column(0, -1.0, [(0, 1.0)]))
-    assert unbounded.solve_relaxation() == layer.SolverStatus.Unbounded
+    add_columns(unbounded, [(-1.0, [(0, 1.0)])])
+    assert unbounded.solve() == layer.SolverStatus.Unbounded
 
     # The re-solve that tells them apart leaves the user's setting as it was.
     assert model.Params.DualReductions == 1
@@ -271,17 +259,17 @@ def test_the_second_solve_gets_the_time_the_first_left() -> None:
     scripted = ScriptedSolves(model, [GRB.INF_OR_UNBD, GRB.OPTIMAL], runtimes=[4.0, 1.0])
     solver = layer.GurobipyMasterSolver(scripted)  # type: ignore[arg-type]
 
-    assert solver.solve_relaxation(10.0) == layer.SolverStatus.Optimal
+    assert solver.solve(10.0) == layer.SolverStatus.Optimal
     assert scripted.time_limits == [10.0, 6.0]
     assert model.Params.TimeLimit == math.inf
 
 
 def test_zero_time_left_is_a_time_limit() -> None:
     solver = lp_solver()
-    assert solver.solve_relaxation(0.0) == layer.SolverStatus.TimeLimit
+    assert solver.solve(0.0) == layer.SolverStatus.TimeLimit
 
     # A negative time left is no time either.
-    assert solver.solve_relaxation(-1.0) == layer.SolverStatus.TimeLimit
+    assert solver.solve(-1.0) == layer.SolverStatus.TimeLimit
 
 
 def test_the_user_options_come_back_after_each_solve() -> None:
@@ -291,7 +279,7 @@ def test_the_user_options_come_back_after_each_solve() -> None:
     model.Params.MIPGap = 0.2
     solver = lp_solver(model)
 
-    assert solver.solve_relaxation(100.0) == layer.SolverStatus.Optimal
+    assert solver.solve(100.0) == layer.SolverStatus.Optimal
     assert solver.objective() == pytest.approx(3.75, abs=TOLERANCE)  # outlives the options
     assert model.Params.TimeLimit == 50.0
     assert model.Params.Threads == 3
@@ -304,7 +292,7 @@ def test_the_user_options_come_back_after_each_solve() -> None:
     assert model.Params.Threads == 3
 
     # No time limit of the solve is an infinite one, and the user's comes back.
-    assert solver.solve_relaxation() == layer.SolverStatus.Optimal
+    assert solver.solve() == layer.SolverStatus.Optimal
     assert model.Params.TimeLimit == 50.0
 
 
@@ -315,24 +303,27 @@ def test_the_user_model_is_restored_after_a_run() -> None:
     model.update()
     model.chgCoeff(rows[1], integer, 1.0)
     solver = layer.GurobipyMasterSolver(model, rows)
-    solver.add_columns(lp_columns())
-    assert solver.solve_relaxation() == layer.SolverStatus.Optimal
+
+    # The user's variable is the model's first: x1 comes after it.
+    x1 = add_columns(solver, LP_COLUMNS)
+    assert x1 == 1
+    assert solver.solve() == layer.SolverStatus.Optimal
     assert integer.VType == GRB.CONTINUOUS
 
     solver.restore_user_model()
 
     # The last solve's values can still be read; Gurobi applies the types at the next update.
-    assert solver.variable(0).X == pytest.approx(1.25, abs=TOLERANCE)
+    assert variable(solver, x1).X == pytest.approx(1.25, abs=TOLERANCE)
     model.update()
 
     # The user's type is back; the generated columns stay, continuous.
     assert integer.VType == GRB.INTEGER
-    assert solver.variable(0).VType == GRB.CONTINUOUS
+    assert variable(solver, x1).VType == GRB.CONTINUOUS
     model.optimize()  # the user's own solve is a MIP again
     assert model.IsMIP == 1
 
     # A further LP solve relaxes it again.
-    assert solver.solve_relaxation() == layer.SolverStatus.Optimal
+    assert solver.solve() == layer.SolverStatus.Optimal
     assert integer.VType == GRB.CONTINUOUS
 
 
@@ -341,7 +332,7 @@ def test_a_method_the_user_chose_is_kept() -> None:
     model.Params.Method = GRB.METHOD_BARRIER
     solver = lp_solver(model)
 
-    assert solver.solve_relaxation() == layer.SolverStatus.Optimal
+    assert solver.solve() == layer.SolverStatus.Optimal
     assert solver.objective() == pytest.approx(3.75, abs=1e-6)
     assert model.Params.Method == GRB.METHOD_BARRIER
 
@@ -349,11 +340,11 @@ def test_a_method_the_user_chose_is_kept() -> None:
 def test_resolves_from_the_last_basis_after_adding_a_column() -> None:
     model = new_model()
     solver = lp_solver(model)
-    assert solver.solve_relaxation() == layer.SolverStatus.Optimal
+    assert solver.solve() == layer.SolverStatus.Optimal
 
     # x4 covers the first two rows at cost 0.5: reduced cost 0.5 - 1.5 - 1.5 < 0.
-    solver.add_columns(column(3, 0.5, [(0, 1.0), (1, 1.0)]))
-    assert solver.solve_relaxation() == layer.SolverStatus.Optimal
+    add_columns(solver, [(0.5, [(0, 1.0), (1, 1.0)])])
+    assert solver.solve() == layer.SolverStatus.Optimal
 
     assert solver.objective() == pytest.approx(1.0, abs=TOLERANCE)
     assert model.IterCount <= 3.0
@@ -369,31 +360,31 @@ def test_integrality_is_relaxed_then_restored() -> None:
     model.update()
     model.chgCoeff(rows[1], integer, 1.0)
     solver = layer.GurobipyMasterSolver(model, rows)
-    solver.add_columns(lp_columns())
+    add_columns(solver, LP_COLUMNS)
 
     # LP: everything continuous, same optimum (the integer variable costs too much).
-    assert solver.solve_relaxation() == layer.SolverStatus.Optimal
+    assert solver.solve() == layer.SolverStatus.Optimal
     assert solver.objective() == pytest.approx(3.75, abs=TOLERANCE)
     assert integer.VType == GRB.CONTINUOUS
     assert binary.VType == GRB.CONTINUOUS
-    assert solver.variable(0).VType == GRB.CONTINUOUS
+    assert variable(solver, 0).VType == GRB.CONTINUOUS
 
     # MIP: the user's types come back, the columns are integer; x1 = x2 = 1 costs 4.
     assert solver.solve_integer() == layer.SolverStatus.Optimal
     assert solver.objective() == pytest.approx(4.0, abs=1e-6)
     assert integer.VType == GRB.INTEGER
     assert binary.VType == GRB.BINARY
-    assert solver.variable(0).VType == GRB.INTEGER
+    assert variable(solver, 0).VType == GRB.INTEGER
 
     binary_params = layer.IntegerParams(column_type=layer.ColumnType.Binary)
     assert solver.solve_integer(binary_params) == layer.SolverStatus.Optimal
-    assert solver.variable(2).VType == GRB.BINARY
+    assert variable(solver, 2).VType == GRB.BINARY
 
     # And the next LP solve relaxes everything again.
-    assert solver.solve_relaxation() == layer.SolverStatus.Optimal
+    assert solver.solve() == layer.SolverStatus.Optimal
     assert solver.objective() == pytest.approx(3.75, abs=TOLERANCE)
     assert integer.VType == GRB.CONTINUOUS
-    assert solver.variable(2).VType == GRB.CONTINUOUS
+    assert variable(solver, 2).VType == GRB.CONTINUOUS
 
 
 def test_a_relaxed_binary_stays_within_zero_and_one() -> None:
@@ -406,7 +397,7 @@ def test_a_relaxed_binary_stays_within_zero_and_one() -> None:
     binary.UB = GRB.INFINITY
     solver = lp_solver(model)
 
-    assert solver.solve_relaxation() == layer.SolverStatus.Optimal
+    assert solver.solve() == layer.SolverStatus.Optimal
     assert solver.objective() == pytest.approx(3.75 - 1.0, abs=TOLERANCE)
 
     # Its own bounds come back with its type.
@@ -427,15 +418,15 @@ def test_a_variable_the_user_adds_during_the_run_is_relaxed_too() -> None:
     model = new_model()
     rows = lp_rows(model)
     solver = layer.GurobipyMasterSolver(model, rows)
-    solver.add_columns(lp_columns())
-    assert solver.solve_relaxation() == layer.SolverStatus.Optimal
+    add_columns(solver, LP_COLUMNS)
+    assert solver.solve() == layer.SolverStatus.Optimal
 
     # An integer variable of the user's, added between two LP solves: in the `>=` row, too
     # dear to be used.
     integer = model.addVar(0.0, 5.0, 10.0, GRB.INTEGER, column=gp.Column([1.0], [rows[1]]))
 
     # Still an LP solve, with duals.
-    assert solver.solve_relaxation() == layer.SolverStatus.Optimal
+    assert solver.solve() == layer.SolverStatus.Optimal
     assert solver.duals()[0] == pytest.approx(1.5, abs=TOLERANCE)
     assert integer.VType == GRB.CONTINUOUS
 
@@ -444,92 +435,36 @@ def test_a_variable_the_user_adds_during_the_run_is_relaxed_too() -> None:
     assert integer.VType == GRB.INTEGER
 
 
-def test_unknown_ids_and_rows_raise() -> None:
-    model = new_model()
-    solver = layer.GurobipyMasterSolver(model, lp_rows(model))
-    solver.add_columns(one_entry_columns([0], [0]))
-
-    # The same id again, a row that does not exist, an id never received.
-    with pytest.raises(ValueError, match="already used"):
-        solver.add_columns(one_entry_columns([0], [0]))
-
-    with pytest.raises(IndexError, match="does not exist"):
-        solver.add_columns(one_entry_columns([1], [7]))
-
-    with pytest.raises(KeyError, match="no column has the id 42"):
-        solver.variable(42)
-
-
 def test_a_refused_batch_adds_no_column() -> None:
     model = new_model()
     solver = layer.GurobipyMasterSolver(model, lp_rows(model))
 
-    # The second column is refused: it repeats the first's id, enters a row that does not
-    # exist, has a cost that is not finite, or bounds no column holds.
-    with pytest.raises(ValueError):
-        solver.add_columns(one_entry_columns([3, 3], [0, 0]))
-
-    with pytest.raises(IndexError):
-        solver.add_columns(one_entry_columns([2, 4], [0, 7]))
-
-    batch = one_entry_columns([2, 4], [0, 1])
+    # The second column is refused: it enters a row that does not exist, or has a cost that is
+    # not finite.
+    with pytest.raises(IndexError, match="row that does not exist"):
+        add_columns(solver, one_entry_columns([0, 7]))
 
     with pytest.raises(ValueError, match="not finite"):
-        solver.add_columns(
-            layer.ColumnBatch(
-                ids=batch.ids,
-                cost=[1.0, math.nan],
-                lower=batch.lower,
-                upper=batch.upper,
-                starts=batch.starts,
-                row_indices=batch.row_indices,
-                values=batch.values,
-            )
-        )
-
-    with pytest.raises(ValueError, match="bounds"):
-        solver.add_columns(
-            layer.ColumnBatch(
-                ids=batch.ids,
-                cost=batch.cost,
-                lower=[0.0, 2.0],
-                upper=[1.0, 1.0],
-                starts=batch.starts,
-                row_indices=batch.row_indices,
-                values=batch.values,
-            )
-        )
+        add_columns(solver, [(1.0, [(0, 1.0)]), (math.nan, [(1, 1.0)])])
 
     model.update()
     assert model.NumVars == 0
-
-    with pytest.raises(KeyError):
-        solver.variable(2)
-
-    # The ids are still free.
-    solver.add_columns(one_entry_columns([2, 3], [0, 1]))
+    assert add_columns(solver, one_entry_columns([0, 1])) == 0
     assert model.NumVars == 2
 
 
-def test_the_bounds_and_costs_of_the_columns_reach_the_model() -> None:
+def test_the_costs_and_entries_of_the_columns_reach_the_model() -> None:
+    # A variable of the user's comes first: the columns follow it.
     model = new_model()
-    solver = layer.GurobipyMasterSolver(model, lp_rows(model))
-    solver.add_columns(
-        layer.ColumnBatch(
-            ids=[5, 6],
-            cost=[2.5, -1.0],
-            lower=[-math.inf, 1.0],
-            upper=[4.0, math.inf],
-            starts=[0, 2, 3],
-            row_indices=[2, 0, 1],
-            values=[0.5, 2.0, 1.5],
-        )
-    )
+    rows = lp_rows(model)
+    model.addVar(obj=7.0)
+    solver = layer.GurobipyMasterSolver(model, rows)
+    assert add_columns(solver, [(2.5, [(2, 0.5), (0, 2.0)]), (-1.0, [(1, 1.5)])]) == 1
     model.update()
 
-    first, second = solver.variable(5), solver.variable(6)
-    assert (first.LB, first.UB, first.Obj) == (-math.inf, 4.0, 2.5)
-    assert (second.LB, second.UB, second.Obj) == (1.0, math.inf, -1.0)
+    first, second = variable(solver, 1), variable(solver, 2)
+    assert (first.LB, first.UB, first.Obj) == (0.0, math.inf, 2.5)
+    assert (second.LB, second.UB, second.Obj) == (0.0, math.inf, -1.0)
     rows = model.getConstrs()
     assert model.getCoeff(rows[2], first) == 0.5 and model.getCoeff(rows[0], first) == 2.0
     assert model.getCoeff(rows[1], second) == 1.5 and model.getCoeff(rows[0], second) == 0.0
@@ -589,7 +524,7 @@ def test_an_interrupted_solve_raises_keyboard_interrupt_and_puts_the_options_bac
 
     try:
         with pytest.raises(KeyboardInterrupt):
-            solver.solve_relaxation(60.0)
+            solver.solve(60.0)
     finally:
         done.set()
         terminator.join()
@@ -607,7 +542,7 @@ def test_an_interrupted_second_solve_raises_keyboard_interrupt() -> None:
     solver = layer.GurobipyMasterSolver(scripted)  # type: ignore[arg-type]
 
     with pytest.raises(KeyboardInterrupt):
-        solver.solve_relaxation()
+        solver.solve()
 
     assert scripted.solves == 2
     assert model.Params.DualReductions == 1 and model.Params.TimeLimit == math.inf

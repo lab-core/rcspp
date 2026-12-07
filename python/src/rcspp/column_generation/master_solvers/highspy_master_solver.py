@@ -20,9 +20,9 @@ import numpy as np
 from ..master_solver import MasterSolver
 from ..master_solver_support import check_columns
 from ..types import (
-    ColumnBatch,
     ColumnType,
     FloatArray,
+    IntArray,
     IntegerParams,
     SolverStatus,
 )
@@ -223,8 +223,8 @@ class HighspyMasterSolver(MasterSolver):
         # The model row of each master row.
         self._rows: np.ndarray[Any, np.dtype[np.int32]] = np.array(row_list, dtype=np.int32)
 
-        # The HiGHS column of each column id, in the order they were added.
-        self._columns: dict[int, int] = {}
+        # The model indices of the generated columns, in the order they were added.
+        self._generated: np.ndarray[Any, np.dtype[np.int32]] = np.zeros(0, dtype=np.int32)
 
         # The generated columns made binary by the last integer solve, and their upper bounds
         # to put back.
@@ -246,25 +246,11 @@ class HighspyMasterSolver(MasterSolver):
         """How many LP solves failed and were solved again from scratch."""
         return self._retried_solves
 
-    def column(self, column_id: int) -> int:
-        """The HiGHS column of column ``column_id``: its index in the user's model.
-
-        Raises:
-            KeyError: For an id this master solver did not receive.
-        """
-        try:
-            return self._columns[column_id]
-        except KeyError:
-            raise KeyError(f"HighspyMasterSolver: no column has the id {column_id}") from None
-
-    # MARK: The rows
-
-    def number_of_rows(self) -> int:
-        return len(self._rows)
-
     # MARK: The columns
 
-    def add_columns(self, columns: ColumnBatch) -> None:
+    def add_columns(
+        self, costs: FloatArray, starts: IntArray, row_indices: IntArray, values: FloatArray
+    ) -> int:
         """Appends columns to the model.
 
         Raises:
@@ -273,34 +259,37 @@ class HighspyMasterSolver(MasterSolver):
         """
         import highspy
 
-        if len(columns) == 0:
-            return
+        first: int = self._model.getNumCol()
+        count = len(costs)
 
-        check_columns(columns, len(self._rows), self._columns)
+        if count == 0:
+            return first
+
+        check_columns(costs, row_indices, values, len(self._rows))
 
         # HiGHS refuses some batches the shared checks let through; it then adds none of the
         # columns, and none is recorded.
-        first = self._model.getNumCol()
         status = self._model.addCols(
-            len(columns),
-            self._sense_sign() * columns.cost,
-            columns.lower,
-            columns.upper,
-            len(columns.values),
-            columns.starts[:-1].astype(np.int32),
-            self._rows[columns.row_indices],
-            columns.values,
+            count,
+            self._sense_sign() * costs,
+            np.zeros(count),
+            np.full(count, highspy.kHighsInf),
+            len(values),
+            starts[:-1].astype(np.int32),
+            self._rows[row_indices],
+            values,
         )
 
         if status == highspy.HighsStatus.kError:
             raise ValueError("HighspyMasterSolver.add_columns: HiGHS refused the columns")
 
-        for offset, column_id in enumerate(columns.ids.tolist()):
-            self._columns[column_id] = first + offset
+        added = np.arange(first, first + count, dtype=np.int32)
+        self._generated = np.concatenate([self._generated, added])
+        return first
 
     # MARK: The solves
 
-    def solve_relaxation(self, timeout_s: float = math.inf) -> SolverStatus:
+    def solve(self, timeout_s: float = math.inf) -> SolverStatus:
         self._restore_upper_bounds()
 
         with _ctrl_c_held_back(), self._solve_options(timeout_s, relaxation=True):
@@ -324,7 +313,7 @@ class HighspyMasterSolver(MasterSolver):
         ):
             self._requested_threads = params.threads
 
-            generated = np.array(list(self._columns.values()), dtype=np.int32)
+            generated = self._generated
 
             if len(generated) > 0:
                 kinds = np.full(len(generated), highspy.HighsVarType.kInteger.value, np.uint8)

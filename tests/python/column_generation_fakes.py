@@ -22,7 +22,6 @@ sys.path.insert(
 
 from rcspp._core.graph import Column, Row, Solution  # noqa: E402
 from rcspp.column_generation import (  # noqa: E402
-    ColumnBatch,
     ColumnType,
     ConvexityRow,
     IntegerParams,
@@ -33,7 +32,8 @@ from rcspp.column_generation import (  # noqa: E402
     PricingStatus,
     SolverStatus,
 )
-from rcspp.column_generation.types import FloatArray  # noqa: E402
+from rcspp.column_generation.master_solver_support import check_columns  # noqa: E402
+from rcspp.column_generation.types import FloatArray, IntArray  # noqa: E402
 
 # A pricer's answer to the duals and the request it receives.
 Respond: TypeAlias = Callable[[FloatArray, PricingRequest], PricingResult]
@@ -63,8 +63,6 @@ class ReceivedColumn(NamedTuple):
 
     id: int
     cost: float
-    lower: float
-    upper: float
     entries: list[tuple[int, float]]
 
 
@@ -75,14 +73,16 @@ class ScriptedMasterSolver(MasterSolver):
     def __init__(self) -> None:
         super().__init__()
 
-        # The rows of the user's model, which the test makes.
+        # The rows of the user's model, which the test makes, and how many variables of the
+        # user's come before the generated columns.
         self.lower: list[float] = []
         self.upper: list[float] = []
+        self.user_variables = 0
 
         # What was received.
         self.columns: list[ReceivedColumn] = []
         self.add_columns_calls = 0
-        self.relaxation_calls: list[float] = []  # the time limit of each LP solve
+        self.solve_calls: list[float] = []  # the time limit of each LP solve
         self.integer_calls: list[IntegerParams] = []
         self.restore_calls = 0
 
@@ -91,9 +91,6 @@ class ScriptedMasterSolver(MasterSolver):
         self.objective_value = 0.0
         self.dual_values: list[float] = []
         self.dual_tolerance_value = 0.0
-
-    def number_of_rows(self) -> int:
-        return len(self.lower)
 
     def make_rows(self, count: int, lower: float, upper: float = math.inf) -> int:
         """Appends ``count`` rows ``lower <= a*x <= upper`` to the model; returns the
@@ -108,34 +105,34 @@ class ScriptedMasterSolver(MasterSolver):
         row."""
         return ConvexityRow(existing_row=self.make_rows(1, -math.inf, max_paths))
 
-    def add_columns(self, columns: ColumnBatch) -> None:
+    def add_columns(
+        self, costs: FloatArray, starts: IntArray, row_indices: IntArray, values: FloatArray
+    ) -> int:
+        check_columns(costs, row_indices, values, len(self.lower))
         self.add_columns_calls += 1
-        starts = [int(start) for start in columns.starts]
+        first = self.user_variables + len(self.columns)
 
-        for column in range(len(columns)):
-            entries = range(starts[column], starts[column + 1])
+        for column in range(len(costs)):
+            entries = range(int(starts[column]), int(starts[column + 1]))
             self.columns.append(
                 ReceivedColumn(
-                    id=int(columns.ids[column]),
-                    cost=float(columns.cost[column]),
-                    lower=float(columns.lower[column]),
-                    upper=float(columns.upper[column]),
-                    entries=[
-                        (int(columns.row_indices[entry]), float(columns.values[entry]))
-                        for entry in entries
-                    ],
+                    id=first + column,
+                    cost=float(costs[column]),
+                    entries=[(int(row_indices[entry]), float(values[entry])) for entry in entries],
                 )
             )
 
-    def solve_relaxation(self, timeout_s: float = math.inf) -> SolverStatus:
-        self.relaxation_calls.append(timeout_s)
+        return first
+
+    def solve(self, timeout_s: float = math.inf) -> SolverStatus:
+        self.solve_calls.append(timeout_s)
         return self.on_solve(self) if self.on_solve else SolverStatus.Optimal
 
     def objective(self) -> float:
         return self.objective_value
 
     def duals(self) -> FloatArray:
-        rows = self.number_of_rows()
+        rows = len(self.lower)
         duals = [
             self.dual_values[row] if row < len(self.dual_values) else 0.0 for row in range(rows)
         ]
@@ -178,33 +175,26 @@ def master_solver_script(solver: MasterSolver) -> None:
     """Checks a master solver on an LP whose answers are known. Its model holds three
     empty rows, ``= 2``, ``>= 1`` and ``<= 1.5``, and no variable.
 
-    Columns under ids that are not their positions, a column added after a solve, the
-    integer solve with integer, binary, then integer columns.
+    The indices of the columns added, a column added after a solve, the integer solve
+    with integer, binary, then integer columns.
     """
-    assert solver.number_of_rows() == 3
-
-    solver.add_columns(
-        ColumnBatch(
-            ids=[7, 3, 5],
-            cost=[1.0, 3.0, 1.0],
-            lower=[0.0, 0.0, 0.0],
-            upper=[math.inf] * 3,
-            starts=[0, 2, 4, 6],
-            row_indices=[0, 2, 0, 1, 1, 2],
-            values=[1.0] * 6,
-        )
-    )
-    assert solver.solve_relaxation() == SolverStatus.Optimal
+    first = add_columns(solver, [(1.0, [(0, 1.0), (2, 1.0)]), (3.0, [(0, 1.0), (1, 1.0)])])
+    assert first == 0
+    assert add_columns(solver, [(1.0, [(1, 1.0), (2, 1.0)])]) == 2
+    assert solver.solve() == SolverStatus.Optimal
     assert solver.objective() == pytest.approx(3.75)
     assert solver.duals() == pytest.approx([1.5, 1.5, -0.5])
 
-    solver.add_columns(_one_column(9, 0.5, [(0, 1.0), (1, 1.0)]))
-    assert solver.solve_relaxation() == SolverStatus.Optimal
+    assert add_columns(solver, [(0.5, [(0, 1.0), (1, 1.0)])]) == 3
+    assert solver.solve() == SolverStatus.Optimal
     assert solver.objective() == pytest.approx(1.0)
     assert solver.duals() == pytest.approx([0.5, 0.0, 0.0])
 
+    # No column: nothing added, the next index.
+    assert add_columns(solver, []) == 4
+
     # The relaxation gives 0.55; the integer optimum stays 1.0.
-    solver.add_columns(_one_column(11, 0.2, [(0, 4.0)]))
+    assert add_columns(solver, [(0.2, [(0, 4.0)])]) == 4
     assert solver.solve_integer(IntegerParams()) == SolverStatus.Optimal
     assert solver.objective() == pytest.approx(1.0)
 
@@ -216,14 +206,15 @@ def master_solver_script(solver: MasterSolver) -> None:
     assert solver.objective() == pytest.approx(1.0)
 
 
-def _one_column(column_id: int, cost: float, entries: list[tuple[int, float]]) -> ColumnBatch:
-    """One column bounded by 0 and infinity."""
-    return ColumnBatch(
-        ids=[column_id],
-        cost=[cost],
-        lower=[0.0],
-        upper=[math.inf],
-        starts=[0, len(entries)],
-        row_indices=[row for row, _ in entries],
-        values=[value for _, value in entries],
+def add_columns(solver: MasterSolver, columns: list[tuple[float, list[tuple[int, float]]]]) -> int:
+    """Adds ``columns``, each a cost and its (row, coefficient) entries, in one call;
+    returns what the master solver returned."""
+    starts = np.zeros(len(columns) + 1, dtype=np.int64)
+    starts[1:] = np.cumsum([len(entries) for _, entries in columns])
+    entries = [entry for _, column in columns for entry in column]
+    return solver.add_columns(
+        np.array([cost for cost, _ in columns], dtype=np.float64),
+        starts,
+        np.array([row for row, _ in entries], dtype=np.int64),
+        np.array([value for _, value in entries], dtype=np.float64),
     )

@@ -135,7 +135,7 @@ def test_converges_to_the_path() -> None:
 
     # The rows are the model's; the columns came through add_columns.
     assert toy.solver.lower == [1.0] and toy.solver.upper == [math.inf]
-    assert toy.solver.columns == [(0, PATH_COST, 0.0, math.inf, [(0, 1.0)])]
+    assert toy.solver.columns == [(0, PATH_COST, [(0, 1.0)])]
 
     # No convexity row: the threshold is minus the reduced-cost tolerance.
     assert len(toy.pricer.requests) == 2
@@ -208,7 +208,7 @@ def test_no_iteration_allowed_solves_nothing() -> None:
     toy = CoverOneRow()
     result = ColumnGeneration(toy.master, ColumnGenerationParams(max_iterations=0)).run()
     assert result.status == ColumnGenerationStatus.IterationLimit
-    assert result.iterations == 0 and toy.solver.relaxation_calls == []
+    assert result.iterations == 0 and toy.solver.solve_calls == []
 
 
 def test_timers_measure_the_lp_solves_and_the_pricing() -> None:
@@ -236,7 +236,7 @@ def test_the_default_run_has_no_limit() -> None:
     assert params.max_iterations == math.inf and params.timeout_s == math.inf
     toy = CoverOneRow()
     ColumnGeneration(toy.master).run()
-    assert toy.solver.relaxation_calls[0] == math.inf
+    assert toy.solver.solve_calls[0] == math.inf
     assert toy.pricer.requests[0].timeout_s == math.inf
 
 
@@ -244,7 +244,7 @@ def test_the_time_left_caps_the_lp_solves_and_the_pricing() -> None:
     toy = CoverOneRow()
     ColumnGeneration(toy.master, ColumnGenerationParams(timeout_s=30.0)).run()
 
-    assert 29.0 < toy.solver.relaxation_calls[0] <= 30.0
+    assert 29.0 < toy.solver.solve_calls[0] <= 30.0
     assert 29.0 < toy.pricer.requests[0].timeout_s <= 30.0
 
 
@@ -262,7 +262,7 @@ def test_the_pricing_gets_the_time_the_lp_solve_left(monkeypatch: pytest.MonkeyP
     toy.solver.on_solve = slow
     ColumnGeneration(toy.master, ColumnGenerationParams(timeout_s=30.0)).run()
 
-    assert toy.solver.relaxation_calls[0] == 30.0
+    assert toy.solver.solve_calls[0] == 30.0
     assert toy.pricer.requests[0].timeout_s == 20.0
 
 
@@ -272,7 +272,7 @@ def test_a_run_without_time_stops_before_the_first_solve() -> None:
 
     assert result.status == ColumnGenerationStatus.TimeLimit
     assert result.iterations == 0 and result.objective is None
-    assert toy.solver.relaxation_calls == []
+    assert toy.solver.solve_calls == []
     assert toy.solver.restore_calls == 1
 
 
@@ -316,7 +316,7 @@ def test_a_status_that_is_not_a_solver_status_is_refused() -> None:
     toy = CoverOneRow()
     not_a_status: Any = 1
     toy.solver.on_solve = lambda lp: not_a_status
-    message = "^MasterSolver.solve_relaxation: expected a SolverStatus, got int$"
+    message = "^MasterSolver.solve: expected a SolverStatus, got int$"
 
     with pytest.raises(TypeError, match=message):
         ColumnGeneration(toy.master).run()
@@ -549,20 +549,15 @@ def test_ctrl_c_in_an_lp_solve_stops_the_run_and_restores_the_model() -> None:
     assert toy.solver.restore_calls == 1
 
 
-def test_answers_of_the_wrong_size_are_refused() -> None:
+def test_duals_of_the_wrong_shape_are_refused() -> None:
     solver = MisbehavingMasterSolver()
     toy = CoverOneRow(solver)
-    solver.duals_answer = np.zeros(0)
+    solver.duals_answer = np.zeros((1, 1))
 
-    with pytest.raises(ValueError, match=r"MasterSolver.duals: expected 1 values, got 0"):
+    with pytest.raises(ValueError, match="^MasterSolver.duals: expected one value per row$"):
         ColumnGeneration(toy.master).run()
 
     assert solver.restore_calls == 1
-
-    solver.duals_answer = np.zeros((1, 1))
-
-    with pytest.raises(ValueError, match=r"MasterSolver.duals: expected 1 values, got 1"):
-        ColumnGeneration(toy.master).run()
 
 
 def test_duals_that_are_not_numbers_are_refused() -> None:

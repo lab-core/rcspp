@@ -161,8 +161,8 @@ class UserModel(Protocol):
         ...
 
     def column_values(self, count: int) -> list[float]:
-        """The values of the columns 0 to `count` - 1 in the last solve, read from the
-        model."""
+        """The values of the model's first `count` variables in the last solve: the
+        generated columns when the model has no variable of its own."""
         ...
 
 
@@ -194,8 +194,7 @@ class HighspyModel:
         return self._solver
 
     def column_values(self, count: int) -> list[float]:
-        values = self.model.getSolution().col_value
-        return [values[self.solver().column(column_id)] for column_id in range(count)]
+        return list(self.model.getSolution().col_value[:count])
 
 
 class GurobipyModel:
@@ -233,7 +232,7 @@ class GurobipyModel:
         return self._solver
 
     def column_values(self, count: int) -> list[float]:
-        return [float(self.solver().variable(column_id).X) for column_id in range(count)]
+        return [float(variable.X) for variable in self.model.getVars()[:count]]
 
 
 def has_highspy() -> bool:

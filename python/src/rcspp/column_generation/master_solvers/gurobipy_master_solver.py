@@ -15,9 +15,9 @@ import numpy as np
 from ..master_solver import MasterSolver
 from ..master_solver_support import check_columns
 from ..types import (
-    ColumnBatch,
     ColumnType,
     FloatArray,
+    IntArray,
     IntegerParams,
     SolverStatus,
 )
@@ -105,8 +105,8 @@ class GurobipyMasterSolver(MasterSolver):
         self._model = model
         self._rows: list[gp.Constr] = list(rows) if rows is not None else model.getConstrs()
 
-        # The Gurobi variable of each column id, in the order they came.
-        self._columns: dict[int, gp.Var] = {}
+        # The generated columns, in the order they were added.
+        self._columns: list[gp.Var] = []
 
         # The user's non-continuous variables and their types, and how many of the model's
         # variables have been looked at.
@@ -124,56 +124,42 @@ class GurobipyMasterSolver(MasterSolver):
         """The user's model."""
         return self._model
 
-    def variable(self, column_id: int) -> gp.Var:
-        """The Gurobi variable of column ``column_id``.
-
-        Raises:
-            KeyError: For an id this master solver did not receive.
-        """
-        try:
-            return self._columns[column_id]
-        except KeyError:
-            raise KeyError(f"GurobipyMasterSolver: no column has the id {column_id}") from None
-
-    # MARK: The rows
-
-    def number_of_rows(self) -> int:
-        return len(self._rows)
-
     # MARK: The columns
 
-    def add_columns(self, columns: ColumnBatch) -> None:
+    def add_columns(
+        self, costs: FloatArray, starts: IntArray, row_indices: IntArray, values: FloatArray
+    ) -> int:
         import gurobipy as gp
         from gurobipy import GRB
 
-        check_columns(columns, len(self._rows), self._columns)
+        # Variables the user added are pending until an update; the new ones come after them.
+        self._model.update()
+        first: int = self._model.NumVars
+        check_columns(costs, row_indices, values, len(self._rows))
 
         # Gurobi has no batch call for columns: one variable each.
-        costs = (self._sense_sign() * columns.cost).tolist()
-        lowers = columns.lower.tolist()
-        uppers = columns.upper.tolist()
-        starts = columns.starts.tolist()
-        row_indices: list[int] = columns.row_indices.tolist()
-        values = columns.values.tolist()
+        cost_list = (self._sense_sign() * costs).tolist()
+        start_list = starts.tolist()
+        row_list: list[int] = row_indices.tolist()
+        value_list = values.tolist()
 
-        for position, column_id in enumerate(columns.ids.tolist()):
-            begin, end = starts[position], starts[position + 1]
+        for position, cost in enumerate(cost_list):
+            begin, end = start_list[position], start_list[position + 1]
             entries = gp.Column(
-                values[begin:end], [self._rows[row] for row in row_indices[begin:end]]
+                value_list[begin:end], [self._rows[row] for row in row_list[begin:end]]
             )
-            self._columns[column_id] = self._model.addVar(
-                lb=lowers[position],
-                ub=uppers[position],
-                obj=costs[position],
-                vtype=GRB.CONTINUOUS,
-                column=entries,
+            self._columns.append(
+                self._model.addVar(
+                    lb=0.0, ub=GRB.INFINITY, obj=cost, vtype=GRB.CONTINUOUS, column=entries
+                )
             )
 
         self._model.update()
+        return first
 
     # MARK: The solves
 
-    def solve_relaxation(self, timeout_s: float = math.inf) -> SolverStatus:
+    def solve(self, timeout_s: float = math.inf) -> SolverStatus:
         from gurobipy import GRB
 
         self._relax()
@@ -275,7 +261,7 @@ class GurobipyMasterSolver(MasterSolver):
             to_relax: list[gp.Var] = []
             user_types = self._user_types[recorded_before:]
         else:
-            to_relax = list(self._columns.values())
+            to_relax = list(self._columns)
             user_types = self._user_types
 
         binaries: list[gp.Var] = []
@@ -316,7 +302,7 @@ class GurobipyMasterSolver(MasterSolver):
 
         self._record_new_user_types()
 
-        variables = list(self._columns.values())
+        variables = list(self._columns)
         kinds = [kind] * len(variables)
 
         for variable, user_kind in self._user_types:

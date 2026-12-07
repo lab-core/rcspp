@@ -3,7 +3,6 @@
 #  SPDX-License-Identifier: MIT
 """The restricted master problem: rows, pricers and the columns generated so far."""
 
-import math
 import operator
 import warnings
 from collections.abc import Iterable
@@ -15,7 +14,7 @@ import numpy as np
 from .._core.graph import Solution
 from .master_solver import MasterSolver
 from .pricer import Pricer
-from .types import ColumnBatch, FloatArray
+from .types import FloatArray
 
 
 class _ColumnArrays(Protocol):
@@ -31,7 +30,7 @@ class _ColumnArrays(Protocol):
 class MasterColumn:
     """A column of the master and what the master knows about it."""
 
-    #: Its id in the master solver.
+    #: Its index in the master solver's model.
     id: int
     #: Index of the pricer it belongs to.
     pricer: int
@@ -76,8 +75,8 @@ class PricerEntry:
 class MasterProblem:
     """The restricted master problem: rows, pricers and the columns generated so far.
 
-    Columns get consecutive ids from 0; columns are never removed for now, so the id of a
-    column is also its position in :attr:`columns`.
+    Columns are never removed for now: a column's position in :attr:`columns` is the order it
+    came in, and its id the index the master solver gave it in the model.
 
     Args:
         solver: The LP solver holding the master. Its existing rows are the master's rows. It
@@ -102,16 +101,8 @@ class MasterProblem:
 
         Returns:
             The pricer's index ``k``.
-
-        Raises:
-            IndexError: When ``ConvexityRow.existing_row`` is not a row.
         """
-        row = convexity.existing_row
-
-        if row is not None and not 0 <= row < self.number_of_rows:
-            raise IndexError("MasterProblem.add_pricer: existing_row is not a row")
-
-        self._pricers.append(PricerEntry(pricer, row))
+        self._pricers.append(PricerEntry(pricer, convexity.existing_row))
         return len(self._pricers) - 1
 
     # MARK: The columns
@@ -129,7 +120,8 @@ class MasterProblem:
             columns: The pricer's solutions.
 
         Raises:
-            IndexError: When ``pricer`` or a row index does not exist.
+            IndexError: When ``pricer`` does not exist, or the master solver refuses a row
+                index.
             ValueError: When a column already has an entry in the convexity row.
         """
         if not 0 <= pricer < len(self._pricers):
@@ -156,12 +148,6 @@ class MasterProblem:
         row_indices = np.concatenate(row_parts)
         values = np.concatenate(value_parts)
 
-        if row_indices.size > 0 and np.max(row_indices) >= self._solver.number_of_rows():
-            raise IndexError(
-                "MasterProblem.add_columns: a column has a row index that is not a row of the "
-                "master"
-            )
-
         if convexity is not None and (row_indices == convexity).any():
             raise ValueError(
                 "MasterProblem.add_columns: a column already has an entry in its pricer's "
@@ -175,17 +161,12 @@ class MasterProblem:
                 row_indices, values, lengths, convexity
             )
 
-        self._send(costs, row_indices, values, lengths)
+        first = self._send(costs, row_indices, values, lengths)
 
-        for solution in columns:
-            self._columns.append(MasterColumn(len(self._columns), pricer, solution))
+        for offset, solution in enumerate(columns):
+            self._columns.append(MasterColumn(first + offset, pricer, solution))
 
     # MARK: What the master holds
-
-    @property
-    def number_of_rows(self) -> int:
-        """Number of rows."""
-        return self._solver.number_of_rows()
 
     @property
     def number_of_columns(self) -> int:
@@ -246,24 +227,12 @@ class MasterProblem:
 
         return row_indices, values, np.bincount(owner, minlength=len(lengths))
 
-    def _send(self, costs: FloatArray, row_indices: Any, values: FloatArray, lengths: Any) -> None:
-        """Sends columns of cost ``costs`` and ``lengths`` entries each, bounded by 0
-        and infinity, in one master solver call; they get the next ids."""
-        count = len(costs)
-        first = len(self._columns)
-        starts = np.zeros(count + 1, dtype=np.uint32)
+    def _send(self, costs: FloatArray, row_indices: Any, values: FloatArray, lengths: Any) -> int:
+        """Sends columns of cost ``costs`` and ``lengths`` entries each in one master
+        solver call; returns the model index of the first."""
+        starts = np.zeros(len(costs) + 1, dtype=np.int64)
         starts[1:] = np.cumsum(lengths)
-        self._solver.add_columns(
-            ColumnBatch(
-                ids=np.arange(first, first + count, dtype=np.uint64),
-                cost=costs,
-                lower=np.zeros(count),
-                upper=np.full(count, math.inf),
-                starts=starts,
-                row_indices=row_indices.astype(np.uint32),
-                values=values,
-            )
-        )
+        return self._solver.add_columns(costs, starts, row_indices.astype(np.int64), values)
 
 
 def _with_entry_at_end(
