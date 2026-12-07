@@ -10,7 +10,7 @@ import signal
 import threading
 import time
 import warnings
-from collections.abc import Callable, Generator, Sequence
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from types import FrameType
 from typing import TYPE_CHECKING, Any
@@ -143,34 +143,32 @@ def _temporary_options(model: highspy.Highs, **values: Any) -> Generator[None, N
 
 
 class HighspyMasterSolver(MasterSolver):
-    """A master solver over the user's ``highspy.Highs`` model.
+    """A master solver over the user's ``highspy.Highs`` model, an LP.
 
     The user builds the master in HiGHS (its rows, and any columns of their own, such as
-    slacks or starting columns), or passes an empty model. The master solver adds the
-    generated columns to that model and reads its duals: when the run ends, the model holds
-    the generated columns. During a run the model is the master solver's: what it holds
-    between two solves must not be relied on. When the run ends, what the solves changed
-    comes back (:meth:`restore_user_model`). Rows must not be deleted from the model during
-    the run: that would shift the indices. Needs highspy (``pip install rcspp[highspy]``).
+    slacks or starting columns), or passes a model with rows only. The master solver adds the
+    generated columns to that model, continuous within 0 and infinity, and reads its duals,
+    one per row of the model: when the run ends, the model holds the generated columns.
+    During a run the model is the master solver's: what it holds between two solves must not
+    be relied on. Rows must not be deleted from the model during the run: that would shift
+    the indices. Needs highspy (``pip install rcspp[highspy]``).
 
     - **Sense:** a maximizing model works too: the master solver negates the costs it adds,
       the objective and the duals, so that the master is seen as a minimization.
-    - **Integrality:** LP solves set HiGHS's ``solve_relaxation`` option, so the model's
-      integer columns stay integer and are solved as continuous; the integer solve unsets it
-      and gives the generated columns the requested type (a binary column is an integer one
-      with an upper bound of at most 1 and at most its own, until the next LP solve or the end
-      of the run, which put its own back). Semi-continuous and semi-integer columns are
-      refused.
-    - **Solver options:** an LP solve sets ``time_limit`` and ``solve_relaxation`` only; the
-      integer solve also sets ``threads``, ``output_flag`` and ``mip_rel_gap`` from its
-      parameters. Each puts the user's values back after it. HiGHS counts its time limit over
-      all the model's solves, and highspy cannot zero that clock: a solve sets the limit to the
-      time already run plus its own. HiGHS's MIP solver overruns that limit, so the integer
-      solve also interrupts itself from HiGHS's MIP interrupt callback once its time is up (a
-      model whose callbacks were disabled stops later, at HiGHS's own limit). HiGHS fixes its
-      thread count at its first solve in the process and refuses a run asking for another: the
-      master solver then runs with the count in force and warns. The simplex method is left to
-      HiGHS, which takes primal simplex after added columns.
+    - **An LP:** integer, semi-continuous and semi-integer columns are refused. The integer
+      solve gives the generated columns the requested type (a binary column is an integer one
+      with an upper bound of 1, until the next LP solve or the end of the run, which put its
+      bound back); the next LP solve makes them continuous again.
+    - **Solver options:** an LP solve sets ``time_limit`` only; the integer solve also sets
+      ``threads``, ``output_flag`` and ``mip_rel_gap`` from its parameters. Each puts the
+      user's values back after it. HiGHS counts its time limit over all the model's solves,
+      and highspy cannot zero that clock: a solve sets the limit to the time already run plus
+      its own. HiGHS's MIP solver overruns that limit, so the integer solve also interrupts
+      itself from HiGHS's MIP interrupt callback once its time is up (a model whose callbacks
+      were disabled stops later, at HiGHS's own limit). HiGHS fixes its thread count at its
+      first solve in the process and refuses a run asking for another: the master solver then
+      runs with the count in force and warns. The simplex method is left to HiGHS, which takes
+      primal simplex after added columns.
     - **Status:** "infeasible or unbounded" is solved again once without presolve to tell the
       two apart. An LP solve that ends with an error or an unknown status, or that HiGHS
       refused to run, is solved again once from scratch on a cleared solver, within what is
@@ -182,19 +180,15 @@ class HighspyMasterSolver(MasterSolver):
       default) once the solve has returned. An integer solve with a time limit stops at
       once, from the same callback as the limit; other solves run to their end. Only in the
       main thread, which is where Python delivers Ctrl-C.
-    - **Errors:** an option HiGHS refuses raises ``ValueError``.
 
     Args:
-        model: The user's master.
-        rows: The indices of its rows that pricing columns enter, in master row order; every
-            row by default.
+        model: The user's master, an LP.
 
     Raises:
-        ValueError: For a semi-continuous or semi-integer column.
-        IndexError: For a row index that is not a row of the model.
+        ValueError: When the model has an integer, semi-continuous or semi-integer column.
     """
 
-    def __init__(self, model: highspy.Highs, rows: Sequence[int] | None = None) -> None:
+    def __init__(self, model: highspy.Highs) -> None:
         try:
             import highspy
         except ImportError as error:
@@ -203,28 +197,19 @@ class HighspyMasterSolver(MasterSolver):
             ) from error
 
         super().__init__()
-        lp = model.getLp()
 
-        if any(
-            kind in (highspy.HighsVarType.kSemiContinuous, highspy.HighsVarType.kSemiInteger)
-            for kind in lp.integrality_
-        ):
+        if any(kind != highspy.HighsVarType.kContinuous for kind in model.getLp().integrality_):
             raise ValueError(
-                "HighspyMasterSolver: semi-continuous and semi-integer columns are not supported"
+                "HighspyMasterSolver: the model must be an LP, without integer, "
+                "semi-continuous or semi-integer columns"
             )
-
-        row_list = list(rows) if rows is not None else list(range(lp.num_row_))
-
-        if any(row < 0 or row >= lp.num_row_ for row in row_list):
-            raise IndexError("HighspyMasterSolver: a row index is not a row of the model")
 
         self._model = model
 
-        # The model row of each master row.
-        self._rows: np.ndarray[Any, np.dtype[np.int32]] = np.array(row_list, dtype=np.int32)
-
-        # The model indices of the generated columns, in the order they were added.
+        # The model indices of the generated columns, in the order they were added, and
+        # whether the last integer solve left them integer.
         self._generated: np.ndarray[Any, np.dtype[np.int32]] = np.zeros(0, dtype=np.int32)
+        self._generated_integer = False
 
         # The generated columns made binary by the last integer solve, and their upper bounds
         # to put back.
@@ -265,7 +250,7 @@ class HighspyMasterSolver(MasterSolver):
         if count == 0:
             return first
 
-        check_columns(costs, row_indices, values, len(self._rows))
+        check_columns(costs, row_indices, values, self._model.getNumRow())
 
         # HiGHS refuses some batches the shared checks let through; it then adds none of the
         # columns, and none is recorded.
@@ -276,7 +261,7 @@ class HighspyMasterSolver(MasterSolver):
             np.full(count, highspy.kHighsInf),
             len(values),
             starts[:-1].astype(np.int32),
-            self._rows[row_indices],
+            row_indices.astype(np.int32),
             values,
         )
 
@@ -291,8 +276,9 @@ class HighspyMasterSolver(MasterSolver):
 
     def solve(self, timeout_s: float = math.inf) -> SolverStatus:
         self._restore_upper_bounds()
+        self._make_generated_continuous()
 
-        with _ctrl_c_held_back(), self._solve_options(timeout_s, relaxation=True):
+        with _ctrl_c_held_back(), self._solve_options(timeout_s):
             self._requested_threads = 0
             return self._run(integer=False)
 
@@ -305,9 +291,7 @@ class HighspyMasterSolver(MasterSolver):
         # the solve's end.
         with (
             _ctrl_c_held_back() as ctrl_c,
-            self._solve_options(
-                params.timeout_s, relaxation=False, threads=params.threads, verbose=params.verbose
-            ),
+            self._solve_options(params.timeout_s, threads=params.threads, verbose=params.verbose),
             _temporary_options(self._model, mip_rel_gap=params.relative_gap),
             _mip_deadline(self._model, params.timeout_s, ctrl_c) as interrupted,
         ):
@@ -318,6 +302,7 @@ class HighspyMasterSolver(MasterSolver):
             if len(generated) > 0:
                 kinds = np.full(len(generated), highspy.HighsVarType.kInteger.value, np.uint8)
                 self._model.changeColsIntegrality(len(generated), generated, kinds)
+                self._generated_integer = True
 
                 # HiGHS has no binary type: an integer column with an upper bound of at
                 # most 1, and of at most its own, which comes back afterwards.
@@ -355,7 +340,7 @@ class HighspyMasterSolver(MasterSolver):
         if not solution.dual_valid:
             raise RuntimeError("HighspyMasterSolver.duals: the last solve gave no duals")
 
-        duals: FloatArray = np.asarray(solution.row_dual, dtype=np.float64)[self._rows]
+        duals: FloatArray = np.asarray(solution.row_dual, dtype=np.float64)
         return self._sense_sign() * duals
 
     # MARK: The rest of the interface
@@ -384,7 +369,6 @@ class HighspyMasterSolver(MasterSolver):
     def _solve_options(
         self,
         timeout_s: float,
-        relaxation: bool,
         threads: int | None = None,
         verbose: bool | None = None,
     ) -> Generator[None, None, None]:
@@ -396,7 +380,6 @@ class HighspyMasterSolver(MasterSolver):
         """
         options: dict[str, Any] = {
             "time_limit": self._model.getRunTime() + max(0.0, timeout_s),
-            "solve_relaxation": relaxation,
         }
 
         if threads is not None:
@@ -418,6 +401,19 @@ class HighspyMasterSolver(MasterSolver):
         lower = np.asarray(self._model.getLp().col_lower_, dtype=np.float64)[columns]
         self._model.changeColsBounds(len(columns), columns, lower, self._upper_bounds)
         self._binary_columns = None
+
+    def _make_generated_continuous(self) -> None:
+        """Makes the generated columns continuous again, after an integer solve made
+        them integer."""
+        import highspy
+
+        if not self._generated_integer:
+            return
+
+        generated = self._generated
+        kinds = np.full(len(generated), highspy.HighsVarType.kContinuous.value, np.uint8)
+        self._model.changeColsIntegrality(len(generated), generated, kinds)
+        self._generated_integer = False
 
     def _run_once(self) -> highspy.HighsModelStatus | None:
         """Runs HiGHS once; no status for a run HiGHS refused (it keeps the previous
