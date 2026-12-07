@@ -33,6 +33,7 @@ from rcspp.column_generation import (  # noqa: E402
     HighspyMasterSolver,
     IterationInfo,
     MasterProblem,
+    NoInitialization,
     PricingRequest,
     PricingResult,
     PricingStatus,
@@ -108,7 +109,9 @@ def run(**options: object) -> tuple[Toy, ColumnGenerationResult, list[IterationI
     toy = Toy()
     seen: list[IterationInfo] = []
     params = ColumnGenerationParams(
-        initialization="none", on_iteration=seen.append, **options  # type: ignore[arg-type]
+        initialization=NoInitialization(),
+        on_iteration=seen.append,
+        **options,  # type: ignore[arg-type]
     )
     return toy, ColumnGeneration(toy.master, params).run(), seen
 
