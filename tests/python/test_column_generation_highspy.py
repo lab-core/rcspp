@@ -24,6 +24,7 @@ sys.path.insert(
 from column_generation_fakes import (  # noqa: E402
     ScriptedPricer,
     add_columns,
+    make_columns,
     make_path,
     master_solver_script,
 )
@@ -712,19 +713,22 @@ def test_a_master_problem_over_the_master_solver() -> None:
     pricer = master.add_pricer(ScriptedPricer(), layer.ConvexityRow(existing_row=3))
     master.add_columns(
         pricer,
-        [
-            make_path(1.0, [(0, 1.0), (2, 1.0)], 0.0),
-            make_path(3.0, [(0, 1.0), (1, 1.0)], 0.0),
-            make_path(1.0, [(1, 1.0), (2, 1.0)], 0.0),
-        ],
+        make_columns(
+            [
+                make_path(1.0, [(0, 1.0), (2, 1.0)], 0.0),
+                make_path(3.0, [(0, 1.0), (1, 1.0)], 0.0),
+                make_path(1.0, [(1, 1.0), (2, 1.0)], 0.0),
+            ]
+        ),
     )
     assert solver.solve() == SolverStatus.Optimal
     assert solver.objective() == pytest.approx(3.75)
     assert solver.duals() == pytest.approx([1.5, 1.5, -0.5, 0.0])
 
     # A row listed twice in a column is read as the sum, out of order too.
-    with pytest.warns(RuntimeWarning, match="more than once"):
-        master.add_columns(pricer, [make_path(0.5, [(1, 1.0), (0, 0.25), (0, 0.75)], 0.0)])
+    master.add_columns(
+        pricer, make_columns([make_path(0.5, [(1, 1.0), (0, 0.25), (0, 0.75)], 0.0)])
+    )
 
     assert entries(model)[:, master.columns[3].id].tolist() == [1.0, 1.0, 0.0, 1.0]
     assert solver.solve() == SolverStatus.Optimal

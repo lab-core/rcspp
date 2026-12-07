@@ -258,8 +258,8 @@ class GraphPricer(Pricer):
             request: The threshold and the time limit.
 
         Returns:
-            The paths below the threshold as columns, each with its original cost and
-            rows. The status is ``Optimal`` only after an exact stage whose search is a
+            The paths below the threshold as columns, each with its original cost, rows and
+            path. The status is ``Optimal`` only after an exact stage whose search is a
             proof; otherwise ``SolverLimit``. When the request
             asks for ``search_details``, one :class:`PricingStageInfo` per stage run.
 
@@ -293,7 +293,7 @@ class GraphPricer(Pricer):
             proven = result.status == PricingStatus.Optimal
             out_of_time = time.perf_counter() - start >= request.timeout_s
 
-            if result.columns or proven or out_of_time:
+            if len(result.columns) > 0 or proven or out_of_time:
                 result.search_details = tuple(details)
                 return result
 
@@ -364,16 +364,11 @@ class GraphPricer(Pricer):
 
 
 def _to_pricing_result(searched: SolveResult, exact: bool, threshold: float) -> PricingResult:
-    """Keeps the paths below the threshold, and proves only when an exact stage's search
-    is a proof (``searched.proven``: it finished, and dropped no label that could hide a
-    path)."""
-    result = PricingResult(status=PricingStatus.SolverLimit)
-
-    for solution in searched.solutions:
-        if solution.cost < threshold:
-            result.columns.append(solution)
-
-    if exact and searched.proven:
-        result.status = PricingStatus.Optimal
-
-    return result
+    """Keeps the paths below the threshold, as arrays, and proves only when an exact
+    stage's search is a proof (``searched.proven``: it finished, and dropped no label
+    that could hide a path)."""
+    proved = exact and searched.proven
+    return PricingResult(
+        columns=searched.column_arrays(threshold),
+        status=PricingStatus.Optimal if proved else PricingStatus.SolverLimit,
+    )

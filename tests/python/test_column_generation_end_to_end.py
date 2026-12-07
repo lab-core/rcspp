@@ -23,11 +23,12 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from column_generation_fakes import ScriptedPricer, make_path  # noqa: E402
+from column_generation_fakes import ScriptedPricer, make_columns, make_path  # noqa: E402
 
 from rcspp import presets  # noqa: E402
-from rcspp._core.graph import AlgorithmParams, Solution  # noqa: E402
+from rcspp._core.graph import AlgorithmParams  # noqa: E402
 from rcspp.column_generation import (  # noqa: E402
+    ColumnArrays,
     ColumnGeneration,
     ColumnGenerationParams,
     ColumnGenerationResult,
@@ -79,12 +80,14 @@ class Toy:
     best_plan_values = [0.0, 0.0, 1.0, 1.0, 0.0, 0.0]
 
     @classmethod
-    def routes(cls) -> list[Solution]:
+    def routes(cls) -> ColumnArrays:
         """Every route, in the order above; they get the ids 0 to 5."""
-        return [
-            make_path(cost, [(customer, 1.0) for customer in served], 0.0)
-            for cost, served in zip(cls.route_costs, cls.served, strict=True)
-        ]
+        return make_columns(
+            [
+                make_path(cost, [(customer, 1.0) for customer in served], 0.0)
+                for cost, served in zip(cls.route_costs, cls.served, strict=True)
+            ]
+        )
 
 
 class FourCustomers:

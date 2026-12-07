@@ -20,8 +20,8 @@ sys.path.insert(
     0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "python", "src")
 )
 
-from rcspp._core.graph import Column, Row, Solution  # noqa: E402
 from rcspp.column_generation import (  # noqa: E402
+    ColumnArrays,
     ColumnType,
     ConvexityRow,
     IntegerParams,
@@ -39,18 +39,37 @@ from rcspp.column_generation.types import FloatArray, IntArray  # noqa: E402
 Respond: TypeAlias = Callable[[FloatArray, PricingRequest], PricingResult]
 
 
-def make_path(cost: float, rows: Sequence[tuple[int, float]], reduced_cost: float) -> Solution:
-    """A pricer's solution: a path of reduced cost `reduced_cost` whose column has
-    `cost` and the (row, coefficient) entries `rows`."""
-    column = Column()
-    column.cost = cost
-    column.rows = [Row(index=row, coefficient=coefficient) for row, coefficient in rows]
-    solution = Solution()
-    solution.cost = reduced_cost
-    solution.path_node_ids = [0, 1]
-    solution.path_arc_ids = [0]
-    solution.column = column
-    return solution
+class Path(NamedTuple):
+    """A path a pricer found: its column's cost and (row, coefficient) entries, and its
+    reduced cost."""
+
+    cost: float
+    rows: Sequence[tuple[int, float]]
+    reduced_cost: float
+
+
+def make_path(cost: float, rows: Sequence[tuple[int, float]], reduced_cost: float) -> Path:
+    """A path of reduced cost `reduced_cost` whose column has `cost` and the (row,
+    coefficient) entries `rows`."""
+    return Path(cost, rows, reduced_cost)
+
+
+def make_columns(paths: Sequence[Path]) -> ColumnArrays:
+    """The paths as a pricer returns them; each has the nodes 0, 1 and the arc 0."""
+    starts = np.zeros(len(paths) + 1, dtype=np.int64)
+    starts[1:] = np.cumsum([len(path.rows) for path in paths])
+    entries = [entry for path in paths for entry in path.rows]
+    return ColumnArrays(
+        [path.cost for path in paths],
+        [path.reduced_cost for path in paths],
+        starts,
+        np.array([row for row, _ in entries], dtype=np.int64),
+        np.array([value for _, value in entries], dtype=np.float64),
+        path_starts=np.arange(len(paths) + 1),
+        arc_ids=np.zeros(len(paths), dtype=np.int64),
+        node_starts=np.arange(0, 2 * len(paths) + 1, 2),
+        node_ids=np.tile([0, 1], len(paths)),
+    )
 
 
 def proven_none() -> PricingResult:
