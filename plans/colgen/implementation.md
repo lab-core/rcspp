@@ -93,11 +93,11 @@ Branch `feature/column-generation-v2-prerequisites`. The core changes the packag
 
 | point | proposal |
 |---|---|
-| Where the layer PRs go | each layer's PR into `feature/column-generation-v2`, reviewed one by one; v2 into `main` once, at the end (`D-526`'s "one PR per layer" kept, `main` untouched until the package is whole) |
+| Where the layer PRs go | decided (`D-567`): each layer's PR into `feature/column-generation-v2`, v2 into `main` once, at the end |
 
 ## 3. L1. The package, moved, then cut
 
-Branch `feature/column-generation-v2-package`, from L0's. **A change to the layers (to confirm):** `refactor.md` had
+Branch `feature/column-generation-v2-package`, from L0's. **A change to the layers (`D-567`):** `refactor.md` had
 L1 rewrite the contracts and L2 the loop. The code does not allow that order: the loop calls the master methods
 that L1 would cut (`row_bounds`, `primal`, `largest_user_cost`) for features that L2 drops (debug checks, the
 artificial start, tolerances, used columns). So:
@@ -142,10 +142,7 @@ points, `addCols` once, the minimal integer solve: `D-559`, `D-560`) → the gur
 `run(solve_integer=True)`, statistics' names (`D-551`-`D-553`, `D-559`-`D-561`). L3 then: several pricers, the
 stabilization plug (`D-564`).
 
-### Open for L1
+### Decided for L1
 
-| point | proposal |
-|---|---|
-| The layers as above (L1 deletions, L2 rewrites) | yes: each layer one kind of review; `refactor.md`'s L1, L2 task rows rewritten once confirmed |
-| Where the PRs go | each into `feature/column-generation-v2`, `main` once at the end (as L0) |
-| Commit 7 | the only addition in L1, because tolerances are read in many places; alternatively a pure deletion with the loop's tolerance hard-coded to `1e-9` until L2 |
+The layers as above, each PR into `feature/column-generation-v2` (`D-567`, the user, 2026-12-07); commit 7 keeps
+the one float (`D-550`), not a hard-coded tolerance.

@@ -93,30 +93,34 @@ built (files, commits, tests): `implementation.md`, one layer at a time.
 | L0.8 | A small timing script that outlives the benchmark (`Q-106`'s check): **moved to L5.2** (`implementation.md` L0: neither the package nor the C++ example's bindings exist on the new stack before L2, L5) | S | - |
 | L0.9 | **The precise measurement (the user, 2026-12-06):** on the prototype (`test/column-generation-column-arrays`), the home server; per run master (LP solves), search (the engine's `graph.solve`), column add and **overhead** (total minus master minus search), in total, per iteration and per 1,000 columns, package against C++ bindings (native as reference); C101, R201, RC201 at 25, 50, 100; (a) forward exact ng 8, (b) a heuristic stage then buckets without half-way; 5 rounds, median and spread, 30 min limit. Decides `Q-106`'s rule, stated on the overhead; repeated at L1.8 and L5.2 by L0.8's script. IDs for its chat: `D-570`+, `Q-140`+, `F-250`+. **2026-12-06:** timers in every layer (`99bf42d50` on the prototype, local), plan, analysis and trial done (`speed-measurement.md`); the first server run ran out of memory (buckets without half-way on the full graph, `F-254`): both pricings on ng 8, the buckets with a half-way point (`D-570`), the exact stages capped at 1,000 columns per round and forward without R201 and RC201 at 100 (`D-571`, proposed); **2026-12-07:** the server run done, 240 rounds (`speed-measurement.md` §7): the package's extra time 0.64-1.16 ms per iteration (`F-258`-`F-262`); `Q-106`'s threshold proposed (`D-572`) | M | ~ |
 
-### L1. Contracts (reviewed: `D-520`-`D-523`, `D-527`-`D-529`, `D-531`)
+### L1. The package, moved and cut (`D-567`; commits in `implementation.md` §3)
 
 | # | task | size | status |
 |---|---|---|---|
+| L1.0 | The move: the 19 package files and 12 test files as on the old stack, `pyproject.toml`'s parts | L (moved, reviewed before) | - |
+| L1.10 | One deletion commit per dropped feature: registry, self-test to the tests, debug checks, the bound, the initialization, `on_converged`, tolerance classes (one float), relaxation params, used columns, the master's rows and options, pricing changes | M | - |
+| L1.7 | The row mapping: none for now (`D-537`) | - | x |
+
+### L2. The contracts and the loop, rewritten (`D-567`; reviewed: `D-520`-`D-531`, `D-550`-`D-566`)
+
+| # | task | size | status |
+|---|---|---|---|
+| L2.1 | Review the open layer-2 proposals (IDs here `D-550`+, `Q-130`+): tolerances `D-550`, statuses `D-551`, `on_iteration` `D-552`, the result `D-553`, `cg.columns` `D-554`, the master's handling `D-556`, starting columns `D-558`, the integer solve `D-559`, `D-560`; statistics `D-561` | - | x |
 | L1.1 | `MasterSolver`: 3 required, the rest optional (`D-527`); `row_bounds` out with the bound (`D-534`) | M | - |
 | L1.2 | `HighspyMasterSolver`, `GurobipyMasterSolver` cut to it; one `addCols` call per batch, int64 cast once; ids in a numpy array, no dict; gurobipy's `addVar` loop the documented exception (F-234) | M | - |
 | L1.3 | The model taken as is (`D-531`) | S | - |
 | L1.4 | `Pricer`, `PricingResult` (`D-528`, `D-562`): `proved`, `columns` a `ColumnArrays` for every pricer (a constructor from numpy arrays for Python pricers) | S | - |
 | L1.5 | `GraphPricer`, `PricingStage`, callable stages (`D-529`), on L0.5's call; `.solutions` never read (F-233) | M | - |
 | L1.6 | The column store, numpy arrays (`D-523`); `cg.columns` built when read, node ids from the arrays (`D-566`) | M | - |
-| L1.7 | The row mapping: none for now (`D-537`) | - | x |
 | L1.9 | The convexity row: kept, optional, its dual as the threshold and the 1 added in numpy by the loop (`D-538`) | S | - |
-| L1.8 | L0.8 again: the package's pricing within the rule of `Q-106` on the replay | S | - |
-
-### L2. The loop (`D-530`; the rest in `simplification-layers.md`, layer 2, to review)
-
-| # | task | size | status |
-|---|---|---|---|
-| L2.1 | Review the open layer-2 proposals (IDs here `D-550`+, `Q-130`+): tolerances `D-550`, statuses `D-551`, `on_iteration` `D-552`, the result `D-553`, `cg.columns` `D-554`, the master's handling `D-556`, starting columns `D-558`, the integer solve `D-559`, `D-560`; statistics `D-561` | - | x |
 | L2.2 | `ColumnGeneration(model, params)`, `add_pricer`, `run()` and `run()` again; starting columns are the user's own variables (`D-558`) | M | - |
 | L2.3 | `on_iteration(info) -> bool` (`D-552`), statistics without switches (`D-525`, `D-561`), the log (`log_frequency`) | M | - |
 | L2.4 | The result: status, `objective` (when the master has it), iterations, statistics (`D-553`); `cg.columns` (`D-554`); `run(solve_integer=True)` when the master has it, `integer_status`, `integer_objective` (`D-559`, `D-560`) | S | - |
 | L2.5 | The package's per-iteration Python cost measured (statistics off and on), C201_50 | S | - |
 | L2.6 | The master's handling (`Q-130`): decided, `D-556` | - | x |
+| L1.8 | L0.8 again: the package's pricing within the rule of `Q-106` on the replay | S | - |
+
+The L1.x ids above keep their old numbers, now in L2.
 
 ### L3. Features
 
