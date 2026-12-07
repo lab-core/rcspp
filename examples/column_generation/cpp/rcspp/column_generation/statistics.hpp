@@ -56,6 +56,13 @@ struct Statistics {
         double relaxation_seconds = 0.0;
         /// @brief Time spent in pricing, in seconds (0 when timers are off).
         double pricing_seconds = 0.0;
+        /// @brief Time of the engine's own searches, in seconds, as the pricers measure it
+        ///        (@c PricingResult::search_seconds; 0 when timers are off): part of the pricing
+        ///        time.
+        double search_seconds = 0.0;
+        /// @brief Time spent adding the pricers' columns to the master, in seconds (0 when
+        ///        timers are off): part of the pricing time.
+        double column_add_seconds = 0.0;
 };
 
 /// @brief What one pricer did at one iteration, measured by the loop around its call.
@@ -96,6 +103,12 @@ struct IterationInfo {
         /// @brief Time of this iteration's pricing, the columns' addition to the master
         ///        included, in seconds (@c StatisticsParams::timers).
         std::optional<double> pricing_seconds;
+        /// @brief Time of this iteration's searches by the engine, in seconds, part of the
+        ///        pricing time (@c StatisticsParams::timers).
+        std::optional<double> search_seconds;
+        /// @brief Time of this iteration's column addition to the master, in seconds, part of
+        ///        the pricing time (@c StatisticsParams::timers).
+        std::optional<double> column_add_seconds;
         /// @brief One entry per pricer, in the master's order (@c StatisticsParams::pricers).
         std::optional<std::vector<PricerIterationInfo>> pricers;
         /// @brief The LP's duals, one per row, as the pricers received them

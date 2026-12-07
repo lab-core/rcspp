@@ -246,6 +246,8 @@ class ColumnGeneration:
         start = time.perf_counter()
         relaxing = _Stopwatch(params.statistics.timers)
         pricing = _Stopwatch(params.statistics.timers)
+        adding = _Stopwatch(params.statistics.timers)
+        searched_seconds = 0.0
         checks = params.debug_checks
         checks_solution = checks.dual_signs or checks.master_reduced_costs or checks.objective
 
@@ -316,11 +318,20 @@ class ColumnGeneration:
             columns_before = master.number_of_columns
             relaxation_seconds = relaxing.seconds - relaxation_before
             pricing_before = pricing.seconds
+            adding_before = adding.seconds
 
             with pricing.measure():
-                new_columns, proven, bound_terms, pricers = self._price(
-                    duals, start, reduced_cost_tolerance, paths_allowed, wants_info, iterations
+                new_columns, proven, bound_terms, pricers, search_seconds = self._price(
+                    duals,
+                    start,
+                    reduced_cost_tolerance,
+                    paths_allowed,
+                    wants_info,
+                    iterations,
+                    adding,
                 )
+
+            searched_seconds += search_seconds
 
             generated_columns += new_columns
             iteration_bound = objective + bound_terms
@@ -337,6 +348,8 @@ class ColumnGeneration:
                     elapsed_seconds=time.perf_counter() - start,
                     relaxation_seconds=relaxation_seconds if timers else None,
                     pricing_seconds=pricing.seconds - pricing_before if timers else None,
+                    search_seconds=search_seconds if timers else None,
+                    column_add_seconds=adding.seconds - adding_before if timers else None,
                     pricers=pricers,
                     duals=duals.copy() if statistics.duals else None,
                     master_values=master_values,
@@ -408,6 +421,8 @@ class ColumnGeneration:
                 total_seconds=time.perf_counter() - start,
                 relaxation_seconds=relaxing.seconds,
                 pricing_seconds=pricing.seconds,
+                search_seconds=searched_seconds if params.statistics.timers else 0.0,
+                column_add_seconds=adding.seconds,
             ),
         )
 
@@ -442,7 +457,8 @@ class ColumnGeneration:
         paths_allowed: list[float],
         wants_info: bool,
         iteration: int,
-    ) -> tuple[int, bool, float, tuple[PricerIterationInfo, ...] | None]:
+        adding: _Stopwatch,
+    ) -> tuple[int, bool, float, tuple[PricerIterationInfo, ...] | None, float]:
         """Prices every pricer once and adds what they find: the number of columns added,
         whether pricing proved that no column improves, what the pricers add to the LP
         value to give the Lagrangian bound (``-inf`` when unknown), and what each pricer did
@@ -461,6 +477,7 @@ class ColumnGeneration:
         new_columns = 0
         proven = True
         bound_terms = 0.0
+        search_seconds = 0.0
 
         for index, entry in enumerate(master.pricers):
             # A column improves when its reduced cost, convexity dual included, is negative.
@@ -493,7 +510,10 @@ class ColumnGeneration:
                 )
 
             new_columns += len(priced.columns)
-            master.add_columns(index, priced.columns)
+            search_seconds += priced.search_seconds
+
+            with adding.measure():
+                master.add_columns(index, priced.columns)
 
             # Nothing to add to the bound when the pricer proved it has no improving column (its
             # bound may be the threshold, a tolerance below zero), or when it is already unknown.
@@ -515,7 +535,8 @@ class ColumnGeneration:
             if best < 0.0 and paths > 0.0:
                 bound_terms += paths * best
 
-        return new_columns, proven, bound_terms, tuple(pricers) if collect else None
+        pricer_infos = tuple(pricers) if collect else None
+        return new_columns, proven, bound_terms, pricer_infos, search_seconds
 
     def _check_solution(
         self, iteration: int, objective: float, duals: FloatArray, tolerance: float

@@ -391,6 +391,20 @@ TEST(ColumnGenerationLoop, TimersCanBeSwitchedOff) {
     EXPECT_EQ(result.status, ColumnGenerationStatus::Optimal);
     EXPECT_EQ(result.statistics.relaxation_seconds, 0.0);
     EXPECT_EQ(result.statistics.pricing_seconds, 0.0);
+    EXPECT_EQ(result.statistics.search_seconds, 0.0);
+    EXPECT_EQ(result.statistics.column_add_seconds, 0.0);
+}
+
+TEST(ColumnGenerationLoop, TheSearchAndTheColumnAddArePartsOfPricing) {
+    CoverOneRow toy;
+    ColumnGeneration loop(toy.master, ColumnGenerationParams{});
+    const ColumnGenerationResult result = loop.run();
+    const Statistics& statistics = result.statistics;
+    EXPECT_EQ(result.status, ColumnGenerationStatus::Optimal);
+    // The toy pricer does not measure a search.
+    EXPECT_EQ(statistics.search_seconds, 0.0);
+    EXPECT_GT(statistics.column_add_seconds, 0.0);
+    EXPECT_LE(statistics.column_add_seconds, statistics.pricing_seconds);
 }
 
 TEST(ColumnGenerationLoop, DefaultComponentsAndACustomInitialization) {

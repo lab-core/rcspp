@@ -225,6 +225,7 @@ class PricingResult:
     min_reduced_cost_bound: float
     exact_stage: bool
     search_details: list[PricingStageInfo]
+    search_seconds: float
     def __init__(
         self,
         *,
@@ -233,6 +234,7 @@ class PricingResult:
         min_reduced_cost_bound: float = ...,
         exact_stage: bool = False,
         search_details: Sequence[PricingStageInfo] = ...,
+        search_seconds: float = 0.0,
     ) -> None: ...
 
 class PricingChanges:
@@ -460,6 +462,10 @@ class Statistics:
     def relaxation_seconds(self) -> float: ...
     @property
     def pricing_seconds(self) -> float: ...
+    @property
+    def search_seconds(self) -> float: ...
+    @property
+    def column_add_seconds(self) -> float: ...
 
 class PricerIterationInfo:
     """What one pricer did at one iteration, measured by the loop."""
@@ -492,6 +498,10 @@ class IterationInfo:
     def relaxation_seconds(self) -> float | None: ...
     @property
     def pricing_seconds(self) -> float | None: ...
+    @property
+    def search_seconds(self) -> float | None: ...
+    @property
+    def column_add_seconds(self) -> float | None: ...
     @property
     def pricers(self) -> tuple[PricerIterationInfo, ...] | None: ...
     @property

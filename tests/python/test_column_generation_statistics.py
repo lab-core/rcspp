@@ -137,6 +137,8 @@ def test_without_timers_there_are_no_times() -> None:
     _, _, seen = run(statistics=StatisticsParams(timers=False))
     assert all(info.relaxation_seconds is None for info in seen)
     assert all(info.pricing_seconds is None for info in seen)
+    assert all(info.search_seconds is None for info in seen)
+    assert all(info.column_add_seconds is None for info in seen)
 
 
 def test_the_times_of_an_iteration_add_up_to_the_runs() -> None:
@@ -146,6 +148,19 @@ def test_the_times_of_an_iteration_add_up_to_the_runs() -> None:
 
     assert relaxation == pytest.approx(result.statistics.relaxation_seconds)
     assert pricing == pytest.approx(result.statistics.pricing_seconds)
+
+
+def test_the_search_and_the_column_add_are_parts_of_pricing() -> None:
+    _, result, seen = run()
+    statistics = result.statistics
+    adding = sum(info.column_add_seconds or 0.0 for info in seen)
+
+    assert all(info.search_seconds is not None for info in seen)
+    assert all(info.column_add_seconds is not None for info in seen)
+    # The toy pricer does not measure a search.
+    assert statistics.search_seconds == 0.0
+    assert adding == pytest.approx(statistics.column_add_seconds)
+    assert 0.0 < statistics.column_add_seconds <= statistics.pricing_seconds
 
 
 def test_each_pricer_says_what_it_did() -> None:

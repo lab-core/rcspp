@@ -69,6 +69,11 @@ def test_a_run_fills_its_folder(build: Path, tmp_path: Path):
     assert result["status"] == "Optimal"
     assert result["solution_check"] == "passed"
     assert result["solve_seconds"] >= result["master_seconds"] + result["pricing_seconds"] - 1e-9
+    assert 0.0 < result["search_seconds"] <= result["pricing_seconds"]
+    assert result["column_add_seconds"] <= result["pricing_seconds"]
+    assert result["overhead_seconds"] == pytest.approx(
+        result["solve_seconds"] - result["master_seconds"] - result["search_seconds"]
+    )
     assert run_folder.read_run_file(tmp_path)["layer"] == "cpp-native"
     # The program's own record and statistics, not the runner's.
     assert metadata["versions"]["highs"].count(".") == 2

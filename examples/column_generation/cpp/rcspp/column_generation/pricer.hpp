@@ -72,6 +72,10 @@ struct PricingResult {
         ///        filled when @c PricingRequest::search_details asks for it, and empty from a
         ///        pricer without stages.
         std::vector<PricingStageInfo> search_details;
+        /// @brief Time of the engine's own searches in the call, in seconds, every stage's added
+        ///        up: the search alone, not the reading of its paths into columns. 0 from a
+        ///        pricer that does not measure it.
+        double search_seconds = 0.0;
 };
 
 /// @brief What changed in the pricing problem since the last call.

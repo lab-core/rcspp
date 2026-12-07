@@ -79,6 +79,9 @@ RESULT_FIELDS: dict[str, str] = {
     "master_seconds": "number",
     "pricing_seconds": "number",
     "other_seconds": "number",
+    "search_seconds": "number",
+    "column_add_seconds": "number",
+    "overhead_seconds": "number",
     "solve_seconds": "number",
     "lp_solved_again_seconds": "number or null",
     "integer_status": "string or null",
@@ -100,8 +103,15 @@ REPLAY_FIELDS: dict[str, str] = {
     "duals_digest": "string",
 }
 
-#: The fields of :data:`RESULT_FIELDS` a replay leaves null: it has no master.
-REPLAY_NULL_FIELDS = ("artificial_columns", "master_seconds")
+#: The fields of :data:`RESULT_FIELDS` a replay leaves null: it has no master, and its
+#: pricing time is not split.
+REPLAY_NULL_FIELDS = (
+    "artificial_columns",
+    "master_seconds",
+    "search_seconds",
+    "column_add_seconds",
+    "overhead_seconds",
+)
 
 #: The fields a collector may add, with their kinds.
 COLLECTOR_FIELDS: dict[str, str] = {

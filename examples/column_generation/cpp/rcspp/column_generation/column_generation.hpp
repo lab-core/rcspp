@@ -184,6 +184,10 @@ class ColumnGeneration {
                 double bound_terms;
                 // What each pricer did, when the run collects it.
                 std::optional<std::vector<PricerIterationInfo>> pricers;
+                // The engine's search time, and the time of adding the columns to the master
+                // (0 when timers are off).
+                double search_seconds = 0.0;
+                double column_add_seconds = 0.0;
         };
 
         // The loop itself: solve, price, add columns, until convergence or a limit.

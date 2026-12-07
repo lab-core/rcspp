@@ -1075,7 +1075,14 @@ def test_every_layer_records_the_same_iterations(build: Path, tmp_path: Path):
     if has_cpp_native(build):
         layers.append("cpp-native")
 
-    times = {"elapsed_seconds", "relaxation_seconds", "pricing_seconds", "seconds"}
+    times = {
+        "elapsed_seconds",
+        "relaxation_seconds",
+        "pricing_seconds",
+        "search_seconds",
+        "column_add_seconds",
+        "seconds",
+    }
 
     def without_times(value: Any) -> Any:
         if isinstance(value, dict):

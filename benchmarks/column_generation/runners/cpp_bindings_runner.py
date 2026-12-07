@@ -243,6 +243,9 @@ def solve(loop: ColumnGeneration) -> dict[str, Any]:
         "master_seconds": statistics.relaxation_seconds,
         "pricing_seconds": statistics.pricing_seconds,
         "other_seconds": seconds - statistics.relaxation_seconds - statistics.pricing_seconds,
+        "search_seconds": statistics.search_seconds,
+        "column_add_seconds": statistics.column_add_seconds,
+        "overhead_seconds": seconds - statistics.relaxation_seconds - statistics.search_seconds,
         "solve_seconds": seconds,
     }
 

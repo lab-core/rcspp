@@ -111,6 +111,8 @@ def iteration_record(info: Any, groups: Sequence[str]) -> dict[str, Any]:
     if "times" in groups:
         record["relaxation_seconds"] = info.relaxation_seconds
         record["pricing_seconds"] = info.pricing_seconds
+        record["search_seconds"] = info.search_seconds
+        record["column_add_seconds"] = info.column_add_seconds
 
     if "pricers" in groups:
         search = "search" in groups
