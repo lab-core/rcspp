@@ -8,7 +8,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from enum import Enum, auto
 
-from .._core.graph import AlgorithmStatus, BidirectionalStats, Solution
+from .._core.graph import AlgorithmStatus, BidirectionalStats, ColumnArrays
 from .types import FloatArray
 
 
@@ -68,12 +68,18 @@ class PricingStageInfo:
     bidirectional: BidirectionalStats | None = None
 
 
+def _no_columns() -> ColumnArrays:
+    """An empty :class:`ColumnArrays`."""
+    return ColumnArrays([], [], [0], [], [])
+
+
 @dataclass(eq=False, kw_only=True)
 class PricingResult:
     """What one pricing call returns."""
 
-    #: The new columns; each ``Solution.column`` holds its cost and rows.
-    columns: list[Solution] = field(default_factory=list[Solution])
+    #: The new columns: a graph search's ``SolveResult.column_arrays(threshold)``, or a
+    #: :class:`ColumnArrays` built from numpy arrays.
+    columns: ColumnArrays = field(default_factory=_no_columns)
     #: Optimal, Infeasible or NotApplicable proves that no improving column exists.
     status: PricingStatus = PricingStatus.Unknown
     #: The stages the call ran, in order, the last one the stage it ended with; filled when

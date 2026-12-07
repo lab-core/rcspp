@@ -356,8 +356,8 @@ def _pricer_info(
         status=priced.status,
         new_columns=len(priced.columns),
         min_reduced_cost=(
-            min(column.cost for column in priced.columns) - convexity_dual
-            if priced.columns
+            float(priced.columns.reduced_costs.min()) - convexity_dual
+            if len(priced.columns) > 0
             else None
         ),
         seconds=seconds,

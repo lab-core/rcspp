@@ -25,7 +25,7 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from column_generation_fakes import ScriptedPricer, make_path  # noqa: E402
+from column_generation_fakes import ScriptedPricer, make_columns, make_path  # noqa: E402
 from test_column_generation_end_to_end import (  # noqa: E402
     START_COST,
     GurobipyModel,
@@ -37,7 +37,7 @@ from test_column_generation_end_to_end import (  # noqa: E402
 )
 
 from rcspp import presets  # noqa: E402
-from rcspp._core.graph import AlgorithmParams, Solution  # noqa: E402
+from rcspp._core.graph import AlgorithmParams  # noqa: E402
 from rcspp.column_generation import (  # noqa: E402
     ColumnGeneration,
     ColumnGenerationParams,
@@ -218,10 +218,12 @@ def lp_of_every_route(model: UserModel) -> float:
     master = MasterProblem(model.solver())
 
     for vehicle, row in zip((LARGE, SMALL), rows):
-        columns: list[Solution] = [
-            make_path(route.cost, [(customer - 1, 1.0) for customer in route.customers], 0.0)
-            for route in every_route(vehicle)
-        ]
+        columns = make_columns(
+            [
+                make_path(route.cost, [(customer - 1, 1.0) for customer in route.customers], 0.0)
+                for route in every_route(vehicle)
+            ]
+        )
         master.add_columns(master.add_pricer(ScriptedPricer(), row), columns)
 
     result = ColumnGeneration(master).run()

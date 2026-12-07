@@ -7,7 +7,6 @@ test_cpp_column_generation.py, and more)."""
 import math
 import os
 import sys
-import warnings
 from typing import Any
 
 import numpy as np
@@ -16,13 +15,14 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from column_generation_fakes import (  # noqa: E402
+    Path,
     ScriptedMasterSolver,
     ScriptedPricer,
+    make_columns,
     make_path,
 )
 
 import rcspp.column_generation as layer  # noqa: E402
-from rcspp._core.graph import Solution  # noqa: E402
 
 
 def master_with_rows(rows: int, lower: float = 1.0) -> tuple[Any, Any]:
@@ -84,7 +84,7 @@ def test_an_unknown_pricer_is_an_index_error() -> None:
 
     for index in (1, 7):
         with pytest.raises(IndexError):
-            master.add_columns(index, [make_path(1.0, [(0, 1.0)], 0.0)])
+            master.add_columns(index, make_columns([make_path(1.0, [(0, 1.0)], 0.0)]))
 
 
 # MARK: The columns
@@ -97,10 +97,12 @@ def test_add_columns_sends_one_batch() -> None:
 
     master.add_columns(
         k,
-        [
-            make_path(7.0, [(0, 1.0)], 0.0),
-            make_path(9.0, [(1, 1.0), (2, 2.0)], -4.0),
-        ],
+        make_columns(
+            [
+                make_path(7.0, [(0, 1.0)], 0.0),
+                make_path(9.0, [(1, 1.0), (2, 2.0)], -4.0),
+            ]
+        ),
     )
 
     assert solver.add_columns_calls == 1
@@ -111,12 +113,11 @@ def test_add_columns_sends_one_batch() -> None:
 
     assert master.number_of_columns == 2
     column = master.columns[1]
-    assert (column.id, column.pricer) == (1, k)
-    assert column.solution.cost == -4.0
-    assert column.solution.column.cost == 9.0
+    assert (column.id, column.pricer, column.cost) == (1, k, 9.0)
+    assert column.path_node_ids == [0, 1] and column.path_arc_ids == [0]
 
     # Later columns go on from the ids.
-    master.add_columns(k, [make_path(1.0, [(2, 1.0)], 0.0)])
+    master.add_columns(k, make_columns([make_path(1.0, [(2, 1.0)], 0.0)]))
     assert solver.columns[2].id == 2 and master.columns[2].id == 2
 
 
@@ -125,25 +126,26 @@ def test_a_column_id_is_its_index_in_the_model() -> None:
     master, solver = master_with_rows(1)
     solver.user_variables = 2
     master.add_pricer(ScriptedPricer())
-    master.add_columns(0, [make_path(1.0, [(0, 1.0)], 0.0), make_path(2.0, [(0, 1.0)], 0.0)])
+    master.add_columns(
+        0, make_columns([make_path(1.0, [(0, 1.0)], 0.0), make_path(2.0, [(0, 1.0)], 0.0)])
+    )
     assert [column.id for column in master.columns] == [2, 3]
 
 
 def test_add_columns_without_a_convexity_row() -> None:
     master, solver = master_with_rows(1)
     master.add_pricer(ScriptedPricer())
-    master.add_columns(0, [make_path(5.0, [(0, 1.0)], 0.0)])
+    master.add_columns(0, make_columns([make_path(5.0, [(0, 1.0)], 0.0)]))
     assert [column.entries for column in solver.columns] == [[(0, 1.0)]]
 
 
 def test_a_column_without_entries() -> None:
     master, solver = master_with_rows(1)
     master.add_pricer(ScriptedPricer(), solver.convexity_row(1.0))
-    master.add_columns(0, [make_path(2.0, [], 0.0), make_path(3.0, [(0, 1.0)], 0.0)])
+    master.add_columns(0, make_columns([make_path(2.0, [], 0.0), make_path(3.0, [(0, 1.0)], 0.0)]))
     assert [column.entries for column in solver.columns] == [[(1, 1.0)], [(0, 1.0), (1, 1.0)]]
 
 
-@pytest.mark.filterwarnings("ignore:MasterProblem.add_columns:RuntimeWarning")
 def test_a_row_listed_twice_gets_the_sum() -> None:
     master, solver = master_with_rows(2)
     master.add_pricer(ScriptedPricer())
@@ -152,20 +154,21 @@ def test_a_row_listed_twice_gets_the_sum() -> None:
     # solver gets it merged.
     master.add_columns(
         0,
-        [
-            make_path(1.0, [(1, 0.5), (0, 2.0), (1, 0.5)], 0.0),
-            make_path(2.0, [(0, 1.0), (1, 1.0)], 0.0),
-        ],
+        make_columns(
+            [
+                make_path(1.0, [(1, 0.5), (0, 2.0), (1, 0.5)], 0.0),
+                make_path(2.0, [(0, 1.0), (1, 1.0)], 0.0),
+            ]
+        ),
     )
     assert solver.columns[0].entries == [(0, 2.0), (1, 1.0)]
     assert solver.columns[1].entries == [(0, 1.0), (1, 1.0)]
 
     # Out of order only: sorted, nothing added together.
-    master.add_columns(0, [make_path(1.0, [(1, 3.0), (0, 4.0)], 0.0)])
+    master.add_columns(0, make_columns([make_path(1.0, [(1, 3.0), (0, 4.0)], 0.0)]))
     assert solver.columns[2].entries == [(0, 4.0), (1, 3.0)]
 
 
-@pytest.mark.filterwarnings("ignore:MasterProblem.add_columns:RuntimeWarning")
 @pytest.mark.parametrize("convexity", [False, True])
 def test_random_columns_reach_the_solver_sorted_and_summed(convexity: bool) -> None:
     generator = np.random.default_rng(7)
@@ -176,7 +179,7 @@ def test_random_columns_reach_the_solver_sorted_and_summed(convexity: bool) -> N
     )
 
     # Columns of any length (none included), in any order, with rows repeated.
-    paths: list[Solution] = []
+    paths: list[Path] = []
     expected: list[list[tuple[int, float]]] = []
 
     for _ in range(40):
@@ -190,12 +193,10 @@ def test_random_columns_reach_the_solver_sorted_and_summed(convexity: bool) -> N
 
         expected.append(sorted(summed.items()) + ([(6, 1.0)] if convexity else []))
 
-    master.add_columns(0, paths)
+    master.add_columns(0, make_columns(paths))
 
     assert [column.entries for column in solver.columns] == expected
-    assert [column.cost for column in solver.columns] == [
-        float(len(path.column.rows)) for path in paths
-    ]
+    assert [column.cost for column in solver.columns] == [float(len(path.rows)) for path in paths]
     assert [column.id for column in solver.columns] == list(range(40))
 
 
@@ -207,12 +208,12 @@ def test_bad_columns_are_refused_and_add_nothing() -> None:
     good = make_path(1.0, [(0, 1.0)], 0.0)
 
     with pytest.raises(IndexError):
-        master.add_columns(0, [good, make_path(1.0, [(2, 1.0)], 0.0)])
+        master.add_columns(0, make_columns([good, make_path(1.0, [(2, 1.0)], 0.0)]))
 
     with pytest.raises(ValueError):
-        master.add_columns(0, [good, make_path(1.0, [(1, 1.0)], 0.0)])
+        master.add_columns(0, make_columns([good, make_path(1.0, [(1, 1.0)], 0.0)]))
 
-    master.add_columns(0, [])
+    master.add_columns(0, make_columns([]))
     assert solver.add_columns_calls == 0
     assert master.number_of_columns == 0
 
@@ -228,13 +229,13 @@ def test_a_refused_batch_records_no_column() -> None:
     solver.add_columns = refuse
 
     with pytest.raises(ValueError, match="the solver refuses"):
-        master.add_columns(0, [make_path(1.0, [(0, 1.0)], 0.0)])
+        master.add_columns(0, make_columns([make_path(1.0, [(0, 1.0)], 0.0)]))
 
     assert master.number_of_columns == 0
 
     # The ids are still free.
     solver.add_columns = add_columns
-    master.add_columns(0, [make_path(1.0, [(0, 1.0)], 0.0)])
+    master.add_columns(0, make_columns([make_path(1.0, [(0, 1.0)], 0.0)]))
     assert solver.columns[0].id == 0
 
 
@@ -247,7 +248,7 @@ def test_the_state_of_a_new_master() -> None:
 def test_the_master_columns_are_plain_records() -> None:
     master, _ = master_with_rows(2)
     master.add_pricer(ScriptedPricer())
-    master.add_columns(0, [make_path(4.0, [(0, 1.0)], 0.0)])
+    master.add_columns(0, make_columns([make_path(4.0, [(0, 1.0)], 0.0)]))
     column = master.columns[0]
 
     for name in ("id", "pricer"):
@@ -258,36 +259,10 @@ def test_the_master_columns_are_plain_records() -> None:
 # MARK: More on the master problem
 
 
-def test_a_repeated_row_warns_once_per_master() -> None:
-    master, _ = master_with_rows(2)
-    master.add_pricer(ScriptedPricer())
-    twice = make_path(1.0, [(1, 0.5), (1, 0.5)], 0.0)
-
-    with pytest.warns(RuntimeWarning, match="more than once") as caught:
-        master.add_columns(0, [twice])
-
-    # The warning points at the caller.
-    assert caught[0].filename == __file__
-
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
-        master.add_columns(0, [twice])
-
-        # Out of order alone is no mistake.
-        master.add_columns(0, [make_path(1.0, [(1, 1.0), (0, 1.0)], 0.0)])
-
-    # Another master warns again.
-    other, _ = master_with_rows(2)
-    other.add_pricer(ScriptedPricer())
-
-    with pytest.warns(RuntimeWarning, match="more than once"):
-        other.add_columns(0, [twice])
-
-
 def test_the_columns_of_the_master_are_a_copy() -> None:
     master, _ = master_with_rows(1)
     master.add_pricer(ScriptedPricer())
-    master.add_columns(0, [make_path(1.0, [(0, 1.0)], 0.0)])
+    master.add_columns(0, make_columns([make_path(1.0, [(0, 1.0)], 0.0)]))
     master.columns.clear()
     assert master.number_of_columns == 1 and len(master.columns) == 1
 
@@ -302,7 +277,7 @@ def test_a_batch_reaches_the_master_solver_as_arrays() -> None:
         return 0
 
     solver.add_columns = record
-    master.add_columns(0, [make_path(2.5, [(0, 1.0), (1, 2.0)], 0.0)])
+    master.add_columns(0, make_columns([make_path(2.5, [(0, 1.0), (1, 2.0)], 0.0)]))
 
     ((costs, starts, row_indices, values),) = received
     assert costs.dtype == values.dtype == np.float64
@@ -311,9 +286,15 @@ def test_a_batch_reaches_the_master_solver_as_arrays() -> None:
     assert row_indices.tolist() == [0, 1, 2] and values.tolist() == [1.0, 2.0, 1.0]
 
 
-def test_add_columns_takes_any_iterable() -> None:
+def test_add_columns_takes_column_arrays_only() -> None:
     master, solver = master_with_rows(1)
     master.add_pricer(ScriptedPricer())
-    master.add_columns(0, (make_path(float(cost), [(0, 1.0)], 0.0) for cost in range(2)))
-    assert [column.cost for column in solver.columns] == [0.0, 1.0]
-    assert master.number_of_columns == 2
+
+    with pytest.raises(TypeError, match="expected a ColumnArrays, got list"):
+        master.add_columns(0, [make_path(1.0, [(0, 1.0)], 0.0)])  # type: ignore[arg-type]
+
+    # Columns built from numpy arrays, without paths.
+    columns = layer.ColumnArrays(np.array([2.0]), np.array([-1.0]), [0, 1], [0], [1.0])
+    master.add_columns(0, columns)
+    assert solver.columns[0].entries == [(0, 1.0)]
+    assert master.columns[0].path_node_ids == [] and master.columns[0].path_arc_ids == []

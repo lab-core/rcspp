@@ -22,6 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from column_generation_fakes import (  # noqa: E402
     ScriptedMasterSolver,
     ScriptedPricer,
+    make_columns,
     make_path,
     proven_none,
 )
@@ -95,7 +96,7 @@ class PricerWithPath(ScriptedPricer):
         reduced_cost = PATH_COST - float(duals[0])
 
         if self.toy.path_allowed and reduced_cost < request.reduced_cost_threshold:
-            result.columns = [make_path(PATH_COST, [(0, 1.0)], reduced_cost)]
+            result.columns = make_columns([make_path(PATH_COST, [(0, 1.0)], reduced_cost)])
 
         return result
 
@@ -338,7 +339,7 @@ def test_an_infeasible_start_is_left_as_it_is() -> None:
 
 def test_a_starting_column_of_the_master_is_kept() -> None:
     toy = CoverOneRow()
-    toy.master.add_columns(0, [make_path(12.0, [(0, 1.0)], 0.0)])
+    toy.master.add_columns(0, make_columns([make_path(12.0, [(0, 1.0)], 0.0)]))
 
     def solve(lp: ScriptedMasterSolver) -> SolverStatus:
         cheaper = len(lp.columns) > 1
@@ -472,7 +473,7 @@ def test_the_columns_found_go_to_the_pricer_that_found_them() -> None:
 
             if once[name]:
                 once[name] = False
-                result.columns = [path]
+                result.columns = make_columns([path])
 
             return result
 
