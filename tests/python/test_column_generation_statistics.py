@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from column_generation_fakes import (  # noqa: E402
     ScriptedMasterSolver,
     ScriptedPricer,
+    add_columns,
     make_columns,
     make_path,
     proven_none,
@@ -29,7 +30,6 @@ from rcspp.column_generation import (  # noqa: E402
     GraphPricer,
     HighspyMasterSolver,
     IterationInfo,
-    MasterProblem,
     PricingRequest,
     PricingResult,
     PricingStatus,
@@ -61,12 +61,19 @@ class Toy:
 
     def __init__(self) -> None:
         self.solver = ScriptedMasterSolver()
-        self.master = MasterProblem(self.solver)
         self.solver.make_rows(1, 1.0)
         self.pricer = ScriptedPricer(self.respond)
-        self.master.add_pricer(self.pricer, self.solver.convexity_row(1.0))
-        self.master.add_columns(0, make_columns([make_path(START_COST, [(0, 1.0)], 0.0)]))
+        self.convexity_row = self.solver.convexity_row(1.0)
+
+        # The starting column is a variable of the user's model.
+        add_columns(self.solver, [(START_COST, [(0, 1.0), (self.convexity_row, 1.0)])])
         self.solver.on_solve = self.solve
+
+    def loop(self, params: ColumnGenerationParams) -> ColumnGeneration:
+        """A loop over the toy's master, with its pricer."""
+        loop = ColumnGeneration(self.solver, params)
+        loop.add_pricer(self.pricer, self.convexity_row)
+        return loop
 
     @staticmethod
     def solve(lp: ScriptedMasterSolver) -> SolverStatus:
@@ -95,7 +102,7 @@ def run(**options: object) -> tuple[Toy, ColumnGenerationResult, list[IterationI
     toy = Toy()
     seen: list[IterationInfo] = []
     params = ColumnGenerationParams(on_iteration=seen.append, **options)  # type: ignore[arg-type]
-    return toy, ColumnGeneration(toy.master, params).run(), seen
+    return toy, toy.loop(params).run(), seen
 
 
 # MARK: The switches
@@ -214,17 +221,17 @@ def test_a_log_line_shows_the_lp_value(caplog: pytest.LogCaptureFixture) -> None
 
 def test_unmeasured_times_are_logged_as_a_dash(caplog: pytest.LogCaptureFixture) -> None:
     solver = ScriptedMasterSolver()
-    master = MasterProblem(solver)
     solver.make_rows(1, 1.0)
-    master.add_pricer(
-        ScriptedPricer(lambda duals, request: PricingResult(status=PricingStatus.SolverLimit))
-    )
     params = ColumnGenerationParams(
         log_frequency=1, statistics=StatisticsParams(timers=False), max_iterations=1
     )
+    cg = ColumnGeneration(solver, params)
+    cg.add_pricer(
+        ScriptedPricer(lambda duals, request: PricingResult(status=PricingStatus.SolverLimit))
+    )
 
     with caplog.at_level(logging.INFO, logger="rcspp.column_generation"):
-        result = ColumnGeneration(master, params).run()
+        result = cg.run()
 
     line, end = (record.getMessage() for record in caplog.records)
     assert result.status == ColumnGenerationStatus.NotProven
@@ -236,9 +243,7 @@ def test_a_run_without_an_iteration_logs_its_end(caplog: pytest.LogCaptureFixtur
     toy = Toy()
 
     with caplog.at_level(logging.INFO, logger="rcspp.column_generation"):
-        ColumnGeneration(
-            toy.master, ColumnGenerationParams(log_frequency=1, max_iterations=0)
-        ).run()
+        toy.loop(ColumnGenerationParams(log_frequency=1, max_iterations=0)).run()
 
     (end,) = (record.getMessage() for record in caplog.records)
     assert end.startswith("IterationLimit after 0 iterations") and "LP value -" in end
@@ -285,11 +290,11 @@ def covering_run(statistics: StatisticsParams) -> list[IterationInfo]:
         model.addRow(1.0, highspy.kHighsInf, 0, [], [])
         model.addCol(START_COST, 0.0, highspy.kHighsInf, 1, [row], [1.0])
 
-    master = MasterProblem(HighspyMasterSolver(model))
-    master.add_pricer(GraphPricer(graph))
     seen: list[IterationInfo] = []
     params = ColumnGenerationParams(statistics=statistics, on_iteration=seen.append)
-    result = ColumnGeneration(master, params).run()
+    cg = ColumnGeneration(HighspyMasterSolver(model), params)
+    cg.add_pricer(GraphPricer(graph))
+    result = cg.run()
     assert result.status == ColumnGenerationStatus.Optimal
     return seen
 

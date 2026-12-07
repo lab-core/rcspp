@@ -25,7 +25,7 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from column_generation_fakes import ScriptedPricer, make_columns, make_path  # noqa: E402
+from column_generation_fakes import ScriptedPricer, add_columns  # noqa: E402
 from test_column_generation_end_to_end import (  # noqa: E402
     START_COST,
     GurobipyModel,
@@ -42,11 +42,9 @@ from rcspp.column_generation import (  # noqa: E402
     ColumnGeneration,
     ColumnGenerationParams,
     ColumnGenerationStatus,
-    ConvexityRow,
     GraphPricer,
     IntegerParams,
     IterationInfo,
-    MasterProblem,
     PricingStage,
     SolverStatus,
 )
@@ -203,30 +201,32 @@ def make_model(request: pytest.FixtureRequest) -> Callable[[], UserModel]:
     return model_type
 
 
-def add_fleet_rows(model: UserModel) -> tuple[ConvexityRow, ConvexityRow]:
+def add_fleet_rows(model: UserModel) -> tuple[int | None, int | None]:
     """The convexity rows of the large and the small type: for the large one, the user's row
     "at most `max_routes` routes", after the customer rows; none for the small one."""
     assert LARGE.max_routes is not None and SMALL.max_routes is None
     model.add_row(-math.inf, LARGE.max_routes, "large fleet")
-    return ConvexityRow(existing_row=CUSTOMERS), ConvexityRow()
+    return CUSTOMERS, None
 
 
 def lp_of_every_route(model: UserModel) -> float:
     """The LP over every route of both types, no pricing: the value to reach."""
     add_customer_rows(model, CUSTOMERS)
     rows = add_fleet_rows(model)
-    master = MasterProblem(model.solver())
+    solver = model.solver()
 
+    # Every route as a column of the user's, with a 1 in its type's fleet row.
     for vehicle, row in zip((LARGE, SMALL), rows):
-        columns = make_columns(
-            [
-                make_path(route.cost, [(customer - 1, 1.0) for customer in route.customers], 0.0)
-                for route in every_route(vehicle)
-            ]
-        )
-        master.add_columns(master.add_pricer(ScriptedPricer(), row), columns)
+        fleet = [] if row is None else [(row, 1.0)]
+        columns = [
+            (route.cost, [(customer - 1, 1.0) for customer in route.customers] + fleet)
+            for route in every_route(vehicle)
+        ]
+        add_columns(solver, columns)
 
-    result = ColumnGeneration(master).run()
+    loop = ColumnGeneration(solver)
+    loop.add_pricer(ScriptedPricer())
+    result = loop.run()
     assert result.status == ColumnGenerationStatus.Optimal
     assert result.objective is not None
     return result.objective
@@ -268,16 +268,15 @@ def test_every_feature_together_gives_the_lp_and_a_plan(
     model = make_model()
     add_customer_rows(model, CUSTOMERS, START_COST)
     large_row, small_row = add_fleet_rows(model)
-    master = MasterProblem(model.solver())
     large = GraphPricer(routing_graph(LARGE, "elementary"), large_stages())
     small = GraphPricer(routing_graph(SMALL, "ng"), small_stages(), preprocess=False)
-    master.add_pricer(large, large_row)
-    master.add_pricer(small, small_row)
 
     # The iteration hook: every iteration kept.
     seen: list[IterationInfo] = []
     params = ColumnGenerationParams(on_iteration=seen.append)
-    loop = ColumnGeneration(master, params)
+    loop = ColumnGeneration(model.solver(), params)
+    loop.add_pricer(large, large_row)
+    loop.add_pricer(small, small_row)
     result = loop.run()
 
     # The LP of every route, reached by pricing from the user's start alone.
