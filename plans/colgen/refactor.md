@@ -76,7 +76,8 @@ an optional `master_rows` argument without breaking anyone; its cost would be a 
 
 ## 5. Tasks
 
-Status: `-` todo, `~` in progress, `x` done. Sizes: S < 200 lines changed, M < 1 k, L more.
+Status: `-` todo, `~` in progress, `x` done. Sizes: S < 200 lines changed, M < 1 k, L more. How each task is
+built (files, commits, tests): `implementation.md`, one layer at a time.
 
 ### L0. Prerequisites (first PR from `main`)
 
@@ -89,7 +90,7 @@ Status: `-` todo, `~` in progress, `x` done. Sizes: S < 200 lines changed, M < 1
 | L0.5 | One binding call, `SolveResult.column_arrays(threshold) -> ColumnArrays` (`D-536`, `D-562`): prototype part 1 (`replay-speed.md` §5) ported with its tests, minus node ids; next gain if wanted: arrays written into numpy directly | M | ~ |
 | L0.6 | Any other binding the profile asks for: none (`update_reduced_costs` 0.001 s per 14 calls) | - | x |
 | L0.7 | The core and binding changes the package needs, ported (`solution.hpp`, `solve_result.hpp`, `active_call.hpp`, `graph.py`) | M | - |
-| L0.8 | A small timing script that outlives the benchmark: a dual file priced by the package and by the C++ example's bindings, one table (`Q-106`'s check) | S | - |
+| L0.8 | A small timing script that outlives the benchmark (`Q-106`'s check): **moved to L5.2** (`implementation.md` L0: neither the package nor the C++ example's bindings exist on the new stack before L2, L5) | S | - |
 | L0.9 | **The precise measurement (the user, 2026-12-06):** on the prototype (`test/column-generation-column-arrays`), the home server; per run master (LP solves), search (the engine's `graph.solve`), column add and **overhead** (total minus master minus search), in total, per iteration and per 1,000 columns, package against C++ bindings (native as reference); C101, R201, RC201 at 25, 50, 100; (a) forward exact ng 8, (b) a heuristic stage then buckets without half-way; 5 rounds, median and spread, 30 min limit. Decides `Q-106`'s rule, stated on the overhead; repeated at L1.8 and L5.2 by L0.8's script. IDs for its chat: `D-570`+, `Q-140`+, `F-250`+. **2026-12-06:** timers in every layer (`99bf42d50` on the prototype, local), plan, analysis and trial done (`speed-measurement.md`); next the server run | M | ~ |
 
 ### L1. Contracts (reviewed: `D-520`-`D-523`, `D-527`-`D-529`, `D-531`)

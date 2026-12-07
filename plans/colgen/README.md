@@ -207,6 +207,7 @@ Colleague-facing summaries (2026-10-21): French <https://claude.ai/artifact/CZfD
 | `simplification.md` | the 2026-12-02 feedback: sizes, the small points, YAML, the slim package, the light benchmark, the schedule dropped, merge chunks M1-M4, next steps, `Q-93`-`Q-101` | before any merge, `T-1.40`, `T-1.41` |
 | `simplification-layers.md` | the review of each layer: the master solver, the convexity row, the pricer and stages, the loop's parameters | before reworking a layer |
 | `refactor.md` | `T-1.40`'s task list: the 2026-12-04 feedback, the replay's speed gap, branches, the row mapping, tasks L0-L6 with status | picking up any refactor task |
+| `implementation.md` | the new stack task by task: what is ported from where, the commits, the tests; L0 written (2026-12-06), each later layer before its code | coding any `refactor.md` task |
 | `feature-list.md` | every column generation feature with its proposed status, for the colleagues (generated with its page) | before the colleagues' review, or deciding a feature's fate |
 | `speed-measurement.md` | `refactor.md` L0.9: the timers of each layer (search, column add, overhead), the plan, the trial, the server's commands and cut rule, the results | before timing the layers or deciding `Q-106` |
 | `home-server-runs.md` | the home server's benchmarks and their analysis (`layers-50`), findings for the benchmark | before reading or running a benchmark there |
