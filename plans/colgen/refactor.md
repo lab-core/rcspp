@@ -165,3 +165,4 @@ The L1.x ids above keep their old numbers, now in L2.
 | Q-132 | `run(solve_integer=True)`'s details | → `D-560` |
 | Q-140 | The speed measurement's choices: the C++ layers' master, the bucket setup | → `D-570` |
 | Q-109 | The column pool | → `D-539`: parked, with column removal |
+| Q-141 | Callbacks overriding a provided master solver's methods (`solve`, `objective`...), the colleagues' wish (2026-12-07) | not now (`implementation.md` §4): subclassing does it and keeps `super()`; keyword arguments of the constructors later if a case needs them; waiting for the colleagues' case |
