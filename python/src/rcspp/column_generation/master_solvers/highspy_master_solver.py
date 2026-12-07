@@ -102,15 +102,9 @@ class HighspyMasterSolver(MasterSolver):
 
     - **Sense:** a maximizing model works too: the master solver negates the costs it adds,
       the objective and the duals, so that the master is seen as a minimization.
-    - **An LP:** integer, semi-continuous and semi-integer columns are refused. The integer
-      solve makes the generated columns integer, and only them; the next LP solve makes them
-      continuous again.
-    - **Solver options:** an LP solve sets ``time_limit`` only, and puts the user's value back
-      after it. HiGHS counts that limit over all the model's solves, and highspy cannot zero
-      that clock: an LP solve sets the limit to the time already run plus its own. The
-      integer solve sets nothing: it runs under the user's options, ``time_limit`` included,
-      which HiGHS's MIP solver compares with a clock of its own. The simplex method is left
-      to HiGHS, which takes primal simplex after added columns.
+    - **An LP:** integer, semi-continuous and semi-integer columns are refused.
+    - **The solves:** what an LP solve and the integer solve do to the model (the generated
+      columns' types, the options), :meth:`solve` and :meth:`solve_integer` say.
     - **Status:** "infeasible or unbounded" is solved again once without presolve to tell the
       two apart. An LP solve that ends with an error or an unknown status, or that HiGHS
       refused to run, is solved again once from scratch on a cleared solver, within what is
@@ -207,6 +201,21 @@ class HighspyMasterSolver(MasterSolver):
     # MARK: The solves
 
     def solve(self, timeout_s: float = math.inf) -> SolverStatus:
+        """Solves the master LP.
+
+        The columns this master solver added become continuous again, after an integer
+        solve; the user's own columns are left untouched. The solve sets ``time_limit``
+        only, and puts the user's value back after it: HiGHS counts that limit over all the
+        model's solves, and highspy cannot zero that clock, so the limit is the time already
+        run plus this solve's. The simplex method is left to HiGHS, which takes primal
+        simplex after added columns.
+
+        Args:
+            timeout_s: The time limit of the solve, in seconds.
+
+        Returns:
+            The solver's status.
+        """
         self._make_generated_continuous()
 
         # HiGHS compares the LP's time limit with a clock that counts all the model's solves.
@@ -216,6 +225,17 @@ class HighspyMasterSolver(MasterSolver):
             return self._run(integer=False)
 
     def solve_integer(self) -> SolverStatus:
+        """Solves the master with the generated columns integer.
+
+        Every column this master solver added becomes integer, those added since the last
+        integer solve too, until the next LP solve; the user's own columns are left as they
+        are. The solve sets no option: it runs under the user's, ``time_limit`` included,
+        which HiGHS's MIP solver compares with a clock of its own. Set a time limit on the
+        model first: Ctrl-C waits for the end of the solve.
+
+        Returns:
+            The solver's status.
+        """
         import highspy
 
         generated = self._generated

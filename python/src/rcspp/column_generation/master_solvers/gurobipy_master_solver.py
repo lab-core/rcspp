@@ -61,11 +61,9 @@ class GurobipyMasterSolver(MasterSolver):
     - **Sense:** a maximizing model works too: the master solver negates the costs it adds,
       the objective and the duals, so that the master is seen as a minimization.
     - **An LP:** the model has no integer, semi-continuous or semi-integer variable, SOS or
-      general constraint. The integer solve makes the generated columns integer, and only
-      them; the next LP solve makes them continuous again.
-    - **Solver options:** an LP solve sets ``TimeLimit`` only, and uses primal simplex while
-      ``Method`` is automatic; it puts the user's values back after it. The integer solve sets
-      nothing: it runs under the user's parameters.
+      general constraint.
+    - **The solves:** what an LP solve and the integer solve do to the model (the generated
+      columns' types, the parameters), :meth:`solve` and :meth:`solve_integer` say.
     - **Ctrl-C:** Gurobi catches it during a solve and stops with the status ``INTERRUPTED``;
       the solve then raises ``KeyboardInterrupt``, so that a run ends as it does under any
       other solver.
@@ -123,7 +121,9 @@ class GurobipyMasterSolver(MasterSolver):
         rows = self._model.getConstrs()
         check_columns(costs, row_indices, values, len(rows))
 
-        # Gurobi has no batch call for columns: one variable each.
+        # One variable each: gurobipy has no batch call for columns with their coefficients
+        # (addVars refuses column=, addMVar takes no coefficients), and addMVar followed by
+        # one chgCoeff per entry is slower than this loop.
         cost_list = (self._sense_sign() * costs).tolist()
         start_list = starts.tolist()
         row_list: list[int] = row_indices.tolist()
@@ -144,6 +144,19 @@ class GurobipyMasterSolver(MasterSolver):
     # MARK: The solves
 
     def solve(self, timeout_s: float = math.inf) -> SolverStatus:
+        """Solves the master LP.
+
+        The columns this master solver added become continuous again, after an integer
+        solve; the user's own variables are left untouched. The solve sets ``TimeLimit``,
+        and uses primal simplex while ``Method`` is automatic; it puts the user's values
+        back after it.
+
+        Args:
+            timeout_s: The time limit of the solve, in seconds.
+
+        Returns:
+            The solver's status.
+        """
         from gurobipy import GRB
 
         self._make_generated_continuous()
@@ -158,6 +171,16 @@ class GurobipyMasterSolver(MasterSolver):
             return self._optimize()
 
     def solve_integer(self) -> SolverStatus:
+        """Solves the master with the generated columns integer.
+
+        Every column this master solver added becomes integer, those added since the last
+        integer solve too, until the next LP solve; the user's own variables are left as
+        they are. The solve sets no parameter: it runs under the user's, so set a time limit
+        on the model first.
+
+        Returns:
+            The solver's status.
+        """
         from gurobipy import GRB
 
         if self._columns:
