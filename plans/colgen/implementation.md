@@ -10,7 +10,7 @@ Common to every layer:
 |---|---|
 | branches | the layer's branch `feature/column-generation-v2-<layer>` from the previous layer's (the first from `feature/column-generation-v2`, `D-563`); the plan stays on `feature/column-generation` (`D-565`) |
 | **move, then change** (the user, 2026-12-06) | each layer starts with **one move commit**: the files it needs, **as they are** on the old stack (`backup/column-generation-2026-12-03/stack`, `0f66c914`) or the prototype (`test/column-generation-column-arrays`), code already reviewed; then one commit per change (the decisions' cuts and rewrites), so each diff shows only what changed. A file dropped whole is not moved (listed in §1); a part dropped is a visible deletion. The move commit may hold the import glue a missing file needs, said in its message |
-| worktree | `C:\dev\rcspp-v2`, its own `build-python` (Release, `USE_PYTHON`, `USE_HIGHS`) and `build/clangd` |
+| worktree | `C:\dev\rcspp-dev` (the user, 2026-12-06): `extern/pybind11` initialised; `build-python` (Visual Studio 18, Release, `-DUSE_PYTHON=ON -DUSE_TESTS=OFF -DUSE_EXAMPLES=OFF`, the `C:\dev\rcspp\.venv` Python); the built `_core*.pyd` copied into `python/src/rcspp/` for `tests/python`. Untracked `benchmarks/column_generation/results/` there: old results, left alone |
 | review | each code commit left uncommitted for the user's review, committed when told |
 | checks, each commit | builds; `tests/python` pass; pre-commit clean (clang-format, clang-tidy, cppcheck, cpplint, markdownlint, ruff, pyright on the stubs); no plan references in code (`D-55`) |
 | CHANGELOG | written fresh per layer, not moved |

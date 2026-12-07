@@ -15,8 +15,8 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   (`D-516`). All drafts; review and merge order are the user's. `main` takes squash merges only: after each, the next
   PR is rebased with `--onto origin/main <parent's old head>`.
 - **This branch:** the plan, on #137's head (`D-565`). #60 (theory docs) conflicts with `main`.
-- **Worktrees:** `../rcspp-dev` on `feature/column-generation-pricing-schedule` (#139's branch, rebased locally to
-  `595a75a3`, pushed 2026-12-04; build `build/`), `../rcspp-options` on #137
+- **Worktrees:** `../rcspp-dev` on `feature/column-generation-v2-prerequisites` (the new stack's L0, 2026-12-06;
+  build `build-python/`, `implementation.md`), `../rcspp-options` on #137
   (`feature/column-generation-replay`; its own `.venv` and build `build-python/`), `../rcspp-rebase` detached on
   `595a75a3` (for rebases; Release build `build/` with tests, HiGHS and the C++ example). All builds up to date.
   `git stash` is shared (empty).
