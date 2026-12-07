@@ -451,7 +451,9 @@ class ColumnGeneration:
                     "ColumnGeneration: a column already has an entry in its pricer's convexity row"
                 )
 
-            starts, row_indices, values = _with_entry_at_end(starts, row_indices, values, convexity)
+            starts, row_indices, values = _with_convexity_entries(
+                starts, row_indices, values, convexity
+            )
 
         first = self._solver.add_columns(columns.costs, starts, row_indices, values)
         self._batches.append((pricer, first, columns))
@@ -479,10 +481,11 @@ def _master_solver(model: object) -> MasterSolver:
     )
 
 
-def _with_entry_at_end(
-    starts: IntArray, row_indices: IntArray, values: FloatArray, row: int
+def _with_convexity_entries(
+    starts: IntArray, row_indices: IntArray, values: FloatArray, convexity_row: int
 ) -> tuple[IntArray, IntArray, FloatArray]:
-    """The columns with a 1 in ``row`` after each column's own entries."""
+    """The columns with a 1 in their pricer's ``convexity_row``, after each column's own
+    entries."""
     # Column j's entries move down by j, its 1 right after them.
     count = len(starts) - 1
     new_starts = starts + np.arange(count + 1)
@@ -492,7 +495,7 @@ def _with_entry_at_end(
 
     all_rows = np.empty(len(kept), dtype=np.int64)
     all_rows[kept] = row_indices
-    all_rows[added] = row
+    all_rows[added] = convexity_row
     all_values = np.ones(len(kept))
     all_values[kept] = values
     return new_starts, all_rows, all_values

@@ -248,21 +248,21 @@ class GraphPricer(Pricer):
 
         start = time.perf_counter()
         *first, last = self._searches
-        stages: list[PricingStageInfo] = []
+        stage_infos: list[PricingStageInfo] = []
 
         for index, search in enumerate(first):
             self._last_stage_index = index
-            result = self._search(index, search, request, start, stages)
+            result = self._search(index, search, request, start, stage_infos)
 
             out_of_time = time.perf_counter() - start >= request.timeout_s
 
             if len(result.columns) > 0 or result.proved or out_of_time:
-                result.stages = tuple(stages)
+                result.stages = tuple(stage_infos)
                 return result
 
         self._last_stage_index = len(first)
-        result = self._search(len(first), last, request, start, stages)
-        result.stages = tuple(stages)
+        result = self._search(len(first), last, request, start, stage_infos)
+        result.stages = tuple(stage_infos)
         return result
 
     def _search(
@@ -271,10 +271,10 @@ class GraphPricer(Pricer):
         search: _Search,
         request: PricingRequest,
         start: float,
-        stages: list[PricingStageInfo],
+        stage_infos: list[PricingStageInfo],
     ) -> PricingResult:
         """Runs one stage within what is left of the request's time; adds what it did to
-        ``stages``."""
+        ``stage_infos``."""
         stage_start = time.perf_counter()
         stage_request = StageRequest(
             upper_bound=request.reduced_cost_threshold,
@@ -285,7 +285,7 @@ class GraphPricer(Pricer):
         searched = search(self._graph, stage_request)
         result = _to_pricing_result(searched, request.reduced_cost_threshold)
 
-        stages.append(
+        stage_infos.append(
             PricingStageInfo(
                 stage=index,
                 status=searched.status,
