@@ -195,14 +195,10 @@ class ColumnGeneration:
                 break
 
             # Solve the master LP, within the time left.
-            relaxation = replace(
-                params.relaxation, timeout_s=min(params.relaxation.timeout_s, remaining)
-            )
-
             relaxation_before = relaxing.seconds
 
             with relaxing.measure():
-                solver_status = _checked(solver.solve_relaxation(relaxation))
+                solver_status = _checked(solver.solve_relaxation(remaining))
 
             if solver_status != SolverStatus.Optimal:
                 status = _STATUS_AFTER_FAILED_SOLVE[solver_status]

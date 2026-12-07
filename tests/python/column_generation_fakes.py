@@ -31,7 +31,6 @@ from rcspp.column_generation import (  # noqa: E402
     PricingRequest,
     PricingResult,
     PricingStatus,
-    RelaxationParams,
     RowBatch,
     SolverStatus,
 )
@@ -85,7 +84,7 @@ class ScriptedMasterSolver(MasterSolver):
         # What was received.
         self.columns: list[ReceivedColumn] = []
         self.add_columns_calls = 0
-        self.relaxation_calls: list[RelaxationParams] = []
+        self.relaxation_calls: list[float] = []  # the time limit of each LP solve
         self.integer_calls: list[IntegerParams] = []
         self.options: list[tuple[str, OptionValue]] = []
         self.restore_calls = 0
@@ -129,8 +128,8 @@ class ScriptedMasterSolver(MasterSolver):
                 )
             )
 
-    def solve_relaxation(self, params: RelaxationParams = RelaxationParams()) -> SolverStatus:
-        self.relaxation_calls.append(params)
+    def solve_relaxation(self, timeout_s: float = math.inf) -> SolverStatus:
+        self.relaxation_calls.append(timeout_s)
         return self.on_solve(self) if self.on_solve else SolverStatus.Optimal
 
     def objective(self) -> float:
@@ -215,14 +214,14 @@ def master_solver_script(solver: MasterSolver) -> None:
             values=[1.0] * 6,
         )
     )
-    assert solver.solve_relaxation(RelaxationParams()) == SolverStatus.Optimal
+    assert solver.solve_relaxation() == SolverStatus.Optimal
     assert solver.objective() == pytest.approx(3.75)
     assert solver.duals() == pytest.approx([1.5, 1.5, -0.5])
     ids = np.array([5, 7, 3], dtype=np.uint64)
     assert solver.primal(ids) == pytest.approx([0.25, 1.25, 0.75])
 
     solver.add_columns(_one_column(9, 0.5, [(0, 1.0), (1, 1.0)]))
-    assert solver.solve_relaxation(RelaxationParams()) == SolverStatus.Optimal
+    assert solver.solve_relaxation() == SolverStatus.Optimal
     assert solver.objective() == pytest.approx(1.0)
     assert solver.duals() == pytest.approx([0.5, 0.0, 0.0])
     assert solver.primal(np.array([9, 7], dtype=np.uint64)) == pytest.approx([2.0, 0.0])

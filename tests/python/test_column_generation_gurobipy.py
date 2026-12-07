@@ -204,7 +204,7 @@ def test_a_maximizing_model_is_seen_as_a_minimization() -> None:
     model.ModelSense = GRB.MAXIMIZE
     solver = lp_solver(model)
 
-    assert solver.solve_relaxation(layer.RelaxationParams()) == layer.SolverStatus.Optimal
+    assert solver.solve_relaxation() == layer.SolverStatus.Optimal
 
     # Gurobi maximizes the negated costs; the master solver reports the minimization.
     assert solver.variable(1).Obj == pytest.approx(-3.0, abs=TOLERANCE)
@@ -281,24 +281,17 @@ def test_the_second_solve_gets_the_time_the_first_left() -> None:
     scripted = ScriptedSolves(model, [GRB.INF_OR_UNBD, GRB.OPTIMAL], runtimes=[4.0, 1.0])
     solver = layer.GurobipyMasterSolver(scripted)  # type: ignore[arg-type]
 
-    params = layer.RelaxationParams(timeout_s=10.0)
-    assert solver.solve_relaxation(params) == layer.SolverStatus.Optimal
+    assert solver.solve_relaxation(10.0) == layer.SolverStatus.Optimal
     assert scripted.time_limits == [10.0, 6.0]
     assert model.Params.TimeLimit == math.inf
 
 
 def test_zero_time_left_is_a_time_limit() -> None:
     solver = lp_solver()
-    assert (
-        solver.solve_relaxation(layer.RelaxationParams(timeout_s=0.0))
-        == layer.SolverStatus.TimeLimit
-    )
+    assert solver.solve_relaxation(0.0) == layer.SolverStatus.TimeLimit
 
     # A negative time left is no time either.
-    assert (
-        solver.solve_relaxation(layer.RelaxationParams(timeout_s=-1.0))
-        == layer.SolverStatus.TimeLimit
-    )
+    assert solver.solve_relaxation(-1.0) == layer.SolverStatus.TimeLimit
 
 
 def test_the_user_options_come_back_after_each_solve() -> None:
@@ -308,8 +301,7 @@ def test_the_user_options_come_back_after_each_solve() -> None:
     model.Params.MIPGap = 0.2
     solver = lp_solver(model)
 
-    params = layer.RelaxationParams(timeout_s=100.0, threads=1, verbose=False)
-    assert solver.solve_relaxation(params) == layer.SolverStatus.Optimal
+    assert solver.solve_relaxation(100.0) == layer.SolverStatus.Optimal
     assert solver.objective() == pytest.approx(3.75, abs=TOLERANCE)  # outlives the options
     assert model.Params.TimeLimit == 50.0
     assert model.Params.Threads == 3
@@ -707,7 +699,7 @@ def test_an_interrupted_solve_raises_keyboard_interrupt_and_puts_the_options_bac
 
     try:
         with pytest.raises(KeyboardInterrupt):
-            solver.solve_relaxation(layer.RelaxationParams(timeout_s=60.0, threads=1))
+            solver.solve_relaxation(60.0)
     finally:
         done.set()
         terminator.join()
