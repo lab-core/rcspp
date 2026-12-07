@@ -87,7 +87,7 @@ built (files, commits, tests): `implementation.md`, one layer at a time.
 | L0.2 | The new branch from `main`: `feature/column-generation-v2` (`D-563`), pushed at `main`'s `bdff154d` (2026-12-06) | S | x |
 | L0.3 | **Speed baseline on the old stack**, while it runs: the replay of §2, 3 rounds, on C101_25 and R201_25 (+ heuristic pricing on C101_25's 56 iterations); the dual files saved under `benchmark-results/colgen/` for later | S | x |
 | L0.4 | **Profile the package's replay** (buckets and forward): the share of reduced costs, column conversion, result building | S | x |
-| L0.5 | One binding call, `SolveResult.column_arrays(threshold) -> ColumnArrays` (`D-536`, `D-562`): prototype part 1 (`replay-speed.md` §5) ported with its tests, minus node ids; next gain if wanted: arrays written into numpy directly | M | ~ |
+| L0.5 | One binding call, `SolveResult.column_arrays(threshold) -> ColumnArrays` (`D-536`, `D-562`): prototype part 1 (`replay-speed.md` §5) ported with its tests, node ids kept (`D-566`); next gain if wanted: arrays written into numpy directly | M | ~ |
 | L0.6 | Any other binding the profile asks for: none (`update_reduced_costs` 0.001 s per 14 calls) | - | x |
 | L0.7 | The core and binding changes the package needs, ported (`solution.hpp`, `solve_result.hpp`, `active_call.hpp`, `graph.py`) | M | - |
 | L0.8 | A small timing script that outlives the benchmark (`Q-106`'s check): **moved to L5.2** (`implementation.md` L0: neither the package nor the C++ example's bindings exist on the new stack before L2, L5) | S | - |
@@ -102,7 +102,7 @@ built (files, commits, tests): `implementation.md`, one layer at a time.
 | L1.3 | The model taken as is (`D-531`) | S | - |
 | L1.4 | `Pricer`, `PricingResult` (`D-528`, `D-562`): `proved`, `columns` a `ColumnArrays` for every pricer (a constructor from numpy arrays for Python pricers) | S | - |
 | L1.5 | `GraphPricer`, `PricingStage`, callable stages (`D-529`), on L0.5's call; `.solutions` never read (F-233) | M | - |
-| L1.6 | The column store, numpy arrays (`D-523`); `cg.columns` built when read, node ids from the arcs (`D-562`) | M | - |
+| L1.6 | The column store, numpy arrays (`D-523`); `cg.columns` built when read, node ids from the arrays (`D-566`) | M | - |
 | L1.7 | The row mapping: none for now (`D-537`) | - | x |
 | L1.9 | The convexity row: kept, optional, its dual as the threshold and the 1 added in numpy by the loop (`D-538`) | S | - |
 | L1.8 | L0.8 again: the package's pricing within the rule of `Q-106` on the replay | S | - |

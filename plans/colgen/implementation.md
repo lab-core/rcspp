@@ -65,11 +65,11 @@ Branch `feature/column-generation-v2-prerequisites`. The core changes the packag
 | # | commit | content | tests |
 |---|---|---|---|
 | 0 | `feat(python): a solve's columns as arrays, and the core changes the column generation package needs` (**move**) | as is: the 4 core commits above (extended labels, the comment, the `graph.py` helpers) and the prototype's part 1 (`5ef999c62`: `SolveResult.column_arrays(threshold) -> ColumnArrays`, its stub, node ids included) | `test_bidirectional.py`'s 2 tests, `test_column_arrays.py` (7) |
-| 1 | `refactor(python): column arrays without node ids` | `node_starts`, `node_ids` cut (`D-562`): the node ids come from the arcs when read (L1.6) | the node-id asserts out; one test that each column's arcs match its `Solution.path_arc_ids` |
-| 2 | `feat(python): ColumnArrays from numpy arrays` | a constructor taking the 7 arrays, `best_reduced_cost`, `proven`; checked (lengths, `starts` rising, ends matching); copies once; for Python pricers (`D-562`) | shapes accepted and refused |
+| ~~1~~ | dropped: the node ids stay (`D-566`, the user, 2026-12-06) | | |
+| 2 | `feat(python): ColumnArrays from numpy arrays` | a constructor taking the 9 arrays, `best_reduced_cost`, `proven`; checked (lengths, `starts` rising, ends matching); copies once; for Python pricers (`D-562`) | shapes accepted and refused |
 | 3 | `perf(python): column arrays without a copy` (if it pays) | the vectors handed to numpy, owned by a capsule, instead of copied (`F-237`'s next gain) | the same; kept only if a timing on the prototype first shows the copy is 5 % of the call or more |
 
-`ColumnArrays` after commit 1:
+`ColumnArrays` (node ids kept, `D-566`):
 
 | field | type | meaning |
 |---|---|---|
@@ -77,6 +77,7 @@ Branch `feature/column-generation-v2-prerequisites`. The core changes the packag
 | `reduced_costs` | float64, one per column | `Solution.cost`: at the duals written in the graph |
 | `starts`, `row_indices`, `values` | int64, int64, float64 | CSR, rows sorted in a column, a repeated row summed |
 | `path_starts`, `arc_ids` | int64 | each column's arcs |
+| `node_starts`, `node_ids` | int64 | each column's nodes |
 | `best_reduced_cost` | float | the lowest reduced cost of every path found, the threshold when none is lower |
 | `proven` | bool | `SolveResult::proven` as is (already on `main`): the search's best is optimal |
 | `len()` | int | the number of columns |
