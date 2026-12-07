@@ -123,9 +123,6 @@ TEST(FiniteStateReversal, MatchEveryWord) {
 TEST(FiniteStateReversal, RefusesWhatItCannotRead) {
     namespace fst = finite_state_test;
     std::mt19937 rng(5);
-    const auto soft = fst::random_machine(rng, 3, 2, 10, true);
-    ASSERT_TRUE(soft.has_penalties());
-    EXPECT_THROW(rcspp::FiniteStateReversal{soft}, std::invalid_argument);
     const auto hard = fst::random_machine(rng, 8, 3, 30, false);
     EXPECT_THROW((rcspp::FiniteStateReversal{hard, 0}), std::invalid_argument);
     EXPECT_THROW((rcspp::FiniteStateReversal{hard, 1}), std::length_error);
@@ -229,9 +226,9 @@ void build(GraphType& graph, const finite_state_test::Instance& instance,
     }
     rcspp::presets::add_cost_resource<RealResource>(graph);
     rcspp::presets::add_window_resource<RealResource>(graph, windows);
-    rcspp::add_finite_state_resource(graph,
-                                     rcspp::share_finite_state_machine(std::move(machine)),
-                                     options);
+    finite_state_test::add_machine(graph,
+                                   rcspp::share_finite_state_machine(std::move(machine)),
+                                   options);
     for (size_t node = 0; node < instance.nodes; ++node) {
         graph.add_node(node, node == 0, node + 1 == instance.nodes);
     }
@@ -363,32 +360,31 @@ TEST(FiniteStateBackward, ABackwardPathEndsAtTheSourceInState0) {
     }
 }
 
-/// @brief With the sources a hard machine passes the backward and bidirectional model checks;
-///        without, it is refused; a soft machine is refused sources.
+/// @brief With the sources a machine, hard or soft, passes the backward and bidirectional model
+///        checks; without, it is refused.
 TEST(FiniteStateBackward, SourcesTurnTheBackwardReadingOn) {
     namespace fsr = finite_state_reversal_test;
     namespace fst = finite_state_test;
     std::mt19937 rng(3);
     const auto hard = fst::random_machine(rng, 3, 2, 10, false);
     const auto instance = fst::random_instance(rng, hard.n_letters());
-    for (const bool with_sources : {false, true}) {
-        auto graph = fsr::make_component_wise_graph();
-        fsr::build(
-            *graph,
-            instance,
-            hard,
-            with_sources ? rcspp::FiniteStateOptions{.sources = {0}} : rcspp::FiniteStateOptions{});
-        EXPECT_TRUE(graph->check_model(rcspp::SearchDirection::Forward).ok());
-        EXPECT_EQ(graph->check_model(rcspp::SearchDirection::Backward).ok(), with_sources);
-        EXPECT_EQ(graph->check_model(rcspp::SearchDirection::Bidirectional).ok(), with_sources);
-    }
-    const auto soft = fst::random_machine(rng, 3, 2, 10, true);
+    const auto soft = rcspp::make_bounded_runs({.lower = 2,
+                                                .below = rcspp::LinearPenalty<int>::make(3.0),
+                                                .upper = 3,
+                                                .above = rcspp::LinearPenalty<int>::make(2.0)})
+                          .machine;  // three letters: the instance's two are among them
     ASSERT_TRUE(soft.has_penalties());
-    auto total = rcspp::make_total_cost_graph<RealResource, FiniteStateResource>();
-    try {
-        fsr::build(*total, instance, soft, {.sources = {0}});
-        ADD_FAILURE() << "not refused";
-    } catch (const std::invalid_argument& error) {
-        EXPECT_NE(std::string(error.what()).find("sources"), std::string::npos) << error.what();
+    for (const auto& machine : {hard, soft}) {
+        for (const bool with_sources : {false, true}) {
+            auto graph = fsr::make_component_wise_graph();
+            fsr::build(*graph,
+                       instance,
+                       machine,
+                       with_sources ? rcspp::FiniteStateOptions{.sources = {0}}
+                                    : rcspp::FiniteStateOptions{});
+            EXPECT_TRUE(graph->check_model(rcspp::SearchDirection::Forward).ok());
+            EXPECT_EQ(graph->check_model(rcspp::SearchDirection::Backward).ok(), with_sources);
+            EXPECT_EQ(graph->check_model(rcspp::SearchDirection::Bidirectional).ok(), with_sources);
+        }
     }
 }

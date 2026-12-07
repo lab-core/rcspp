@@ -23,9 +23,10 @@ namespace rcspp {
 /// Under a dominance that compares the total cost (@c make_total_cost_graph), the penalty is
 /// already in the total: @c PenaltyComparison::ThroughTotalCost leaves it out here.
 ///
-/// **Backward**, with the machine's @c FiniteStateReversal: a backward label's state is the set of
-/// forward states that may read the rest of its path, and one dominates another when its set
-/// includes the other's.
+/// **Backward**, with the machine's @c FiniteStateReversal: a backward label's state says what the
+/// rest of its path still owes from each forward state (for a machine without penalties, the set of
+/// forward states that may read it), and one dominates another when it owes no more from any state
+/// (its set includes the other's), and has paid no more penalty (when compared).
 class FiniteStateDominanceFunction
     : public Clonable<FiniteStateDominanceFunction, DominanceFunction<FiniteStateResource>> {
     public:
@@ -58,9 +59,10 @@ class FiniteStateDominanceFunction
             return lhs_resource.leq(rhs_resource.get_value() + delta);
         }
 
-        /// @brief Going backward, with a reversal: @p lhs_resource's backward set includes
-        ///        @p rhs_resource's (it admits every prefix the other does), and no more penalty
-        ///        paid (when compared). Without one, the forward test.
+        /// @brief Going backward, with a reversal: @p lhs_resource owes no more than
+        ///        @p rhs_resource from any forward state (@c FiniteStateReversal::includes: it
+        ///        completes every prefix the other does, at no more cost), and has paid no more
+        ///        penalty (when compared). Without one, the forward test.
         [[nodiscard]] auto check_back_dominance(const FiniteStateResource& lhs_resource,
                                                 const FiniteStateResource& rhs_resource)
             -> bool override {

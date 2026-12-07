@@ -26,11 +26,12 @@ namespace rcspp {
 /// a path may reach the arc in any other state, which the letter may not kill.
 ///
 /// **Backward**, with the machine's @c FiniteStateReversal and the graph's sources: a backward
-/// label holds the set of forward states that may read the rest of its path. It is feasible while
-/// the set is not empty, and at a source while it holds state 0, where every forward path starts:
-/// a backward label there is a finished path. A forward and a backward label join when the forward
-/// state is in the backward set (@c JoinRule::Custom, an exact test). Without a reversal, no join
-/// rule (@c JoinRule::Unspecified): a bidirectional solve refuses the resource.
+/// label holds the set of forward states that may read the rest of its path (with penalties, what
+/// it owes from each; a state that may not read it owes infinity). It is feasible while the set is
+/// not empty, and at a source while it holds state 0, where every forward path starts: a backward
+/// label there is a finished path. A forward and a backward label join when the forward state is
+/// in the backward set (@c JoinRule::Custom, an exact test). Without a reversal, no join rule
+/// (@c JoinRule::Unspecified): a bidirectional solve refuses the resource.
 ///
 /// The sources must be the graph's: a source left out accepts a backward path the machine rejects,
 /// and a node listed that is not one loses paths through it.

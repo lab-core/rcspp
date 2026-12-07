@@ -93,9 +93,10 @@ struct TakeRule {
         ///        has answered @c Extend.
         ///
         /// In this order:
-        /// 1. A label at an end node is not extended (@c Verdict::Keep). If it costs less than
-        ///    the upper bound, it lowers the incumbent. Its path is recorded now
-        ///    (@c Decision::record) in three cases:
+        /// 1. A label at an end node is not extended (@c Verdict::Keep). If its path costs less
+        ///    than the upper bound, it lowers the incumbent (a backward label at a source is
+        ///    joined with the source's start label, @c SearchContext::source_join). Its path is
+        ///    recorded now (@c Decision::record) in three cases:
         ///    - the retention records at take (@c records_at_take), since it keeps nothing at
         ///      the end nodes to read later;
         ///    - @c return_dominated_solutions is set: a later label may dominate this one and
@@ -120,8 +121,15 @@ struct TakeRule {
         static Decision fixed(const Label<ResourceType>& label, const SearchType& /*search*/,
                               const SearchContext<ResourceType>& context) {
             if (Direction::is_end_node(label.get_end_node())) {
-                if (label.get_cost() < context.upper_bound) {
-                    *context.incumbent = std::min(*context.incumbent, label.get_cost());
+                // A backward label at a source is joined with the source's start label.
+                double cost = label.get_cost();
+                if constexpr (Direction::backward) {
+                    if (context.source_join != nullptr) {
+                        cost = context.source_join->path_cost(label);
+                    }
+                }
+                if (cost < context.upper_bound) {
+                    *context.incumbent = std::min(*context.incumbent, cost);
                 }
                 return {.verdict = Verdict::Keep,
                         .record = SearchType::retention_type::records_at_take ||

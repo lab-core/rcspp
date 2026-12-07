@@ -234,9 +234,11 @@ template <typename GraphType, typename ResourceType>
 ///
 /// Each half is feasible on its own, since infeasible labels are never stored. Whether the two
 /// halves fit together is tested with `can_be_joined`, an exact test. A pair's cost is the sum of
-/// the two halves' costs; the join arc is counted once, in the forward half. Cost bounds are
-/// tested on a pair's total cost, or on a forward label plus the cheapest backward label at the
-/// node; never on one half's cost alone, which is not a lower bound under reduced costs.
+/// the two halves' costs, plus, for a cost the join completes (@c CostKind::Joined), what the pair
+/// owes on top of them (`Resource::join_cost`, at least 0); the join arc is counted once, in the
+/// forward half. Cost bounds are tested on a pair's total cost, or on a forward label plus the
+/// cheapest backward label at the node, a lower bound since the join cost is at least 0; never on
+/// one half's cost alone, which is not a lower bound under reduced costs.
 ///
 /// @tparam ResourceType      The resource type carried by labels.
 /// @tparam ForwardContainer  Per-node forward label container.
@@ -274,6 +276,15 @@ void join(  // NOLINT(readability-function-cognitive-complexity)
         return cost >= upper_bound || (prune_by_incumbent && cost >= incumbent) ||
                (capped && cheapest.full() && cost >= cheapest.worst());
     };
+    // A cost the join completes adds the pair's join cost; an additive one adds nothing.
+    bool adds_join_cost = false;
+    for (const size_t node_id : graph.get_node_ids()) {
+        const auto* node = graph.get_node(node_id);
+        if (node != nullptr && node->resource != nullptr) {
+            adds_join_cost = !node->resource->is_cost_additive();
+            break;
+        }
+    }
 
     for (const size_t node_id : graph.get_node_ids()) {
         const auto* node = graph.get_node(node_id);
@@ -303,18 +314,30 @@ void join(  // NOLINT(readability-function-cognitive-complexity)
             }
 
             for (const auto* backward_label : backward_sorted) {
-                const double cost = forward_label->get_cost() + backward_label->get_cost();
+                const double halves = forward_label->get_cost() + backward_label->get_cost();
                 // Forbidden arcs carry an infinite cost.
-                if (std::isinf(cost)) {
+                if (std::isinf(halves)) {
                     continue;
                 }
-                // Cost-sorted, so once one pair is out of range every later one is too.
-                if (out_of_range(cost)) {
+                // Cost-sorted, and the join cost is at least 0, so once one pair's halves are out
+                // of range every later pair is too.
+                if (out_of_range(halves)) {
                     break;
                 }
                 // can_be_joined is an exact test: a refused pair cannot form a feasible path.
                 if (!forward_label->get_resource().can_be_joined(backward_label->get_resource())) {
                     continue;
+                }
+                double cost = halves;
+                if (adds_join_cost) {
+                    const double join_cost =
+                        forward_label->get_resource().join_cost(backward_label->get_resource());
+                    assert(join_cost >= 0.0 && "a join cost must be at least 0");
+                    cost += join_cost;
+                    // A later pair may owe less at the join: skip this one only.
+                    if (std::isinf(cost) || out_of_range(cost)) {
+                        continue;
+                    }
                 }
 
                 auto arc_ids = join_detail::joined_path(graph, *forward_label, *backward_label);

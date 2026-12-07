@@ -331,6 +331,32 @@ New features are summarised, with a pointer to where they are documented.
 
 ### Added
 
+- **A cost the join completes.** A cost function may declare `CostKind::Joined` and override
+  `CostFunction::join_cost(forward, backward)`: each half of a path pays what it completes on its
+  own, and the join what the pair owes on top (at least 0). Backward and bidirectional solves accept
+  such a cost: the bidirectional join adds the pair's join cost (still pruning on the two halves,
+  a lower bound), and a backward label at a source is priced joined with the source's forward start
+  label, where it is recorded, where it lowers the incumbent, and in a driven run. The completion
+  bound does not accept it (`prune_by_threshold` refuses the model; `prune_by_incumbent` compares
+  the cost alone). `CompositionCostFunction` sums its components' join costs and
+  `ComponentCostFunction` passes on its one component's, so the join adds only what the graph's cost
+  counts; a composition cost function of your own adds nothing at the join and refuses such a
+  component unless it overrides `is_joinable` and `join_cost`. Models whose cost is additive are
+  solved as before. See "A cost the join completes" in `docs/cpp/concepts.md`.
+- **Finite-state machines with penalties read backward.** Given the graph's sources
+  (`FiniteStateOptions::sources`), a soft machine is now accepted by backward and bidirectional
+  searches, as a hard one: `FiniteStateReversal` holds, for a backward label, what the rest of its
+  path still owes from each forward state (the sets of states of a hard machine are the vectors of
+  0 and infinity); the backward label pays the least of it as it goes
+  (`FiniteStateReversal::move_back`), and the join what the forward state owes beyond it, through
+  the new `FiniteStateCostFunction` (`CostKind::Joined`), which `add_finite_state_resource`
+  registers for a soft machine given sources. A machine on which two states read arbitrarily long
+  words at costs that drift apart has infinitely many backward states, and is refused
+  (`std::length_error`); the builders' machines are not. `FiniteStateReversal` no longer refuses a
+  machine with penalties, and the shortcut no longer refuses sources for one.
+  `make_period_count`'s `end` now starts the count over: a word read after `end` counts afresh
+  (paths that read `end` on their last arc only, as documented, cost what they did). Keeping the
+  count gave its soft minimum infinitely many backward states.
 - **Hard finite-state machines read backward.** A machine without penalties given the graph's
   sources (`FiniteStateOptions::sources`, on `add_finite_state_resource` and the builders'
   shortcuts) is accepted by backward and bidirectional searches: a backward label holds the set of

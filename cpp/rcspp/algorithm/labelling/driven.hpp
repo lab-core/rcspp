@@ -176,16 +176,16 @@ class Driven : public Base {
         /// the retention also left labels at the end nodes.
         void record_solution(const Label<resource_type>& label) override {
             const size_t before = this->solutions_.size();
+            const double cost = this->get_path_cost(label);
             noting_ = in_run_ || !noted_in_a_step_;
             if (noting_) {
                 noted_in_a_step_ = noted_in_a_step_ || in_run_;
-                run_.cost = label.get_cost();
+                run_.cost = cost;
                 run_.arc_ids.clear();
             }
             run_.recorded = true;
-            if (label.get_cost() >= this->upper_bound_) {
-                // The base drops such a label before it builds the path, which the run's end
-                // still needs.
+            if (cost >= this->upper_bound_) {
+                // The base drops such a path, but the run's end still needs it.
                 if (noting_) {
                     run_.arc_ids = this->get_path_arc_ids(label);
                 }

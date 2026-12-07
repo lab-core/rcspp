@@ -57,8 +57,11 @@ inline constexpr double kDefaultTotalCostTolerance = 1e-9;
 ///
 /// It declares its cost order (@c cost_order_tolerance, the @p tolerance), so a cost-ordered label
 /// container skips the pairs the costs rule out. Going backward, the same test with each
-/// component's backward dominance: sound for models whose cost is additive (hard models); models
-/// with penalties are refused backward searches by the model checks.
+/// component's backward dominance: sound for a cost that is additive, and for one the join
+/// completes (@c CostKind::Joined, a machine with penalties given its sources) when that
+/// component's backward dominance asks that the join add no more (@c FiniteStateDominanceFunction:
+/// a backward label that owes no more from any state). A penalty that is not read backward
+/// (@c PenaltyCostFunction) is refused backward searches by the model checks.
 ///
 /// @tparam ResourceTypes The graph's resource types.
 template <typename... ResourceTypes>

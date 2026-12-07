@@ -47,9 +47,10 @@ using LettersLeft = std::shared_ptr<const std::map<size_t, int>>;
 /// The fast check accepts every pair: labels in different states compare, so no order of states
 /// is a necessary condition. Not for the bucket axis of @c LabelBuckets.
 ///
-/// **Backward**, with the machine's @c FiniteStateReversal: a backward label's state is the set of
-/// forward states that may read the rest of its path, and one dominates another when its set
-/// includes the other's (the corrections are forward ones).
+/// **Backward**, with the machine's @c FiniteStateReversal: a backward label's state says what the
+/// rest of its path still owes from each forward state, and one dominates another when it owes no
+/// more from any state, and has paid no more penalty (when compared); the corrections are forward
+/// ones.
 class CorrectedFiniteStateDominanceFunction
     : public Clonable<CorrectedFiniteStateDominanceFunction,
                       DominanceFunction<FiniteStateResource>> {
@@ -108,9 +109,9 @@ class CorrectedFiniteStateDominanceFunction
             return true;
         }
 
-        /// @brief Going backward, with a reversal: @p lhs_resource's backward set includes
-        ///        @p rhs_resource's (it admits every prefix the other does), and no more penalty
-        ///        paid (when compared). Without one, the forward test.
+        /// @brief Going backward, with a reversal: @p lhs_resource owes no more than
+        ///        @p rhs_resource from any forward state (@c FiniteStateReversal::includes), and
+        ///        has paid no more penalty (when compared). Without one, the forward test.
         [[nodiscard]] auto check_back_dominance(const FiniteStateResource& lhs_resource,
                                                 const FiniteStateResource& rhs_resource)
             -> bool override {

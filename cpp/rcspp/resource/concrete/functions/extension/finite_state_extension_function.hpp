@@ -22,12 +22,13 @@ namespace rcspp {
 /// (@c FiniteStateMachine::add_letter or @c word). A forbidden move sends the label to
 /// @c FiniteStateMachine::kDead, which @c LiveStateFeasibilityFunction rejects.
 ///
-/// **Backward**, with the machine's @c FiniteStateReversal (a machine without penalties): the
-/// directional resource kind is @c Automaton, a backward label holds the backward state of the rest
-/// of its path (the set of forward states that may read it), starts at a sink with every state,
-/// and steps back by the arc's letter. Without one, the kind is @c Unspecified, and a backward or
-/// bidirectional solve refuses the resource: a penalty depends on the state, so it is known only
-/// going forward.
+/// **Backward**, with the machine's @c FiniteStateReversal: the directional resource kind is
+/// @c Automaton, a backward label holds the backward state of the rest of its path (what it still
+/// owes from each forward state; for a machine without penalties, the set of forward states that
+/// may read it), starts at a sink where every state owes 0, and steps back by the arc's letter,
+/// paying the least the rest costs from any state. What a forward state owes beyond that is paid at
+/// the join (@c FiniteStateCostFunction). Without a reversal, the kind is @c Unspecified, and a
+/// backward or bidirectional solve refuses the resource.
 class FiniteStateExtensionFunction
     : public Clonable<FiniteStateExtensionFunction, ExtensionFunction<FiniteStateResource>> {
     public:
@@ -70,10 +71,11 @@ class FiniteStateExtensionFunction
             extended->set_value(move.next, resource.penalty() + move.penalty);
         }
 
-        /// @brief The backward state after the arc's letter is read before the rest: the forward
-        ///        states that read the letter into one that may read the rest
-        ///        (@c FiniteStateReversal::step_back); no penalty. Without a reversal, as
-        ///        @ref extend (never reached: a backward solve refuses the resource).
+        /// @brief The backward state after the arc's letter is read before the rest, and the
+        ///        penalty so far plus what the move pays (@c FiniteStateReversal::move_back: the
+        ///        least the letter and the rest cost from any state; 0 for a machine without
+        ///        penalties). Without a reversal, as @ref extend (never reached: a backward solve
+        ///        refuses the resource).
         ///
         /// @param resource  The backward label's state.
         /// @param arc_value The arc's letter.
@@ -84,11 +86,11 @@ class FiniteStateExtensionFunction
                 extend(resource, arc_value, extended);
                 return;
             }
-            extended->set_value(reversal_->step_back(arc_value.get_value(), resource.get_value()),
-                                resource.penalty());
+            const auto move = reversal_->move_back(arc_value.get_value(), resource.get_value());
+            extended->set_value(move.next, resource.penalty() + move.penalty);
         }
 
-        /// @brief A backward label starts at a sink with every state
+        /// @brief A backward label starts at a sink where every state owes 0
         ///        (@c FiniteStateReversal::start_state), and no penalty.
         void start_back(FiniteStateResource* resource) override {
             if (reversal_ != nullptr) {

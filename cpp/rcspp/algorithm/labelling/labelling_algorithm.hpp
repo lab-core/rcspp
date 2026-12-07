@@ -220,6 +220,16 @@ class LabellingAlgorithm : public Algorithm<ResourceType, LabelContainerType> {
             }
         }
 
+        /// @brief The cost of the path @p label holds: its own going forward; going backward,
+        ///        joined with the source's start label (@c detail::SourceJoin).
+        double get_path_cost(const Label<ResourceType>& label) const override {
+            if constexpr (Direction::backward) {
+                return this->source_join_.path_cost(label);
+            } else {
+                return label.get_cost();
+            }
+        }
+
         /// @brief Records the path @p label holds: from a source to its node going forward, from
         ///        its node to a sink going backward.
         void record_solution(const Label<ResourceType>& label) override {

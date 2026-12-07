@@ -367,6 +367,23 @@ class Resource<ResourceTypeComposition<ResourceTypes...>>
             return this->cost_function_->is_additive(*this);
         }
 
+        /// @brief Whether a backward or bidirectional solve may read the cost: additive, or
+        ///        completed by the join.
+        ///
+        /// @return Result of the cost function's `is_joinable` check.
+        [[nodiscard]] auto is_cost_joinable() const -> bool {
+            return this->cost_function_->is_joinable(*this);
+        }
+
+        /// @brief What a path owes on top of this forward resource's and @p back_resource's costs
+        ///        when they meet at a node.
+        ///
+        /// @param back_resource The backward resource meeting this one.
+        /// @return Result of the cost function's `join_cost`.
+        [[nodiscard]] auto join_cost(const Resource& back_resource) const -> double {
+            return this->cost_function_->join_cost(*this, back_resource);
+        }
+
         /// @brief Returns `true` if this resource satisfies all forward-direction constraints.
         ///
         /// @return Result of the feasibility function's `is_feasible` check.

@@ -277,6 +277,11 @@ inline void check_run_options(const RunOptions& options, const std::string& who)
 /// - **Minimum:** @c end pays @c below for the shortfall below @c lower (a count of 0 included),
 ///   or forbids it. Map the arcs into the sink to @c end, or to a word ending with it.
 ///
+/// @c end also starts the count over, as the path ends there: a word read after it counts afresh,
+/// and a second @c end pays the same from every state. A machine read backward
+/// (@c FiniteStateReversal) needs that: were @c end to keep the count, the shortfall a repeated
+/// @c end pays would grow without bound from some states and not others.
+///
 /// The states are the counts up to where a larger one changes nothing (as for
 /// @ref make_bounded_runs), times whether the period under way is counted.
 ///
@@ -313,7 +318,7 @@ inline void check_run_options(const RunOptions& options, const std::string& who)
                 if (!paid.has_value()) {
                     return std::nullopt;
                 }
-                return std::pair{state, *paid};
+                return std::pair{detail::BuilderState{0, 0, 0}, *paid};  // the count starts over
             }
             return std::pair{state, 0.0};
         });

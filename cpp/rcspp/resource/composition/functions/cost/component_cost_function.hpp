@@ -56,6 +56,32 @@ class ComponentCostFunction
                 .is_cost_additive();
         }
 
+        /// @brief Whether a backward or bidirectional solve may read this cost: that of the one
+        ///        component it reads.
+        ///
+        /// @param resource_composition Any node's resource.
+        /// @return See @c Resource::is_cost_joinable.
+        [[nodiscard]] auto is_joinable(
+            const Resource<ResourceTypeComposition<ResourceTypes...>>& resource_composition) const
+            -> bool override {
+            return resource_composition.template get_component<ResourceTypeIndex>(resource_index_)
+                .is_cost_joinable();
+        }
+
+        /// @brief The join cost of the one component this function reads
+        ///        (@c Resource::join_cost).
+        ///
+        /// @param forward  The forward label's resource.
+        /// @param backward The backward label's resource.
+        /// @return The cost the join adds.
+        [[nodiscard]] auto join_cost(
+            const Resource<ResourceTypeComposition<ResourceTypes...>>& forward,
+            const Resource<ResourceTypeComposition<ResourceTypes...>>& backward) const
+            -> double override {
+            return forward.template get_component<ResourceTypeIndex>(resource_index_)
+                .join_cost(backward.template get_component<ResourceTypeIndex>(resource_index_));
+        }
+
         /// @brief The cost order of the one component this function reads: its
         ///        @c Resource::component_cost_order_tolerance (or @c
         ///        back_component_cost_order_tolerance).
