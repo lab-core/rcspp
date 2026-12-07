@@ -20,19 +20,12 @@ sys.path.insert(
 )
 
 import rcspp.column_generation as layer  # noqa: E402
-from rcspp._core.graph import Column, Row, Solution  # noqa: E402
 from rcspp.column_generation.types import FloatArray, IntArray  # noqa: E402
 
 
-def make_path(cost: float, rows: list[tuple[int, float]], reduced_cost: float) -> Solution:
-    """A solution as a pricer returns it."""
-    column = Column()
-    column.cost = cost
-    column.rows = [Row(index=row, coefficient=coefficient) for row, coefficient in rows]
-    solution = Solution()
-    solution.cost = reduced_cost
-    solution.column = column
-    return solution
+def one_column(cost: float, row: int, reduced_cost: float) -> layer.ColumnArrays:
+    """One column with a 1 in ``row``, as a pricer returns it."""
+    return layer.ColumnArrays([cost], [reduced_cost], [0, 1], [row], [1.0])
 
 
 # MARK: Enums, constants and options
@@ -90,13 +83,16 @@ def test_the_option_records_are_frozen() -> None:
 
 def test_a_pricing_result() -> None:
     result = layer.PricingResult()
-    assert result.columns == []
+    assert len(result.columns) == 0 and result.columns.starts.tolist() == [0]
     assert result.status == layer.PricingStatus.Unknown
 
-    path = make_path(5.0, [(0, 1.0)], -1.0)
-    result = layer.PricingResult(columns=[path], status=layer.PricingStatus.Optimal)
-    result.columns = [path, path]
-    assert result.columns[0].column.cost == 5.0 and len(result.columns) == 2
+    # Each result has its own empty columns.
+    assert layer.PricingResult().columns is not result.columns
+
+    result = layer.PricingResult(
+        columns=one_column(5.0, 0, -1.0), status=layer.PricingStatus.Optimal
+    )
+    assert result.columns.costs.tolist() == [5.0] and len(result.columns) == 1
 
 
 # MARK: The master solver
@@ -172,7 +168,7 @@ class Pricing(layer.Pricer):
         request: layer.PricingRequest = layer.PricingRequest(),
     ) -> layer.PricingResult:
         return layer.PricingResult(
-            columns=[make_path(5.0, [(0, 1.0)], request.reduced_cost_threshold)],
+            columns=one_column(5.0, 0, request.reduced_cost_threshold),
             status=layer.PricingStatus.Optimal,
         )
 
@@ -181,7 +177,8 @@ def test_a_python_pricer() -> None:
     pricer = Pricing()
     result = pricer.price(np.array([1.0]), layer.PricingRequest(reduced_cost_threshold=-1.0))
     assert result.status == layer.PricingStatus.Optimal
-    assert result.columns[0].column.cost == 5.0 and result.columns[0].cost == -1.0
+    assert result.columns.costs.tolist() == [5.0]
+    assert result.columns.reduced_costs.tolist() == [-1.0]
 
 
 # MARK: Importing

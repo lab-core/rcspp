@@ -13,7 +13,6 @@ import os
 import subprocess
 import sys
 import threading
-import warnings
 from typing import Any
 
 import numpy as np
@@ -28,6 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from column_generation_fakes import (  # noqa: E402
     ScriptedPricer,
     add_columns,
+    make_columns,
     make_path,
     master_solver_script,
 )
@@ -164,11 +164,13 @@ def test_a_master_problem_over_the_master_solver() -> None:
     pricer = master.add_pricer(ScriptedPricer())
     master.add_columns(
         pricer,
-        [
-            make_path(1.0, [(0, 1.0), (2, 1.0)], 0.0),
-            make_path(3.0, [(0, 1.0), (1, 1.0)], 0.0),
-            make_path(1.0, [(1, 1.0), (2, 1.0)], 0.0),
-        ],
+        make_columns(
+            [
+                make_path(1.0, [(0, 1.0), (2, 1.0)], 0.0),
+                make_path(3.0, [(0, 1.0), (1, 1.0)], 0.0),
+                make_path(1.0, [(1, 1.0), (2, 1.0)], 0.0),
+            ]
+        ),
     )
     assert solver.solve() == layer.SolverStatus.Optimal
     assert solver.objective() == pytest.approx(3.75, abs=TOLERANCE)
@@ -179,10 +181,8 @@ def test_a_master_problem_over_the_master_solver() -> None:
     convexity = master.add_pricer(ScriptedPricer(), layer.ConvexityRow(existing_row=3))
     assert master.pricers[convexity].convexity_row == 3
 
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", RuntimeWarning)
-        master.add_columns(convexity, [make_path(0.5, [(0, 0.25), (1, 1.0), (0, 0.75)], 0.0)])
-
+    x4 = make_path(0.5, [(0, 0.25), (1, 1.0), (0, 0.75)], 0.0)
+    master.add_columns(convexity, make_columns([x4]))
     model.update()
     rows = model.getConstrs()
     assert model.getCoeff(rows[0], variable(solver, 3)) == 1.0

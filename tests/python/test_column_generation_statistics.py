@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from column_generation_fakes import (  # noqa: E402
     ScriptedMasterSolver,
     ScriptedPricer,
+    make_columns,
     make_path,
     proven_none,
 )
@@ -64,7 +65,7 @@ class Toy:
         self.solver.make_rows(1, 1.0)
         self.pricer = ScriptedPricer(self.respond)
         self.master.add_pricer(self.pricer, self.solver.convexity_row(1.0))
-        self.master.add_columns(0, [make_path(START_COST, [(0, 1.0)], 0.0)])
+        self.master.add_columns(0, make_columns([make_path(START_COST, [(0, 1.0)], 0.0)]))
         self.solver.on_solve = self.solve
 
     @staticmethod
@@ -84,7 +85,7 @@ class Toy:
         reduced_cost = PATH_COST - float(duals[0])
 
         if reduced_cost < request.reduced_cost_threshold:
-            result.columns = [make_path(PATH_COST, [(0, 1.0)], reduced_cost)]
+            result.columns = make_columns([make_path(PATH_COST, [(0, 1.0)], reduced_cost)])
 
         return result
 
