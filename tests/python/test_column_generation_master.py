@@ -1,7 +1,7 @@
 #  Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment
 #  and contributors.
 #  SPDX-License-Identifier: MIT
-"""The master problem and the tolerances (the cases of the example's C++ tests and
+"""The master problem (the cases of the example's C++ tests and
 test_cpp_column_generation.py, and more)."""
 
 import math
@@ -392,78 +392,6 @@ def test_add_columns_takes_any_iterable() -> None:
     master.add_columns(0, (make_path(float(cost), [(0, 1.0)], 0.0) for cost in range(2)))
     assert [column.cost for column in solver.columns] == [0.0, 1.0]
     assert master.number_of_columns == 2
-
-
-def test_tolerances_need_their_methods() -> None:
-    assert layer.Tolerances.__abstractmethods__ == {
-        "reduced_cost",
-        "feasibility",
-        "optimality_gap",
-    }
-
-    with pytest.raises(TypeError, match="abstract"):
-        layer.Tolerances()  # type: ignore[abstract]
-
-
-# MARK: Tolerances
-
-
-def test_tolerances() -> None:
-    context = layer.ToleranceContext(cost_scale=10.0)
-    absolute = layer.AbsoluteTolerances(1e-6, 1e-5, 1e-4)
-    assert absolute.reduced_cost(context) == 1e-6
-    assert absolute.feasibility(context) == 1e-5
-    assert absolute.optimality_gap(context) == 1e-4
-    relative = layer.RelativeTolerances(1e-6, 1e-5, 1e-4)
-    assert relative.reduced_cost(context) == pytest.approx(1e-5)
-    assert relative.feasibility(context) == 1e-5
-    assert relative.optimality_gap(context) == pytest.approx(1e-3)
-    assert layer.ToleranceContext().cost_scale == 1.0
-
-    # The defaults.
-    default = layer.AbsoluteTolerances()
-    assert default.reduced_cost(context) == layer.DEFAULT_REDUCED_COST_TOLERANCE == 1e-9
-    assert default.feasibility(context) == layer.DEFAULT_FEASIBILITY_TOLERANCE == 1e-6
-    assert default.optimality_gap(context) == layer.DEFAULT_OPTIMALITY_GAP == 1e-6
-    assert layer.RelativeTolerances().reduced_cost(context) == pytest.approx(1e-8)
-    assert layer.AbsoluteTolerances(feasibility=1e-3).feasibility(context) == 1e-3
-
-
-def test_tolerances_print_as_the_call_that_builds_them() -> None:
-    relative = layer.RelativeTolerances(1e-6, feasibility=1e-5)
-    assert repr(relative) == (
-        "RelativeTolerances(reduced_cost=1e-06, feasibility=1e-05, optimality_gap=1e-06)"
-    )
-
-    # Evaluating the repr builds an equal object (the text is the layer's own).
-    for tolerances in (relative, layer.AbsoluteTolerances()):
-        assert eval(repr(tolerances), dict(vars(layer))) == tolerances  # nosec B307
-
-    # Equal when of the same class with the same numbers; usable as keys.
-    assert layer.AbsoluteTolerances(1e-6) == layer.AbsoluteTolerances(reduced_cost=1e-6)
-    assert layer.AbsoluteTolerances(1e-6) != layer.AbsoluteTolerances(1e-7)
-    assert layer.AbsoluteTolerances(1e-6) != layer.RelativeTolerances(1e-6)
-    assert layer.AbsoluteTolerances() != "absolute"
-    assert len({layer.AbsoluteTolerances(), layer.AbsoluteTolerances()}) == 1
-
-
-def test_tolerances_written_in_python() -> None:
-    class HalfTolerances(layer.Tolerances):
-        """A reduced-cost tolerance of half the cost scale."""
-
-        def reduced_cost(self, context: Any) -> float:
-            return 0.5 * float(context.cost_scale)
-
-        def feasibility(self, context: Any) -> float:
-            return 1e-6
-
-        def optimality_gap(self, context: Any) -> float:
-            return 1e-6
-
-    tolerances = HalfTolerances()
-    assert tolerances.reduced_cost(layer.ToleranceContext(cost_scale=4.0)) == 2.0
-    assert tolerances.feasibility(layer.ToleranceContext()) == 1e-6
-    assert tolerances.optimality_gap(layer.ToleranceContext()) == 1e-6
 
 
 def test_add_rows_refuses_a_sense_of_another_type() -> None:

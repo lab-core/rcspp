@@ -20,7 +20,6 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from column_generation_fakes import (  # noqa: E402
-    ScaledPricer,
     ScriptedMasterSolver,
     ScriptedPricer,
     make_path,
@@ -28,8 +27,6 @@ from column_generation_fakes import (  # noqa: E402
 )
 
 from rcspp.column_generation import (  # noqa: E402
-    DEFAULT_REDUCED_COST_TOLERANCE,
-    AbsoluteTolerances,
     ColumnGeneration,
     ColumnGenerationParams,
     ColumnGenerationResult,
@@ -44,14 +41,11 @@ from rcspp.column_generation import (  # noqa: E402
     PricingRequest,
     PricingResult,
     PricingStatus,
-    RelativeTolerances,
     RelaxationParams,
     RowSense,
     SolverStatus,
     Statistics,
     StatisticsParams,
-    ToleranceContext,
-    Tolerances,
 )
 from rcspp.column_generation.types import FloatArray  # noqa: E402
 from rcspp.graph import ResourceGraph  # noqa: E402
@@ -154,7 +148,7 @@ def test_converges_to_the_path() -> None:
 
     # No convexity row: the threshold is minus the reduced-cost tolerance.
     assert len(toy.pricer.requests) == 2
-    assert toy.pricer.requests[0].reduced_cost_threshold == -DEFAULT_REDUCED_COST_TOLERANCE
+    assert toy.pricer.requests[0].reduced_cost_threshold == -1e-9
     assert toy.pricer.seen_duals[0].dtype == np.float64
     assert toy.pricer.seen_duals[1].tolist() == [PATH_COST]
     assert toy.solver.restore_calls == 1
@@ -379,75 +373,6 @@ def test_a_starting_column_of_the_master_is_kept() -> None:
     assert toy.master.number_of_columns == 2
 
 
-def test_components_and_the_scale_reach_the_loop() -> None:
-    solver = ScriptedMasterSolver()
-    solver.largest_user_cost_value = 50.0
-    solver.dual_tolerance_value = 1e-3
-    master = MasterProblem(solver)
-    master.add_rows(1, RowSense.GreaterEqual, 1.0)
-    pricer = ScaledPricer(20.0)
-    master.add_pricer(pricer)
-    params = ColumnGenerationParams(tolerances=RelativeTolerances(1e-9))
-    loop = ColumnGeneration(master, params)
-    assert loop.tolerance_context.cost_scale == 1.0  # set by the first run
-    result = loop.run()
-
-    # The scale is the largest of the pricer's and the user's costs.
-    assert loop.tolerance_context.cost_scale == 50.0
-    assert isinstance(loop.params.tolerances, RelativeTolerances)
-    assert result.status == ColumnGenerationStatus.Optimal
-
-
-def test_the_columns_of_the_master_count_in_the_scale() -> None:
-    toy = CoverOneRow()
-    toy.master.add_columns(0, [make_path(250.0, [(0, 1.0)], 0.0)])
-    loop = ColumnGeneration(toy.master)
-    loop.run()
-    assert loop.tolerance_context.cost_scale == 250.0
-
-
-def scale_of(pricers: list[float], starting_cost: float | None, user_cost: float) -> Any:
-    """The loop and the master of a run over one row with pricers of these scales, a
-    starting column of the first pricer, and the user's own costs."""
-    solver = ScriptedMasterSolver()
-    solver.largest_user_cost_value = user_cost
-    master = MasterProblem(solver)
-    master.add_rows(1, RowSense.GreaterEqual, 1.0)
-
-    for scale in pricers:
-        master.add_pricer(ScaledPricer(scale))
-
-    if starting_cost is not None:
-        master.add_columns(0, [make_path(starting_cost, [(0, 1.0)], 0.0)])
-
-    loop = ColumnGeneration(master)
-    loop.run()
-    return loop, master
-
-
-def test_the_scale_is_the_largest_cost_magnitude() -> None:
-    loop, _ = scale_of([0.5, 5.0], None, 0.0)
-    assert loop.tolerance_context.cost_scale == 5.0
-
-    loop, master = scale_of([0.5], -20.0, 0.0)
-    assert loop.tolerance_context.cost_scale == 20.0
-    assert master.pricers[0].pricer.updates == []
-
-    loop, _ = scale_of([0.5], None, 30.0)
-    assert loop.tolerance_context.cost_scale == 30.0
-
-
-def test_the_tolerance_context_is_frozen() -> None:
-    toy = CoverOneRow()
-    loop = ColumnGeneration(toy.master)
-    loop.run()
-
-    with pytest.raises(FrozenInstanceError):
-        loop.tolerance_context.cost_scale = 1e9  # type: ignore[misc]
-
-    assert loop.tolerance_context.cost_scale == 1.0
-
-
 def test_the_reduced_cost_tolerance_is_never_below_the_solvers() -> None:
     toy = CoverOneRow()
     toy.solver.dual_tolerance_value = 1e-3
@@ -457,14 +382,14 @@ def test_the_reduced_cost_tolerance_is_never_below_the_solvers() -> None:
     # A tolerance above the solver's is kept.
     toy = CoverOneRow()
     toy.solver.dual_tolerance_value = 1e-6
-    ColumnGeneration(toy.master, ColumnGenerationParams(tolerances=AbsoluteTolerances(1e-4))).run()
+    ColumnGeneration(toy.master, ColumnGenerationParams(reduced_cost_tolerance=1e-4)).run()
     assert toy.pricer.requests[0].reduced_cost_threshold == -1e-4
 
 
-def test_the_default_components_are_filled_in() -> None:
+def test_the_default_params_are_filled_in() -> None:
     toy = CoverOneRow()
     loop = ColumnGeneration(toy.master)
-    assert isinstance(loop.params.tolerances, AbsoluteTolerances)
+    assert loop.params.reduced_cost_tolerance == 1e-9
     assert loop.params.on_iteration is None
 
 
@@ -734,12 +659,12 @@ def test_params_read_back_and_change_by_copy() -> None:
         max_iterations=7,
         relaxation=RelaxationParams(timeout_s=1.0),
         statistics=StatisticsParams(timers=False),
-        tolerances=RelativeTolerances(),
+        reduced_cost_tolerance=1e-6,
         on_iteration=seen.append,
     )
     assert changed.max_iterations == 7 and changed.timeout_s == 60.0
     assert changed.relaxation.timeout_s == 1.0 and not changed.statistics.timers
-    assert isinstance(changed.tolerances, RelativeTolerances)
+    assert changed.reduced_cost_tolerance == 1e-6
     assert callable(changed.on_iteration)
     assert params.max_iterations == 5 and params.on_iteration is None
 
@@ -748,11 +673,8 @@ def test_the_defaults_of_the_params() -> None:
     params = ColumnGenerationParams()
     assert params.max_iterations == math.inf and params.timeout_s == math.inf
     assert params.relaxation.timeout_s == math.inf and params.statistics.timers
-    assert isinstance(params.tolerances, AbsoluteTolerances)
+    assert params.reduced_cost_tolerance == 1e-9
     assert params.on_iteration is None
-
-    # Each set of params has its own components.
-    assert ColumnGenerationParams().tolerances is not params.tolerances
 
     with pytest.raises(TypeError):
         ColumnGenerationParams(5)  # type: ignore[call-arg]  # pyright: ignore[reportCallIssue]
@@ -793,38 +715,6 @@ def test_the_statuses() -> None:
         "IterationLimit",
         "SolverError",
     ]
-
-
-# MARK: Tolerances written in Python
-
-
-class HalfTolerances(Tolerances):
-    """Tolerances computed in Python: a reduced-cost tolerance of half the cost scale."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.contexts: list[ToleranceContext] = []
-
-    def reduced_cost(self, context: ToleranceContext) -> float:
-        self.contexts.append(context)
-        return 0.5 * context.cost_scale
-
-    def feasibility(self, context: ToleranceContext) -> float:
-        return 1e-6
-
-    def optimality_gap(self, context: ToleranceContext) -> float:
-        return 1e-6
-
-
-def test_python_tolerances_set_the_threshold() -> None:
-    toy = CoverOneRow()
-    loop = ColumnGeneration(toy.master, ColumnGenerationParams(tolerances=HalfTolerances()))
-    loop.run()
-
-    tolerances = loop.params.tolerances
-    assert isinstance(tolerances, HalfTolerances)
-    assert tolerances.contexts[0].cost_scale == 1.0
-    assert toy.pricer.requests[0].reduced_cost_threshold == -0.5
 
 
 # MARK: The graph pricer in the loop
@@ -881,11 +771,3 @@ def test_column_generation_from_scratch_with_a_graph_pricer() -> None:
     assert result.objective == COST_A + COST_B
     assert result.statistics.generated_columns == 2
     assert [column.cost for column in solver.columns] == [COST_A, COST_B]
-
-
-def test_components_of_the_wrong_type_are_refused() -> None:
-    master = CoverOneRow().master
-    nothing: Any = None
-
-    with pytest.raises(TypeError, match="^ColumnGeneration: tolerances must be Tolerances$"):
-        ColumnGeneration(master, ColumnGenerationParams(tolerances=nothing))

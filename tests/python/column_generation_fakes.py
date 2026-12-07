@@ -28,7 +28,6 @@ from rcspp.column_generation import (  # noqa: E402
     IntegerParams,
     MasterSolver,
     Pricer,
-    PricingChanges,
     PricingRequest,
     PricingResult,
     PricingStatus,
@@ -189,24 +188,6 @@ class ScriptedPricer(Pricer):
             return self.respond(duals, request)
 
         return proven_none()
-
-
-class ScaledPricer(Pricer):
-    """A pricer that finds nothing, with a chosen cost scale, and records updates."""
-
-    def __init__(self, scale: float) -> None:
-        super().__init__()
-        self.scale = scale
-        self.updates: list[PricingChanges] = []
-
-    def price(self, duals: FloatArray, request: PricingRequest = PricingRequest()) -> PricingResult:
-        return proven_none()
-
-    def update(self, changes: PricingChanges) -> None:
-        self.updates.append(changes)
-
-    def cost_scale(self) -> float:
-        return self.scale
 
 
 # MARK: The master solver script

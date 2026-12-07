@@ -8,7 +8,6 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from .statistics import IterationInfo, StatisticsParams
-from .tolerances import AbsoluteTolerances, Tolerances
 from .types import RelaxationParams
 
 
@@ -21,7 +20,11 @@ class ColumnGenerationParams:
         timeout_s: Wall-clock limit of the run, in seconds.
         relaxation: Options of every LP solve; its time limit is capped by what is left of
             ``timeout_s``.
-        tolerances: The tolerances.
+        reduced_cost_tolerance: A column improves when its reduced cost is below minus this.
+            The loop never uses less than the master solver's own tolerance
+            (:meth:`MasterSolver.dual_tolerance`): the LP solver would leave a column improving
+            by less out of its basis, and pricing would return it again and again. For costs
+            far from 1, use a larger tolerance.
         statistics: Which statistics to collect.
         log_frequency: Log a line every this many iterations, the last one too, and one
             when the run ends, to the logger ``rcspp.column_generation`` at level INFO; 0 (the
@@ -36,7 +39,7 @@ class ColumnGenerationParams:
     max_iterations: float = math.inf
     timeout_s: float = math.inf
     relaxation: RelaxationParams = field(default_factory=RelaxationParams)
-    tolerances: Tolerances = field(default_factory=AbsoluteTolerances)
+    reduced_cost_tolerance: float = 1e-9
     statistics: StatisticsParams = field(default_factory=StatisticsParams)
     log_frequency: int = 0
     on_iteration: Callable[[IterationInfo], None] | None = None

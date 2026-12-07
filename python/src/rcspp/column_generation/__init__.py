@@ -37,15 +37,6 @@ from .pricer import (
     PricingStatus,
 )
 from .statistics import IterationInfo, PricerIterationInfo, Statistics, StatisticsParams
-from .tolerances import (
-    DEFAULT_FEASIBILITY_TOLERANCE,
-    DEFAULT_OPTIMALITY_GAP,
-    DEFAULT_REDUCED_COST_TOLERANCE,
-    AbsoluteTolerances,
-    RelativeTolerances,
-    ToleranceContext,
-    Tolerances,
-)
 from .types import (
     DEFAULT_RELATIVE_GAP,
     Capabilities,
@@ -59,7 +50,6 @@ from .types import (
 )
 
 __all__ = [
-    "AbsoluteTolerances",
     "Capabilities",
     "ColumnBatch",
     "ColumnGeneration",
@@ -85,7 +75,6 @@ __all__ = [
     "PricingStage",
     "PricingStageInfo",
     "PricingStatus",
-    "RelativeTolerances",
     "RelaxationParams",
     "RowBatch",
     "RowRange",
@@ -95,10 +84,5 @@ __all__ = [
     "StageRequest",
     "Statistics",
     "StatisticsParams",
-    "ToleranceContext",
-    "Tolerances",
-    "DEFAULT_FEASIBILITY_TOLERANCE",
-    "DEFAULT_OPTIMALITY_GAP",
-    "DEFAULT_REDUCED_COST_TOLERANCE",
     "DEFAULT_RELATIVE_GAP",
 ]
