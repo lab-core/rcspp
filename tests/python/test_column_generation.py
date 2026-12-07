@@ -21,11 +21,7 @@ sys.path.insert(
 
 import rcspp.column_generation as layer  # noqa: E402
 from rcspp._core.graph import Column, Row, Solution  # noqa: E402
-from rcspp.column_generation.types import (  # noqa: E402
-    FloatArray,
-    IdArray,
-    OptionValue,
-)
+from rcspp.column_generation.types import FloatArray  # noqa: E402
 
 
 def make_path(cost: float, rows: list[tuple[int, float]], reduced_cost: float) -> Solution:
@@ -50,7 +46,6 @@ def test_enum_values() -> None:
         "TimeLimit",
         "Other",
     ]
-    assert list(layer.RowSense.__members__) == ["Equal", "GreaterEqual", "LessEqual"]
     assert list(layer.ColumnType.__members__) == ["Integer", "Binary"]
     assert list(layer.PricingStatus.__members__) == [
         "Optimal",
@@ -64,15 +59,6 @@ def test_enum_values() -> None:
 
 def test_option_defaults_and_attributes() -> None:
     assert layer.DEFAULT_RELATIVE_GAP == 1e-4
-
-    capabilities = layer.Capabilities()
-    assert not (capabilities.add_rows or capabilities.integer_solve)
-    assert not (capabilities.farkas or capabilities.basis)
-    capabilities = layer.Capabilities(add_rows=True, basis=True)
-    assert capabilities.add_rows and capabilities.basis and not capabilities.integer_solve
-
-    with pytest.raises(TypeError):
-        layer.Capabilities(True)  # type: ignore[call-arg]  # pyright: ignore[reportCallIssue]
 
     integer = layer.IntegerParams()
     assert integer.timeout_s == math.inf and integer.relative_gap == layer.DEFAULT_RELATIVE_GAP
@@ -91,7 +77,6 @@ def test_option_defaults_and_attributes() -> None:
 def test_the_option_records_are_frozen() -> None:
     # A default instance is shared by every call that takes it, so none may change.
     records: list[Any] = [
-        layer.Capabilities(),
         layer.IntegerParams(),
         layer.PricingRequest(),
         layer.PricingChanges(),
@@ -171,22 +156,18 @@ def test_the_arrays_of_a_batch_cannot_be_written() -> None:
         np.array([0], dtype=np.uint32),
         np.array([1.0]),
     )
-    rows = layer.RowBatch(lower, upper, ["a"])
     arrays = [columns.ids, columns.cost, columns.lower, columns.upper, columns.starts]
-    arrays += [columns.row_indices, columns.values, rows.lower, rows.upper]
+    arrays += [columns.row_indices, columns.values]
 
     for array in arrays:
         with pytest.raises(ValueError, match="read-only"):
             array[0] = 0
 
-    with pytest.raises(TypeError):
-        rows.names[0] = "b"  # type: ignore[index]  # pyright: ignore[reportIndexIssue]
-
     # The caller's own arrays stay writable, and a batch keeps what it was given: it holds copies.
     cost[0] = 2.0
     lower[0] = -1.0
     assert cost.flags.writeable and lower.flags.writeable
-    assert columns.cost[0] == 1.0 and columns.lower[0] == 0.0 and rows.lower[0] == 0.0
+    assert columns.cost[0] == 1.0 and columns.lower[0] == 0.0
     assert not np.shares_memory(columns.cost, cost)
 
 
@@ -214,57 +195,18 @@ def test_a_column_batch_is_checked() -> None:
         layer.ColumnBatch(ids=[0])  # type: ignore[call-arg]  # pyright: ignore[reportCallIssue]
 
 
-def test_a_row_batch() -> None:
-    rows = layer.RowBatch([0.0, 1.0], [2.0, 3.0])
-    assert len(rows) == 2 and rows.names == ()
-    assert rows.lower.tolist() == [0.0, 1.0] and rows.upper.tolist() == [2.0, 3.0]
-    assert rows.lower.dtype == rows.upper.dtype == np.float64
-
-    with pytest.raises(AttributeError):
-        setattr(rows, "lower", np.zeros(2))  # a read-only property
-
-    named = layer.RowBatch([1.0, -math.inf], upper=np.array([1, 2]), names=["a", "b"])
-    assert named.names == ("a", "b") and named.upper.tolist() == [1.0, 2.0]
-    assert len(layer.RowBatch([], [])) == 0
-    assert repr(rows) == "RowBatch(2 rows)" and repr(named) == "RowBatch(2 rows, named)"
-
-    with pytest.raises(ValueError, match="same size"):
-        layer.RowBatch([0.0], [1.0, 2.0])
-
-    with pytest.raises(ValueError, match="same size"):
-        layer.RowBatch([0.0], [1.0], ["a", "b"])
-
-    with pytest.raises(ValueError, match="RowBatch.lower: expected a one-dimensional"):
-        nested: Any = [[0.0]]
-        layer.RowBatch(nested, [1.0])
-
-    # A string is not a list of names, though Python iterates over its characters.
-    with pytest.raises(TypeError):
-        layer.RowBatch([0.0, 1.0], [2.0, 3.0], "ab")
-
-    with pytest.raises(TypeError, match="RowBatch.names: expected strings"):
-        layer.RowBatch([0.0, 1.0], [2.0, 3.0], [1, 2])  # type: ignore[list-item]
-
-
 # MARK: The master solver
 
 
 class Doubler(layer.MasterSolver):
-    """A master solver written in Python: it implements the required methods, and adds
-    rows."""
+    """A master solver written in Python: it implements the required methods only."""
 
-    def __init__(self) -> None:
+    def __init__(self, rows: int = 0) -> None:
         super().__init__()
-        self.rows = 0
+        self.rows = rows
 
     def number_of_rows(self) -> int:
         return self.rows
-
-    def row_bounds(self) -> tuple[FloatArray, FloatArray]:
-        return np.zeros(self.rows), np.ones(self.rows)
-
-    def add_rows(self, rows: layer.RowBatch) -> None:
-        self.rows += len(rows)
 
     def add_columns(self, columns: layer.ColumnBatch) -> None:
         pass
@@ -278,39 +220,20 @@ class Doubler(layer.MasterSolver):
     def duals(self) -> FloatArray:
         return np.full(self.rows, 2.0)
 
-    def primal(self, ids: IdArray) -> FloatArray:
-        return np.full(len(ids), 2.0)
-
     def solve_integer(
         self, params: layer.IntegerParams = layer.IntegerParams()
     ) -> layer.SolverStatus:
         return layer.SolverStatus.Optimal
 
-    def set_option(self, name: str, value: OptionValue) -> None:
-        pass
-
-    def capabilities(self) -> layer.Capabilities:
-        return layer.Capabilities(add_rows=True)
-
-
-class WithoutRows(Doubler):
-    """A master solver that keeps the default of every optional method."""
-
-    add_rows = layer.MasterSolver.add_rows
-
 
 def test_a_class_missing_a_required_method_cannot_be_built() -> None:
     assert layer.MasterSolver.__abstractmethods__ == {
         "number_of_rows",
-        "row_bounds",
         "add_columns",
         "solve_relaxation",
         "objective",
         "duals",
-        "primal",
         "solve_integer",
-        "set_option",
-        "capabilities",
     }
     assert layer.Pricer.__abstractmethods__ == {"price"}
 
@@ -326,21 +249,14 @@ def test_a_class_missing_a_required_method_cannot_be_built() -> None:
 
 
 def test_the_optional_methods_have_defaults() -> None:
-    solver = WithoutRows()
-
-    with pytest.raises(NotImplementedError, match="^MasterSolver.add_rows: this master solver"):
-        solver.add_rows(layer.RowBatch([0.0], [1.0]))
-
-    assert solver.farkas() is None
+    solver = Doubler()
     assert solver.dual_tolerance() == 0.0
-    assert solver.largest_user_cost() == 0.0
     solver.restore_user_model()
 
 
 def test_a_python_master_solver() -> None:
-    solver = Doubler()
-    solver.add_rows(layer.RowBatch([0.0, 0.0], [1.0, 1.0]))
-    assert solver.number_of_rows() == 2 and solver.capabilities().add_rows
+    solver = Doubler(rows=2)
+    assert solver.number_of_rows() == 2
     assert solver.solve_relaxation() == layer.SolverStatus.Optimal
     assert solver.objective() == 2.0 and solver.duals().tolist() == [2.0, 2.0]
 

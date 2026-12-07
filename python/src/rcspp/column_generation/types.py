@@ -1,8 +1,8 @@
 #  Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment
 #  and contributors.
 #  SPDX-License-Identifier: MIT
-"""The vocabulary of a master solver: statuses, options, capabilities and the batches of rows
-and columns it receives."""
+"""The vocabulary of a master solver: statuses, options and the batches of columns it
+receives."""
 
 import math
 from collections.abc import Sequence
@@ -21,9 +21,6 @@ IndexArray: TypeAlias = np.ndarray[Any, np.dtype[np.uint32]]
 ArrayLike: TypeAlias = Sequence[float] | np.ndarray[Any, Any]
 IntArrayLike: TypeAlias = Sequence[int] | np.ndarray[Any, Any]
 
-# The value of a solver-specific option.
-OptionValue: TypeAlias = bool | int | float | str
-
 #: Default relative optimality gap of the final integer solve.
 DEFAULT_RELATIVE_GAP = 1e-4
 
@@ -38,29 +35,11 @@ class SolverStatus(Enum):
     Other = auto()
 
 
-class RowSense(Enum):
-    """Sense of a master row: a*x = rhs, a*x >= rhs or a*x <= rhs."""
-
-    Equal = auto()
-    GreaterEqual = auto()
-    LessEqual = auto()
-
-
 class ColumnType(Enum):
     """Type of the generated columns in the integer solve."""
 
     Integer = auto()
     Binary = auto()
-
-
-@dataclass(frozen=True, kw_only=True)
-class Capabilities:
-    """What a master solver can do beyond the required."""
-
-    add_rows: bool = False
-    integer_solve: bool = False
-    farkas: bool = False
-    basis: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -88,67 +67,6 @@ def _array(values: Any, dtype: Any, what: str) -> Any:
 
     array.flags.writeable = False
     return array
-
-
-def _name(name: object) -> str:
-    """``name``, checked: a row name is a string."""
-    if not isinstance(name, str):
-        raise TypeError("RowBatch.names: expected strings")
-
-    return name
-
-
-class RowBatch:
-    """Rows to add, as ranges lower <= a*x <= upper (numpy arrays).
-
-    Args:
-        lower: The lower bound of each row.
-        upper: The upper bound of each row; as many as ``lower``.
-        names: The names of the rows: none, or one per row.
-
-    Raises:
-        ValueError: If ``lower``, ``upper`` and ``names`` (when given) differ in size.
-        TypeError: If ``names`` is a string, or holds anything but strings.
-    """
-
-    def __init__(self, lower: ArrayLike, upper: ArrayLike, names: Sequence[str] = ()) -> None:
-        self._lower: FloatArray = _array(lower, np.float64, "RowBatch.lower")
-        self._upper: FloatArray = _array(upper, np.float64, "RowBatch.upper")
-
-        # A string is a sequence of its characters, which are not names.
-        if isinstance(names, str):  # pyright: ignore[reportUnnecessaryIsInstance]
-            raise TypeError("RowBatch.names: expected a sequence of names, not a string")
-
-        self._names = tuple(_name(name) for name in names)
-
-        if len(self._upper) != len(self._lower) or (
-            self._names and len(self._names) != len(self._lower)
-        ):
-            raise ValueError(
-                "RowBatch: lower, upper and names (when given) must have the same size"
-            )
-
-    @property
-    def lower(self) -> FloatArray:
-        """The lower bound of each row (read-only)."""
-        return self._lower
-
-    @property
-    def upper(self) -> FloatArray:
-        """The upper bound of each row (read-only)."""
-        return self._upper
-
-    @property
-    def names(self) -> tuple[str, ...]:
-        """The names of the rows; empty when none were given."""
-        return self._names
-
-    def __len__(self) -> int:
-        """The number of rows."""
-        return len(self._lower)
-
-    def __repr__(self) -> str:
-        return f"RowBatch({len(self)} rows{', named' if self._names else ''})"
 
 
 class ColumnBatch:

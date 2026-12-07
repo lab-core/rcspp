@@ -6,7 +6,7 @@
 import math
 import operator
 import warnings
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any, Protocol, cast
 
@@ -15,13 +15,7 @@ import numpy as np
 from .._core.graph import Solution
 from .master_solver import MasterSolver
 from .pricer import Pricer
-from .types import (
-    ArrayLike,
-    ColumnBatch,
-    FloatArray,
-    RowBatch,
-    RowSense,
-)
+from .types import ColumnBatch, FloatArray
 
 
 class _ColumnArrays(Protocol):
@@ -31,16 +25,6 @@ class _ColumnArrays(Protocol):
     def to_arrays(self) -> tuple[float, np.ndarray[Any, np.dtype[np.int64]], FloatArray]:
         """The cost, the row indices and the row coefficients."""
         ...
-
-
-@dataclass(frozen=True)
-class RowRange:
-    """A block of consecutive rows: ``first ... first + count - 1``."""
-
-    #: Number of the first row.
-    first: int
-    #: Number of rows.
-    count: int
 
 
 @dataclass(frozen=True, eq=False)
@@ -58,25 +42,17 @@ class MasterColumn:
 @dataclass(frozen=True, kw_only=True)
 class ConvexityRow:
     """The convexity row of a pricer, which bounds how many of its paths the solution
-    uses: a row of the user's model (``existing_row``), or one the master creates, the
-    sum of the pricer's columns at most ``max_paths`` (a fleet size, a number of
-    crews...). Set at most one; neither: no convexity row, any number of paths.
+    uses (a fleet size, a number of crews...): a row of the user's model. Unset: no
+    convexity row, any number of paths.
 
     Raises:
-        ValueError: When both are set.
         TypeError: When ``existing_row`` is not an integer.
     """
 
     #: A row the user already built, e.g. in a wrapped model.
     existing_row: int | None = None
-    #: The master creates the row ``sum of the pricer's x_p <= max_paths`` (needs
-    #: ``Capabilities.add_rows``).
-    max_paths: float | None = None
 
     def __post_init__(self) -> None:
-        if self.existing_row is not None and self.max_paths is not None:
-            raise ValueError("ConvexityRow: set either existing_row or max_paths, not both")
-
         # A float row would pass the bounds check of add_pricer and fail in the first solve;
         # a numpy integer is one.
         if self.existing_row is not None:
@@ -115,70 +91,6 @@ class MasterProblem:
         self._columns: list[MasterColumn] = []
         self._warned_repeated_rows = False
 
-    # MARK: The rows
-
-    def add_rows(self, count: int, sense: RowSense, right_hand_side: float) -> RowRange:
-        """Appends ``count`` rows with the same sense and right-hand side.
-
-        Returns:
-            The rows created.
-
-        Raises:
-            NotImplementedError: When the master solver cannot add rows.
-            TypeError: When ``count`` is not an integer, or ``sense`` not a :class:`RowSense`.
-            ValueError: When ``count`` is negative.
-        """
-        # Any other value, e.g. the C++ example's RowSense, would make equality rows.
-        if not isinstance(sense, RowSense):  # pyright: ignore[reportUnnecessaryIsInstance]
-            raise TypeError("MasterProblem.add_rows: sense must be a RowSense")
-
-        try:
-            count = operator.index(count)
-        except TypeError:
-            raise TypeError("MasterProblem.add_rows: count must be an integer") from None
-
-        if count < 0:
-            raise ValueError("MasterProblem.add_rows: count must not be negative")
-
-        lower = -math.inf if sense == RowSense.LessEqual else right_hand_side
-        upper = math.inf if sense == RowSense.GreaterEqual else right_hand_side
-        return self.add_rows_between(np.full(count, lower), np.full(count, upper))
-
-    def add_rows_between(
-        self, lower: ArrayLike, upper: ArrayLike, names: Sequence[str] = ()
-    ) -> RowRange:
-        """Appends rows ``lower <= a*x <= upper``.
-
-        Args:
-            lower: Lower bound of each row.
-            upper: Upper bound of each row.
-            names: Optional names, one per row, for error messages and debugging.
-
-        Returns:
-            The rows created.
-
-        Raises:
-            NotImplementedError: When the master solver cannot add rows.
-            ValueError: When the sizes differ.
-        """
-        if not self._solver.capabilities().add_rows:
-            raise NotImplementedError(
-                "MasterProblem: this master solver cannot add rows; build them in the "
-                "wrapped model instead"
-            )
-
-        lower, upper = np.asarray(lower, dtype=np.float64), np.asarray(upper, dtype=np.float64)
-
-        if lower.shape != upper.shape or (len(names) > 0 and len(names) != len(lower)):
-            raise ValueError(
-                "MasterProblem.add_rows_between: lower, upper and names must have the same size"
-            )
-
-        rows = RowBatch(lower, upper, names)
-        first = self._solver.number_of_rows()
-        self._solver.add_rows(rows)
-        return RowRange(first, len(rows))
-
     # MARK: The pricers
 
     def add_pricer(self, pricer: Pricer, convexity: ConvexityRow = ConvexityRow()) -> int:
@@ -196,9 +108,7 @@ class MasterProblem:
         """
         row = convexity.existing_row
 
-        if convexity.max_paths is not None:
-            row = self.add_rows(1, RowSense.LessEqual, convexity.max_paths).first
-        elif row is not None and not 0 <= row < self.number_of_rows:
+        if row is not None and not 0 <= row < self.number_of_rows:
             raise IndexError("MasterProblem.add_pricer: existing_row is not a row")
 
         self._pricers.append(PricerEntry(pricer, row))

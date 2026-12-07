@@ -13,16 +13,12 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from ..master_solver import MasterSolver
-from ..master_solver_support import bounds_can_be_held, check_columns
+from ..master_solver_support import check_columns
 from ..types import (
-    Capabilities,
     ColumnBatch,
     ColumnType,
     FloatArray,
-    IdArray,
     IntegerParams,
-    OptionValue,
-    RowBatch,
     SolverStatus,
 )
 
@@ -144,60 +140,6 @@ class GurobipyMasterSolver(MasterSolver):
     def number_of_rows(self) -> int:
         return len(self._rows)
 
-    def row_bounds(self) -> tuple[FloatArray, FloatArray]:
-        from gurobipy import GRB
-
-        if not self._rows:
-            return np.zeros(0), np.zeros(0)
-
-        # gurobipy reads Gurobi's infinity as an infinity.
-        senses = np.array(self._model.getAttr(GRB.Attr.Sense, self._rows))
-        sides = np.array(self._model.getAttr(GRB.Attr.RHS, self._rows), dtype=np.float64)
-        lower = np.where(senses == GRB.LESS_EQUAL, -math.inf, sides)
-        upper = np.where(senses == GRB.GREATER_EQUAL, math.inf, sides)
-        return lower, upper
-
-    def add_rows(self, rows: RowBatch) -> None:
-        """Appends ``=``, ``>=``, ``<=`` or free rows to the model.
-
-        Raises:
-            ValueError: For a row with two different finite bounds (a range: build it in
-                the model instead), or bounds no Gurobi row holds. A refused batch adds no
-                row.
-        """
-        import gurobipy as gp
-        from gurobipy import GRB
-
-        # Check every row first, so that a refused batch adds nothing.
-        if not bounds_can_be_held(rows.lower, rows.upper).all():
-            raise ValueError(
-                "GurobipyMasterSolver.add_rows: row bounds must be numbers, with lower <= upper, "
-                "lower < +inf and upper > -inf"
-            )
-
-        ranges = np.isfinite(rows.lower) & np.isfinite(rows.upper) & (rows.lower != rows.upper)
-
-        if ranges.any():
-            raise ValueError(
-                "GurobipyMasterSolver.add_rows: a row with two different finite bounds is a "
-                "range; build it in the model instead"
-            )
-
-        names = rows.names or [""] * len(rows)
-
-        for lower, upper, name in zip(rows.lower.tolist(), rows.upper.tolist(), names):
-            if lower == upper:
-                sense, side = GRB.EQUAL, lower
-            elif math.isfinite(lower):
-                sense, side = GRB.GREATER_EQUAL, lower
-            else:
-                # A free row is a <= row with an infinite side.
-                sense, side = GRB.LESS_EQUAL, upper
-
-            self._rows.append(self._model.addLConstr(gp.LinExpr(), sense, side, name))
-
-        self._model.update()
-
     # MARK: The columns
 
     def add_columns(self, columns: ColumnBatch) -> None:
@@ -269,64 +211,12 @@ class GurobipyMasterSolver(MasterSolver):
         duals = np.array(self._model.getAttr(GRB.Attr.Pi, self._rows), dtype=np.float64)
         return self._sense_sign() * duals
 
-    def primal(self, ids: IdArray) -> FloatArray:
-        from gurobipy import GRB
-
-        variables = [self.variable(int(column_id)) for column_id in ids]
-
-        if not variables:
-            return np.zeros(0)
-
-        return np.array(self._model.getAttr(GRB.Attr.X, variables), dtype=np.float64)
-
     # MARK: The rest of the interface
-
-    def set_option(self, name: str, value: OptionValue) -> None:
-        """Sets the Gurobi parameter ``name`` (case-insensitive, as in Gurobi); a text
-        value is read as the parameter's own type.
-
-        Raises:
-            ValueError: When Gurobi refuses the name or the value.
-        """
-        import gurobipy as gp
-
-        try:
-            # gurobipy takes a bool for a number, but not a text; nor anything but a text for a
-            # text parameter.
-            kind = self._model.getParamInfo(name)[1]
-
-            if isinstance(value, str) and kind is not str:
-                value = kind(value)
-            elif kind is str and not isinstance(value, str):
-                raise TypeError("a text parameter takes a text")
-
-            self._model.setParam(name, value)
-        except (gp.GurobiError, TypeError, ValueError) as error:
-            raise ValueError(
-                f"GurobipyMasterSolver.set_option: Gurobi refused the parameter '{name}' or its "
-                f"value: {error}"
-            ) from None
-
-    def capabilities(self) -> Capabilities:
-        return Capabilities(add_rows=True, integer_solve=True)
 
     def dual_tolerance(self) -> float:
         """Gurobi's ``OptimalityTol``, read from the model."""
         tolerance: float = self._model.Params.OptimalityTol
         return tolerance
-
-    def largest_user_cost(self) -> float:
-        """The largest absolute objective coefficient of the model's variables that this
-        master solver did not add."""
-        from gurobipy import GRB
-
-        # Variables added just before are pending until an update.
-        self._model.update()
-        costs = np.abs(
-            np.array(self._model.getAttr(GRB.Attr.Obj, self._model.getVars()), dtype=np.float64)
-        )
-        costs[[variable.index for variable in self._columns.values()]] = 0.0
-        return float(np.max(costs)) if len(costs) > 0 else 0.0
 
     def restore_user_model(self) -> None:
         """Puts back the types of the user's variables, after an LP solve relaxed them;

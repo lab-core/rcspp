@@ -18,16 +18,12 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from ..master_solver import MasterSolver
-from ..master_solver_support import bounds_can_be_held, check_columns
+from ..master_solver_support import check_columns
 from ..types import (
-    Capabilities,
     ColumnBatch,
     ColumnType,
     FloatArray,
-    IdArray,
     IntegerParams,
-    OptionValue,
-    RowBatch,
     SolverStatus,
 )
 
@@ -266,46 +262,6 @@ class HighspyMasterSolver(MasterSolver):
     def number_of_rows(self) -> int:
         return len(self._rows)
 
-    def row_bounds(self) -> tuple[FloatArray, FloatArray]:
-        # HiGHS takes bounds beyond infinite_bound as infinite.
-        lp = self._model.getLp()
-        infinite_bound = _option(self._model, "infinite_bound")
-        lower = np.asarray(lp.row_lower_, dtype=np.float64)[self._rows]
-        upper = np.asarray(lp.row_upper_, dtype=np.float64)[self._rows]
-        lower[lower <= -infinite_bound] = -math.inf
-        upper[upper >= infinite_bound] = math.inf
-        return lower, upper
-
-    def add_rows(self, rows: RowBatch) -> None:
-        """Appends rows to the model, ranges included.
-
-        Raises:
-            ValueError: For bounds that no row holds (NaN, ``lower = +inf``, ``upper = -inf``,
-                ``lower > upper``). A refused batch adds no row.
-        """
-        import highspy
-
-        # Check every row first, so that a refused batch adds nothing.
-        if not bounds_can_be_held(rows.lower, rows.upper).all():
-            raise ValueError(
-                "HighspyMasterSolver.add_rows: row bounds must be numbers, with lower <= upper, "
-                "lower < +inf and upper > -inf"
-            )
-
-        first = self._model.getNumRow()
-        count = len(rows)
-
-        if self._model.addRows(count, rows.lower, rows.upper, 0, [], [], []) == (
-            highspy.HighsStatus.kError
-        ):
-            raise ValueError("HighspyMasterSolver.add_rows: HiGHS refused the rows")
-
-        for offset, name in enumerate(rows.names):
-            if name:
-                self._model.passRowName(first + offset, name)
-
-        self._rows = np.concatenate([self._rows, np.arange(first, first + count, dtype=np.int32)])
-
     # MARK: The columns
 
     def add_columns(self, columns: ColumnBatch) -> None:
@@ -413,63 +369,12 @@ class HighspyMasterSolver(MasterSolver):
         duals: FloatArray = np.asarray(solution.row_dual, dtype=np.float64)[self._rows]
         return self._sense_sign() * duals
 
-    def primal(self, ids: IdArray) -> FloatArray:
-        """The values of the given columns in the last solve.
-
-        Raises:
-            KeyError: For an id this master solver did not receive.
-            RuntimeError: When the last solve gave no values, or a column was added after it.
-        """
-        positions = np.array([self.column(int(column_id)) for column_id in ids], dtype=int)
-        solution = self._model.getSolution()
-
-        if len(positions) == 0:
-            return np.zeros(0)
-
-        if not solution.value_valid:
-            raise RuntimeError("HighspyMasterSolver.primal: the last solve gave no values")
-
-        values = np.asarray(solution.col_value, dtype=np.float64)
-
-        if np.max(positions) >= len(values):
-            raise RuntimeError(
-                "HighspyMasterSolver.primal: a column was added after the last solve"
-            )
-
-        result: FloatArray = values[positions]
-        return result
-
     # MARK: The rest of the interface
-
-    def set_option(self, name: str, value: OptionValue) -> None:
-        """Sets the HiGHS option ``name``.
-
-        Raises:
-            ValueError: When HiGHS refuses the name or the value.
-        """
-        import highspy
-
-        # highspy takes an int for a double option, and refuses a bool for an int option and an
-        # int that HiGHS's integers cannot hold.
-        if self._model.setOptionValue(name, value) == highspy.HighsStatus.kError:
-            raise ValueError(
-                f"HighspyMasterSolver.set_option: HiGHS refused the option {name!r} or its value"
-            )
-
-    def capabilities(self) -> Capabilities:
-        return Capabilities(add_rows=True, integer_solve=True)
 
     def dual_tolerance(self) -> float:
         """HiGHS's ``dual_feasibility_tolerance``, read from the model."""
         tolerance: float = _option(self._model, "dual_feasibility_tolerance")
         return tolerance
-
-    def largest_user_cost(self) -> float:
-        """The largest absolute cost of the model's columns that this master solver did
-        not add."""
-        costs = np.abs(np.asarray(self._model.getLp().col_cost_, dtype=np.float64))
-        costs[np.array(list(self._columns.values()), dtype=np.intp)] = 0.0
-        return float(np.max(costs)) if len(costs) > 0 else 0.0
 
     def restore_user_model(self) -> None:
         """Gives the generated columns their upper bounds back, after a binary integer

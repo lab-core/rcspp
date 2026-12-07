@@ -18,13 +18,7 @@ solver.
 
 from .column_generation_loop import ColumnGeneration, ColumnGenerationResult, ColumnGenerationStatus
 from .graph_pricer import GraphPricer, PricingStage, Search, StageRequest
-from .master_problem import (
-    ConvexityRow,
-    MasterColumn,
-    MasterProblem,
-    PricerEntry,
-    RowRange,
-)
+from .master_problem import ConvexityRow, MasterColumn, MasterProblem, PricerEntry
 from .master_solver import MasterSolver
 from .master_solvers import GurobipyMasterSolver, HighspyMasterSolver
 from .params import ColumnGenerationParams
@@ -39,17 +33,13 @@ from .pricer import (
 from .statistics import IterationInfo, PricerIterationInfo, Statistics, StatisticsParams
 from .types import (
     DEFAULT_RELATIVE_GAP,
-    Capabilities,
     ColumnBatch,
     ColumnType,
     IntegerParams,
-    RowBatch,
-    RowSense,
     SolverStatus,
 )
 
 __all__ = [
-    "Capabilities",
     "ColumnBatch",
     "ColumnGeneration",
     "ColumnGenerationParams",
@@ -74,9 +64,6 @@ __all__ = [
     "PricingStage",
     "PricingStageInfo",
     "PricingStatus",
-    "RowBatch",
-    "RowRange",
-    "RowSense",
     "Search",
     "SolverStatus",
     "StageRequest",

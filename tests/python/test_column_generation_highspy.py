@@ -29,7 +29,6 @@ from rcspp.column_generation import (  # noqa: E402
     ColumnType,
     HighspyMasterSolver,
     IntegerParams,
-    RowBatch,
     SolverStatus,
 )
 
@@ -37,11 +36,22 @@ highspy = pytest.importorskip("highspy")
 
 INFINITY = math.inf
 
+# The rows of the master solver script: = 2, >= 1 and <= 1.5, empty.
+SCRIPT_ROWS = ([2.0, 1.0, -INFINITY], [2.0, INFINITY, 1.5])
+
 
 def new_model() -> Any:
     """An empty, quiet highspy model."""
     model = highspy.Highs()
     model.setOptionValue("output_flag", False)
+    return model
+
+
+def model_with_rows(lower: Any, upper: Any) -> Any:
+    """A quiet highspy model with the rows ``lower <= a*x <= upper`` and no variable."""
+    model = new_model()
+    lower, upper = np.asarray(lower, dtype=np.float64), np.asarray(upper, dtype=np.float64)
+    model.addRows(len(lower), lower, upper, 0, [], [], [])
     return model
 
 
@@ -125,9 +135,9 @@ def column(
 
 
 def test_passes_the_master_solver_script() -> None:
-    master_solver_script(HighspyMasterSolver(new_model()))
+    master_solver_script(HighspyMasterSolver(model_with_rows(*SCRIPT_ROWS)))
 
-    maximizing = new_model()
+    maximizing = model_with_rows(*SCRIPT_ROWS)
     maximizing.changeObjectiveSense(highspy.ObjSense.kMaximize)
     master_solver_script(HighspyMasterSolver(maximizing))
 
@@ -164,9 +174,6 @@ def test_the_rows_that_columns_enter() -> None:
     model = script_lp_by_rows()
     solver = HighspyMasterSolver(model, rows=[2, 0])
     assert solver.number_of_rows() == 2
-    lower, upper = solver.row_bounds()
-    assert lower.tolist() == [-INFINITY, 2.0]
-    assert upper.tolist() == [1.5, 2.0]
 
     # A column entering master row 0 enters model row 2.
     solver.add_columns(column(7, 0.5, [(0, 1.0)]))
@@ -184,60 +191,6 @@ def test_the_rows_that_columns_enter() -> None:
     for rows in ([3], [-1]):
         with pytest.raises(IndexError, match="not a row of the model"):
             HighspyMasterSolver(script_lp_by_rows(), rows=rows)
-
-
-def test_rows_added_to_the_model() -> None:
-    model = script_lp_by_rows()
-    solver = HighspyMasterSolver(model, rows=[2, 0])
-    solver.add_rows(RowBatch([-INFINITY, 1.0], [4.0, 3.0], ["fleet", ""]))
-    assert solver.number_of_rows() == 4
-    assert model.getNumRow() == 5
-    lower, upper = solver.row_bounds()
-    assert lower.tolist() == [-INFINITY, 2.0, -INFINITY, 1.0]
-    assert upper.tolist() == [1.5, 2.0, 4.0, 3.0]
-    assert model.getLp().row_names_[3:] == ["fleet", ""]
-
-    # A column enters the added rows, which are master rows 2 and 3.
-    solver.add_columns(column(1, 1.0, [(2, 1.0), (3, 2.0)]))
-    assert solver.solve_relaxation() == SolverStatus.Optimal
-    assert len(solver.duals()) == 4
-
-
-def test_rows_the_model_cannot_hold_are_refused() -> None:
-    solver = HighspyMasterSolver(script_lp_by_rows())
-
-    for lower, upper in ((math.nan, 1.0), (INFINITY, INFINITY), (-INFINITY, -INFINITY), (2.0, 1.0)):
-        with pytest.raises(ValueError, match="row bounds must be numbers"):
-            solver.add_rows(RowBatch([0.0, lower], [1.0, upper]))
-
-    assert solver.number_of_rows() == 3 and solver.model.getNumRow() == 3
-
-
-def test_rows_highs_refuses_raise() -> None:
-    model = script_lp_by_rows()
-    solver = HighspyMasterSolver(model)
-
-    def add_rows(*args: Any) -> Any:
-        return highspy.HighsStatus.kError
-
-    model.addRows = add_rows
-
-    with pytest.raises(ValueError, match="HiGHS refused the rows"):
-        solver.add_rows(RowBatch([0.0], [1.0]))
-
-    assert solver.number_of_rows() == 3
-
-
-def test_infinite_row_bounds() -> None:
-    # Bounds beyond infinite_bound are infinite for HiGHS, which only turns them into infinity
-    # when they are added.
-    model = new_model()
-    model.addRows(2, np.array([-1e16, 0.0]), np.array([1e17, 1e5]), 0, [], [], [])
-    solver = HighspyMasterSolver(model)
-    assert solver.row_bounds()[0].tolist() == [-1e16, 0.0]
-    model.setOptionValue("infinite_bound", 1e15)
-    lower, upper = solver.row_bounds()
-    assert lower.tolist() == [-INFINITY, 0.0] and upper.tolist() == [INFINITY, 1e5]
 
 
 def test_later_changes_to_the_model_are_seen() -> None:
@@ -276,9 +229,6 @@ def test_the_generated_columns_are_added_to_the_model() -> None:
     assert model.getNumCol() == 5
 
     assert solver.solve_relaxation() == SolverStatus.Optimal
-    assert solver.primal(np.array([4, 10], dtype=np.uint64)).tolist() == pytest.approx(
-        [model.getSolution().col_value[4], model.getSolution().col_value[3]]
-    )
 
 
 def test_batches_are_checked_and_a_refused_batch_adds_nothing() -> None:
@@ -346,9 +296,8 @@ def test_semi_continuous_columns_are_refused() -> None:
 
 
 def test_the_generated_columns_of_an_integer_solve_are_integer() -> None:
-    model = new_model()
+    model = model_with_rows([2.0], [2.0])
     solver = HighspyMasterSolver(model)
-    solver.add_rows(RowBatch([2.0], [2.0]))
     solver.add_columns(column(9, 0.5, [(0, 1.0)]))
     solver.add_columns(column(11, 0.2, [(0, 4.0)], upper=1.0))
 
@@ -359,7 +308,7 @@ def test_the_generated_columns_of_an_integer_solve_are_integer() -> None:
         SolverStatus.Optimal
     )
     assert solver.objective() == pytest.approx(1.0)
-    assert solver.primal(np.array([9, 11], dtype=np.uint64)).tolist() == pytest.approx([2.0, 0.0])
+    assert list(model.getSolution().col_value) == pytest.approx([2.0, 0.0])
     assert list(model.getLp().integrality_) == [highspy.HighsVarType.kInteger] * 2
 
     # An LP solve relaxes them again, without changing their type.
@@ -368,9 +317,8 @@ def test_the_generated_columns_of_an_integer_solve_are_integer() -> None:
 
 
 def test_a_binary_solve_bounds_the_generated_columns_until_the_next_solve() -> None:
-    model = new_model()
+    model = model_with_rows([-INFINITY], [10.0])
     solver = HighspyMasterSolver(model)
-    solver.add_rows(RowBatch([-INFINITY], [10.0]))
 
     # min -x1 - 2 x2 s.t. x1 + x2 <= 10, x2 <= 7: the LP gives -17 (x1 = 3, x2 = 7), binary -3.
     solver.add_columns(column(1, -1.0, [(0, 1.0)]))
@@ -605,9 +553,8 @@ def cover_mip(rows: int, columns: int, rows_per_column: int) -> tuple[Any, Highs
     random costs, each in `rows_per_column` rows. The columns are generated ones, made
     integer by the integer solve."""
     rng = np.random.default_rng(1)
-    model = new_model()
+    model = model_with_rows(np.ones(rows), np.full(rows, INFINITY))
     solver = HighspyMasterSolver(model)
-    solver.add_rows(RowBatch(np.ones(rows), np.full(rows, INFINITY)))
     solver.add_columns(
         ColumnBatch(
             ids=np.arange(columns),
@@ -799,126 +746,30 @@ def test_a_negative_time_limit_is_zero() -> None:
     assert 0.0 <= seen[0] <= model.getRunTime()
 
 
-def test_options_by_highs_name() -> None:
+def test_the_dual_tolerance_is_the_models() -> None:
     model = script_lp_by_rows()
     solver = HighspyMasterSolver(model)
-    solver.set_option("simplex_strategy", 4)
-    solver.set_option("primal_feasibility_tolerance", 1e-8)
-    solver.set_option("presolve", "off")
-    solver.set_option("output_flag", True)
-
-    # An integer for a double option is taken as a double.
-    solver.set_option("time_limit", 30)
-    assert [
-        model.getOptionValue(name)[1]
-        for name in (
-            "simplex_strategy",
-            "primal_feasibility_tolerance",
-            "presolve",
-            "output_flag",
-            "time_limit",
-        )
-    ] == [4, 1e-8, "off", True, 30.0]
-    assert isinstance(model.getOptionValue("time_limit")[1], float)
-
-    model.setOptionValue("output_flag", False)
     assert solver.solve_relaxation() == SolverStatus.Optimal
     assert solver.dual_tolerance() == 1e-7
-    solver.set_option("dual_feasibility_tolerance", 1e-6)
+    model.setOptionValue("dual_feasibility_tolerance", 1e-6)
     assert solver.dual_tolerance() == 1e-6
-
-
-@pytest.mark.parametrize(
-    ("name", "value"),
-    [
-        ("no_such_option", True),
-        ("simplex_strategy", True),
-        ("simplex_strategy", 1.5),
-        ("simplex_strategy", 2**40),
-        ("simplex_strategy", -(2**40)),
-        ("time_limit", "soon"),
-        ("output_flag", 1),
-    ],
-)
-def test_options_highs_refuses(name: str, value: Any) -> None:
-    solver = HighspyMasterSolver(script_lp_by_rows())
-
-    with pytest.raises(ValueError, match=f"HiGHS refused the option {name!r}"):
-        solver.set_option(name, value)
 
 
 # MARK: What the last solve gave
 
 
-def test_the_answers_of_a_solve(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_no_duals_before_a_solve() -> None:
     solver = HighspyMasterSolver(script_lp_by_rows())
 
     with pytest.raises(RuntimeError, match="gave no duals"):
         solver.duals()
 
-    solver.add_columns(column(4, 0.5, [(0, 1.0), (1, 1.0)]))
-
-    with pytest.raises(RuntimeError, match="gave no values"):
-        solver.primal(np.array([4], dtype=np.uint64))
-
-    assert solver.primal(np.array([], dtype=np.uint64)).tolist() == []
-
-    assert solver.solve_relaxation() == SolverStatus.Optimal
-
-    with pytest.raises(KeyError):
-        solver.primal(np.array([4, 5], dtype=np.uint64))
-
-    assert solver.primal(np.array([4], dtype=np.uint64)).shape == (1,)
-
-    # A column added after the solve leaves no values; if HiGHS kept them, they would be too few.
-    solver.add_columns(column(5, 0.5, [(0, 1.0)]))
-
-    with pytest.raises(RuntimeError, match="gave no values"):
-        solver.primal(np.array([4, 5], dtype=np.uint64))
-
-    class KeptSolution:
-        value_valid = True
-        col_value = [0.0] * 4
-
-    monkeypatch.setattr(solver.model, "getSolution", lambda: KeptSolution())
-
-    with pytest.raises(RuntimeError, match="added after the last solve"):
-        solver.primal(np.array([4, 5], dtype=np.uint64))
-
-
-def test_the_largest_cost_of_the_users_columns() -> None:
-    assert HighspyMasterSolver(new_model()).largest_user_cost() == 0.0
-
-    model = script_lp_by_rows()
-    model.changeColCost(0, -7.0)
-    solver = HighspyMasterSolver(model)
-    assert solver.largest_user_cost() == 7.0
-
-    # The columns the master solver adds are not the user's.
-    solver.add_columns(column(1, 100.0, [(0, 1.0)]))
-    solver.add_columns(column(2, -200.0, [(1, 1.0)]))
-    assert solver.largest_user_cost() == 7.0
-
-    only_generated = new_model()
-    only_generated.addRows(1, np.array([0.0]), np.array([1.0]), 0, [], [], [])
-    solver = HighspyMasterSolver(only_generated)
-    solver.add_columns(column(1, 100.0, [(0, 1.0)]))
-    assert solver.largest_user_cost() == 0.0
-
-
-def test_the_capabilities() -> None:
-    capabilities = HighspyMasterSolver(new_model()).capabilities()
-    assert capabilities.add_rows and capabilities.integer_solve
-    assert not capabilities.farkas and not capabilities.basis
-    assert HighspyMasterSolver(new_model()).farkas() is None
-
 
 def test_a_master_problem_over_the_master_solver() -> None:
-    model = new_model()
+    model = model_with_rows([2.0, 1.0, -INFINITY, -INFINITY], [2.0, INFINITY, 1.5, 5.0])
     solver = HighspyMasterSolver(model)
     master = layer.MasterProblem(solver)
-    master.add_rows_between([2.0, 1.0, -INFINITY], [2.0, INFINITY, 1.5])
-    pricer = master.add_pricer(ScriptedPricer(), layer.ConvexityRow(max_paths=5.0))  # row 3
+    pricer = master.add_pricer(ScriptedPricer(), layer.ConvexityRow(existing_row=3))
     master.add_columns(
         pricer,
         [

@@ -8,7 +8,6 @@ import math
 import os
 import sys
 import warnings
-from dataclasses import replace
 from typing import Any
 
 import numpy as np
@@ -29,67 +28,8 @@ from rcspp._core.graph import Solution  # noqa: E402
 def master_with_rows(rows: int, lower: float = 1.0) -> tuple[Any, Any]:
     """A master over a scripted master solver, with `rows` rows `>= lower`."""
     solver = ScriptedMasterSolver()
-    master = layer.MasterProblem(solver)
-    master.add_rows(rows, layer.RowSense.GreaterEqual, lower)
-    return master, solver
-
-
-# MARK: The rows
-
-
-def test_add_rows_by_sense() -> None:
-    solver = ScriptedMasterSolver()
-    master = layer.MasterProblem(solver)
-    equal = master.add_rows(2, layer.RowSense.Equal, 3.0)
-    greater = master.add_rows(1, layer.RowSense.GreaterEqual, 1.0)
-    less = master.add_rows(count=1, sense=layer.RowSense.LessEqual, right_hand_side=5.0)
-
-    assert (equal.first, equal.count) == (0, 2)
-    assert (greater.first, greater.count) == (2, 1)
-    assert (less.first, less.count) == (3, 1)
-    assert master.number_of_rows == 4
-    assert solver.lower == [3.0, 3.0, 1.0, -math.inf]
-    assert solver.upper == [3.0, 3.0, math.inf, 5.0]
-
-
-def test_add_rows_between_bounds_with_names() -> None:
-    solver = ScriptedMasterSolver()
-    master = layer.MasterProblem(solver)
-    rows = master.add_rows_between([1.0, 0.0], [1.0, 5.0], ["visit", "load"])
-    assert (rows.first, rows.count) == (0, 2)
-    assert solver.names == ["visit", "load"]
-
-    # No names, then by keyword; a numpy array as bounds.
-    more = master.add_rows_between(lower=np.array([2.0]), upper=np.array([math.inf]))
-    assert (more.first, more.count) == (2, 1)
-    assert solver.lower == [1.0, 0.0, 2.0] and solver.upper == [1.0, 5.0, math.inf]
-    assert solver.names == ["visit", "load", ""]
-
-
-def test_add_rows_refuses_mismatched_sizes() -> None:
-    solver = ScriptedMasterSolver()
-    master = layer.MasterProblem(solver)
-    message = "^MasterProblem.add_rows_between: lower, upper and names must have the same size$"
-
-    with pytest.raises(ValueError, match=message):
-        master.add_rows_between([1.0, 1.0], [1.0])
-
-    with pytest.raises(ValueError, match=message):
-        master.add_rows_between([1.0, 1.0], [1.0, 1.0], ["a"])
-
-    assert master.number_of_rows == 0
-
-
-def test_add_rows_needs_the_capability() -> None:
-    solver = ScriptedMasterSolver()
-    solver.capabilities_value = replace(solver.capabilities_value, add_rows=False)
-    master = layer.MasterProblem(solver)
-
-    with pytest.raises(NotImplementedError, match="cannot add rows"):
-        master.add_rows(1, layer.RowSense.Equal, 1.0)
-
-    with pytest.raises(NotImplementedError, match="cannot add rows"):
-        master.add_rows_between([1.0], [1.0])
+    solver.make_rows(rows, lower)
+    return layer.MasterProblem(solver), solver
 
 
 # MARK: The pricers
@@ -99,7 +39,7 @@ def test_convexity_rows() -> None:
     master, solver = master_with_rows(2)
     first, second, third = ScriptedPricer(), ScriptedPricer(), ScriptedPricer()
 
-    created = master.add_pricer(first, layer.ConvexityRow(max_paths=2.0))
+    created = master.add_pricer(first, solver.convexity_row(2.0))
     existing = master.add_pricer(second, layer.ConvexityRow(existing_row=1))
     none = master.add_pricer(third)
 
@@ -124,9 +64,6 @@ def test_bad_convexity_rows_are_refused() -> None:
     master, _ = master_with_rows(1)
     pricer = ScriptedPricer()
 
-    with pytest.raises(ValueError, match="not both"):
-        layer.ConvexityRow(existing_row=0, max_paths=2.0)
-
     with pytest.raises(TypeError, match="must be an integer"):
         layer.ConvexityRow(existing_row=0.0)  # pyright: ignore[reportArgumentType]
 
@@ -139,17 +76,6 @@ def test_bad_convexity_rows_are_refused() -> None:
 
     assert master.pricers == ()
     assert master.number_of_rows == 1
-
-
-def test_a_convexity_row_the_solver_cannot_add_is_refused() -> None:
-    solver = ScriptedMasterSolver()
-    solver.capabilities_value = replace(solver.capabilities_value, add_rows=False)
-    master = layer.MasterProblem(solver)
-
-    with pytest.raises(RuntimeError, match="cannot add rows"):
-        master.add_pricer(ScriptedPricer(), layer.ConvexityRow(max_paths=1.0))
-
-    assert master.pricers == ()
 
 
 def test_an_unknown_pricer_is_an_index_error() -> None:
@@ -167,7 +93,7 @@ def test_an_unknown_pricer_is_an_index_error() -> None:
 def test_add_columns_sends_one_batch() -> None:
     master, solver = master_with_rows(3)
     pricer = ScriptedPricer()
-    k = master.add_pricer(pricer, layer.ConvexityRow(max_paths=2.0))  # row 3
+    k = master.add_pricer(pricer, solver.convexity_row(2.0))  # row 3
 
     master.add_columns(
         k,
@@ -203,7 +129,7 @@ def test_add_columns_without_a_convexity_row() -> None:
 
 def test_a_column_without_entries() -> None:
     master, solver = master_with_rows(1)
-    master.add_pricer(ScriptedPricer(), layer.ConvexityRow(max_paths=1.0))
+    master.add_pricer(ScriptedPricer(), solver.convexity_row(1.0))
     master.add_columns(0, [make_path(2.0, [], 0.0), make_path(3.0, [(0, 1.0)], 0.0)])
     assert [column.entries for column in solver.columns] == [[(1, 1.0)], [(0, 1.0), (1, 1.0)]]
 
@@ -235,7 +161,10 @@ def test_a_row_listed_twice_gets_the_sum() -> None:
 def test_random_columns_reach_the_solver_sorted_and_summed(convexity: bool) -> None:
     generator = np.random.default_rng(7)
     master, solver = master_with_rows(6)
-    master.add_pricer(ScriptedPricer(), layer.ConvexityRow(max_paths=4.0 if convexity else None))
+    master.add_pricer(
+        ScriptedPricer(),
+        solver.convexity_row(4.0) if convexity else layer.ConvexityRow(),
+    )
 
     # Columns of any length (none included), in any order, with rows repeated.
     paths: list[Solution] = []
@@ -263,7 +192,7 @@ def test_random_columns_reach_the_solver_sorted_and_summed(convexity: bool) -> N
 
 def test_bad_columns_are_refused_and_add_nothing() -> None:
     master, solver = master_with_rows(1)
-    master.add_pricer(ScriptedPricer(), layer.ConvexityRow(max_paths=1.0))  # row 1
+    master.add_pricer(ScriptedPricer(), solver.convexity_row(1.0))  # row 1
 
     # A row that does not exist, then the convexity row; each after a good column.
     good = make_path(1.0, [(0, 1.0)], 0.0)
@@ -306,16 +235,15 @@ def test_the_state_of_a_new_master() -> None:
     assert master.pricers == () and master.columns == []
 
 
-def test_the_master_ranges_and_columns_are_plain_records() -> None:
+def test_the_master_columns_are_plain_records() -> None:
     master, _ = master_with_rows(2)
     master.add_pricer(ScriptedPricer())
     master.add_columns(0, [make_path(4.0, [(0, 1.0)], 0.0)])
     column = master.columns[0]
-    rows = master.add_rows(1, layer.RowSense.Equal, 0.0)
 
-    for record, name in ((rows, "first"), (rows, "count"), (column, "id"), (column, "pricer")):
+    for name in ("id", "pricer"):
         with pytest.raises(AttributeError):
-            setattr(record, name, 5)
+            setattr(column, name, 5)
 
 
 # MARK: More on the master problem
@@ -358,7 +286,7 @@ def test_the_columns_of_the_master_are_a_copy() -> None:
 def test_a_batch_has_the_widths_of_the_column_batch() -> None:
     received: list[Any] = []
     master, solver = master_with_rows(2)
-    master.add_pricer(ScriptedPricer(), layer.ConvexityRow(max_paths=1.0))
+    master.add_pricer(ScriptedPricer(), solver.convexity_row(1.0))
     solver.add_columns = received.append
     master.add_columns(0, [make_path(2.5, [(0, 1.0), (1, 2.0)], 0.0)])
 
@@ -370,35 +298,9 @@ def test_a_batch_has_the_widths_of_the_column_batch() -> None:
     assert (batch.lower.tolist(), batch.upper.tolist()) == ([0.0], [math.inf])
 
 
-def test_add_rows_takes_any_integer_count() -> None:
-    master, solver = master_with_rows(0)
-    master.add_rows(np.int64(2), layer.RowSense.Equal, 1.0)
-    master.add_rows_between(np.array([0.0]), np.array([2.0]))
-    assert solver.lower == [1.0, 1.0, 0.0] and solver.upper == [1.0, 1.0, 2.0]
-
-    # A count that is not a whole number is refused, as is a negative one; a bool counts.
-    with pytest.raises(TypeError, match="add_rows: count must be an integer"):
-        master.add_rows(2.0, layer.RowSense.Equal, 1.0)
-
-    with pytest.raises(ValueError, match="add_rows: count must not be negative"):
-        master.add_rows(-1, layer.RowSense.Equal, 1.0)
-
-    assert master.add_rows(True, layer.RowSense.Equal, 1.0).count == 1
-
-
 def test_add_columns_takes_any_iterable() -> None:
     master, solver = master_with_rows(1)
     master.add_pricer(ScriptedPricer())
     master.add_columns(0, (make_path(float(cost), [(0, 1.0)], 0.0) for cost in range(2)))
     assert [column.cost for column in solver.columns] == [0.0, 1.0]
     assert master.number_of_columns == 2
-
-
-def test_add_rows_refuses_a_sense_of_another_type() -> None:
-    master, solver = master_with_rows(0)
-    sense: Any = "LessEqual"
-
-    with pytest.raises(TypeError, match="^MasterProblem.add_rows: sense must be a RowSense$"):
-        master.add_rows(1, sense, 1.0)
-
-    assert solver.lower == []

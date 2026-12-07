@@ -32,7 +32,6 @@ from rcspp.column_generation import (  # noqa: E402
     ColumnGenerationResult,
     ColumnGenerationStatus,
     ColumnType,
-    ConvexityRow,
     GraphPricer,
     IntegerParams,
     IterationInfo,
@@ -41,7 +40,6 @@ from rcspp.column_generation import (  # noqa: E402
     PricingRequest,
     PricingResult,
     PricingStatus,
-    RowSense,
     SolverStatus,
     Statistics,
     StatisticsParams,
@@ -72,7 +70,7 @@ class CoverOneRow:
     def __init__(self, solver: ScriptedMasterSolver | None = None) -> None:
         self.solver = solver if solver else ScriptedMasterSolver()
         self.master = MasterProblem(self.solver)
-        self.master.add_rows(1, RowSense.GreaterEqual, 1.0)
+        self.solver.make_rows(1, 1.0)
         self.pricer = ScaledPricerWithPath(self)
         self.master.add_pricer(self.pricer)
         self.path_allowed = True
@@ -83,7 +81,6 @@ class CoverOneRow:
         has_path = len(lp.columns) > 0
         lp.objective_value = PATH_COST if has_path else START_COST
         lp.dual_values = [lp.objective_value]
-        lp.values = {0: 1.0}
         return SolverStatus.Optimal
 
 
@@ -123,7 +120,7 @@ def run_with_answer(answer: PricingResult) -> ColumnGenerationResult:
     """A run over one row whose pricer always gives `answer`."""
     solver = ScriptedMasterSolver()
     master = MasterProblem(solver)
-    master.add_rows(1, RowSense.GreaterEqual, 1.0)
+    solver.make_rows(1, 1.0)
     master.add_pricer(ScriptedPricer(lambda duals, request: answer))
     return ColumnGeneration(master).run()
 
@@ -141,7 +138,7 @@ def test_converges_to_the_path() -> None:
     assert result.statistics.generated_columns == 1
     assert result.statistics.total_seconds >= 0.0
 
-    # The rows came through add_rows, the columns through add_columns.
+    # The rows are the model's; the columns came through add_columns.
     assert toy.solver.lower == [1.0] and toy.solver.upper == [math.inf]
     assert toy.solver.columns == [(0, PATH_COST, 0.0, math.inf, [(0, 1.0)])]
 
@@ -156,9 +153,9 @@ def test_converges_to_the_path() -> None:
 def test_threshold_includes_the_convexity_dual() -> None:
     solver = ScriptedMasterSolver()
     master = MasterProblem(solver)
-    master.add_rows(1, RowSense.GreaterEqual, 1.0)
+    solver.make_rows(1, 1.0)
     pricer = ScriptedPricer()
-    assert master.add_pricer(pricer, ConvexityRow(max_paths=4.0)) == 0
+    assert master.add_pricer(pricer, solver.convexity_row(4.0)) == 0
     assert master.pricers[0].convexity_row == 1
     assert solver.upper == [math.inf, 4.0]
 
@@ -287,7 +284,7 @@ def test_a_run_without_time_stops_before_the_first_solve() -> None:
 def test_pricing_cut_short_by_the_time_limit_is_a_time_limit() -> None:
     solver = ScriptedMasterSolver()
     master = MasterProblem(solver)
-    master.add_rows(1, RowSense.GreaterEqual, 1.0)
+    solver.make_rows(1, 1.0)
 
     def out_of_time(duals: FloatArray, request: PricingRequest) -> PricingResult:
         time.sleep(request.timeout_s + 0.01)
@@ -335,7 +332,7 @@ def test_a_status_that_is_not_a_solver_status_is_refused() -> None:
 def test_an_infeasible_start_is_left_as_it_is() -> None:
     solver = ScriptedMasterSolver()
     master = MasterProblem(solver)
-    master.add_rows(1, RowSense.GreaterEqual, 1.0)
+    solver.make_rows(1, 1.0)
     master.add_pricer(ScriptedPricer())
     solver.on_solve = lambda lp: SolverStatus.Infeasible
     result = ColumnGeneration(master).run()
@@ -352,7 +349,6 @@ def test_a_starting_column_of_the_master_is_kept() -> None:
         cheaper = len(lp.columns) > 1
         lp.objective_value = PATH_COST if cheaper else 12.0
         lp.dual_values = [lp.objective_value]
-        lp.values = {0: 0.0 if cheaper else 1.0, 1: 1.0}
         return SolverStatus.Optimal
 
     toy.solver.on_solve = solve
@@ -455,9 +451,9 @@ def test_anything_else_proves_nothing(answer: PricingResult) -> None:
 def test_every_pricer_is_priced_and_all_must_prove() -> None:
     solver = ScriptedMasterSolver()
     master = MasterProblem(solver)
-    master.add_rows(2, RowSense.GreaterEqual, 1.0)
+    solver.make_rows(2, 1.0)
     proving, unproven = ScriptedPricer(), ScriptedPricer(lambda duals, request: PricingResult())
-    master.add_pricer(proving, ConvexityRow(max_paths=3.0))
+    master.add_pricer(proving, solver.convexity_row(3.0))
     master.add_pricer(unproven)
     solver.dual_values = [0.0, 0.0, 5.0]
     result = ColumnGeneration(master).run()
@@ -473,7 +469,7 @@ def test_every_pricer_is_priced_and_all_must_prove() -> None:
 def test_the_columns_found_go_to_the_pricer_that_found_them() -> None:
     solver = ScriptedMasterSolver()
     master = MasterProblem(solver)
-    master.add_rows(2, RowSense.GreaterEqual, 1.0)
+    solver.make_rows(2, 1.0)
     first_path, second_path = make_path(3.0, [(0, 1.0)], -1.0), make_path(4.0, [(1, 1.0)], -1.0)
     once = {"first": True, "second": True}
 
@@ -489,7 +485,7 @@ def test_the_columns_found_go_to_the_pricer_that_found_them() -> None:
 
         return price
 
-    master.add_pricer(ScriptedPricer(respond("first", first_path)), ConvexityRow(max_paths=1.0))
+    master.add_pricer(ScriptedPricer(respond("first", first_path)), solver.convexity_row(1.0))
     master.add_pricer(ScriptedPricer(respond("second", second_path)))
     result = ColumnGeneration(master).run()
 
@@ -616,7 +612,7 @@ def test_the_loop_keeps_its_master_solver_and_pricers_alive() -> None:
         solver = ScriptedMasterSolver()
         solver.on_solve = solve
         master = MasterProblem(solver)
-        master.add_rows(1, RowSense.GreaterEqual, 1.0)
+        solver.make_rows(1, 1.0)
         master.add_pricer(ScriptedPricer(price))
         return master
 
@@ -728,7 +724,7 @@ def test_column_generation_from_scratch_with_a_graph_pricer() -> None:
     # user's model, which the master does not see.
     solver = ScriptedMasterSolver()
     master = MasterProblem(solver)
-    master.add_rows(2, RowSense.GreaterEqual, 1.0)
+    solver.make_rows(2, 1.0)
 
     def solve(lp: ScriptedMasterSolver) -> SolverStatus:
         # The LP's answer: each row is covered by its path once found, else by the user's
@@ -736,7 +732,6 @@ def test_column_generation_from_scratch_with_a_graph_pricer() -> None:
         covering = {row: column.cost for column in lp.columns for row, _ in column.entries}
         lp.dual_values = [covering.get(row, START_COST) for row in range(2)]
         lp.objective_value = sum(lp.dual_values)
-        lp.values = {column.id: 1.0 for column in lp.columns}
         return SolverStatus.Optimal
 
     solver.on_solve = solve

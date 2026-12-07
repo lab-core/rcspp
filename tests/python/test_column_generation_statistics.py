@@ -25,7 +25,6 @@ from rcspp.column_generation import (  # noqa: E402
     ColumnGenerationParams,
     ColumnGenerationResult,
     ColumnGenerationStatus,
-    ConvexityRow,
     GraphPricer,
     HighspyMasterSolver,
     IterationInfo,
@@ -33,7 +32,6 @@ from rcspp.column_generation import (  # noqa: E402
     PricingRequest,
     PricingResult,
     PricingStatus,
-    RowSense,
     SolverStatus,
     StatisticsParams,
 )
@@ -63,9 +61,9 @@ class Toy:
     def __init__(self) -> None:
         self.solver = ScriptedMasterSolver()
         self.master = MasterProblem(self.solver)
-        self.master.add_rows(1, RowSense.GreaterEqual, 1.0)
+        self.solver.make_rows(1, 1.0)
         self.pricer = ScriptedPricer(self.respond)
-        self.master.add_pricer(self.pricer, ConvexityRow(max_paths=1.0))
+        self.master.add_pricer(self.pricer, self.solver.convexity_row(1.0))
         self.master.add_columns(0, [make_path(START_COST, [(0, 1.0)], 0.0)])
         self.solver.on_solve = self.solve
 
@@ -78,7 +76,6 @@ class Toy:
             PATH_COST - CONVEXITY_DUAL if has_path else START_COST,
             CONVEXITY_DUAL,
         ]
-        lp.values = {1: 1.0} if has_path else {0: 1.0}
         return SolverStatus.Optimal
 
     @staticmethod
@@ -217,7 +214,7 @@ def test_a_log_line_shows_the_lp_value(caplog: pytest.LogCaptureFixture) -> None
 def test_unmeasured_times_are_logged_as_a_dash(caplog: pytest.LogCaptureFixture) -> None:
     solver = ScriptedMasterSolver()
     master = MasterProblem(solver)
-    master.add_rows(1, RowSense.GreaterEqual, 1.0)
+    solver.make_rows(1, 1.0)
     master.add_pricer(
         ScriptedPricer(lambda duals, request: PricingResult(status=PricingStatus.SolverLimit))
     )

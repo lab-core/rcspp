@@ -22,19 +22,18 @@ sys.path.insert(
 
 from rcspp._core.graph import Column, Row, Solution  # noqa: E402
 from rcspp.column_generation import (  # noqa: E402
-    Capabilities,
     ColumnBatch,
     ColumnType,
+    ConvexityRow,
     IntegerParams,
     MasterSolver,
     Pricer,
     PricingRequest,
     PricingResult,
     PricingStatus,
-    RowBatch,
     SolverStatus,
 )
-from rcspp.column_generation.types import FloatArray, IdArray, OptionValue  # noqa: E402
+from rcspp.column_generation.types import FloatArray  # noqa: E402
 
 # A pricer's answer to the duals and the request it receives.
 Respond: TypeAlias = Callable[[FloatArray, PricingRequest], PricingResult]
@@ -76,38 +75,38 @@ class ScriptedMasterSolver(MasterSolver):
     def __init__(self) -> None:
         super().__init__()
 
-        # Rows.
+        # The rows of the user's model, which the test makes.
         self.lower: list[float] = []
         self.upper: list[float] = []
-        self.names: list[str] = []
 
         # What was received.
         self.columns: list[ReceivedColumn] = []
         self.add_columns_calls = 0
         self.relaxation_calls: list[float] = []  # the time limit of each LP solve
         self.integer_calls: list[IntegerParams] = []
-        self.options: list[tuple[str, OptionValue]] = []
         self.restore_calls = 0
 
         # The script: called by every LP solve, it sets the answers below.
         self.on_solve: Callable[[ScriptedMasterSolver], SolverStatus] | None = None
         self.objective_value = 0.0
         self.dual_values: list[float] = []
-        self.values: dict[int, float] = {}
-        self.capabilities_value = Capabilities(add_rows=True, integer_solve=True)
         self.dual_tolerance_value = 0.0
-        self.largest_user_cost_value = 0.0
 
     def number_of_rows(self) -> int:
         return len(self.lower)
 
-    def row_bounds(self) -> tuple[FloatArray, FloatArray]:
-        return np.array(self.lower, dtype=np.float64), np.array(self.upper, dtype=np.float64)
+    def make_rows(self, count: int, lower: float, upper: float = math.inf) -> int:
+        """Appends ``count`` rows ``lower <= a*x <= upper`` to the model; returns the
+        first."""
+        first = len(self.lower)
+        self.lower.extend([lower] * count)
+        self.upper.extend([upper] * count)
+        return first
 
-    def add_rows(self, rows: RowBatch) -> None:
-        self.lower.extend(float(value) for value in rows.lower)
-        self.upper.extend(float(value) for value in rows.upper)
-        self.names.extend(rows.names if rows.names else [""] * len(rows))
+    def convexity_row(self, max_paths: float) -> ConvexityRow:
+        """Appends the row "at most ``max_paths`` paths", for a pricer's convexity
+        row."""
+        return ConvexityRow(existing_row=self.make_rows(1, -math.inf, max_paths))
 
     def add_columns(self, columns: ColumnBatch) -> None:
         self.add_columns_calls += 1
@@ -142,29 +141,15 @@ class ScriptedMasterSolver(MasterSolver):
         ]
         return np.array(duals, dtype=np.float64)
 
-    def primal(self, ids: IdArray) -> FloatArray:
-        return np.array(
-            [self.values.get(int(column_id), 0.0) for column_id in ids], dtype=np.float64
-        )
-
     def solve_integer(self, params: IntegerParams = IntegerParams()) -> SolverStatus:
         self.integer_calls.append(params)
         return SolverStatus.Optimal
-
-    def set_option(self, name: str, value: OptionValue) -> None:
-        self.options.append((name, value))
-
-    def capabilities(self) -> Capabilities:
-        return self.capabilities_value
 
     def restore_user_model(self) -> None:
         self.restore_calls += 1
 
     def dual_tolerance(self) -> float:
         return self.dual_tolerance_value
-
-    def largest_user_cost(self) -> float:
-        return self.largest_user_cost_value
 
 
 class ScriptedPricer(Pricer):
@@ -193,15 +178,13 @@ class ScriptedPricer(Pricer):
 
 
 def master_solver_script(solver: MasterSolver) -> None:
-    """Checks a master solver over an empty model on an LP whose answers are known.
+    """Checks a master solver on an LP whose answers are known. Its model holds three
+    empty rows, ``= 2``, ``>= 1`` and ``<= 1.5``, and no variable.
 
-    Rows, columns under ids that are not their positions, values read in another order,
-    a column added after a solve, the integer solve with integer, binary, then integer
-    columns.
+    Columns under ids that are not their positions, a column added after a solve, the
+    integer solve with integer, binary, then integer columns.
     """
-    solver.add_rows(RowBatch([2.0, 1.0, -math.inf], [2.0, math.inf, 1.5]))
-    lower, upper = solver.row_bounds()
-    assert lower.tolist() == [2.0, 1.0, -math.inf] and upper.tolist() == [2.0, math.inf, 1.5]
+    assert solver.number_of_rows() == 3
 
     solver.add_columns(
         ColumnBatch(
@@ -217,26 +200,21 @@ def master_solver_script(solver: MasterSolver) -> None:
     assert solver.solve_relaxation() == SolverStatus.Optimal
     assert solver.objective() == pytest.approx(3.75)
     assert solver.duals() == pytest.approx([1.5, 1.5, -0.5])
-    ids = np.array([5, 7, 3], dtype=np.uint64)
-    assert solver.primal(ids) == pytest.approx([0.25, 1.25, 0.75])
 
     solver.add_columns(_one_column(9, 0.5, [(0, 1.0), (1, 1.0)]))
     assert solver.solve_relaxation() == SolverStatus.Optimal
     assert solver.objective() == pytest.approx(1.0)
     assert solver.duals() == pytest.approx([0.5, 0.0, 0.0])
-    assert solver.primal(np.array([9, 7], dtype=np.uint64)) == pytest.approx([2.0, 0.0])
 
     # The relaxation gives 0.55; the integer optimum stays 1.0.
     solver.add_columns(_one_column(11, 0.2, [(0, 4.0)]))
     assert solver.solve_integer(IntegerParams()) == SolverStatus.Optimal
     assert solver.objective() == pytest.approx(1.0)
-    assert solver.primal(np.array([11, 9, 7], dtype=np.uint64)) == pytest.approx([0.0, 2.0, 0.0])
 
     # Binary columns: x4 can no longer be 2. Then integer ones again, without that bound.
     binary = IntegerParams(column_type=ColumnType.Binary)
     assert solver.solve_integer(binary) == SolverStatus.Optimal
     assert solver.objective() == pytest.approx(1.5)
-    assert solver.primal(np.array([11, 9, 7], dtype=np.uint64)) == pytest.approx([0.0, 1.0, 1.0])
     assert solver.solve_integer(IntegerParams()) == SolverStatus.Optimal
     assert solver.objective() == pytest.approx(1.0)
 
