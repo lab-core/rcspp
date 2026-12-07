@@ -39,7 +39,7 @@ class ColumnGenerationStatus(Enum):
     #: No new column, but some pricer did not prove it found the best ones.
     NotProven = auto()
     #: The master LP, with the columns it has so far, has no feasible solution. This does not
-    #: prove the problem infeasible: give the master starting columns that make it feasible.
+    #: prove the problem infeasible: add starting columns or slack variables to the model.
     RestrictedMasterInfeasible = auto()
     #: The master LP is unbounded: some column can be used without limit at a negative cost.
     #: More columns cannot bound it, so the problem itself is unbounded; look for a missing
@@ -49,6 +49,8 @@ class ColumnGenerationStatus(Enum):
     TimeLimit = auto()
     #: Stopped by ``ColumnGenerationParams.max_iterations``.
     IterationLimit = auto()
+    #: Stopped by ``ColumnGenerationParams.on_iteration``, which returned ``True``.
+    Stopped = auto()
     #: An LP solve failed for another reason (numerical trouble...).
     SolverError = auto()
 
@@ -335,8 +337,10 @@ class ColumnGeneration:
                 if params.log_frequency > 0 and iterations % params.log_frequency == 0:
                     _log_iteration(last_info)
 
-                if params.on_iteration is not None:
-                    params.on_iteration(last_info)
+                # The user's hook may stop the run.
+                if params.on_iteration is not None and params.on_iteration(last_info) is True:
+                    status = ColumnGenerationStatus.Stopped
+                    break
 
             # New columns: solve again.
             if new_columns > 0:
