@@ -82,8 +82,8 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
 - **The new stack (`T-1.40`, 2026-12-06 to 2026-12-07, `implementation.md`):** L0 is PR #143 (draft, into
   `feature/column-generation-v2`). L1 is PR #144 (draft, on #143's branch, no description yet): the package moved
   (`b9086e610`), then 11 deletion commits, one per dropped feature, to `5f12228d4`; the layers regrouped, deletions
-  before rewrites (`D-567`). **Next:** the user's review of #144, its description, then L2's plan in
-  `implementation.md` before its code.
+  before rewrites (`D-567`). L2's plan written (`implementation.md` §4, 12 commits).
+  **Next:** the user's review of #144 and of L2's plan, then L2's code, commit by commit.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);

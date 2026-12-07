@@ -134,18 +134,51 @@ After it, the package still runs end to end (the loop, both adapters, the graph 
 `D-530`-`D-561` dropped and nothing new. Each commit's tests: the deleted feature's tests go with it; the rest pass
 unchanged, or lose only the asserts on what went.
 
-### L2's order (written in full before its code)
-
-The master solver's interface (3 required, optional `objective`, `solve_integer`, `dual_tolerance`;
-`solve(time_limit)`; `add_columns` returning the first index: `D-527`, `D-556`) → the HiGHS adapter (`D-556`'s 10
-points, `addCols` once, the minimal integer solve: `D-559`, `D-560`) → the gurobipy adapter → the model taken as is
-(`D-531`) → `Pricer`, `PricingResult` on `ColumnArrays` (`D-528`, `D-562`) → `GraphPricer` and the stages on
-`column_arrays` (`D-529`, `D-524`) → the store in numpy, `cg.columns`, `add_pricer` on `ColumnGeneration` (`D-522`,
-`D-523`, `D-554`, `D-566`) → the convexity row (`D-538`) → the statuses, `on_iteration`'s `Stopped`, the result,
-`run(solve_integer=True)`, statistics' names (`D-551`-`D-553`, `D-559`-`D-561`). L3 then: several pricers, the
-stabilization plug (`D-564`).
+L2's plan: §4.
 
 ### Decided for L1
 
 The layers as above, each PR into `feature/column-generation-v2` (`D-567`, the user, 2026-12-07); commit 7 keeps
 the one float (`D-550`), not a hard-coded tolerance.
+
+## 4. L2. The contracts and the loop, rewritten
+
+Branch `feature/column-generation-v2-contracts`, from L1's (`5f12228d4`); its PR on the branch of #144, as #144 on
+the branch of #143. **No move commit:** L1 moved the whole package; the prototype's part 2 (`ec039165e`, unreviewed,
+on the old contracts) is borrowed inside commit 4, said in its message. Every commit is new code, so each is left
+uncommitted for the user's review (unlike L1's deletions, done in one pass).
+
+### Commits
+
+Each keeps the package running end to end; its tests change with it (the end-to-end and all-features tests run at
+every commit, both solvers).
+
+| # | commit | content | decisions |
+|---|---|---|---|
+| 1 | `refactor(column_generation): the master solver's interface` | required `add_columns(costs, starts, row_indices, values) -> int` (the first new variable's index; plain int64/float64 arrays, `ColumnBatch` and the ids out: a column is its position), `solve(timeout_s) -> SolverStatus` (was `solve_relaxation`), `duals()`; optional `objective()` (`NotImplementedError` by default: the result's `objective` `None`), `dual_tolerance()`, `restore_user_model()`; `number_of_rows` out (a column's rows checked against the duals' length; columns only come after a solve). The adapters follow by renames only. `solve_integer` untouched until commit 11 | `D-527`, `D-556` (7), (8) |
+| 2 | `refactor(column_generation): the HiGHS adapter on the user's LP` | an LP checked once at the start (integer, semi-continuous, semi-integer variables: a clear error); columns continuous in `[0, +inf)`; one `addCols` per batch, the int64 arrays cast once; only the time limit set, put back at the end; maximizing kept (negated costs, objective, duals); `rows=` out; the re-solves and Ctrl-C kept; the user's variables ignored; `master_solver_support.py` out if nothing else uses it | `D-556`, `D-536` |
+| 3 | `refactor(column_generation): the gurobipy adapter on the user's LP` | the same 10 points; columns added with one `addVar(column=...)` per column: gurobipy has no batch column add (`addMVar` takes no coefficients, F-234), the one documented exception to `D-536` | `D-556`, `D-562` |
+| 4 | `perf(column_generation): the columns as arrays, from the pricer to the master` | `PricingResult.columns` a `ColumnArrays` for every pricer (Python pricers build one from numpy, L0 commit 2); `GraphPricer` returns `SolveResult.column_arrays(threshold)`, `.solutions` never read; the store holds numpy arrays (costs, CSR, pricer, path and node arrays), appended per batch; the convexity 1 added by the loop in one numpy operation, a column already in that row refused; `MasterColumn.solution` out. Borrows `ec039165e` where it fits | `D-523`, `D-536`, `D-538`, `D-562`, `D-566`, F-233 |
+| 5 | `refactor(column_generation): a pricer says what it proved` | `PricingResult.proved: bool` decides the proof; `status` stays, for the statistics only (`Unknown` by default); the graph pricer's `proved` is an exact stage's `proven` (`D-524`). Replaces L1's "the status alone proves" | `D-528` |
+| 6 | `refactor(column_generation): a stage is a PricingStage or the user's callable` | a stage is `PricingStage(algorithm, params, direction, exact)` or `stage(graph, request: StageRequest) -> SolveResult`, its proof the result's `proven`; `PricingStage.search` and `Search` out; the rule fixed: stop at the first stage that returns columns, proves none exists, or runs out of time | `D-529` |
+| 7 | `refactor(column_generation): ColumnGeneration holds the pricers and the columns` | `ColumnGeneration(solver, params)`, `cg.add_pricer(pricer, convexity_row=k)`, `run()` and `run()` again; `cg.columns`: `MasterColumn(id, pricer, cost, path_node_ids, path_arc_ids)` built when read, `id` the variable's index in the model; `MasterProblem` internal (not exported), `ConvexityRow` and `PricerEntry` out | `D-522`, `D-538`, `D-554`, `D-566` |
+| 8 | `feat(column_generation): the model taken as is` | `ColumnGeneration(model)` with a `highspy.Highs` or a `gurobipy.Model`, its adapter found by the object's module name (neither package imported unless used); a `MasterSolver` still accepted; anything else a `TypeError` | `D-531` |
+| 9 | `feat(column_generation): on_iteration can stop the run` | `on_iteration(info) -> bool \| None`, `True` ends the run `Stopped`; called after each complete iteration, before the stop checks; an exception propagates, the model restored; `info` built only for the callback or the log; `RestrictedMasterInfeasible`'s message: add starting columns or slack variables to the model | `D-551`, `D-552` |
+| 10 | `refactor(column_generation): statistics without switches` | `StatisticsParams` out; measured whenever `IterationInfo` is built; `relaxation_seconds` to `master_seconds`; `PricerIterationInfo` to `PricerInfo`, `search_details` to `stages`; `min_reduced_cost` from `ColumnArrays.best_reduced_cost`; `Statistics(generated_columns, total_seconds, master_seconds, pricing_seconds, integer_seconds)` | `D-525`, `D-561` |
+| 11 | `refactor(column_generation): the integer solve, a run flag` | `run(solve_integer=False)`; the master's optional `solve_integer()` without arguments: the loop's columns marked integer (never binary), the user's settings, continuous again at the next LP solve; `IntegerParams`, `ColumnType`, `DEFAULT_RELATIVE_GAP`, `solve_restricted_master_integer`, both MIP deadline machineries out; the result's `integer_status`, `integer_objective`; `solve_integer=True` without the method: an error before the LP loop | `D-555`, `D-559`, `D-560` |
+| 12 | `docs(column_generation): the changelog` | written fresh: the package as users will meet it (L1's cuts and L2's contracts together, since none of it is on `main`) | §0's rule |
+
+After commit 12, not commits: L2.5 (the per-iteration Python cost on C201_50) and L1.8 (`Q-106`'s rule, `D-572`,
+on `speed.toml`), results in `speed-measurement.md`.
+
+### Points decided here (proposed, the user to confirm)
+
+| point | proposal | why |
+|---|---|---|
+| no move commit | L2 starts at commit 1; the prototype borrowed in commit 4 | the package is already on the branch; part 2 is on the old contracts |
+| `add_columns`' argument | four plain arrays, no `ColumnBatch` | one call, nothing to learn; the store already holds the arrays |
+| `number_of_rows` | out of the interface | the 3 required of `D-527`; the duals give the count |
+| `restore_user_model` | stays an optional method, called only from `run()`'s `finally` | a user's own master that changes their model needs it (`D-556` (8): internal to the run) |
+| `proved` next to `status` | as `D-528`: `proved` decides | one field to read; `status` free to describe what happened |
+| commit order | the adapters first, the API last | each commit stays small and the tests keep running; the API changes the tests most, so it comes once |
+| the branch's name | `feature/column-generation-v2-contracts` | `D-563`'s `-<layer>` |

@@ -97,11 +97,11 @@ built (files, commits, tests): `implementation.md`, one layer at a time.
 
 | # | task | size | status |
 |---|---|---|---|
-| L1.0 | The move: the 19 package files and 12 test files as on the old stack, `pyproject.toml`'s parts | L (moved, reviewed before) | - |
-| L1.10 | One deletion commit per dropped feature: registry, self-test to the tests, debug checks, the bound, the initialization, `on_converged`, tolerance classes (one float), relaxation params, used columns, the master's rows and options, pricing changes | M | - |
+| L1.0 | The move: the 19 package files and 12 test files as on the old stack, `pyproject.toml`'s parts | L (moved, reviewed before) | x (`b9086e610`, PR #144) |
+| L1.10 | One deletion commit per dropped feature: registry, self-test to the tests, debug checks, the bound, the initialization, `on_converged`, tolerance classes (one float), relaxation params, used columns, the master's rows and options, pricing changes | M | x (to `5f12228d4`) |
 | L1.7 | The row mapping: none for now (`D-537`) | - | x |
 
-### L2. The contracts and the loop, rewritten (`D-567`; reviewed: `D-520`-`D-531`, `D-550`-`D-566`)
+### L2. The contracts and the loop, rewritten (`D-567`; `implementation.md` §4)
 
 | # | task | size | status |
 |---|---|---|---|
