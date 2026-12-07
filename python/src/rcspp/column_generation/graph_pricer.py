@@ -47,14 +47,14 @@ class StageRequest:
     cost_index: int = 0
 
 
-#: A stage's own search: ``search(graph, request)`` searches ``graph`` as ``request`` asks.
-Search: TypeAlias = Callable[[ResourceGraph, StageRequest], SolveResult]
+# A stage as a function: ``search(graph, request)`` searches ``graph`` as ``request`` asks.
+_Search: TypeAlias = Callable[[ResourceGraph, StageRequest], SolveResult]
 
 
 @dataclass(frozen=True)
 class PricingStage:
     """One way of searching the pricing graph: an algorithm, with the arguments of
-    :meth:`ResourceGraph.solve <rcspp.graph.ResourceGraph.solve>`, or the user's own search.
+    :meth:`ResourceGraph.solve <rcspp.graph.ResourceGraph.solve>`.
 
     Args:
         algorithm: The algorithm, a name (``"simple"``, ``"greedy"``...) or an ``Algorithm``.
@@ -71,43 +71,17 @@ class PricingStage:
             ``dominance_tabu``, ``dominance_improving_tabu``) are heuristics, the others
             exact. Only an exact stage whose search is a proof and finds nothing lets the
             loop stop with a proof.
-        search: The user's own search, run instead of an algorithm, e.g. several calls of
-            ``solve``: ``search(graph, request)`` returns a :class:`SolveResult`, whose
-            ``proven`` says whether it is a proof, and must honor every field of the
-            :class:`StageRequest`. It needs ``exact``, and takes no
-            other ``algorithm`` than the default, no ``params`` and no ``direction``.
-
-    Raises:
-        TypeError: When ``search`` is not callable.
-        ValueError: When ``search`` is given without ``exact``, or with an algorithm,
-            ``params`` or ``direction``.
     """
 
     algorithm: str | Algorithm = "simple"
     params: AlgorithmParams | BucketAlgorithmParams | None = None
     direction: str | SearchDirection | None = None
     exact: bool | None = None
-    search: Search | None = None
-
-    def __post_init__(self) -> None:
-        if self.search is None:
-            return
-
-        if not callable(self.search):
-            raise TypeError("PricingStage: the search must be callable")
-
-        if self.exact is None:
-            raise ValueError("PricingStage: a stage with its own search must say if it is exact")
-
-        if self.algorithm != "simple" or self.params is not None or self.direction is not None:
-            raise ValueError(
-                "PricingStage: a stage with its own search takes no algorithm, params or direction"
-            )
 
 
 @dataclass(frozen=True, eq=False)
 class _ResolvedStage:
-    search: Search
+    search: _Search
     exact: bool
 
 
@@ -133,7 +107,7 @@ def _copied(params: Any) -> Any:
     return copy
 
 
-def _algorithm_search(algorithm: Algorithm, params: Any, direction: SearchDirection) -> Search:
+def _algorithm_search(algorithm: Algorithm, params: Any, direction: SearchDirection) -> _Search:
     """The search of an algorithm stage: ``solve`` with ``params``, its time limit capped by
     the request's."""
     timeout_s = params.timeout_s
@@ -152,15 +126,15 @@ def _algorithm_search(algorithm: Algorithm, params: Any, direction: SearchDirect
     return search
 
 
-def _checked_search(search: Search) -> Search:
-    """The user's search, its result checked: anything else would fail deep inside."""
+def _checked_search(search: _Search) -> _Search:
+    """The user's stage, its result checked: anything else would fail deep inside."""
 
     def checked(graph: ResourceGraph, request: StageRequest) -> SolveResult:
         searched: object = search(graph, request)
 
         if not isinstance(searched, SolveResult):  # pyright: ignore[reportUnnecessaryIsInstance]
             raise TypeError(
-                f"PricingStage.search: expected a SolveResult, got {type(searched).__name__}"
+                f"GraphPricer: a stage returned {type(searched).__name__}, not a SolveResult"
             )
 
         return searched
@@ -179,6 +153,11 @@ class GraphPricer(Pricer):
     and dropped no label that could hide a path). :attr:`last_stage_index` tells which stage
     the last call ended with.
 
+    A stage is a :class:`PricingStage`, or a function of the user's, e.g. several calls of
+    ``solve``: ``stage(graph, request)`` searches ``graph`` as the :class:`StageRequest`
+    asks, honoring every field, and returns a :class:`SolveResult`, whose ``proven`` says
+    whether it proves that no better path exists.
+
     The pricer keeps the graph alive; do not solve the graph elsewhere during a run.
 
     Args:
@@ -189,8 +168,9 @@ class GraphPricer(Pricer):
         preprocess: Whether each search reduces the graph first.
 
     Raises:
-        TypeError: When ``graph`` is not a :class:`~rcspp.graph.ResourceGraph`, a stage is not a
-            :class:`PricingStage`, or ``cost_index`` is not an integer.
+        TypeError: When ``graph`` is not a :class:`~rcspp.graph.ResourceGraph`, a stage is
+            neither a :class:`PricingStage` nor callable, or ``cost_index`` is not an
+            integer.
         ValueError: For a negative ``cost_index``, no stage, a stage whose algorithm or
             direction the graph refuses, or a ``tabu`` stage without a finite
             ``params.max_iterations``.
@@ -199,7 +179,7 @@ class GraphPricer(Pricer):
     def __init__(
         self,
         graph: ResourceGraph,
-        stages: Sequence[PricingStage] | None = None,
+        stages: Sequence[PricingStage | _Search] | None = None,
         cost_index: int = 0,
         preprocess: bool = True,
     ) -> None:
@@ -219,8 +199,8 @@ class GraphPricer(Pricer):
         if not given:
             raise ValueError("GraphPricer: no stage")
 
-        if not all(isinstance(stage, PricingStage) for stage in given):
-            raise TypeError("GraphPricer: stages must be PricingStage objects")
+        if not all(isinstance(stage, PricingStage) or callable(stage) for stage in given):
+            raise TypeError("GraphPricer: a stage must be a PricingStage or a function")
 
         # The graph's internals are not annotated.
         self._internals = cast(Any, graph)
@@ -230,7 +210,7 @@ class GraphPricer(Pricer):
         self._graph = graph
         self._cost_index = cost_index
         self._preprocess = preprocess
-        self._stages = tuple(cast(list[PricingStage], given))
+        self._stages = tuple(cast(list[PricingStage | _Search], given))
         self._resolved_stages = [self._resolved(stage) for stage in self._stages]
         self._last_stage_index: int | None = None
 
@@ -240,7 +220,7 @@ class GraphPricer(Pricer):
         return self._graph
 
     @property
-    def stages(self) -> tuple[PricingStage, ...]:
+    def stages(self) -> tuple[PricingStage | _Search, ...]:
         """The stages, from the cheapest to the most exact."""
         return self._stages
 
@@ -334,11 +314,12 @@ class GraphPricer(Pricer):
 
         return result
 
-    def _resolved(self, stage: PricingStage) -> _ResolvedStage:
-        """The stage as a search: its own, or its algorithm's (as ``ResourceGraph.solve``
-        resolves it)."""
-        if stage.search is not None:
-            return _ResolvedStage(_checked_search(stage.search), bool(stage.exact))
+    def _resolved(self, stage: PricingStage | _Search) -> _ResolvedStage:
+        """The stage as a search: the user's function, or its algorithm's (as
+        ``ResourceGraph.solve`` resolves it)."""
+        # A function's proof is its result's.
+        if not isinstance(stage, PricingStage):
+            return _ResolvedStage(_checked_search(stage), exact=True)
 
         algorithm = _algorithm(stage.algorithm)
         params = stage.params if stage.params is not None else AlgorithmParams()

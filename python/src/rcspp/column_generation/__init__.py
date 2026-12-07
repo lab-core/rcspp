@@ -18,7 +18,7 @@ solver. A pricer returns its columns as a :class:`ColumnArrays`.
 
 from .._core.graph import ColumnArrays
 from .column_generation_loop import ColumnGeneration, ColumnGenerationResult, ColumnGenerationStatus
-from .graph_pricer import GraphPricer, PricingStage, Search, StageRequest
+from .graph_pricer import GraphPricer, PricingStage, StageRequest
 from .master_problem import ConvexityRow, MasterColumn, MasterProblem, PricerEntry
 from .master_solver import MasterSolver
 from .master_solvers import GurobipyMasterSolver, HighspyMasterSolver
@@ -62,7 +62,6 @@ __all__ = [
     "PricingStage",
     "PricingStageInfo",
     "PricingStatus",
-    "Search",
     "SolverStatus",
     "StageRequest",
     "Statistics",

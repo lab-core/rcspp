@@ -425,16 +425,14 @@ def test_a_stage_request_has_the_defaults_of_a_search() -> None:
     assert request.preprocess and request.cost_index == 0
 
 
-def test_a_stage_with_its_own_search_is_asked_what_the_call_asks() -> None:
+def test_a_function_stage_is_asked_what_the_call_asks() -> None:
     requests: list[StageRequest] = []
 
     def search(graph: ResourceGraph, request: StageRequest) -> SolveResult:
         requests.append(request)
         return graph.solve("simple", request.upper_bound, None, request.preprocess)
 
-    pricer = GraphPricer(
-        two_path_graph(), [PricingStage(search=search, exact=True)], preprocess=False
-    )
+    pricer = GraphPricer(two_path_graph(), [search], preprocess=False)
     result = pricer.price(np.array([10.0, 0.0]), threshold(-1.0, timeout_s=5.0))
 
     assert result.columns.costs.tolist() == [COST_A]
@@ -444,16 +442,18 @@ def test_a_stage_with_its_own_search_is_asked_what_the_call_asks() -> None:
     assert not request.preprocess and request.cost_index == 0
 
 
-def test_a_search_said_not_exact_proves_nothing() -> None:
+def test_a_function_stage_proves_what_its_result_proves() -> None:
     def search(graph: ResourceGraph, request: StageRequest) -> SolveResult:
         return graph.solve("simple", request.upper_bound)
 
-    stages = [PricingStage(search=search, exact=False), PricingStage("simple")]
-    pricer = GraphPricer(two_path_graph(), stages)
-    assert not pricer.price(np.array([10.0, 0.0])).proved
+    def nothing(graph: ResourceGraph, request: StageRequest) -> SolveResult:
+        return SolveResult()  # not a proof
 
-    # Nothing found: the next stage proves it.
-    assert pricer.price(np.array([1.0, 1.0])).proved
+    # Nothing found, by a search that is a proof.
+    assert GraphPricer(two_path_graph(), [search]).price(np.array([1.0, 1.0])).proved
+
+    result = GraphPricer(two_path_graph(), [nothing]).price(np.array([1.0, 1.0]))
+    assert not result.proved and result.status == PricingStatus.SolverLimit
 
 
 def test_the_paths_a_search_returns_at_the_threshold_are_not_columns() -> None:
@@ -466,7 +466,7 @@ def test_the_paths_a_search_returns_at_the_threshold_are_not_columns() -> None:
         found.extend(solution.cost for solution in result.solutions)
         return result
 
-    pricer = GraphPricer(two_path_graph(), [PricingStage(search=search, exact=True)])
+    pricer = GraphPricer(two_path_graph(), [search])
     result = pricer.price(np.array([5.0, 0.0]), threshold(-2.0))
 
     assert found == [-2.0]
@@ -474,27 +474,13 @@ def test_the_paths_a_search_returns_at_the_threshold_are_not_columns() -> None:
     assert result.proved and result.status == PricingStatus.Optimal
 
 
-def test_a_stage_with_its_own_search_needs_exact_and_nothing_else() -> None:
-    def search(graph: ResourceGraph, request: StageRequest) -> SolveResult:
-        return graph.solve()
-
-    with pytest.raises(ValueError, match="must say if it is exact"):
-        PricingStage(search=search)
-
-    with pytest.raises(ValueError, match="takes no algorithm, params or direction"):
-        PricingStage(search=search, exact=True, params=AlgorithmParams())
-
-    with pytest.raises(ValueError, match="takes no algorithm, params or direction"):
-        PricingStage(search=search, exact=True, direction="forward")
-
-
-def test_a_search_that_returns_something_else_is_refused() -> None:
+def test_a_function_stage_that_returns_something_else_is_refused() -> None:
     def search(graph: ResourceGraph, request: StageRequest) -> Any:
         return []
 
-    pricer = GraphPricer(two_path_graph(), [PricingStage(search=search, exact=True)])
+    pricer = GraphPricer(two_path_graph(), [search])
 
-    with pytest.raises(TypeError, match="PricingStage.search: expected a SolveResult, got list"):
+    with pytest.raises(TypeError, match="a stage returned list, not a SolveResult"):
         pricer.price(np.array([0.0, 0.0]))
 
 
@@ -553,7 +539,7 @@ def test_the_next_stage_returns_what_it_finds() -> None:
         requests.append(request)
         return SolveResult()
 
-    stages = [PricingStage(search=nothing, exact=False), PricingStage("simple")]
+    stages: list[Any] = [nothing, PricingStage("simple")]
     pricer = GraphPricer(two_path_graph(), stages)
     result = pricer.price(np.array([10.0, 0.0]), threshold(-0.5))
 
@@ -565,14 +551,10 @@ def test_the_next_stage_returns_what_it_finds() -> None:
     assert request.upper_bound == -0.5 and request.preprocess and request.cost_index == 0
 
 
-def test_a_search_must_be_callable_and_replaces_the_algorithm() -> None:
-    not_a_search: Any = 42
+def test_a_stage_is_a_pricing_stage_or_a_function() -> None:
+    not_a_stage: Any = 42
 
-    with pytest.raises(TypeError, match="^PricingStage: the search must be callable$"):
-        PricingStage(search=not_a_search, exact=True)
-
-    def search(graph: ResourceGraph, request: StageRequest) -> SolveResult:
-        return graph.solve()
-
-    with pytest.raises(ValueError, match="takes no algorithm, params or direction"):
-        PricingStage("greedy", search=search, exact=True)
+    with pytest.raises(
+        TypeError, match="^GraphPricer: a stage must be a PricingStage or a function$"
+    ):
+        GraphPricer(two_path_graph(), [PricingStage(), not_a_stage])
