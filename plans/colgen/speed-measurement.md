@@ -110,3 +110,54 @@ at 3 rounds (a second file, `speed-100.toml`, with the 100-customer instances an
 without them); T at the limit (1800 s, the run cut): the 100-customer bucket stage dropped, as its
 runs would only measure the limit. On the laptop T is 280 s (`F-256`), and R201_50's forward run 146 s: the whole
 plan is about 5-6 hours there, so even at 2-3x on the server it fits a day.
+
+## 7. The server's results (2026-12-07)
+
+`benchmark-results/colgen/home-server/speed-measurement/`, every table in `speed-measurement-tables.md` next to it.
+Commit `a6a3ba08c`, the home server (Celeron 2950M), one process, `speed.toml` as `D-570` and `D-571` set it: 48 runs
+x 5 rounds, all 240 finished and Optimal, the same LP value in the three layers, every round adding up (§3's checks).
+Other processes used 3 % of the processor on average (14 % at most); the largest run peaked at 270 MB.
+
+Names: the **time outside LP solves and search** is the whole run time less the LP solves less the labeling search
+(the "overhead"); the **package's extra time** is the package's time outside LP solves and search less the C++
+example's run from Python (the bindings). Medians over 5 rounds; ratios with the lowest and highest round pair.
+
+| pricing | instance | iterations | whole run time, package (s) | time outside LP solves and search per iteration (ms): package, C++ from Python, C++ native | package's extra time per iteration (ms) | package's extra time per 1,000 columns (ms) | package's extra time, share of its whole run (%) | package's time outside LP solves and search, divided by the C++ example's | package's whole run time, divided by the C++ example's |
+|---|---|---|---|---|---|---|---|---|---|
+| forward exact | C101_25 | 16 | 0.10 | 1.13, 0.22, 0.14 | 0.90 | 24.2 | 14.24 | 5.06 [4.69-5.19] | 1.24 [1.13-1.25] |
+| forward exact | R201_25 | 16 | 2.75 | 1.69, 0.66, 0.56 | 1.03 | 4.7 | 0.60 | 2.58 [2.48-2.80] | 1.01 [0.96-1.06] |
+| forward exact | RC201_25 | 28 | 1.13 | 1.29, 0.38, 0.29 | 0.91 | 10.6 | 2.24 | 3.42 [3.23-3.54] | 1.03 [1.01-1.04] |
+| forward exact | C101_50 | 26 | 0.36 | 1.42, 0.42, 0.29 | 1.00 | 20.7 | 7.26 | 3.38 [3.29-3.43] | 1.12 [1.09-1.14] |
+| forward exact | R201_50 | 41 | 288.05 | 2.21, 1.27, 1.32 | 0.93 | 3.1 | 0.01 | 1.73 [1.56-1.83] | 0.98 [0.96-1.01] |
+| forward exact | RC201_50 | 44 | 15.79 | 1.84, 0.91, 0.77 | 0.94 | 5.6 | 0.26 | 2.03 [1.92-2.16] | 0.99 [0.98-1.00] |
+| forward exact | C101 | 63 | 2.62 | 2.26, 1.10, 1.00 | 1.16 | 25.8 | 2.79 | 2.05 [1.99-2.08] | 1.04 [1.03-1.04] |
+| tabu, then buckets | C101_25 | 37 | 0.67 | 1.00, 0.20, 0.12 | 0.80 | 30.5 | 4.46 | 4.99 [4.78-5.18] | 1.05 [1.02-1.08] |
+| tabu, then buckets | R201_25 | 15 | 0.36 | 1.42, 0.45, 0.36 | 0.97 | 5.2 | 4.08 | 3.17 [3.08-3.34] | 1.08 [1.06-1.12] |
+| tabu, then buckets | RC201_25 | 27 | 1.07 | 1.31, 0.41, 0.32 | 0.90 | 6.7 | 2.27 | 3.19 [3.07-3.31] | 1.05 [1.02-1.08] |
+| tabu, then buckets | C101_50 | 59 | 1.90 | 1.22, 0.34, 0.23 | 0.87 | 33.5 | 2.71 | 3.57 [3.52-3.69] | 1.02 [1.00-1.04] |
+| tabu, then buckets | R201_50 | 41 | 7.75 | 2.03, 0.97, 0.87 | 1.06 | 3.3 | 0.56 | 2.08 [1.93-2.17] | 0.99 [0.98-1.01] |
+| tabu, then buckets | RC201_50 | 50 | 6.70 | 2.09, 0.95, 0.83 | 1.15 | 3.5 | 0.86 | 2.21 [2.06-2.26] | 1.00 [0.99-1.01] |
+| tabu, then buckets | C101 | 161 | 13.63 | 1.91, 0.98, 0.86 | 0.93 | 30.1 | 1.10 | 1.94 [1.93-2.00] | 0.99 [0.98-0.99] |
+| tabu, then buckets | R201 | 106 | 269.41 | 4.12, 3.48, 3.12 | 0.64 | 1.1 | 0.03 | 1.18 [1.15-1.26] | 0.98 [0.96-1.00] |
+| tabu, then buckets | RC201 | 88 | 176.79 | 4.09, 3.06, 2.92 | 1.04 | 1.9 | 0.05 | 1.34 [1.28-1.39] | 0.97 [0.95-1.00] |
+
+| ID | finding |
+|---|---|
+| F-258 | **The package's extra time is about 1 ms per iteration, whatever the instance and the pricing:** 0.64-1.16 ms on all 16 runs, 25 to 100 customers, 30 to 560 columns per iteration. Per 1,000 columns it ranges from 1.1 to 33.5 ms, so the cost is per iteration, not per column: the column arrays (`D-562`) carry the columns at the C++ example's cost (the column add, 0.15 s against 0.12 s over R201's 59,534 columns) |
+| F-259 | **The user's point holds on ratios, not on time:** the package's time outside LP solves and search is 1.2-5.1x the C++ example's, while its whole run is 0.97-1.24x. The large ratios come from the C++ example's small own time (0.2-0.7 ms per iteration at 25 customers), not from a large package cost: the extra stays ~1 ms per iteration everywhere |
+| F-260 | **The extra time is a visible share of the run only when the run is short:** 14 % of C101_25's 0.1 s forward run, 0.6-7.3 % of the runs between 0.3 and 3 s, 1.1 % at most on runs over 5 s, 0.01-0.05 % on the 100-customer bucket runs. The search alone differs between layers by more than the extra time (R201, buckets: 202 against 208 s), so whole runs cannot measure it; the time outside LP solves and search per iteration can (its rounds within about 10 % of each other) |
+| F-261 | **The C++ example's own time grows with the columns per iteration:** 0.1-0.7 ms at 25 customers, 2.9-3.5 ms per iteration at R201 and RC201 (560 columns per iteration), in the bindings and natively alike; the package's ~1 ms rides on top |
+| F-262 | **Native C++ is not an exact reference for the search:** on the same 16 iterations of R201_25 forward its search takes 2.92 s against 2.55 s from Python (15 % more), and on R201_50 forward and R201 with buckets it takes another path (38 and 120 iterations against 41 and 106) to the same LP value. Its time outside LP solves and search is about 0.1 ms per iteration under the bindings' (-0.05 to 0.36; the iteration record kept in Python). Cause of the slower search not checked (the native program's build is the first suspect) |
+
+## 8. `Q-106`'s threshold (proposal)
+
+Stated on the package's extra time per iteration, in milliseconds, not on a ratio: that is what a user pays per
+iteration, and a ratio against the C++ example's tiny own time swings from 1.2 to 5x for the same ~1 ms (`F-259`).
+
+**The package counts as "clearly as fast" as the C++ example when, on every run of `speed.toml` on the home server
+(median over 5 rounds), the package's extra time is at most 2 ms per iteration, and on the 100-customer bucket runs
+(the most columns) at most 5 ms per 1,000 columns.** Today: 0.64-1.16 ms per iteration, 1.1-1.9 ms per 1,000 columns:
+the prototype passes. 2 ms is twice today's worst, room for the new stack's features; at 100 customers an iteration
+takes 2.5 s (R201, buckets) to 42 ms (C101, forward), so 2 ms is at most 5 % of an iteration there. The per-column
+bound catches a cost that grows with the columns, which the per-iteration bound alone could hide on few-column runs.
+Measured again at L1.8 and L5.2 with the same file and `speed_table.py`.

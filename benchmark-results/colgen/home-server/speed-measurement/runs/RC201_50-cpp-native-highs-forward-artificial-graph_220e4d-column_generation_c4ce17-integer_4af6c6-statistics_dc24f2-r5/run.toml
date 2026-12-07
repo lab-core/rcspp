@@ -1,0 +1,38 @@
+layer = "cpp-native"
+
+[instance]
+type = "solomon"
+name = "RC201_50"
+
+[master]
+type = "highs"
+
+[master.parameters]
+
+[pricing]
+stages = [
+    { algorithm = "simple", max_solutions = 1000 },
+]
+
+[start]
+type = "artificial"
+cost_factor = 10000.0
+
+[graph]
+relaxation = "ng"
+ng_size = 8
+
+[column_generation]
+timeout_s = 1800.0
+
+[integer]
+solve = false
+timeout_s = 60.0
+column_type = "binary"
+
+[statistics]
+process = true
+solution = true
+iterations = [
+    "times",
+]

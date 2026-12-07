@@ -2,9 +2,9 @@
 
     python speed_table.py <benchmark folder> [--output tables.md]
 
-Per run (instance, pricing, layer), over its rounds: the medians of the run's times, then its overhead
-(solve less LP solves less search) in total, per iteration and per 1,000 columns, each as median [min-max];
-then the package against the C++ bindings. Checks every round: master + search + overhead = solve, the
+Per run (instance, pricing, layer), over its rounds: where the time goes, then the time outside the LP solves
+and the search (the whole run less LP solves less search) in total, per iteration and per 1,000 columns;
+then the package against the C++ example run from Python. Checks every round: master + search + overhead = solve, the
 iterations' times adding up to the run's. Standard library only.
 """
 
@@ -109,6 +109,13 @@ def check(name: str, found: dict, sums: dict[str, float] | None) -> list[str]:
 
 # MARK: Tables
 
+LAYER_NAMES = {
+    "package": "Python package",
+    "cpp-bindings": "C++ example, from Python",
+    "cpp-native": "C++ example, native",
+}
+PRICING_NAMES = {"forward": "forward exact", "tabu-buckets": "tabu, then bidirectional buckets"}
+
 
 def spread(values: list[float], digits: int) -> str:
     median = statistics.median(values)
@@ -119,82 +126,130 @@ def spread(values: list[float], digits: int) -> str:
     return f"{median:.{digits}f} [{min(values):.{digits}f}-{max(values):.{digits}f}]"
 
 
-def per_iteration_ms(found: dict) -> float:
+def outside_per_iteration_ms(found: dict) -> float:
     return 1000.0 * found["overhead"] / max(1, found["iterations"])
 
 
-def per_thousand_columns(found: dict) -> float:
-    return 1000.0 * found["overhead"] / max(1, found["columns"])
+def outside_per_thousand_columns_ms(found: dict) -> float:
+    return 1000.0 * 1000.0 * found["overhead"] / max(1, found["columns"])
 
 
-def ratio(package: list[float], bindings: list[float]) -> str:
+def outside_share(found: dict) -> float:
+    return 100.0 * found["overhead"] / found["solve"]
+
+
+def median_of(found: list[dict], measure) -> float:
+    return statistics.median(measure(item) for item in found)
+
+
+def ratio(numerator: list[float], denominator: list[float]) -> str:
     """The ratio of the medians, and the extremes' ratios as its spread."""
-    if not package or not bindings or min(bindings) <= 0.0:
+    if not numerator or not denominator or min(denominator) <= 0.0:
         return "-"
 
-    middle = statistics.median(package) / statistics.median(bindings)
-    return f"{middle:.2f} [{min(package) / max(bindings):.2f}-{max(package) / min(bindings):.2f}]"
+    middle = statistics.median(numerator) / statistics.median(denominator)
+    low = min(numerator) / max(denominator)
+    high = max(numerator) / min(denominator)
+    return f"{middle:.2f} [{low:.2f}-{high:.2f}]"
+
+
+def ordered_keys(runs: dict[tuple[str, str, str], list[dict]]) -> list[tuple[str, str, str]]:
+    def order(key: tuple[str, str, str]) -> tuple:
+        instance, pricing, layer = key
+        return (pricing, INSTANCES.index(instance) if instance in INSTANCES else 99, LAYERS.index(layer))
+
+    return sorted(runs, key=order)
+
+
+def time_table(runs: dict[tuple[str, str, str], list[dict]]) -> list[str]:
+    out = [
+        "## Where each run's time goes",
+        "",
+        "Medians over the rounds. The time outside the LP solves and the search is the whole run time less the LP",
+        "solves less the labeling search: the layer's own work (reading the paths, adding the columns, the loop).",
+        "Its per-iteration and per-1,000-column values show the median and, in brackets, the lowest and highest round.",
+        "",
+        "| pricing | instance | layer | rounds | iterations | columns | whole run time (s) | time in LP solves (s) "
+        "| time in the labeling search (s) | time adding columns to the LP (s) "
+        "| time outside LP solves and search (s) | time outside LP solves and search, per iteration (ms) "
+        "| time outside LP solves and search, per 1,000 columns (ms) "
+        "| time outside LP solves and search, share of the whole run (%) |",
+        "|" + "---|" * 14,
+    ]
+
+    for key in ordered_keys(runs):
+        instance, pricing, layer = key
+        found = runs[key]
+        out.append(
+            f"| {PRICING_NAMES[pricing]} | {instance} | {LAYER_NAMES[layer]} | {len(found)} "
+            f"| {median_of(found, lambda item: item['iterations']):.0f} "
+            f"| {median_of(found, lambda item: item['columns']):,.0f} "
+            f"| {median_of(found, lambda item: item['solve']):.3f} "
+            f"| {median_of(found, lambda item: item['master']):.3f} "
+            f"| {median_of(found, lambda item: item['search']):.3f} "
+            f"| {median_of(found, lambda item: item['column_add']):.3f} "
+            f"| {median_of(found, lambda item: item['overhead']):.3f} "
+            f"| {spread([outside_per_iteration_ms(item) for item in found], 2)} "
+            f"| {spread([outside_per_thousand_columns_ms(item) for item in found], 1)} "
+            f"| {median_of(found, outside_share):.2f} |"
+        )
+
+    return out
+
+
+def comparison_table(runs: dict[tuple[str, str, str], list[dict]]) -> list[str]:
+    out = [
+        "## The Python package against the C++ example run from Python",
+        "",
+        "The package's extra time is its time outside the LP solves and the search less the C++ example's (from",
+        "Python), both medians. Ratios: the package's median divided by the C++ example's, then in brackets the",
+        "lowest and the highest ratio any two rounds can give.",
+        "",
+        "| pricing | instance | time outside LP solves and search, per iteration (ms): package, C++ from Python, "
+        "C++ native | package's extra time per iteration (ms) | package's extra time per 1,000 columns (ms) "
+        "| package's extra time, share of its whole run (%) "
+        "| package's time outside LP solves and search, divided by the C++ example's "
+        "| package's whole run time, divided by the C++ example's |",
+        "|" + "---|" * 8,
+    ]
+
+    for pricing in PRICING_NAMES:
+        for instance in INSTANCES:
+            found = {layer: runs.get((instance, pricing, layer), []) for layer in LAYERS}
+            package, bindings = found["package"], found["cpp-bindings"]
+
+            if not package or not bindings:
+                continue
+
+            per_iteration = ", ".join(
+                f"{median_of(found[layer], outside_per_iteration_ms):.2f}" if found[layer] else "-"
+                for layer in LAYERS
+            )
+            extra_per_iteration = median_of(package, outside_per_iteration_ms) - median_of(
+                bindings, outside_per_iteration_ms
+            )
+            extra_per_columns = median_of(package, outside_per_thousand_columns_ms) - median_of(
+                bindings, outside_per_thousand_columns_ms
+            )
+            extra_seconds = median_of(package, lambda item: item["overhead"]) - median_of(
+                bindings, lambda item: item["overhead"]
+            )
+            extra_share = 100.0 * extra_seconds / median_of(package, lambda item: item["solve"])
+            out.append(
+                f"| {PRICING_NAMES[pricing]} | {instance} | {per_iteration} | {extra_per_iteration:.2f} "
+                f"| {extra_per_columns:.1f} | {extra_share:.2f} "
+                f"| {ratio([item['overhead'] for item in package], [item['overhead'] for item in bindings])} "
+                f"| {ratio([item['solve'] for item in package], [item['solve'] for item in bindings])} |"
+            )
+
+    return out
 
 
 def tables(runs: dict[tuple[str, str, str], list[dict]]) -> str:
-    keys = sorted(
-        runs,
-        key=lambda key: (key[1], INSTANCES.index(key[0]) if key[0] in INSTANCES else 99, LAYERS.index(key[2])),
-    )
-    out = ["# The speed measurement's tables", "", "## Times per run (medians over the rounds; seconds)", ""]
-    out.append(
-        "| pricing | instance | layer | rounds | status | iterations | columns | solve | master | search "
-        "| column add | overhead | overhead / iteration (ms) | overhead / 1,000 columns (s) |"
-    )
-    out.append("|" + "---|" * 14)
-
-    for key in keys:
-        instance, pricing, layer = key
-        found = runs[key]
-        median = {name: statistics.median(item[name] for item in found)
-                  for name in ("solve", "master", "search", "column_add")}
-        statuses = "/".join(sorted({item["status"] for item in found}))
-        out.append(
-            f"| {pricing} | {instance} | {layer} | {len(found)} | {statuses} "
-            f"| {statistics.median(item['iterations'] for item in found):.0f} "
-            f"| {statistics.median(item['columns'] for item in found):,.0f} "
-            f"| {median['solve']:.3f} | {median['master']:.3f} | {median['search']:.3f} "
-            f"| {median['column_add']:.3f} | {spread([item['overhead'] for item in found], 3)} "
-            f"| {spread([per_iteration_ms(item) for item in found], 2)} "
-            f"| {spread([per_thousand_columns(item) for item in found], 4)} |"
-        )
-
-    out += ["", "## The package against the C++ bindings (and the bindings against native)", ""]
-    out.append(
-        "| pricing | instance | overhead / iteration (ms): package, bindings, native | package / bindings: "
-        "overhead | per iteration | solve | bindings / native: overhead |"
-    )
-    out.append("|" + "---|" * 7)
-
-    for pricing in ("forward", "tabu-buckets"):
-        for instance in INSTANCES:
-            found = {layer: runs.get((instance, pricing, layer), []) for layer in LAYERS}
-
-            if not found["package"] or not found["cpp-bindings"]:
-                continue
-
-            def values(layer: str, measure) -> list[float]:
-                return [measure(item) for item in found[layer]]
-
-            per_iteration = ", ".join(
-                f"{statistics.median(values(layer, per_iteration_ms)):.2f}" if found[layer] else "-"
-                for layer in LAYERS
-            )
-            overhead = lambda item: item["overhead"]  # noqa: E731
-            solve = lambda item: item["solve"]  # noqa: E731
-            out.append(
-                f"| {pricing} | {instance} | {per_iteration} "
-                f"| {ratio(values('package', overhead), values('cpp-bindings', overhead))} "
-                f"| {ratio(values('package', per_iteration_ms), values('cpp-bindings', per_iteration_ms))} "
-                f"| {ratio(values('package', solve), values('cpp-bindings', solve))} "
-                f"| {ratio(values('cpp-bindings', overhead), values('cpp-native', overhead))} |"
-            )
-
+    out = ["# The speed measurement's tables", ""]
+    out += time_table(runs)
+    out.append("")
+    out += comparison_table(runs)
     return "\n".join(out) + "\n"
 
 

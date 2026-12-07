@@ -1,0 +1,71 @@
+{
+  "start": "2026-12-07T06:01:46.647+00:00",
+  "end": "2026-12-07T06:01:54.260+00:00",
+  "processor_seconds": 8.25,
+  "source": {
+    "commit": "a6a3ba08c9131a058be7dfd908de059678ab103e",
+    "uncommitted_changes": false,
+    "changes_digest": null,
+    "branch": "test/column-generation-column-arrays"
+  },
+  "code": {
+    "rcspp": "/home/leo/rcspp/build-python/python/rcspp/__init__.py",
+    "core": "/home/leo/rcspp/build-python/python/rcspp/_core.cpython-312-x86_64-linux-gnu.so",
+    "core_file": {
+      "bytes": 18470280,
+      "modified": "2026-12-07T02:40:08.568046+00:00"
+    },
+    "build": "/home/leo/rcspp/build-python",
+    "generator": "Ninja",
+    "build_type": "Release",
+    "compiler": "/usr/bin/c++",
+    "compiler_id": "GNU",
+    "compiler_version": "13.3.0",
+    "options": {
+      "USE_COLUMN_GENERATION_EXAMPLE": "ON",
+      "USE_COLUMN_GENERATION_EXAMPLE_GUROBI": "ON",
+      "USE_COLUMN_GENERATION_EXAMPLE_HIGHS": "ON",
+      "USE_COVERAGE": "OFF",
+      "USE_DOTNET_STD_21": "ON",
+      "USE_EXAMPLES": "ON",
+      "USE_PYTHON": "ON",
+      "USE_TESTS": "OFF"
+    }
+  },
+  "versions": {
+    "python": "3.12.16",
+    "rcspp": "0.0.2.dev1",
+    "numpy": "2.5.5",
+    "highspy": "1.15.1",
+    "highspy_highs": "1.15.1",
+    "highs": "1.15.1"
+  },
+  "machine": {
+    "label": "home-server",
+    "system": "Linux-6.8.0-149-generic-x86_64-with-glibc2.39",
+    "processor": "Intel(R) Celeron(R) CPU 2950M @ 2.00GHz",
+    "physical_cores": 2,
+    "logical_cores": 2,
+    "memory_bytes": 8236953600
+  },
+  "benchmark": {
+    "processes": 1,
+    "solver_threads": null,
+    "integer_threads": null
+  },
+  "exit_code": 0,
+  "outcome": "finished",
+  "started": "2026-12-07T06:01:46.117+00:00",
+  "wall_seconds": 8.286353049101308,
+  "load": {
+    "interval_seconds": 1.0,
+    "samples": 10,
+    "other_processor_percent_mean": 2.0519010254232697,
+    "other_processor_percent_max": 10.752688157775438,
+    "memory_used_bytes_mean": 833460634,
+    "memory_used_bytes_max": 850063360,
+    "frequency_mhz_mean": 1696.3454000000002,
+    "frequency_mhz_min": 798.3515,
+    "on_battery": null
+  }
+}
