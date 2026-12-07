@@ -120,34 +120,62 @@ Other processes used 3 % of the processor on average (14 % at most); the largest
 
 Names: the **time outside LP solves and search** is the whole run time less the LP solves less the labeling search
 (the "overhead"); the **package's extra time** is the package's time outside LP solves and search less the C++
-example's run from Python (the bindings). Medians over 5 rounds; ratios with the lowest and highest round pair.
+example's run from Python (the bindings), both medians over 5 rounds. Read the extra time twice: against the C++
+example's time outside LP solves and search (how much slower the package is there; +100 % is twice as long), then
+against the package's whole run (what it costs in the end). The per-iteration and per-column values, the native
+layer and the round spreads: `speed-measurement-tables.md`.
 
-| pricing | instance | iterations | whole run time, package (s) | time outside LP solves and search per iteration (ms): package, C++ from Python, C++ native | package's extra time per iteration (ms) | package's extra time per 1,000 columns (ms) | package's extra time, share of its whole run (%) | package's time outside LP solves and search, divided by the C++ example's | package's whole run time, divided by the C++ example's |
-|---|---|---|---|---|---|---|---|---|---|
-| forward exact | C101_25 | 16 | 0.10 | 1.13, 0.22, 0.14 | 0.90 | 24.2 | 14.24 | 5.06 [4.69-5.19] | 1.24 [1.13-1.25] |
-| forward exact | R201_25 | 16 | 2.75 | 1.69, 0.66, 0.56 | 1.03 | 4.7 | 0.60 | 2.58 [2.48-2.80] | 1.01 [0.96-1.06] |
-| forward exact | RC201_25 | 28 | 1.13 | 1.29, 0.38, 0.29 | 0.91 | 10.6 | 2.24 | 3.42 [3.23-3.54] | 1.03 [1.01-1.04] |
-| forward exact | C101_50 | 26 | 0.36 | 1.42, 0.42, 0.29 | 1.00 | 20.7 | 7.26 | 3.38 [3.29-3.43] | 1.12 [1.09-1.14] |
-| forward exact | R201_50 | 41 | 288.05 | 2.21, 1.27, 1.32 | 0.93 | 3.1 | 0.01 | 1.73 [1.56-1.83] | 0.98 [0.96-1.01] |
-| forward exact | RC201_50 | 44 | 15.79 | 1.84, 0.91, 0.77 | 0.94 | 5.6 | 0.26 | 2.03 [1.92-2.16] | 0.99 [0.98-1.00] |
-| forward exact | C101 | 63 | 2.62 | 2.26, 1.10, 1.00 | 1.16 | 25.8 | 2.79 | 2.05 [1.99-2.08] | 1.04 [1.03-1.04] |
-| tabu, then buckets | C101_25 | 37 | 0.67 | 1.00, 0.20, 0.12 | 0.80 | 30.5 | 4.46 | 4.99 [4.78-5.18] | 1.05 [1.02-1.08] |
-| tabu, then buckets | R201_25 | 15 | 0.36 | 1.42, 0.45, 0.36 | 0.97 | 5.2 | 4.08 | 3.17 [3.08-3.34] | 1.08 [1.06-1.12] |
-| tabu, then buckets | RC201_25 | 27 | 1.07 | 1.31, 0.41, 0.32 | 0.90 | 6.7 | 2.27 | 3.19 [3.07-3.31] | 1.05 [1.02-1.08] |
-| tabu, then buckets | C101_50 | 59 | 1.90 | 1.22, 0.34, 0.23 | 0.87 | 33.5 | 2.71 | 3.57 [3.52-3.69] | 1.02 [1.00-1.04] |
-| tabu, then buckets | R201_50 | 41 | 7.75 | 2.03, 0.97, 0.87 | 1.06 | 3.3 | 0.56 | 2.08 [1.93-2.17] | 0.99 [0.98-1.01] |
-| tabu, then buckets | RC201_50 | 50 | 6.70 | 2.09, 0.95, 0.83 | 1.15 | 3.5 | 0.86 | 2.21 [2.06-2.26] | 1.00 [0.99-1.01] |
-| tabu, then buckets | C101 | 161 | 13.63 | 1.91, 0.98, 0.86 | 0.93 | 30.1 | 1.10 | 1.94 [1.93-2.00] | 0.99 [0.98-0.99] |
-| tabu, then buckets | R201 | 106 | 269.41 | 4.12, 3.48, 3.12 | 0.64 | 1.1 | 0.03 | 1.18 [1.15-1.26] | 0.98 [0.96-1.00] |
-| tabu, then buckets | RC201 | 88 | 176.79 | 4.09, 3.06, 2.92 | 1.04 | 1.9 | 0.05 | 1.34 [1.28-1.39] | 0.97 [0.95-1.00] |
+| pricing | instance | iterations | whole run time, package (s) | time outside LP solves and search over the whole run (s): package, C++ from Python | package's extra time over the whole run (s) | package's extra time, as a share of the C++ example's time outside LP solves and search (%) | package's extra time, share of its whole run (%) | package's extra time per iteration (ms) |
+|---|---|---|---|---|---|---|---|---|
+| forward exact | C101_25 | 16 | 0.10 | 0.018, 0.004 | 0.014 | +406 | 14.24 | 0.90 |
+| forward exact | R201_25 | 16 | 2.75 | 0.027, 0.011 | 0.017 | +158 | 0.60 | 1.03 |
+| forward exact | RC201_25 | 28 | 1.13 | 0.036, 0.011 | 0.025 | +242 | 2.24 | 0.91 |
+| forward exact | C101_50 | 26 | 0.36 | 0.037, 0.011 | 0.026 | +238 | 7.26 | 1.00 |
+| forward exact | R201_50 | 41 | 288.05 | 0.090, 0.052 | 0.038 | +73 | 0.01 | 0.93 |
+| forward exact | RC201_50 | 44 | 15.79 | 0.081, 0.040 | 0.041 | +103 | 0.26 | 0.94 |
+| forward exact | C101 | 63 | 2.62 | 0.143, 0.070 | 0.073 | +105 | 2.79 | 1.16 |
+| tabu, then buckets | C101_25 | 37 | 0.67 | 0.037, 0.007 | 0.030 | +399 | 4.46 | 0.80 |
+| tabu, then buckets | R201_25 | 15 | 0.36 | 0.021, 0.007 | 0.015 | +217 | 4.08 | 0.97 |
+| tabu, then buckets | RC201_25 | 27 | 1.07 | 0.035, 0.011 | 0.024 | +219 | 2.27 | 0.90 |
+| tabu, then buckets | C101_50 | 59 | 1.90 | 0.072, 0.020 | 0.052 | +257 | 2.71 | 0.87 |
+| tabu, then buckets | R201_50 | 41 | 7.75 | 0.083, 0.040 | 0.043 | +108 | 0.56 | 1.06 |
+| tabu, then buckets | RC201_50 | 50 | 6.70 | 0.105, 0.047 | 0.057 | +121 | 0.86 | 1.15 |
+| tabu, then buckets | C101 | 161 | 13.63 | 0.308, 0.158 | 0.149 | +94 | 1.10 | 0.93 |
+| tabu, then buckets | R201 | 106 | 269.41 | 0.437, 0.369 | 0.068 | +18 | 0.03 | 0.64 |
+| tabu, then buckets | RC201 | 88 | 176.79 | 0.360, 0.269 | 0.091 | +34 | 0.05 | 1.04 |
+
+Fixed per iteration, or per column? Over every iteration of every round (the first left out: it holds the start), a
+straight line: the time outside LP solves and search in an iteration = a fixed time + a time per new column x its new
+columns. The package's extra is its value less the C++ example's (from Python); the adding of columns to the LP alone
+in the last two columns. All columns in `speed-measurement-tables.md`.
+
+| pricing | instance | new columns per iteration: median, largest | package's extra fixed time per iteration (ms) | package's extra time per new column (microseconds) | of the extra fixed time, adding columns to the LP (ms) | of the extra time per new column, adding columns to the LP (microseconds) |
+|---|---|---|---|---|---|---|
+| forward exact | C101_25 | 28, 113 | 0.66 | +1.65 | 0.36 | +1.30 |
+| forward exact | R201_25 | 34, 1000 | 0.71 | +0.62 | 0.44 | -0.21 |
+| forward exact | RC201_25 | 24, 535 | 0.74 | +0.61 | 0.44 | -0.02 |
+| forward exact | C101_50 | 24, 217 | 0.72 | +0.75 | 0.42 | +0.38 |
+| forward exact | R201_50 | 76, 1000 | 0.70 | -0.01 | 0.45 | -0.25 |
+| forward exact | RC201_50 | 62, 1000 | 0.80 | +0.16 | 0.47 | -0.21 |
+| forward exact | C101 | 32, 235 | 0.75 | +0.59 | 0.45 | +0.15 |
+| tabu, then buckets | C101_25 | 7, 440 | 0.71 | +0.19 | 0.42 | -0.11 |
+| tabu, then buckets | R201_25 | 20, 1000 | 0.71 | +0.36 | 0.40 | -0.18 |
+| tabu, then buckets | RC201_25 | 8, 1000 | 0.75 | +0.26 | 0.43 | -0.36 |
+| tabu, then buckets | C101_50 | 10, 854 | 0.76 | +0.07 | 0.44 | -0.34 |
+| tabu, then buckets | R201_50 | 20, 1000 | 0.80 | +0.06 | 0.46 | -0.40 |
+| tabu, then buckets | RC201_50 | 20, 1000 | 0.81 | +0.38 | 0.46 | -0.26 |
+| tabu, then buckets | C101 | 6, 1000 | 0.78 | +0.37 | 0.47 | -0.24 |
+| tabu, then buckets | R201 | 1000, 1000 | 0.80 | -0.72 | 0.45 | -0.25 |
+| tabu, then buckets | RC201 | 1000, 1000 | 0.81 | -0.21 | 0.45 | -0.35 |
 
 | ID | finding |
 |---|---|
 | F-258 | **The package's extra time is about 1 ms per iteration, whatever the instance and the pricing:** 0.64-1.16 ms on all 16 runs, 25 to 100 customers, 30 to 560 columns per iteration. Per 1,000 columns it ranges from 1.1 to 33.5 ms, so the cost is per iteration, not per column: the column arrays (`D-562`) carry the columns at the C++ example's cost (the column add, 0.15 s against 0.12 s over R201's 59,534 columns) |
-| F-259 | **The user's point holds on ratios, not on time:** the package's time outside LP solves and search is 1.2-5.1x the C++ example's, while its whole run is 0.97-1.24x. The large ratios come from the C++ example's small own time (0.2-0.7 ms per iteration at 25 customers), not from a large package cost: the extra stays ~1 ms per iteration everywhere |
+| F-259 | **Outside the LP solves and the search the package is much slower, and it sums up to little:** there its time is +18 % to +406 % of the C++ example's (+73 % to +121 % at 50 customers, +18 % to +105 % at 100), while its extra time is at most 1.1 % of the whole run beyond 5 s and its whole run 0.97-1.24x the C++ example's. The large ratios come from the C++ example's small own time (0.2-0.7 ms per iteration at 25 customers), not from a large package cost: the extra stays ~1 ms per iteration everywhere |
 | F-260 | **The extra time is a visible share of the run only when the run is short:** 14 % of C101_25's 0.1 s forward run, 0.6-7.3 % of the runs between 0.3 and 3 s, 1.1 % at most on runs over 5 s, 0.01-0.05 % on the 100-customer bucket runs. The search alone differs between layers by more than the extra time (R201, buckets: 202 against 208 s), so whole runs cannot measure it; the time outside LP solves and search per iteration can (its rounds within about 10 % of each other) |
 | F-261 | **The C++ example's own time grows with the columns per iteration:** 0.1-0.7 ms at 25 customers, 2.9-3.5 ms per iteration at R201 and RC201 (560 columns per iteration), in the bindings and natively alike; the package's ~1 ms rides on top |
 | F-262 | **Native C++ is not an exact reference for the search:** on the same 16 iterations of R201_25 forward its search takes 2.92 s against 2.55 s from Python (15 % more), and on R201_50 forward and R201 with buckets it takes another path (38 and 120 iterations against 41 and 106) to the same LP value. Its time outside LP solves and search is about 0.1 ms per iteration under the bindings' (-0.05 to 0.36; the iteration record kept in Python). Cause of the slower search not checked (the native program's build is the first suspect) |
+| F-263 | **The package's extra time is fixed per iteration, not per column (fitted on every iteration, §7's second table):** a fixed 0.66-0.81 ms per iteration over the C++ example on all 16 runs, of which 0.36-0.47 ms is the one call adding the columns to the LP (highspy against the C++ adapter); per new column the package's extra is -0.72 to +0.75 microseconds on 15 runs (+1.65 on C101_25 forward, 113 columns at most, a loose fit), against a total of 1.1-4.3 microseconds per column in the C++ example itself. The cleanest case, R201_50 forward (76 columns per iteration in the middle, up to 1,000): +0.70 ms fixed, -0.01 microseconds per column. Adding the columns costs the package less per column than the C++ adapter (-0.02 to -0.40 microseconds on 13 runs). On R201 and RC201 with buckets almost every iteration has 1,000 columns, so their per-column values rest on few iterations |
 
 ## 8. `Q-106`'s threshold (proposal)
 

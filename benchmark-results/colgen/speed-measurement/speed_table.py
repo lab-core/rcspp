@@ -74,6 +74,7 @@ def read_rounds(folder: Path) -> tuple[dict[tuple[str, str, str], list[dict]], l
                 **{key: number(row[f"{key}_seconds"]) for key in ("solve", "master", "pricing", "search")},
                 "column_add": number(row["column_add_seconds"]),
                 "overhead": number(row["overhead_seconds"]),
+                "folder": folder / row["folder"],
             }
             problems += check(name, found, iteration_sums(folder / row["folder"]))
             runs[(row["instance.name"], pricing_name(row["pricing.stages"]), row["layer"])].append(found)
@@ -202,15 +203,18 @@ def comparison_table(runs: dict[tuple[str, str, str], list[dict]]) -> list[str]:
         "## The Python package against the C++ example run from Python",
         "",
         "The package's extra time is its time outside the LP solves and the search less the C++ example's (from",
-        "Python), both medians. Ratios: the package's median divided by the C++ example's, then in brackets the",
-        "lowest and the highest ratio any two rounds can give.",
+        "Python), both medians; as a share of the C++ example's time, +100 % means the package takes twice as long",
+        "there. Whole run ratio: the package's median divided by the C++ example's, then in brackets the lowest and",
+        "the highest ratio any two rounds can give.",
         "",
-        "| pricing | instance | time outside LP solves and search, per iteration (ms): package, C++ from Python, "
-        "C++ native | package's extra time per iteration (ms) | package's extra time per 1,000 columns (ms) "
+        "| pricing | instance | time outside LP solves and search over the whole run (s): package, C++ from "
+        "Python | package's extra time over the whole run (s) "
+        "| package's extra time, as a share of the C++ example's time outside LP solves and search (%) "
         "| package's extra time, share of its whole run (%) "
-        "| package's time outside LP solves and search, divided by the C++ example's "
+        "| time outside LP solves and search, per iteration (ms): package, C++ from Python, C++ native "
+        "| package's extra time per iteration (ms) | package's extra time per 1,000 columns (ms) "
         "| package's whole run time, divided by the C++ example's |",
-        "|" + "---|" * 8,
+        "|" + "---|" * 10,
     ]
 
     for pricing in PRICING_NAMES:
@@ -234,12 +238,94 @@ def comparison_table(runs: dict[tuple[str, str, str], list[dict]]) -> list[str]:
             extra_seconds = median_of(package, lambda item: item["overhead"]) - median_of(
                 bindings, lambda item: item["overhead"]
             )
+            bindings_seconds = median_of(bindings, lambda item: item["overhead"])
             extra_share = 100.0 * extra_seconds / median_of(package, lambda item: item["solve"])
+            extra_against_bindings = 100.0 * extra_seconds / bindings_seconds if bindings_seconds > 0.0 else 0.0
             out.append(
-                f"| {PRICING_NAMES[pricing]} | {instance} | {per_iteration} | {extra_per_iteration:.2f} "
-                f"| {extra_per_columns:.1f} | {extra_share:.2f} "
-                f"| {ratio([item['overhead'] for item in package], [item['overhead'] for item in bindings])} "
+                f"| {PRICING_NAMES[pricing]} | {instance} "
+                f"| {median_of(package, lambda item: item['overhead']):.3f}, {bindings_seconds:.3f} "
+                f"| {extra_seconds:.3f} | +{extra_against_bindings:.0f} | {extra_share:.2f} "
+                f"| {per_iteration} | {extra_per_iteration:.2f} | {extra_per_columns:.1f} "
                 f"| {ratio([item['solve'] for item in package], [item['solve'] for item in bindings])} |"
+            )
+
+    return out
+
+
+def iteration_points(found: list[dict]) -> list[tuple[int, float, float]]:
+    """Every iteration but the first (its time holds the start) of every round: its new columns, its time
+    outside LP solves and search (ms), its time adding columns to the LP (ms)."""
+    points = []
+
+    for item in found:
+        path = item["folder"] / "iterations.jsonl"
+
+        if not path.exists():
+            continue
+
+        lines = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+        for before, line in zip(lines, lines[1:]):
+            seconds = line["elapsed_seconds"] - before["elapsed_seconds"]
+            outside = seconds - (line["relaxation_seconds"] or 0.0) - (line["search_seconds"] or 0.0)
+            points.append((line["new_columns"], 1000.0 * outside, 1000.0 * (line["column_add_seconds"] or 0.0)))
+
+    return points
+
+
+def fit(points: list[tuple[int, float, float]], index: int) -> tuple[float, float]:
+    """The straight line through the iterations: time (ms) = fixed + per column x new columns; the fixed
+    time in ms, the time per column in microseconds."""
+    columns = [point[0] for point in points]
+    times = [point[index] for point in points]
+
+    if len(set(columns)) < 2:
+        return statistics.mean(times), 0.0
+
+    slope, intercept = statistics.linear_regression(columns, times)
+    return intercept, 1000.0 * slope
+
+
+def column_table(runs: dict[tuple[str, str, str], list[dict]]) -> list[str]:
+    out = [
+        "## Fixed per iteration, or per column?",
+        "",
+        "Over every iteration of every round (the first left out: it holds the start), a straight line: the time",
+        "outside LP solves and search in an iteration = a fixed time + a time per new column x the iteration's new",
+        "columns; the same for the time adding columns to the LP alone. The package's extra is its value less the",
+        "C++ example's (from Python). A per-column extra near zero means the package's extra time does not grow",
+        "with the columns.",
+        "",
+        "| pricing | instance | iterations fitted | new columns per iteration: median, largest "
+        "| fixed time per iteration outside LP solves and search (ms): package, C++ from Python "
+        "| time per new column outside LP solves and search (microseconds): package, C++ from Python "
+        "| package's extra fixed time per iteration (ms) | package's extra time per new column (microseconds) "
+        "| of the extra fixed time, adding columns to the LP (ms) "
+        "| of the extra time per new column, adding columns to the LP (microseconds) |",
+        "|" + "---|" * 10,
+    ]
+
+    for pricing in PRICING_NAMES:
+        for instance in INSTANCES:
+            package = iteration_points(runs.get((instance, pricing, "package"), []))
+            bindings = iteration_points(runs.get((instance, pricing, "cpp-bindings"), []))
+
+            if len(package) < 2 or len(bindings) < 2:
+                continue
+
+            package_fixed, package_per_column = fit(package, 1)
+            bindings_fixed, bindings_per_column = fit(bindings, 1)
+            package_add_fixed, package_add_per_column = fit(package, 2)
+            bindings_add_fixed, bindings_add_per_column = fit(bindings, 2)
+            columns = [point[0] for point in package]
+            out.append(
+                f"| {PRICING_NAMES[pricing]} | {instance} | {len(package)} "
+                f"| {statistics.median(columns):.0f}, {max(columns)} "
+                f"| {package_fixed:.2f}, {bindings_fixed:.2f} "
+                f"| {package_per_column:.2f}, {bindings_per_column:.2f} "
+                f"| {package_fixed - bindings_fixed:.2f} | {package_per_column - bindings_per_column:+.2f} "
+                f"| {package_add_fixed - bindings_add_fixed:.2f} "
+                f"| {package_add_per_column - bindings_add_per_column:+.2f} |"
             )
 
     return out
@@ -250,6 +336,8 @@ def tables(runs: dict[tuple[str, str, str], list[dict]]) -> str:
     out += time_table(runs)
     out.append("")
     out += comparison_table(runs)
+    out.append("")
+    out += column_table(runs)
     return "\n".join(out) + "\n"
 
 

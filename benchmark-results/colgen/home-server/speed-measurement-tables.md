@@ -60,27 +60,55 @@ Its per-iteration and per-1,000-column values show the median and, in brackets, 
 ## The Python package against the C++ example run from Python
 
 The package's extra time is its time outside the LP solves and the search less the C++ example's (from
-Python), both medians. Ratios: the package's median divided by the C++ example's, then in brackets the
-lowest and the highest ratio any two rounds can give.
+Python), both medians; as a share of the C++ example's time, +100 % means the package takes twice as long
+there. Whole run ratio: the package's median divided by the C++ example's, then in brackets the lowest and
+the highest ratio any two rounds can give.
 
-| pricing | instance | time outside LP solves and search, per iteration (ms): package, C++ from Python, C++ native | package's extra time per iteration (ms) | package's extra time per 1,000 columns (ms) | package's extra time, share of its whole run (%) | package's time outside LP solves and search, divided by the C++ example's | package's whole run time, divided by the C++ example's |
-|---|---|---|---|---|---|---|---|
-| forward exact | C101_25 | 1.13, 0.22, 0.14 | 0.90 | 24.2 | 14.24 | 5.06 [4.69-5.19] | 1.24 [1.13-1.25] |
-| forward exact | R201_25 | 1.69, 0.66, 0.56 | 1.03 | 4.7 | 0.60 | 2.58 [2.48-2.80] | 1.01 [0.96-1.06] |
-| forward exact | RC201_25 | 1.29, 0.38, 0.29 | 0.91 | 10.6 | 2.24 | 3.42 [3.23-3.54] | 1.03 [1.01-1.04] |
-| forward exact | C101_50 | 1.42, 0.42, 0.29 | 1.00 | 20.7 | 7.26 | 3.38 [3.29-3.43] | 1.12 [1.09-1.14] |
-| forward exact | R201_50 | 2.21, 1.27, 1.32 | 0.93 | 3.1 | 0.01 | 1.73 [1.56-1.83] | 0.98 [0.96-1.01] |
-| forward exact | RC201_50 | 1.84, 0.91, 0.77 | 0.94 | 5.6 | 0.26 | 2.03 [1.92-2.16] | 0.99 [0.98-1.00] |
-| forward exact | C101 | 2.26, 1.10, 1.00 | 1.16 | 25.8 | 2.79 | 2.05 [1.99-2.08] | 1.04 [1.03-1.04] |
-| tabu, then bidirectional buckets | C101_25 | 1.00, 0.20, 0.12 | 0.80 | 30.5 | 4.46 | 4.99 [4.78-5.18] | 1.05 [1.02-1.08] |
-| tabu, then bidirectional buckets | R201_25 | 1.42, 0.45, 0.36 | 0.97 | 5.2 | 4.08 | 3.17 [3.08-3.34] | 1.08 [1.06-1.12] |
-| tabu, then bidirectional buckets | RC201_25 | 1.31, 0.41, 0.32 | 0.90 | 6.7 | 2.27 | 3.19 [3.07-3.31] | 1.05 [1.02-1.08] |
-| tabu, then bidirectional buckets | C101_50 | 1.22, 0.34, 0.23 | 0.87 | 33.5 | 2.71 | 3.57 [3.52-3.69] | 1.02 [1.00-1.04] |
-| tabu, then bidirectional buckets | R201_50 | 2.03, 0.97, 0.87 | 1.06 | 3.3 | 0.56 | 2.08 [1.93-2.17] | 0.99 [0.98-1.01] |
-| tabu, then bidirectional buckets | RC201_50 | 2.09, 0.95, 0.83 | 1.15 | 3.5 | 0.86 | 2.21 [2.06-2.26] | 1.00 [0.99-1.01] |
-| tabu, then bidirectional buckets | C101 | 1.91, 0.98, 0.86 | 0.93 | 30.1 | 1.10 | 1.94 [1.93-2.00] | 0.99 [0.98-0.99] |
-| tabu, then bidirectional buckets | R201 | 4.12, 3.48, 3.12 | 0.64 | 1.1 | 0.03 | 1.18 [1.15-1.26] | 0.98 [0.96-1.00] |
-| tabu, then bidirectional buckets | RC201 | 4.09, 3.06, 2.92 | 1.04 | 1.9 | 0.05 | 1.34 [1.28-1.39] | 0.97 [0.95-1.00] |
+| pricing | instance | time outside LP solves and search over the whole run (s): package, C++ from Python | package's extra time over the whole run (s) | package's extra time, as a share of the C++ example's time outside LP solves and search (%) | package's extra time, share of its whole run (%) | time outside LP solves and search, per iteration (ms): package, C++ from Python, C++ native | package's extra time per iteration (ms) | package's extra time per 1,000 columns (ms) | package's whole run time, divided by the C++ example's |
+|---|---|---|---|---|---|---|---|---|---|
+| forward exact | C101_25 | 0.018, 0.004 | 0.014 | +406 | 14.24 | 1.13, 0.22, 0.14 | 0.90 | 24.2 | 1.24 [1.13-1.25] |
+| forward exact | R201_25 | 0.027, 0.011 | 0.017 | +158 | 0.60 | 1.69, 0.66, 0.56 | 1.03 | 4.7 | 1.01 [0.96-1.06] |
+| forward exact | RC201_25 | 0.036, 0.011 | 0.025 | +242 | 2.24 | 1.29, 0.38, 0.29 | 0.91 | 10.6 | 1.03 [1.01-1.04] |
+| forward exact | C101_50 | 0.037, 0.011 | 0.026 | +238 | 7.26 | 1.42, 0.42, 0.29 | 1.00 | 20.7 | 1.12 [1.09-1.14] |
+| forward exact | R201_50 | 0.090, 0.052 | 0.038 | +73 | 0.01 | 2.21, 1.27, 1.32 | 0.93 | 3.1 | 0.98 [0.96-1.01] |
+| forward exact | RC201_50 | 0.081, 0.040 | 0.041 | +103 | 0.26 | 1.84, 0.91, 0.77 | 0.94 | 5.6 | 0.99 [0.98-1.00] |
+| forward exact | C101 | 0.143, 0.070 | 0.073 | +105 | 2.79 | 2.26, 1.10, 1.00 | 1.16 | 25.8 | 1.04 [1.03-1.04] |
+| tabu, then bidirectional buckets | C101_25 | 0.037, 0.007 | 0.030 | +399 | 4.46 | 1.00, 0.20, 0.12 | 0.80 | 30.5 | 1.05 [1.02-1.08] |
+| tabu, then bidirectional buckets | R201_25 | 0.021, 0.007 | 0.015 | +217 | 4.08 | 1.42, 0.45, 0.36 | 0.97 | 5.2 | 1.08 [1.06-1.12] |
+| tabu, then bidirectional buckets | RC201_25 | 0.035, 0.011 | 0.024 | +219 | 2.27 | 1.31, 0.41, 0.32 | 0.90 | 6.7 | 1.05 [1.02-1.08] |
+| tabu, then bidirectional buckets | C101_50 | 0.072, 0.020 | 0.052 | +257 | 2.71 | 1.22, 0.34, 0.23 | 0.87 | 33.5 | 1.02 [1.00-1.04] |
+| tabu, then bidirectional buckets | R201_50 | 0.083, 0.040 | 0.043 | +108 | 0.56 | 2.03, 0.97, 0.87 | 1.06 | 3.3 | 0.99 [0.98-1.01] |
+| tabu, then bidirectional buckets | RC201_50 | 0.105, 0.047 | 0.057 | +121 | 0.86 | 2.09, 0.95, 0.83 | 1.15 | 3.5 | 1.00 [0.99-1.01] |
+| tabu, then bidirectional buckets | C101 | 0.308, 0.158 | 0.149 | +94 | 1.10 | 1.91, 0.98, 0.86 | 0.93 | 30.1 | 0.99 [0.98-0.99] |
+| tabu, then bidirectional buckets | R201 | 0.437, 0.369 | 0.068 | +18 | 0.03 | 4.12, 3.48, 3.12 | 0.64 | 1.1 | 0.98 [0.96-1.00] |
+| tabu, then bidirectional buckets | RC201 | 0.360, 0.269 | 0.091 | +34 | 0.05 | 4.09, 3.06, 2.92 | 1.04 | 1.9 | 0.97 [0.95-1.00] |
+
+## Fixed per iteration, or per column?
+
+Over every iteration of every round (the first left out: it holds the start), a straight line: the time
+outside LP solves and search in an iteration = a fixed time + a time per new column x the iteration's new
+columns; the same for the time adding columns to the LP alone. The package's extra is its value less the
+C++ example's (from Python). A per-column extra near zero means the package's extra time does not grow
+with the columns.
+
+| pricing | instance | iterations fitted | new columns per iteration: median, largest | fixed time per iteration outside LP solves and search (ms): package, C++ from Python | time per new column outside LP solves and search (microseconds): package, C++ from Python | package's extra fixed time per iteration (ms) | package's extra time per new column (microseconds) | of the extra fixed time, adding columns to the LP (ms) | of the extra time per new column, adding columns to the LP (microseconds) |
+|---|---|---|---|---|---|---|---|---|---|
+| forward exact | C101_25 | 75 | 28, 113 | 0.80, 0.15 | 3.38, 1.72 | 0.66 | +1.65 | 0.36 | +1.30 |
+| forward exact | R201_25 | 75 | 34, 1000 | 0.95, 0.24 | 2.10, 1.48 | 0.71 | +0.62 | 0.44 | -0.21 |
+| forward exact | RC201_25 | 135 | 24, 535 | 0.98, 0.23 | 2.13, 1.51 | 0.74 | +0.61 | 0.44 | -0.02 |
+| forward exact | C101_50 | 125 | 24, 217 | 1.05, 0.33 | 2.16, 1.41 | 0.72 | +0.75 | 0.42 | +0.38 |
+| forward exact | R201_50 | 200 | 76, 1000 | 1.25, 0.55 | 2.53, 2.54 | 0.70 | -0.01 | 0.45 | -0.25 |
+| forward exact | RC201_50 | 215 | 62, 1000 | 1.32, 0.52 | 2.15, 2.00 | 0.80 | +0.16 | 0.47 | -0.21 |
+| forward exact | C101 | 310 | 32, 235 | 1.74, 0.99 | 1.79, 1.20 | 0.75 | +0.59 | 0.45 | +0.15 |
+| tabu, then bidirectional buckets | C101_25 | 180 | 7, 440 | 0.88, 0.17 | 1.29, 1.10 | 0.71 | +0.19 | 0.42 | -0.11 |
+| tabu, then bidirectional buckets | R201_25 | 70 | 20, 1000 | 0.91, 0.20 | 1.59, 1.23 | 0.71 | +0.36 | 0.40 | -0.18 |
+| tabu, then bidirectional buckets | RC201_25 | 130 | 8, 1000 | 0.96, 0.22 | 1.67, 1.41 | 0.75 | +0.26 | 0.43 | -0.36 |
+| tabu, then bidirectional buckets | C101_50 | 290 | 10, 854 | 1.06, 0.31 | 1.28, 1.21 | 0.76 | +0.07 | 0.44 | -0.34 |
+| tabu, then bidirectional buckets | R201_50 | 200 | 20, 1000 | 1.18, 0.38 | 1.96, 1.90 | 0.80 | +0.06 | 0.46 | -0.40 |
+| tabu, then bidirectional buckets | RC201_50 | 245 | 20, 1000 | 1.19, 0.39 | 2.11, 1.72 | 0.81 | +0.38 | 0.46 | -0.26 |
+| tabu, then bidirectional buckets | C101 | 800 | 6, 1000 | 1.73, 0.94 | 1.53, 1.16 | 0.78 | +0.37 | 0.47 | -0.24 |
+| tabu, then bidirectional buckets | R201 | 525 | 1000, 1000 | 1.88, 1.08 | 3.55, 4.26 | 0.80 | -0.72 | 0.45 | -0.25 |
+| tabu, then bidirectional buckets | RC201 | 435 | 1000, 1000 | 1.88, 1.06 | 3.29, 3.50 | 0.81 | -0.21 | 0.45 | -0.35 |
 
 ## Checks
 
