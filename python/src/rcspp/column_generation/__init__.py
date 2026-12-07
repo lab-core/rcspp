@@ -30,11 +30,6 @@ from .master_problem import (
     RowRange,
 )
 from .master_solver import MasterSolver
-from .master_solver_self_test import (
-    DEFAULT_SELF_TEST_TOLERANCE,
-    MasterSolverSelfTestReport,
-    master_solver_self_test,
-)
 from .master_solvers import GurobipyMasterSolver, HighspyMasterSolver
 from .params import ColumnGenerationParams
 from .pricer import (
@@ -91,7 +86,6 @@ __all__ = [
     "MasterColumn",
     "MasterInitialization",
     "MasterProblem",
-    "MasterSolverSelfTestReport",
     "MasterSolver",
     "NoInitialization",
     "Pricer",
@@ -119,6 +113,4 @@ __all__ = [
     "DEFAULT_OPTIMALITY_GAP",
     "DEFAULT_REDUCED_COST_TOLERANCE",
     "DEFAULT_RELATIVE_GAP",
-    "DEFAULT_SELF_TEST_TOLERANCE",
-    "master_solver_self_test",
 ]
