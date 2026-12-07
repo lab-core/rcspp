@@ -43,7 +43,8 @@ Between L0 and L4, `main`'s old VRP examples stay as they are: nothing uses the 
 
 ## 2. L0. Prerequisites
 
-Branch `feature/column-generation-v2-prerequisites`. The core changes the package needs, and the one call of
+Branch `feature/column-generation-v2-prerequisites`, **PR #143** (draft, into v2, 2026-12-07; 4 commits, the fourth
+the C++ counter tests and the changelog, missed by the move). The core changes the package needs, and the one call of
 `D-536`. No package code: it moves with L1.
 
 ### The old stack's core commits, and where each goes
