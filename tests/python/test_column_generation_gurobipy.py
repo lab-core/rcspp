@@ -25,6 +25,7 @@ sys.path.insert(
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from column_generation_fakes import (  # noqa: E402
+    ScriptedPricer,
     add_columns,
     make_columns,
     make_path,
@@ -176,6 +177,21 @@ def test_a_run_over_the_master_solver() -> None:
     assert column.id == 3
     assert model.getCoeff(rows[0], variable(solver, 3)) == 1.0
     assert model.getCoeff(rows[3], variable(solver, 3)) == 1.0
+
+
+def test_the_loop_takes_the_model_as_is() -> None:
+    # The LP, built by the user in gurobipy.
+    model = new_model()
+    rows = lp_rows(model)
+    model.addVar(obj=1.0, column=gp.Column([1.0, 1.0], [rows[0], rows[2]]))
+    model.addVar(obj=3.0, column=gp.Column([1.0, 1.0], [rows[0], rows[1]]))
+    model.addVar(obj=1.0, column=gp.Column([1.0, 1.0], [rows[1], rows[2]]))
+
+    loop = layer.ColumnGeneration(model)
+    loop.add_pricer(ScriptedPricer())
+    result = loop.run()
+    assert result.status == layer.ColumnGenerationStatus.Optimal
+    assert result.objective == pytest.approx(3.75, abs=TOLERANCE)
 
 
 def test_a_maximizing_model_is_seen_as_a_minimization() -> None:
