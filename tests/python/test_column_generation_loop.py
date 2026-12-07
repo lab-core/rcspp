@@ -582,7 +582,9 @@ def test_duals_as_a_list_reach_the_pricers_as_an_array() -> None:
 def test_wrong_types_are_refused() -> None:
     not_a_solver: Any = object()
 
-    with pytest.raises(TypeError, match="expected a MasterSolver"):
+    with pytest.raises(
+        TypeError, match="expected a highspy.Highs, a gurobipy.Model or a MasterSolver, got object"
+    ):
         ColumnGeneration(not_a_solver)
 
     with pytest.raises(TypeError, match="expected ColumnGenerationParams"):

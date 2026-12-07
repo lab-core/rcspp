@@ -22,6 +22,7 @@ sys.path.insert(
 )
 
 from column_generation_fakes import (  # noqa: E402
+    ScriptedPricer,
     add_columns,
     make_columns,
     make_path,
@@ -726,6 +727,27 @@ def test_a_run_over_the_master_solver() -> None:
     assert column.id == 3
     assert entries(model)[:, column.id].tolist() == [1.0, 1.0, 0.0, 1.0]
     assert result.objective == pytest.approx(1.0)
+
+
+def test_the_loop_takes_the_model_as_is() -> None:
+    # The script's LP, built by the user in highspy: its optimum is 3.75. A subclass of
+    # the user's is a highspy model too.
+    class UsersHighs(highspy.Highs):  # type: ignore[misc]
+        pass
+
+    for model in (new_model(), UsersHighs()):
+        model.setOptionValue("output_flag", False)
+        lower, upper = SCRIPT_ROWS
+        model.addRows(3, np.array(lower), np.array(upper), 0, [], [], [])
+        model.addCol(1.0, 0.0, INFINITY, 2, [0, 2], [1.0, 1.0])
+        model.addCol(3.0, 0.0, INFINITY, 2, [0, 1], [1.0, 1.0])
+        model.addCol(1.0, 0.0, INFINITY, 2, [1, 2], [1.0, 1.0])
+
+        loop = layer.ColumnGeneration(model)
+        loop.add_pricer(ScriptedPricer())
+        result = loop.run()
+        assert result.status == layer.ColumnGenerationStatus.Optimal
+        assert result.objective == pytest.approx(3.75)
 
 
 def test_the_class_is_the_one_of_the_package() -> None:

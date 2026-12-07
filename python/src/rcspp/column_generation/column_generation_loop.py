@@ -10,11 +10,18 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from enum import Enum, auto
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
+# The LP solvers' packages are imported only to type the model a user passes.
+if TYPE_CHECKING:
+    import gurobipy
+    import highspy
+
 from .._core.graph import ColumnArrays
 from .master_solver import MasterSolver
+from .master_solvers import GurobipyMasterSolver, HighspyMasterSolver
 from .params import ColumnGenerationParams
 from .pricer import Pricer, PricingRequest, PricingResult
 from .statistics import IterationInfo, PricerIterationInfo, Statistics, StatisticsParams
@@ -115,34 +122,32 @@ class _Stopwatch:
 class ColumnGeneration:
     """The column generation loop: solve the master LP, price its duals, add columns.
 
-    The master is the user's model, behind its master solver: its rows, and any variables of
-    the user's (starting columns, slacks). Add the pricers with :meth:`add_pricer`, then
-    :meth:`run`; :meth:`run` may be called again, e.g. after the model or a pricer changed,
-    and goes on from the columns it has.
+    The master is the user's model: its rows, and any variables of the user's (starting
+    columns, slacks). Add the pricers with :meth:`add_pricer`, then :meth:`run`; :meth:`run`
+    may be called again, e.g. after the model or a pricer changed, and goes on from the
+    columns it has.
 
     Args:
-        solver: The master solver over the user's model.
+        model: The user's model, a ``highspy.Highs`` or a ``gurobipy.Model``, which the loop
+            works on through a :class:`HighspyMasterSolver` or a
+            :class:`GurobipyMasterSolver`; or a :class:`MasterSolver` of the user's.
         params: Options.
 
     Raises:
-        TypeError: When ``solver`` is not a :class:`MasterSolver` or ``params`` not
+        TypeError: When ``model`` is none of these, or ``params`` not
             :class:`ColumnGenerationParams`.
     """
 
     def __init__(
-        self, solver: MasterSolver, params: ColumnGenerationParams = ColumnGenerationParams()
+        self,
+        model: highspy.Highs | gurobipy.Model | MasterSolver,
+        params: ColumnGenerationParams = ColumnGenerationParams(),
     ) -> None:
         # Checked: a wrong argument would otherwise fail deep inside the first run.
-        arguments: list[tuple[object, type, str]] = [
-            (solver, MasterSolver, "a MasterSolver"),
-            (params, ColumnGenerationParams, "ColumnGenerationParams"),
-        ]
+        if not isinstance(cast(object, params), ColumnGenerationParams):
+            raise TypeError("ColumnGeneration: expected ColumnGenerationParams")
 
-        for argument, expected, name in arguments:
-            if not isinstance(argument, expected):
-                raise TypeError(f"ColumnGeneration: expected {name}")
-
-        self._solver = solver
+        self._solver = _master_solver(model)
         self._params = params
 
         # Each pricer and its convexity row.
@@ -441,6 +446,27 @@ class ColumnGeneration:
         first = self._solver.add_columns(columns.costs, starts, row_indices, values)
         self._batches.append((pricer, first, columns))
         self._number_of_columns += len(columns)
+
+
+def _master_solver(model: object) -> MasterSolver:
+    """The master solver over ``model``: a highspy or gurobipy model gets the provided
+    one, found by the modules of its class (a subclass of the user's too), without
+    importing either package; a master solver is its own."""
+    if isinstance(model, MasterSolver):
+        return model
+
+    packages = {kind.__module__.split(".")[0] for kind in type(model).__mro__}
+
+    if "highspy" in packages:
+        return HighspyMasterSolver(cast(Any, model))
+
+    if "gurobipy" in packages:
+        return GurobipyMasterSolver(cast(Any, model))
+
+    raise TypeError(
+        "ColumnGeneration: expected a highspy.Highs, a gurobipy.Model or a MasterSolver, got "
+        f"{type(model).__name__}"
+    )
 
 
 def _with_entry_at_end(
