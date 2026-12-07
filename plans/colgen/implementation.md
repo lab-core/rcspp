@@ -168,7 +168,8 @@ every commit, both solvers).
 | 11 | `refactor(column_generation): the integer solve, a run flag`, `3c7e66606` | `run(solve_integer=False)`; the master's optional `solve_integer()` without arguments: the loop's columns marked integer (never binary), the user's settings, continuous again at the next LP solve; `IntegerParams`, `ColumnType`, `DEFAULT_RELATIVE_GAP`, `solve_restricted_master_integer`, both MIP deadline machineries out; `restore_user_model` out of the interface and `run()`'s `finally`; the result's `integer_status`, `integer_objective`; `solve_integer=True` without the method: an error before the LP loop (`NotImplementedError`); `integer_objective` only after `Optimal`; HiGHS's integer solve keeps the user's `time_limit` as is (its MIP solver reads its own clock: 0.2 s stopped in ~0.5 s, the shifted limit overran to 8.5 s), the thread retry out with it; Ctrl-C now waits for the end of a HiGHS integer solve | `D-555`, `D-559`, `D-560`, `D-574` |
 | 12 | `docs(column_generation): the changelog`, `d42d0d65f` | written fresh: the package as users will meet it (L1's cuts and L2's contracts together, since none of it is on `main`) | §0's rule |
 
-L2 pushed (the user, 2026-12-07): PR #146, `feature/column-generation-v2-contracts` into `feature/column-generation-v2-package`.
+L2 pushed (the user, 2026-12-07), then joined to L1 in PR #144 (`D-575`): `feature/column-generation-v2-package`
+fast-forwarded to `d42d0d65f`, #146 closed.
 
 After commit 12, not commits: L2.5 (the per-iteration Python cost on C201_50) and L1.8 (`Q-106`'s rule, `D-572`,
 on `speed.toml`), results in `speed-measurement.md`.
