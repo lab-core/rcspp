@@ -14,7 +14,7 @@ import numpy as np
 
 from .master_problem import MasterProblem
 from .params import ColumnGenerationParams
-from .pricer import PricingRequest, PricingResult, PricingStatus
+from .pricer import PricingRequest, PricingResult
 from .statistics import IterationInfo, PricerIterationInfo, Statistics, StatisticsParams
 from .types import FloatArray, IntegerParams, SolverStatus
 
@@ -65,9 +65,6 @@ _STATUS_AFTER_FAILED_SOLVE = {
     SolverStatus.TimeLimit: ColumnGenerationStatus.TimeLimit,
     SolverStatus.Other: ColumnGenerationStatus.SolverError,
 }
-
-# The pricing answers that prove no improving column exists.
-_PROOFS = (PricingStatus.Optimal, PricingStatus.Infeasible, PricingStatus.NotApplicable)
 
 
 def _checked(status: object) -> SolverStatus:
@@ -326,10 +323,7 @@ class ColumnGeneration:
                 seconds = time.perf_counter() - pricing_start
                 pricers.append(_pricer_info(priced, convexity_dual, seconds, statistics))
 
-            # Only a search that finished proves there is no improving column. No path at all
-            # (Infeasible) proves it too: no column of any cost exists. A pricer with nothing
-            # to price holds no improving column.
-            proven = proven and priced.status in _PROOFS
+            proven = proven and priced.proved
 
             new_columns += len(priced.columns)
             master.add_columns(index, priced.columns)
