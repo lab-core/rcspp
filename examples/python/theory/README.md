@@ -53,8 +53,8 @@ graphs, the master problem and the column generation loop.
 `crew.py` does the same for the crew scheduling case study (`docs/theory/case-studies/`). It has its own instance,
 and its docstring lists the sources of the problem and what the case study takes from each.
 
-A few lines starting with `[WARN ]` are logged by the library itself. They are expected: page 4 and page 5 discuss
-the settings that trigger them.
+A few lines starting with `[WARN ]` are logged by the library itself. They are expected: page 5 discusses the
+settings that trigger them.
 
 ## 3. Run the tests
 
