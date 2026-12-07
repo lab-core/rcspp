@@ -474,10 +474,11 @@ New features are summarised, with a pointer to where they are documented.
     (`Stopped`). `run()` again goes on from the columns it has. `run(solve_integer=True)` then
     solves the model once more with the generated columns integer, under the model's own
     settings, and gives `integer_status` and `integer_objective`.
-  - **What it gives:** the result's status, LP value, iterations and `Statistics` (columns, LP,
-    pricing and integer times); `cg.columns`, each generated column's index in the model, its
-    pricer, cost and path; `on_iteration` and a log (`log_frequency`) that see each iteration's
-    times, columns, duals and what each pricer and stage did.
+  - **What it gives:** the result's status, LP value, iterations and `Statistics` (columns, and
+    the time in the master solver, the pricers and the integer solve); `cg.columns`, each
+    generated column's index in the model, its pricer, cost and path; `on_iteration` and a log
+    (`log_frequency`) that see each iteration's times, columns, duals and what each pricer and
+    stage did.
   - **The master solvers** keep the model an LP (integer variables are refused), set only the
     time limit of each LP solve and put the user's back, take maximizing models, and handle
     Ctrl-C. Install them with `pip install rcspp[highspy]` or `rcspp[gurobipy]`.
