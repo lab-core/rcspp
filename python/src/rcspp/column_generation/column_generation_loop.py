@@ -18,12 +18,12 @@ if TYPE_CHECKING:
     import highspy
 
 from .._core.graph import ColumnArrays
-from .master_solver import MasterSolver
+from .master_solver import MasterSolver, SolverStatus
 from .master_solvers import GurobipyMasterSolver, HighspyMasterSolver
 from .params import ColumnGenerationParams
 from .pricer import Pricer, PricingRequest, PricingResult
 from .statistics import IterationInfo, PricerInfo, Statistics
-from .types import FloatArray, IntArray, SolverStatus
+from .types import FloatArray, IntArray
 
 #: Where the progress log goes (``ColumnGenerationParams.log_frequency``).
 logger = logging.getLogger("rcspp.column_generation")

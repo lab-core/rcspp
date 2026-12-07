@@ -15,9 +15,9 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from ..master_solver import MasterSolver
+from ..master_solver import MasterSolver, SolverStatus
 from ..master_solver_support import check_columns
-from ..types import FloatArray, IntArray, SolverStatus
+from ..types import FloatArray, IntArray
 
 # highspy is imported where it is used, so that importing rcspp does not load it.
 if TYPE_CHECKING:
