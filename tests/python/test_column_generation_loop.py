@@ -44,7 +44,6 @@ from rcspp.column_generation import (  # noqa: E402
     PricingStatus,
     SolverStatus,
     Statistics,
-    StatisticsParams,
 )
 from rcspp.column_generation.types import FloatArray  # noqa: E402
 from rcspp.graph import ResourceGraph  # noqa: E402
@@ -214,17 +213,11 @@ def test_only_true_stops_the_run(answer: Any) -> None:
 
 def test_limits_statistics_and_the_integer_solve() -> None:
     toy = CoverOneRow()
-    params = ColumnGenerationParams(
-        max_iterations=1,
-        statistics=StatisticsParams(timers=False),
-    )
-    loop = toy.loop(params)
+    loop = toy.loop(ColumnGenerationParams(max_iterations=1))
     result = loop.run()
 
     assert result.status == ColumnGenerationStatus.IterationLimit
     assert result.iterations == 1
-    assert result.statistics.relaxation_seconds == 0.0
-    assert result.statistics.pricing_seconds == 0.0
 
     status = loop.solve_restricted_master_integer(
         IntegerParams(column_type=ColumnType.Binary, relative_gap=0.01, timeout_s=5.0)
@@ -258,7 +251,7 @@ def test_timers_measure_the_lp_solves_and_the_pricing() -> None:
     # Two iterations: each solves and prices once.
     statistics = toy.loop().run().statistics
 
-    assert 0.04 <= statistics.relaxation_seconds <= statistics.total_seconds
+    assert 0.04 <= statistics.master_seconds <= statistics.total_seconds
     assert 0.04 <= statistics.pricing_seconds <= statistics.total_seconds
 
 
@@ -652,12 +645,10 @@ def test_params_read_back_and_change_by_copy() -> None:
     changed = replace(
         params,
         max_iterations=7,
-        statistics=StatisticsParams(timers=False),
         reduced_cost_tolerance=1e-6,
         on_iteration=seen.append,
     )
     assert changed.max_iterations == 7 and changed.timeout_s == 60.0
-    assert not changed.statistics.timers
     assert changed.reduced_cost_tolerance == 1e-6
     assert callable(changed.on_iteration)
     assert params.max_iterations == 5 and params.on_iteration is None
@@ -666,7 +657,6 @@ def test_params_read_back_and_change_by_copy() -> None:
 def test_the_defaults_of_the_params() -> None:
     params = ColumnGenerationParams()
     assert params.max_iterations == math.inf and params.timeout_s == math.inf
-    assert params.statistics.timers
     assert params.reduced_cost_tolerance == 1e-9
     assert params.on_iteration is None
 
@@ -682,7 +672,7 @@ def test_the_statistics_and_the_result_are_frozen_records() -> None:
         statistics=Statistics(
             generated_columns=1,
             total_seconds=0.5,
-            relaxation_seconds=0.25,
+            master_seconds=0.25,
             pricing_seconds=0.125,
         ),
     )

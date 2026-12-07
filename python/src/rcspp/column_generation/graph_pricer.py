@@ -240,8 +240,8 @@ class GraphPricer(Pricer):
         Returns:
             The paths below the threshold as columns, each with its original cost, rows and
             path. ``proved`` only after an exact stage whose search is a proof, the status
-            then ``Optimal``, and ``SolverLimit`` otherwise. When the request asks for
-            ``search_details``, one :class:`PricingStageInfo` per stage run.
+            then ``Optimal``, and ``SolverLimit`` otherwise. One :class:`PricingStageInfo` per
+            stage run.
 
         Raises:
             RuntimeError: When the graph has no source or no sink.
@@ -263,21 +263,21 @@ class GraphPricer(Pricer):
 
         start = time.perf_counter()
         *first, last = self._resolved_stages
-        details: list[PricingStageInfo] = []
+        stages: list[PricingStageInfo] = []
 
         for index, stage in enumerate(first):
             self._last_stage_index = index
-            result = self._search(index, stage, request, start, details)
+            result = self._search(index, stage, request, start, stages)
 
             out_of_time = time.perf_counter() - start >= request.timeout_s
 
             if len(result.columns) > 0 or result.proved or out_of_time:
-                result.search_details = tuple(details)
+                result.stages = tuple(stages)
                 return result
 
         self._last_stage_index = len(first)
-        result = self._search(len(first), last, request, start, details)
-        result.search_details = tuple(details)
+        result = self._search(len(first), last, request, start, stages)
+        result.stages = tuple(stages)
         return result
 
     def _search(
@@ -286,10 +286,10 @@ class GraphPricer(Pricer):
         stage: _ResolvedStage,
         request: PricingRequest,
         start: float,
-        details: list[PricingStageInfo],
+        stages: list[PricingStageInfo],
     ) -> PricingResult:
         """Runs one stage within what is left of the request's time; adds what it did to
-        ``details`` when the request asks for them."""
+        ``stages``."""
         stage_start = time.perf_counter()
         stage_request = StageRequest(
             upper_bound=request.reduced_cost_threshold,
@@ -300,18 +300,16 @@ class GraphPricer(Pricer):
         searched = stage.search(self._graph, stage_request)
         result = _to_pricing_result(searched, stage.exact, request.reduced_cost_threshold)
 
-        if request.search_details:
-            details.append(
-                PricingStageInfo(
-                    stage=index,
-                    status=searched.status,
-                    new_columns=len(result.columns),
-                    seconds=time.perf_counter() - stage_start,
-                    extended_labels=searched.extended_labels,
-                    bidirectional=searched.bidirectional,
-                )
+        stages.append(
+            PricingStageInfo(
+                stage=index,
+                status=searched.status,
+                new_columns=len(result.columns),
+                seconds=time.perf_counter() - stage_start,
+                extended_labels=searched.extended_labels,
+                bidirectional=searched.bidirectional,
             )
-
+        )
         return result
 
     def _resolved(self, stage: PricingStage | _Search) -> _ResolvedStage:

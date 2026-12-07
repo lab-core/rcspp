@@ -82,6 +82,8 @@ class Searches:
     def __init__(self, answer: Any = None) -> None:
         self.answer = answer or SimpleNamespace(
             column_arrays=no_columns,
+            extended_labels=0,
+            bidirectional=None,
             status=AlgorithmStatus.Complete,
             memory_pressure_triggered=False,
             proven=True,
@@ -202,6 +204,8 @@ def test_a_search_that_is_not_a_proof_proves_nothing(monkeypatch: pytest.MonkeyP
         pricer = GraphPricer(two_path_graph())
         answer = SimpleNamespace(
             column_arrays=no_columns,
+            extended_labels=0,
+            bidirectional=None,
             status=status,
             memory_pressure_triggered=lost_by == "memory_pressure",
             proven=False,
@@ -502,16 +506,12 @@ def test_the_pricer_shows_its_stages_and_the_last_one_run() -> None:
     assert GraphPricer(two_path_graph()).stages == (PricingStage(),)
 
 
-def test_the_details_list_the_stages_run_when_asked() -> None:
+def test_the_result_lists_the_stages_run() -> None:
     stages = [PricingStage("greedy"), PricingStage("simple", direction="bidirectional")]
     pricer = GraphPricer(two_path_graph(), stages)
 
-    # Not asked: none.
-    assert pricer.price(np.array([1.0, 1.0])).search_details == ()
-
     # Nothing found: the greedy stage hands over to the exact one, which proves it.
-    asked = PricingRequest(search_details=True)
-    greedy, simple = pricer.price(np.array([1.0, 1.0]), asked).search_details
+    greedy, simple = pricer.price(np.array([1.0, 1.0])).stages
 
     assert (greedy.stage, simple.stage) == (0, 1)
     assert greedy.status == simple.status == AlgorithmStatus.Complete
@@ -523,11 +523,11 @@ def test_the_details_list_the_stages_run_when_asked() -> None:
     assert simple.extended_labels == 0 and simple.bidirectional is not None
 
     # Found by the first stage: only it ran.
-    (found,) = pricer.price(np.array([10.0, 0.0]), asked).search_details
+    (found,) = pricer.price(np.array([10.0, 0.0])).stages
     assert found.stage == 0 and found.new_columns == 1
 
     # An exact search that finds a path counts its extensions.
-    (exact,) = GraphPricer(two_path_graph()).price(np.array([10.0, 0.0]), asked).search_details
+    (exact,) = GraphPricer(two_path_graph()).price(np.array([10.0, 0.0])).stages
     assert exact.new_columns == 1
     assert exact.extended_labels is not None and exact.extended_labels > 0
 

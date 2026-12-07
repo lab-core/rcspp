@@ -34,7 +34,7 @@ from .pricer import (
     PricingStageInfo,
     PricingStatus,
 )
-from .statistics import IterationInfo, PricerIterationInfo, Statistics, StatisticsParams
+from .statistics import IterationInfo, PricerInfo, Statistics
 from .types import (
     DEFAULT_RELATIVE_GAP,
     ColumnType,
@@ -57,7 +57,7 @@ __all__ = [
     "MasterColumn",
     "MasterSolver",
     "Pricer",
-    "PricerIterationInfo",
+    "PricerInfo",
     "PricingRequest",
     "PricingResult",
     "PricingStage",
@@ -66,6 +66,5 @@ __all__ = [
     "SolverStatus",
     "StageRequest",
     "Statistics",
-    "StatisticsParams",
     "DEFAULT_RELATIVE_GAP",
 ]

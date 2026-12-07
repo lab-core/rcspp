@@ -6,9 +6,7 @@
 import logging
 import operator
 import time
-from collections.abc import Generator
-from contextlib import contextmanager
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from enum import Enum, auto
 from typing import TYPE_CHECKING, Any, cast
 
@@ -24,7 +22,7 @@ from .master_solver import MasterSolver
 from .master_solvers import GurobipyMasterSolver, HighspyMasterSolver
 from .params import ColumnGenerationParams
 from .pricer import Pricer, PricingRequest, PricingResult
-from .statistics import IterationInfo, PricerIterationInfo, Statistics, StatisticsParams
+from .statistics import IterationInfo, PricerInfo, Statistics
 from .types import FloatArray, IntArray, IntegerParams, SolverStatus
 
 #: Where the progress log goes (``ColumnGenerationParams.log_frequency``).
@@ -101,24 +99,6 @@ def _checked(status: object) -> SolverStatus:
         raise TypeError(f"MasterSolver.solve: expected a SolverStatus, got {type(status).__name__}")
 
     return status
-
-
-class _Stopwatch:
-    """Adds up the time of the blocks it measures; reads no clock when disabled."""
-
-    def __init__(self, enabled: bool) -> None:
-        self.seconds = 0.0
-        self._enabled = enabled
-
-    @contextmanager
-    def measure(self) -> Generator[None, None, None]:
-        if not self._enabled:
-            yield
-            return
-
-        start = time.perf_counter()
-        yield
-        self.seconds += time.perf_counter() - start
 
 
 class ColumnGeneration:
@@ -257,8 +237,7 @@ class ColumnGeneration:
         """The loop itself: solve, price, add columns, until convergence or a limit."""
         params, solver = self._params, self._solver
         start = time.perf_counter()
-        relaxing = _Stopwatch(params.statistics.timers)
-        pricing = _Stopwatch(params.statistics.timers)
+        master_seconds = pricing_seconds = 0.0
 
         # Never below the LP solver's own tolerance, or a column it leaves out would come back
         # forever.
@@ -267,7 +246,6 @@ class ColumnGeneration:
         status = ColumnGenerationStatus.SolverError
         objective: float | None = None
         iterations = generated_columns = 0
-        statistics = params.statistics
         wants_info = params.on_iteration is not None or params.log_frequency > 0
         last_info: IterationInfo | None = None
 
@@ -284,10 +262,10 @@ class ColumnGeneration:
                 break
 
             # Solve the master LP, within the time left.
-            relaxation_before = relaxing.seconds
-
-            with relaxing.measure():
-                solver_status = _checked(solver.solve(remaining))
+            solve_start = time.perf_counter()
+            solver_status = _checked(solver.solve(remaining))
+            solve_seconds = time.perf_counter() - solve_start
+            master_seconds += solve_seconds
 
             if solver_status != SolverStatus.Optimal:
                 status = _STATUS_AFTER_FAILED_SOLVE[solver_status]
@@ -310,28 +288,25 @@ class ColumnGeneration:
                     )
 
             # Price the duals and add the columns found.
-            relaxation_seconds = relaxing.seconds - relaxation_before
-            pricing_before = pricing.seconds
-
-            with pricing.measure():
-                new_columns, proven, pricers = self._price(
-                    duals, start, reduced_cost_tolerance, wants_info
-                )
-
+            pricing_start = time.perf_counter()
+            new_columns, proven, pricers = self._price(
+                duals, start, reduced_cost_tolerance, wants_info
+            )
+            iteration_pricing_seconds = time.perf_counter() - pricing_start
+            pricing_seconds += iteration_pricing_seconds
             generated_columns += new_columns
 
             if wants_info:
-                timers = statistics.timers
                 last_info = IterationInfo(
                     iteration=iterations,
                     objective=objective,
                     new_columns=new_columns,
                     total_columns=self._number_of_columns,
                     elapsed_seconds=time.perf_counter() - start,
-                    relaxation_seconds=relaxation_seconds if timers else None,
-                    pricing_seconds=pricing.seconds - pricing_before if timers else None,
+                    master_seconds=solve_seconds,
+                    pricing_seconds=iteration_pricing_seconds,
                     pricers=pricers,
-                    duals=duals.copy() if statistics.duals else None,
+                    duals=duals.copy(),
                 )
 
                 if params.log_frequency > 0 and iterations % params.log_frequency == 0:
@@ -365,8 +340,8 @@ class ColumnGeneration:
             statistics=Statistics(
                 generated_columns=generated_columns,
                 total_seconds=time.perf_counter() - start,
-                relaxation_seconds=relaxing.seconds,
-                pricing_seconds=pricing.seconds,
+                master_seconds=master_seconds,
+                pricing_seconds=pricing_seconds,
             ),
         )
 
@@ -385,13 +360,11 @@ class ColumnGeneration:
         start: float,
         reduced_cost_tolerance: float,
         wants_info: bool,
-    ) -> tuple[int, bool, tuple[PricerIterationInfo, ...] | None]:
+    ) -> tuple[int, bool, tuple[PricerInfo, ...]]:
         """Prices every pricer once and adds what they find: the number of columns added,
-        whether pricing proved that no column improves, and what each pricer did when the
-        run collects it (``None`` otherwise)."""
-        statistics = self._params.statistics
-        collect = wants_info and statistics.pricers
-        pricers: list[PricerIterationInfo] = []
+        whether pricing proved that no column improves, and what each pricer did when
+        ``wants_info`` (empty otherwise)."""
+        pricers: list[PricerInfo] = []
         new_columns = 0
         proven = True
 
@@ -402,21 +375,20 @@ class ColumnGeneration:
             request = PricingRequest(
                 reduced_cost_threshold=convexity_dual - reduced_cost_tolerance,
                 timeout_s=max(0.0, self._params.timeout_s - (pricing_start - start)),
-                search_details=collect,
             )
 
             priced = pricer.price(duals, request)
 
-            if collect:
+            if wants_info:
                 seconds = time.perf_counter() - pricing_start
-                pricers.append(_pricer_info(priced, convexity_dual, seconds, statistics))
+                pricers.append(_pricer_info(priced, convexity_dual, seconds))
 
             proven = proven and priced.proved
 
             new_columns += len(priced.columns)
             self._add_columns(index, priced.columns)
 
-        return new_columns, proven, tuple(pricers) if collect else None
+        return new_columns, proven, tuple(pricers)
 
     def _add_columns(self, pricer: int, columns: ColumnArrays) -> None:
         """Adds a pricer's columns to the model in one master solver call, each with a 1
@@ -495,39 +467,27 @@ def _with_entry_at_end(
 # MARK: Statistics and the log
 
 
-def _pricer_info(
-    priced: PricingResult, convexity_dual: float, seconds: float, statistics: StatisticsParams
-) -> PricerIterationInfo:
-    """What a pricer did, from its answer; the engine's counts dropped unless
-    collected."""
-    details = priced.search_details
-
-    if not statistics.search:
-        details = tuple(
-            replace(stage, extended_labels=None, bidirectional=None) for stage in details
-        )
-
-    return PricerIterationInfo(
+def _pricer_info(priced: PricingResult, convexity_dual: float, seconds: float) -> PricerInfo:
+    """What a pricer did, from its answer."""
+    # With columns, the best reduced cost of the call is that of the best column.
+    columns = priced.columns
+    return PricerInfo(
         status=priced.status,
-        new_columns=len(priced.columns),
-        min_reduced_cost=(
-            float(priced.columns.reduced_costs.min()) - convexity_dual
-            if len(priced.columns) > 0
-            else None
-        ),
+        new_columns=len(columns),
+        min_reduced_cost=(columns.best_reduced_cost - convexity_dual if len(columns) > 0 else None),
         seconds=seconds,
-        search_details=details,
+        stages=priced.stages,
     )
 
 
 def _log_iteration(info: IterationInfo) -> None:
     """One line of the progress log."""
     logger.info(
-        "iteration %d  %.2f s  LP %s  pricing %s  columns +%d / %d  LP value %.6g",
+        "iteration %d  %.2f s  LP %.3f s  pricing %.3f s  columns +%d / %d  LP value %.6g",
         info.iteration,
         info.elapsed_seconds,
-        _seconds(info.relaxation_seconds),
-        _seconds(info.pricing_seconds),
+        info.master_seconds,
+        info.pricing_seconds,
         info.new_columns,
         info.total_columns,
         info.objective,
@@ -543,13 +503,8 @@ def _log_end(result: ColumnGenerationResult) -> None:
         result.status.name,
         result.iterations,
         statistics.total_seconds,
-        statistics.relaxation_seconds,
+        statistics.master_seconds,
         statistics.pricing_seconds,
         statistics.generated_columns,
         "-" if result.objective is None else f"{result.objective:.6g}",
     )
-
-
-def _seconds(seconds: float | None) -> str:
-    """A time of the log; ``-`` when not measured."""
-    return "-" if seconds is None else f"{seconds:.3f} s"
