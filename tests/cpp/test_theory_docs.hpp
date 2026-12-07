@@ -1,5 +1,6 @@
-// Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment.
-// All rights reserved.
+// Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment
+// and contributors.
+// SPDX-License-Identifier: MIT
 
 #pragma once
 
@@ -30,7 +31,7 @@ namespace theory_docs_test {
 
 using Composed = ResourceTypeComposition<RealResource>;
 using Container = LabelList<Composed>;
-using Bidir = detail::BidirectionalDominanceAlgorithm<Composed, Container, RealResource>;
+using Bidir = detail::BidirectionalLabellingAlgorithm<Composed, Container, RealResource>;
 using Consumption = std::tuple<std::vector<std::tuple<double>>>;
 
 constexpr size_t kSink = 4;
@@ -46,16 +47,6 @@ struct LabelRow {
         double load;
 
         auto operator<=>(const LabelRow&) const = default;
-};
-
-/// @brief The bidirectional search, with read access to the forward labels it keeps.
-class Probe : public Bidir {
-    public:
-        using Bidir::Bidir;
-
-        [[nodiscard]] const auto& forward_labels() const {
-            return this->non_dominated_labels_by_node_pos_;
-        }
 };
 
 /// @brief Page 2's pricing graph: time windows, capacity 11, every dual 20.
@@ -184,8 +175,10 @@ TEST(TheoryDocs, Page5LabelTablesAtHalfWayPoint16) {
     params.critical_resource_index = 1;  // time
     params.half_way_point = td::kHalfWay;
     params.release_after_solve = false;  // keep the labels for inspection
-    td::Probe probe(&graph->get_resource_factory(), params);
-    const auto result = graph->solve(&probe, -1e-9);
+    auto algorithm = graph->create_algorithm<strategy::Simple, td::Container>(params);
+    const auto* search = dynamic_cast<const td::Bidir*>(algorithm.get());
+    ASSERT_NE(search, nullptr);
+    const auto result = graph->solve(algorithm.get(), -1e-9);
 
     // The forward table: time at most 16 is extended, above 16 is a boundary label.
     const std::vector<td::LabelRow> forward{
@@ -199,7 +192,7 @@ TEST(TheoryDocs, Page5LabelTablesAtHalfWayPoint16) {
         {"0->3", 10.0, 10.0, 6.0},
         {"0->3->1", -5.0, 15.0, 10.0},
     };
-    EXPECT_EQ(td::rows_of<false>(probe.forward_labels()), td::sorted(forward));
+    EXPECT_EQ(td::rows_of<false>(search->forward_labels()), td::sorted(forward));
 
     // The backward table: the time value is a deadline; below 16 a label is stopped.
     const std::vector<td::LabelRow> backward{
@@ -213,7 +206,7 @@ TEST(TheoryDocs, Page5LabelTablesAtHalfWayPoint16) {
         {"3->0'", -10.0, 18.0, 0.0},
         {"3->2->0'", -24.0, 18.0, 5.0},
     };
-    EXPECT_EQ(td::rows_of<true>(probe.get_backward_labels_by_node_pos()), td::sorted(backward));
+    EXPECT_EQ(td::rows_of<true>(search->backward_labels()), td::sorted(backward));
 
     // -16 from the join, -15 from the forward search, -14 from the backward search.
     ASSERT_EQ(result.solutions.size(), 3U);
@@ -221,7 +214,7 @@ TEST(TheoryDocs, Page5LabelTablesAtHalfWayPoint16) {
     EXPECT_DOUBLE_EQ(result.solutions[1].cost, -15.0);
     EXPECT_DOUBLE_EQ(result.solutions[2].cost, -14.0);
     ASSERT_TRUE(result.bidirectional.has_value());
-    EXPECT_TRUE(result.bidirectional->bounded_by_half_way);
+    EXPECT_TRUE(result.bidirectional->half_way_used);
     EXPECT_EQ(result.bidirectional->number_of_joined_paths, 1U);
 }
 
@@ -233,7 +226,7 @@ TEST(TheoryDocs, Page5CppSnippet) {
     params.direction = SearchDirection::Bidirectional;
     params.critical_resource_index = 1;
     params.half_way_point = 16.0;
-    const auto result = graph->solve<SimpleDominanceAlgorithm>(params, -1e-9);
+    const auto result = graph->solve<strategy::Simple>(params, -1e-9);
     const auto report = graph->check_model(SearchDirection::Bidirectional);
 
     EXPECT_TRUE(report.problems.empty());
@@ -288,7 +281,7 @@ TEST(TheoryDocs, Page3NoWaitingDominanceIsUnsafe) {
     // on this model it removes arc 1 -> 2 before the search starts, and would hide what dominance
     // does.
     const auto solve = [](ResourceGraph<RealResource>* graph) {
-        return graph->solve<SimpleDominanceAlgorithm>(AlgorithmBaseParams{},
+        return graph->solve<strategy::Simple>(AlgorithmBaseParams{},
                                                       std::numeric_limits<double>::infinity(),
                                                       /*preprocess=*/false);
     };
