@@ -695,7 +695,9 @@ def test_every_pricer_is_priced_and_all_must_prove() -> None:
     master.add_pricer(proving, ConvexityRow(max_paths=3.0))
     master.add_pricer(unproven)
     solver.dual_values = [0.0, 0.0, 5.0]
-    result = ColumnGeneration(master, ColumnGenerationParams(initialization="none")).run()
+    result = ColumnGeneration(
+        master, ColumnGenerationParams(initialization=NoInitialization())
+    ).run()
 
     assert result.status == ColumnGenerationStatus.NotProven
     assert len(proving.requests) == 1 and len(unproven.requests) == 1
@@ -726,7 +728,9 @@ def test_the_columns_found_go_to_the_pricer_that_found_them() -> None:
 
     master.add_pricer(ScriptedPricer(respond("first", first_path)), ConvexityRow(max_paths=1.0))
     master.add_pricer(ScriptedPricer(respond("second", second_path)))
-    result = ColumnGeneration(master, ColumnGenerationParams(initialization="none")).run()
+    result = ColumnGeneration(
+        master, ColumnGenerationParams(initialization=NoInitialization())
+    ).run()
 
     assert result.iterations == 2 and result.statistics.generated_columns == 2
 
@@ -902,7 +906,9 @@ def run_bounded(
 
     solver.on_solve = solve
     seen: list[IterationInfo] = []
-    params = ColumnGenerationParams(initialization="none", on_iteration=seen.append, **options)
+    params = ColumnGenerationParams(
+        initialization=NoInitialization(), on_iteration=seen.append, **options
+    )
     return ColumnGeneration(master, params).run(), seen
 
 
@@ -952,7 +958,7 @@ def test_a_row_without_an_upper_bound_leaves_the_bound_unknown() -> None:
     )
     seen: list[IterationInfo] = []
     ColumnGeneration(
-        master, ColumnGenerationParams(initialization="none", on_iteration=seen.append)
+        master, ColumnGenerationParams(initialization=NoInitialization(), on_iteration=seen.append)
     ).run()
     assert seen[0].lower_bound == -math.inf
 
@@ -969,7 +975,7 @@ def test_an_existing_equal_row_counts_its_right_hand_side() -> None:
     solver.dual_values = [0.0, CONVEXITY_DUAL]
     seen: list[IterationInfo] = []
     ColumnGeneration(
-        master, ColumnGenerationParams(initialization="none", on_iteration=seen.append)
+        master, ColumnGenerationParams(initialization=NoInitialization(), on_iteration=seen.append)
     ).run()
     assert seen[0].lower_bound == 3.0 * (-2.0 - CONVEXITY_DUAL)
 
@@ -1001,7 +1007,7 @@ def test_the_pricers_terms_add_up() -> None:
     solver.on_solve = solve
     seen: list[IterationInfo] = []
     ColumnGeneration(
-        master, ColumnGenerationParams(initialization="none", on_iteration=seen.append)
+        master, ColumnGenerationParams(initialization=NoInitialization(), on_iteration=seen.append)
     ).run()
     assert seen[0].lower_bound == 10.0 + 2.0 * (-2.0 - 1.0) + 1.0 * (-1.0 - 0.5)
 
@@ -1307,11 +1313,11 @@ def test_column_generation_from_scratch_with_a_graph_pricer() -> None:
     assert [column.cost for column in solver.columns[2:]] == [COST_A, COST_B]
 
 
-def test_components_that_are_neither_objects_nor_names_are_refused() -> None:
+def test_components_of_the_wrong_type_are_refused() -> None:
     master = CoverOneRow().master
     nothing: Any = None
 
-    with pytest.raises(TypeError, match="^ColumnGeneration: tolerances must be Tolerances or"):
+    with pytest.raises(TypeError, match="^ColumnGeneration: tolerances must be Tolerances$"):
         ColumnGeneration(master, ColumnGenerationParams(tolerances=nothing))
 
     with pytest.raises(TypeError, match="^ColumnGeneration: initialization must be a Master"):

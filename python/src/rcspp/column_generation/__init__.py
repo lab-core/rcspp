@@ -13,11 +13,9 @@ example (``examples/column_generation``), and imports nothing of it.
 A master solver or a pricer written in Python is a subclass of :class:`MasterSolver` or
 :class:`Pricer`. A :class:`GraphPricer` prices a :class:`~rcspp.graph.ResourceGraph`, and a
 :class:`ColumnGeneration` loop runs a :class:`MasterProblem` over its pricers and master
-solver. Tolerances and initializations can also be given by name
-(:mod:`rcspp.column_generation.registry`).
+solver.
 """
 
-from . import registry
 from .column_generation_loop import ColumnGeneration, ColumnGenerationResult, ColumnGenerationStatus
 from .convergence import ConvergenceAction, ConvergenceContext
 from .debug_checks import DebugCheckError, DebugChecks
@@ -46,15 +44,6 @@ from .pricer import (
     PricingResult,
     PricingStageInfo,
     PricingStatus,
-)
-from .registry import (
-    algorithm_names,
-    initialization_names,
-    make_initialization,
-    make_tolerances,
-    register_initialization,
-    register_tolerances,
-    tolerance_names,
 )
 from .statistics import IterationInfo, PricerIterationInfo, Statistics, StatisticsParams
 from .tolerances import (
@@ -132,12 +121,4 @@ __all__ = [
     "DEFAULT_RELATIVE_GAP",
     "DEFAULT_SELF_TEST_TOLERANCE",
     "master_solver_self_test",
-    "algorithm_names",
-    "initialization_names",
-    "make_initialization",
-    "make_tolerances",
-    "register_initialization",
-    "register_tolerances",
-    "registry",
-    "tolerance_names",
 ]
