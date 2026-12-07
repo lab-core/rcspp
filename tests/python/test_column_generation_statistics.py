@@ -26,13 +26,11 @@ from rcspp.column_generation import (  # noqa: E402
     ColumnGenerationParams,
     ColumnGenerationResult,
     ColumnGenerationStatus,
-    ColumnTag,
     ConvexityRow,
     GraphPricer,
     HighspyMasterSolver,
     IterationInfo,
     MasterProblem,
-    NoInitialization,
     PricingRequest,
     PricingResult,
     PricingStatus,
@@ -50,7 +48,7 @@ from rcspp.resource import (  # noqa: E402
 )
 
 PATH_COST = 10.0
-ARTIFICIAL_COST = 100.0
+START_COST = 100.0
 CONVEXITY_DUAL = 2.0
 
 
@@ -64,10 +62,11 @@ class ForgetfulMasterSolver(ScriptedMasterSolver):
 
 
 class Toy:
-    """One row "cover >= 1" with an artificial column, and a pricer with a convexity row
-    (at most 1 path) that offers a path of cost 10 while its reduced cost is negative.
+    """One row "cover >= 1" with a starting column of cost 100, and a pricer with a
+    convexity row (at most 1 path) that offers a path of cost 10 while its reduced cost
+    is negative.
 
-    First LP: the artificial column, value 100; second: the path, value 10. The convexity
+    First LP: the starting column, value 100; second: the path, value 10. The convexity
     dual is 2 in both.
     """
 
@@ -77,16 +76,16 @@ class Toy:
         self.master.add_rows(1, RowSense.GreaterEqual, 1.0)
         self.pricer = ScriptedPricer(self.respond)
         self.master.add_pricer(self.pricer, ConvexityRow(max_paths=1.0))
-        self.master.add_artificial_columns([0], [1.0], ARTIFICIAL_COST)
+        self.master.add_columns(0, [make_path(START_COST, [(0, 1.0)], 0.0)])
         self.solver.on_solve = self.solve
 
     @staticmethod
     def solve(lp: ScriptedMasterSolver) -> SolverStatus:
         has_path = len(lp.columns) > 1
-        lp.objective_value = PATH_COST if has_path else ARTIFICIAL_COST
+        lp.objective_value = PATH_COST if has_path else START_COST
         # With the path, its reduced cost is 0: 10 - (10 - 2) - 2.
         lp.dual_values = [
-            PATH_COST - CONVEXITY_DUAL if has_path else ARTIFICIAL_COST,
+            PATH_COST - CONVEXITY_DUAL if has_path else START_COST,
             CONVEXITY_DUAL,
         ]
         lp.values = {1: 1.0} if has_path else {0: 1.0}
@@ -107,11 +106,7 @@ def run(**options: object) -> tuple[Toy, ColumnGenerationResult, list[IterationI
     """A run of the toy with `options`, and the iterations seen."""
     toy = Toy()
     seen: list[IterationInfo] = []
-    params = ColumnGenerationParams(
-        initialization=NoInitialization(),
-        on_iteration=seen.append,
-        **options,  # type: ignore[arg-type]
-    )
+    params = ColumnGenerationParams(on_iteration=seen.append, **options)  # type: ignore[arg-type]
     return toy, ColumnGeneration(toy.master, params).run(), seen
 
 
@@ -159,7 +154,7 @@ def test_each_pricer_says_what_it_did() -> None:
     assert first[0].status == PricingStatus.Optimal
     assert first[0].new_columns == 1
     # The path's reduced cost 10 - 100, minus the convexity dual.
-    assert first[0].min_reduced_cost == PATH_COST - ARTIFICIAL_COST - CONVEXITY_DUAL
+    assert first[0].min_reduced_cost == PATH_COST - START_COST - CONVEXITY_DUAL
     assert first[0].seconds >= 0.0
     # A pricer without stages gives no details.
     assert first[0].search_details == ()
@@ -179,7 +174,7 @@ def test_the_duals_are_the_ones_priced_and_a_copy() -> None:
     toy, _, seen = run(statistics=StatisticsParams(duals=True))
 
     assert seen[0].duals is not None
-    np.testing.assert_array_equal(seen[0].duals, [ARTIFICIAL_COST, CONVEXITY_DUAL])
+    np.testing.assert_array_equal(seen[0].duals, [START_COST, CONVEXITY_DUAL])
     np.testing.assert_array_equal(seen[0].duals, toy.pricer.seen_duals[0])
     assert seen[0].duals is not toy.pricer.seen_duals[0]
 
@@ -203,7 +198,7 @@ def test_the_added_columns_are_the_masters() -> None:
 
     assert first is not None and len(first) == 1
     assert first[0] is toy.master.columns[1]
-    assert first[0].id == 1 and first[0].pricer == 0 and first[0].tag == ColumnTag.Real
+    assert first[0].id == 1 and first[0].pricer == 0
     assert first[0].solution.column.cost == PATH_COST
     assert second == ()
 
@@ -306,8 +301,8 @@ def test_a_negative_log_frequency_is_refused() -> None:
 
 
 def covering_run(statistics: StatisticsParams) -> list[IterationInfo]:
-    """Two rows "cover >= 1", each covered by one path of a graph pricer; the iterations
-    seen."""
+    """Two rows "cover >= 1", each covered at first by a variable of the user's at cost
+    100, then by one path of a graph pricer; the iterations seen."""
     graph = ResourceGraph()
     graph.add_real_resource(
         AdditionExtensionFunction(),
@@ -327,8 +322,12 @@ def covering_run(statistics: StatisticsParams) -> list[IterationInfo]:
     highspy = pytest.importorskip("highspy")
     model = highspy.Highs()
     model.setOptionValue("output_flag", False)
+
+    for row in range(2):
+        model.addRow(1.0, highspy.kHighsInf, 0, [], [])
+        model.addCol(START_COST, 0.0, highspy.kHighsInf, 1, [row], [1.0])
+
     master = MasterProblem(HighspyMasterSolver(model))
-    master.add_rows(2, RowSense.GreaterEqual, 1.0)
     master.add_pricer(GraphPricer(graph))
     seen: list[IterationInfo] = []
     params = ColumnGenerationParams(statistics=statistics, on_iteration=seen.append)

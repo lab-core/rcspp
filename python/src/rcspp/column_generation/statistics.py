@@ -51,11 +51,6 @@ class Statistics:
 
     #: Columns added by the pricers during the run.
     generated_columns: int
-    #: Artificial columns in the master.
-    artificial_columns: int
-    #: Cost of each artificial column (``None`` when there is none): an ``Infeasible`` run found
-    #: no solution at this cost.
-    artificial_cost: float | None
     #: Wall-clock time of the run, in seconds.
     total_seconds: float
     #: Time spent in LP solves, in seconds (0 when timers are off).
@@ -92,7 +87,7 @@ class IterationInfo:
     objective: float
     #: Columns the pricers added at this iteration.
     new_columns: int
-    #: Columns in the master after this iteration, artificial ones included.
+    #: Columns in the master after this iteration.
     total_columns: int
     #: Time since the run started, in seconds.
     elapsed_seconds: float
@@ -106,7 +101,7 @@ class IterationInfo:
     #: The LP's duals, one per row, as the pricers received them (``StatisticsParams.duals``).
     duals: FloatArray | None = None
     #: The LP solution's nonzero values: the columns' ids in the master solver (their positions
-    #: in :attr:`MasterProblem.columns`, artificial ones included) and their values, read
+    #: in :attr:`MasterProblem.columns`) and their values, read
     #: before this iteration's columns were added (``StatisticsParams.master_values``).
     master_values: tuple[IdArray, FloatArray] | None = None
     #: The columns this iteration added, each with its id, pricer and solution
