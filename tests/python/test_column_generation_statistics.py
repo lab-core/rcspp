@@ -190,25 +190,26 @@ def logged(caplog: pytest.LogCaptureFixture, frequency: int) -> list[str]:
     return [record.getMessage() for record in caplog.records]
 
 
-def test_the_log_has_every_nth_iteration_the_last_one_and_the_end(
+def test_the_log_has_the_start_every_nth_iteration_the_last_one_and_the_end(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     every = logged(caplog, 1)
-    assert len(every) == 3
-    assert every[0].startswith("iteration 1 ")
-    assert every[1].startswith("iteration 2 ")
-    assert every[2].startswith("Optimal after 2 iterations")
+    assert len(every) == 4
+    assert every[0] == "run started: 1 pricers, 0 generated columns so far, no time limit"
+    assert every[1].startswith("iteration 1 ")
+    assert every[2].startswith("iteration 2 ")
+    assert every[3].startswith("Optimal after 2 iterations")
 
-    # Only the last iteration, then the end.
+    # The start, only the last iteration, then the end.
     rare = logged(caplog, 5)
-    assert len(rare) == 2
-    assert rare[0].startswith("iteration 2 ")
+    assert len(rare) == 3
+    assert rare[1].startswith("iteration 2 ")
 
     assert logged(caplog, 0) == []
 
 
 def test_a_log_line_shows_the_lp_value(caplog: pytest.LogCaptureFixture) -> None:
-    first, second, _ = logged(caplog, 1)
+    _, first, second, _ = logged(caplog, 1)
     assert first.endswith("LP value 100") and second.endswith("LP value 10")
 
 
@@ -216,9 +217,10 @@ def test_a_run_without_an_iteration_logs_its_end(caplog: pytest.LogCaptureFixtur
     toy = Toy()
 
     with caplog.at_level(logging.INFO, logger="rcspp.column_generation"):
-        toy.loop(ColumnGenerationParams(log_frequency=1, max_iterations=0)).run()
+        toy.loop(ColumnGenerationParams(log_frequency=1, max_iterations=0, timeout_s=60.0)).run()
 
-    (end,) = (record.getMessage() for record in caplog.records)
+    start, end = (record.getMessage() for record in caplog.records)
+    assert start.endswith("time limit 60 s")
     assert end.startswith("IterationLimit after 0 iterations") and "LP value -" in end
 
 
