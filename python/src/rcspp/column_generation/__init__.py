@@ -12,14 +12,18 @@ example (``examples/column_generation``), and imports nothing of it.
 
 A master solver or a pricer written in Python is a subclass of :class:`MasterSolver` or
 :class:`Pricer`. A :class:`GraphPricer` prices a :class:`~rcspp.graph.ResourceGraph`, and a
-:class:`ColumnGeneration` loop runs a :class:`MasterProblem` over its pricers and master
-solver. A pricer returns its columns as a :class:`ColumnArrays`.
+:class:`ColumnGeneration` loop runs its pricers over a master solver. A pricer returns its
+columns as a :class:`ColumnArrays`.
 """
 
 from .._core.graph import ColumnArrays
-from .column_generation_loop import ColumnGeneration, ColumnGenerationResult, ColumnGenerationStatus
+from .column_generation_loop import (
+    ColumnGeneration,
+    ColumnGenerationResult,
+    ColumnGenerationStatus,
+    MasterColumn,
+)
 from .graph_pricer import GraphPricer, PricingStage, StageRequest
-from .master_problem import ConvexityRow, MasterColumn, MasterProblem, PricerEntry
 from .master_solver import MasterSolver
 from .master_solvers import GurobipyMasterSolver, HighspyMasterSolver
 from .params import ColumnGenerationParams
@@ -45,17 +49,14 @@ __all__ = [
     "ColumnGenerationResult",
     "ColumnGenerationStatus",
     "ColumnType",
-    "ConvexityRow",
     "GraphPricer",
     "GurobipyMasterSolver",
     "HighspyMasterSolver",
     "IntegerParams",
     "IterationInfo",
     "MasterColumn",
-    "MasterProblem",
     "MasterSolver",
     "Pricer",
-    "PricerEntry",
     "PricerIterationInfo",
     "PricingRequest",
     "PricingResult",

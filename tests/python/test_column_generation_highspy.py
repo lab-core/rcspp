@@ -22,11 +22,11 @@ sys.path.insert(
 )
 
 from column_generation_fakes import (  # noqa: E402
-    ScriptedPricer,
     add_columns,
     make_columns,
     make_path,
     master_solver_script,
+    offering_once,
 )
 
 import rcspp.column_generation as layer  # noqa: E402
@@ -706,33 +706,26 @@ def test_no_duals_before_a_solve() -> None:
         solver.duals()
 
 
-def test_a_master_problem_over_the_master_solver() -> None:
+def test_a_run_over_the_master_solver() -> None:
+    # The LP's rows and its columns, then a fleet row "at most 5 routes".
     model = model_with_rows([2.0, 1.0, -INFINITY, -INFINITY], [2.0, INFINITY, 1.5, 5.0])
     solver = HighspyMasterSolver(model)
-    master = layer.MasterProblem(solver)
-    pricer = master.add_pricer(ScriptedPricer(), layer.ConvexityRow(existing_row=3))
-    master.add_columns(
-        pricer,
-        make_columns(
-            [
-                make_path(1.0, [(0, 1.0), (2, 1.0)], 0.0),
-                make_path(3.0, [(0, 1.0), (1, 1.0)], 0.0),
-                make_path(1.0, [(1, 1.0), (2, 1.0)], 0.0),
-            ]
-        ),
-    )
-    assert solver.solve() == SolverStatus.Optimal
-    assert solver.objective() == pytest.approx(3.75)
-    assert solver.duals() == pytest.approx([1.5, 1.5, -0.5, 0.0])
-
-    # A row listed twice in a column is read as the sum, out of order too.
-    master.add_columns(
-        pricer, make_columns([make_path(0.5, [(1, 1.0), (0, 0.25), (0, 0.75)], 0.0)])
+    add_columns(
+        solver,
+        [(1.0, [(0, 1.0), (2, 1.0)]), (3.0, [(0, 1.0), (1, 1.0)]), (1.0, [(1, 1.0), (2, 1.0)])],
     )
 
-    assert entries(model)[:, master.columns[3].id].tolist() == [1.0, 1.0, 0.0, 1.0]
-    assert solver.solve() == SolverStatus.Optimal
-    assert solver.objective() == pytest.approx(1.0)
+    # x4 lists row 0 twice, out of order: the model holds the sum, and the fleet row's 1.
+    x4 = make_path(0.5, [(1, 1.0), (0, 0.25), (0, 0.75)], 0.0)
+    loop = layer.ColumnGeneration(solver)
+    loop.add_pricer(offering_once(make_columns([x4])), 3)
+    result = loop.run()
+
+    assert result.status == layer.ColumnGenerationStatus.Optimal
+    (column,) = loop.columns
+    assert column.id == 3
+    assert entries(model)[:, column.id].tolist() == [1.0, 1.0, 0.0, 1.0]
+    assert result.objective == pytest.approx(1.0)
 
 
 def test_the_class_is_the_one_of_the_package() -> None:

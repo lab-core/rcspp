@@ -16,29 +16,26 @@ import os
 import sys
 import threading
 from collections.abc import Callable
-from typing import Any, Protocol, cast
+from typing import Any, Protocol
 
 import numpy as np
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from column_generation_fakes import ScriptedPricer, make_columns, make_path  # noqa: E402
+from column_generation_fakes import ScriptedPricer, add_columns  # noqa: E402
 
 from rcspp import presets  # noqa: E402
 from rcspp._core.graph import AlgorithmParams  # noqa: E402
 from rcspp.column_generation import (  # noqa: E402
-    ColumnArrays,
     ColumnGeneration,
     ColumnGenerationParams,
     ColumnGenerationResult,
     ColumnGenerationStatus,
-    ConvexityRow,
     GraphPricer,
     GurobipyMasterSolver,
     HighspyMasterSolver,
     IntegerParams,
-    MasterProblem,
     MasterSolver,
     PricingStage,
     SolverStatus,
@@ -80,14 +77,13 @@ class Toy:
     best_plan_values = [0.0, 0.0, 1.0, 1.0, 0.0, 0.0]
 
     @classmethod
-    def routes(cls) -> ColumnArrays:
-        """Every route, in the order above; they get the ids 0 to 5."""
-        return make_columns(
-            [
-                make_path(cost, [(customer, 1.0) for customer in served], 0.0)
-                for cost, served in zip(cls.route_costs, cls.served, strict=True)
-            ]
-        )
+    def routes(cls) -> list[tuple[float, list[tuple[int, float]]]]:
+        """Every route, in the order above, for add_columns: they get the indices 0 to
+        5."""
+        return [
+            (cost, [(customer, 1.0) for customer in served])
+            for cost, served in zip(cls.route_costs, cls.served, strict=True)
+        ]
 
 
 class FourCustomers:
@@ -290,27 +286,29 @@ def add_customer_rows(model: UserModel, customers: int, start_cost: float | None
         model.add_row(1.0, 1.0, f"customer {customer}", start_cost)
 
 
-def master_from_scratch(
+def loop_from_scratch(
     model: UserModel,
     graph: ResourceGraph,
     customers: int,
     vehicles: float | None = None,
     stages: list[PricingStage] | None = None,
-) -> MasterProblem:
-    """A master priced over `graph`, with no route at all: the user's customer rows,
-    each served at first by a variable of the user's at START_COST, and, with
-    `vehicles`, their row "at most that many routes", which the master fills as the
-    pricer's convexity row."""
+    params: ColumnGenerationParams = ColumnGenerationParams(),
+) -> tuple[ColumnGeneration, GraphPricer]:
+    """A loop priced over `graph`, with no route at all, and its pricer: the user's
+    customer rows, each served at first by a variable of the user's at START_COST, and,
+    with `vehicles`, their row "at most that many routes", the pricer's convexity
+    row."""
     add_customer_rows(model, customers, START_COST)
-    fleet = ConvexityRow()
+    fleet: int | None = None
 
     if vehicles is not None:
         model.add_row(-math.inf, vehicles, "fleet")
-        fleet = ConvexityRow(existing_row=customers)
+        fleet = customers
 
-    master = MasterProblem(model.solver())
-    master.add_pricer(GraphPricer(graph, stages), fleet)
-    return master
+    loop = ColumnGeneration(model.solver(), params)
+    pricer = GraphPricer(graph, stages)
+    loop.add_pricer(pricer, fleet)
+    return loop, pricer
 
 
 def from_scratch(
@@ -320,17 +318,21 @@ def from_scratch(
     vehicles: float | None = None,
     stages: list[PricingStage] | None = None,
 ) -> ColumnGenerationResult:
-    """Column generation over `graph` from no route at all (see master_from_scratch)."""
-    return ColumnGeneration(master_from_scratch(model, graph, customers, vehicles, stages)).run()
+    """Column generation over `graph` from no route at all (see loop_from_scratch)."""
+    loop, _ = loop_from_scratch(model, graph, customers, vehicles, stages)
+    return loop.run()
 
 
 def toy_with_every_route(model: UserModel) -> tuple[ColumnGeneration, ScriptedPricer]:
-    """The toy with every route as a starting column: the pricer finds nothing."""
+    """The toy with every route as a column, sent through the master solver as a user's
+    own would be: the pricer finds nothing."""
     add_customer_rows(model, Toy.customers)
-    master = MasterProblem(model.solver())
+    solver = model.solver()
+    add_columns(solver, Toy.routes())
+    loop = ColumnGeneration(solver)
     pricer = ScriptedPricer()
-    master.add_columns(master.add_pricer(pricer), Toy.routes())
-    return ColumnGeneration(master), pricer
+    loop.add_pricer(pricer)
+    return loop, pricer
 
 
 # MARK: The tests
@@ -378,15 +380,19 @@ def test_a_heuristic_stage_before_the_exact_one_gives_the_same_lp(
     tabu = AlgorithmParams()
     tabu.max_iterations = 1000
     stages = [PricingStage("tabu", tabu), PricingStage("simple")]
-    master = master_from_scratch(make_model(), graph, Toy.customers, stages=stages)
-    pricer = cast(GraphPricer, master.pricers[0].pricer)
+    # Each iteration's new columns, and the stage the pricing call ended with.
+    seen: list[tuple[int, int | None]] = []
+    params = ColumnGenerationParams(
+        on_iteration=lambda info: seen.append((info.new_columns, pricer.last_stage_index))
+    )
+    loop, pricer = loop_from_scratch(
+        make_model(), graph, Toy.customers, stages=stages, params=params
+    )
+    result = loop.run()
 
     # The first pricing call ends with the tabu stage: it found columns on its own.
-    first = ColumnGeneration(master, ColumnGenerationParams(max_iterations=1)).run()
-    assert first.statistics.generated_columns > 0
-    assert pricer.last_stage_index == 0
-
-    result = ColumnGeneration(master).run()
+    new_columns, stage = seen[0]
+    assert new_columns > 0 and stage == 0
     assert result.status == ColumnGenerationStatus.Optimal
     assert result.objective == pytest.approx(Toy.lp, abs=TOLERANCE)
 
@@ -420,19 +426,19 @@ def test_routes_that_visit_each_customer_once(make_model: Callable[[], UserModel
 ASSIGNMENT_SIZE = 600
 
 
-def interrupted_run(master: MasterProblem, interrupter: Callable[[threading.Event], None]) -> None:
-    """Runs the loop over `master` while a thread runs `interrupter(done)`, `done` being
+def interrupted_run(solver: MasterSolver, interrupter: Callable[[threading.Event], None]) -> None:
+    """Runs the loop over `solver` while a thread runs `interrupter(done)`, `done` being
     set when the run ends, and checks that the run raises KeyboardInterrupt."""
     pricer = ScriptedPricer()
-    master.add_pricer(pricer)
-    params = ColumnGenerationParams(timeout_s=120.0)
+    loop = ColumnGeneration(solver, ColumnGenerationParams(timeout_s=120.0))
+    loop.add_pricer(pricer)
     done = threading.Event()
     thread = threading.Thread(target=interrupter, args=(done,))
     thread.start()
 
     try:
         with pytest.raises(KeyboardInterrupt):
-            ColumnGeneration(master, params).run()
+            loop.run()
     finally:
         done.set()
         thread.join()
@@ -461,7 +467,7 @@ def test_ctrl_c_stops_a_run_over_gurobi() -> None:
             done.wait(0.01)
 
     # Gurobi stops with the status INTERRUPTED: the master solver turns it into the exception.
-    interrupted_run(MasterProblem(GurobipyMasterSolver(model)), terminate)
+    interrupted_run(GurobipyMasterSolver(model), terminate)
 
     assert model.Status == gurobipy.GRB.INTERRUPTED
     assert model.Params.Method == gurobipy.GRB.METHOD_AUTO and model.Params.TimeLimit == math.inf
@@ -509,5 +515,5 @@ def test_ctrl_c_stops_a_run_over_highspy_once_the_lp_solve_returns() -> None:
 
     # HiGHS does not stop on Ctrl-C: Python raises the exception when the solve returns, and
     # the solve was not aborted.
-    interrupted_run(MasterProblem(HighspyMasterSolver(model)), interrupt)
+    interrupted_run(HighspyMasterSolver(model), interrupt)
     assert model.getModelStatus() == highspy.HighsModelStatus.kOptimal
