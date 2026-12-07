@@ -249,7 +249,7 @@ The clock is a resource of the model, chosen with `critical_resource_index`. It 
 
 The **cost is never a valid clock**: reduced costs are negative on some arcs, so the cost can decrease along a
 route. If the chosen resource breaks a rule, the library switches the split off and says why. The solve stays
-exact, only slower: `result.bidirectional.bounded_by_half_way` is then `False`, and
+exact, only slower: `result.bidirectional.half_way_used` is then `False`, and
 `result.bidirectional.half_way_off_reason` gives the reason.
 
 :::{note}
@@ -362,22 +362,22 @@ print(rg.check_model("bidirectional"))             # [] : the model is ready
 p = AlgorithmParams()
 p.critical_resource_index = 1                      # the clock: resource 1, time
 p.half_way_point = 16.0                            # H
-result = rg.solve(algorithm="bidirectional", upper_bound=-1e-9, params=p)
+result = rg.solve(direction="bidirectional", upper_bound=-1e-9, params=p)
 for sol in result.solutions:
     print(sol.cost, sol.path_node_ids)
 # -16.0 [0, 1, 2, 4]
 # -15.0 [0, 1, 3, 4]
 # -14.0 [0, 3, 2, 4]
 
-stats = result.bidirectional                       # None for the other algorithms
-print(stats.bounded_by_half_way, stats.number_of_joined_paths)   # True 1
+stats = result.bidirectional                       # None for a one-way search
+print(stats.half_way_used, stats.number_of_joined_paths)   # True 1
 
 result = rg.solve(direction="backward", upper_bound=-1e-9)       # backward only
 ```
 
 `critical_resource_index` counts within the cost's resource type: here the three resources are all real, and the
-clock is the second one. `algorithm="bidirectional"` is the same as `algorithm="simple"` with
-`direction="bidirectional"`.
+clock is the second one. The example uses `simple`, the default; `pushing`, `pulling` and `astar` also search
+from both ends when given `direction="bidirectional"`.
 
 The presets build resources whose backward functions match, so they are the simplest way to write a model meant for
 these searches. Page 2's model, with the presets:
@@ -400,14 +400,14 @@ rcspp::AlgorithmBaseParams params;
 params.direction = rcspp::SearchDirection::Bidirectional;
 params.critical_resource_index = 1;                // the clock, within the cost's resource type
 params.half_way_point = 16.0;
-auto result = graph.solve<rcspp::SimpleDominanceAlgorithm>(params, -1e-9);
+auto result = graph.solve<rcspp::strategy::Simple>(params, -1e-9);
 
 const auto report = graph.check_model(rcspp::SearchDirection::Bidirectional);   // report.problems
 ```
 
 `SearchDirection::Backward` searches backward only. A clock of another type than the cost, for example an integer
 time with a real cost, is given as the last template parameter of `solve`; see
-[`Bidirectional`](../advanced/algorithms.md#bidirectional).
+[Bidirectional search](../advanced/algorithms.md#bidirectional-search-directionbidirectional).
 
 ---
 

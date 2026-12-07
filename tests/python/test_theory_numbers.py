@@ -194,8 +194,13 @@ def test_page4_trading_exactness_for_speed(p4):
     """Sections 4.3 and 4.4: truncation, phases and the dives."""
     costs = {k: [c for c, _ in v] for k, v in p4["truncation"].items()}
     assert costs["default"] == approx([-16, -15])
-    assert costs["max_extended_labels_per_node = 1"] == approx([-15])
+    # One label per node: 0->2 and 0->3 take customers 2 and 3 first, and both routes go through 1
+    assert costs["max_extended_labels_per_node = 1"] == []
     assert costs["max_extended_labels_per_node = 1, max_phases = 3"] == approx([-16, -15])
+    without = {arc: [c for c, _ in v] for arc, v in p4["quota_without_arc"].items()}
+    assert without == {"0→2": approx([-16]), "0→3": approx([-15])}
+    for found in p4["quota_k1"].values():
+        assert [c for c, _ in found] == approx([-16, -15])
     assert [c for c, _ in p4["greedy"]] == approx([-16])
     assert sorted((c, customers_of(p)) for c, p in p4["tabu"]) == [
         (-16, [1, 2]),
@@ -212,22 +217,23 @@ def test_page4_early_stops(p4):
         "max_solutions",
         approx([-15]),
     )
+    # The first pass finds no route, the second finds both and keeps the cheapest
     assert runs["simple, max_extended_labels_per_node = 1, max_phases = 3, max_solutions = 1"] == (
         "max_solutions",
-        approx([-15]),
+        approx([-16]),
     )
-    # Pruning drops every label, yet the search reports complete: the warning of section 4.3
-    assert runs["simple, prune_by_upper_bound = True"] == ("complete", [])
-    # No status names a stop on max_iterations (#91), so the page says it reports max_phases
-    assert runs["simple, max_iterations = 1"] == ("max_phases", [])
+    # The prune adds a lower bound on the cost still to come, so it loses no route here
+    assert runs["simple, prune_by_incumbent = True"] == ("complete", approx([-16, -15]))
+    assert runs["simple, max_iterations = 1"] == ("truncated", [])
 
 
 def test_page4_truncated_status(p4):
-    """Section 4.5: a truncated search misses the route and reports max_phases."""
-    status, found = p4["truncated_status"]["exact"]
-    assert status == "complete" and [c for c, _ in found] == approx([-0.5])
-    assert p4["truncated_status"]["truncated"] == ("max_phases", [])
-    assert p4["dive_status"] == "complete"  # a dive proves nothing, whatever its status
+    """Section 4.5: a truncated search misses the route, reports truncated, and is not a proof."""
+    status, proven, found = p4["truncated_status"]["exact"]
+    assert status == "complete" and proven and [c for c, _ in found] == approx([-0.5])
+    assert p4["truncated_status"]["truncated"] == ("truncated", False, [])
+    # A dive with no stopping rule runs out of options, and that is a proof
+    assert p4["dive_status"] == ("complete", True)
 
 
 def test_page4_preprocessing(p4):

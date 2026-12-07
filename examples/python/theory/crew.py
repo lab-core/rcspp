@@ -127,12 +127,14 @@ def pricing_graph() -> ResourceGraph:
     return rg
 
 
-def solve(rg: ResourceGraph, algorithm: str = "simple"):
+def solve(rg: ResourceGraph, algorithm: str = "simple", direction: str = "forward"):
     params = AlgorithmParams()
-    if algorithm == "bidirectional":
+    if direction == "bidirectional":
         params.critical_resource_index = 2  # the clock, the third real resource
         params.half_way_point = HALF_WAY
-    return rg.solve(algorithm=algorithm, upper_bound=-toy.EPSILON, params=params)
+    return rg.solve(
+        algorithm=algorithm, upper_bound=-toy.EPSILON, params=params, direction=direction
+    )
 
 
 def found(result):
@@ -143,7 +145,7 @@ def found(result):
     ]
 
 
-def column_generation(algorithm: str = "simple"):
+def column_generation(direction: str = "forward"):
     """From the plan START, add the best duty per iteration until pricing finds none."""
     rg = pricing_graph()
     columns = list(START)
@@ -151,7 +153,7 @@ def column_generation(algorithm: str = "simple"):
     while True:
         value, x, duals = master(columns)
         rg.update_reduced_costs(duals)
-        result = solve(rg, algorithm)
+        result = solve(rg, direction=direction)
         routes = found(result)
         history.append({
             "value": value,
@@ -236,7 +238,7 @@ def numbers() -> dict:
     ]
 
     # 6: searching from both ends, with the time of day as the clock
-    both, _, _ = column_generation("bidirectional")
+    both, _, _ = column_generation(direction="bidirectional")
 
     def path(h):
         return [(it["value"], it["found"][0][1] if it["found"] else None) for it in h]
@@ -244,7 +246,7 @@ def numbers() -> dict:
     out["bidirectional_same"] = path(both) == path(history)
     rg = pricing_graph()
     rg.update_reduced_costs(history[0]["duals"])
-    out["bidirectional_split"] = solve(rg, "bidirectional").bidirectional.bounded_by_half_way
+    out["bidirectional_split"] = solve(rg, direction="bidirectional").bidirectional.half_way_used
     return out
 
 

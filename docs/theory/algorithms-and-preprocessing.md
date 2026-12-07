@@ -26,8 +26,10 @@ all duals $\pi_i = 20$). Its two negative routes are 0→1→2→0′ (−16) an
   ones. When they finish, they have *proved* that nothing better exists. These are `simple`, `pushing`, `pulling` and
   `astar`.
 - **Dive algorithms** follow one partial path at a time, depth first: take the cheapest extension, keep going until
-  the sink or a dead end, then back up and try the next option. They reach complete routes quickly, but they keep no
-  labels per node and do no dominance, so they prove nothing. These are `greedy` and `tabu`.
+  the sink or a dead end, then back up and try the next option. They reach complete routes quickly. `greedy`,
+  `bound_guided_greedy` and `tabu` keep no labels per node and do no dominance; `dominance_dive`, `dominance_tabu` and
+  `dominance_improving_tabu` dive in the same order, with dominance. A dive proves something only if it runs out of
+  options, which on a real instance takes too long (section 4.5).
 
 ---
 
@@ -90,7 +92,8 @@ Exact labeling can be slow on large instances. These parameters (all in `Algorit
 | `max_extended_labels_per_node = k` | extend at most k labels per node; the others are set aside | no |
 | `max_phases = m` | after the first pass, give the set-aside labels up to m − 1 more passes. With `max_solutions = X` also set, stop after the first pass that has X routes | no, unless the last pass finishes with nothing left aside |
 | `timeout_s`, `max_iterations` | stop after a time or iteration budget | no |
-| `prune_by_upper_bound = True` | drop a partial route as soon as its cost reaches the bound (`upper_bound`, or the best route found so far) | **not in pricing**: see the warning below |
+| `prune_by_threshold = True` | drop a partial route when its cost, plus a lower bound on the cost still to come, reaches `upper_bound` | **yes**: the same routes, fewer labels. A cost the library cannot bound is refused when the solve starts |
+| `prune_by_incumbent = True` | the same test, against the best route found so far | the cheapest route is still found, but routes that cannot beat the best one so far are dropped, so fewer columns may come back. On a cost the library cannot bound, it compares the cost alone, and the answer is no longer a proof (section 4.5) |
 | memory limits (`max_memory_gb`, `limit_to_available_ram`, …) | trim queues when memory runs low, stop when it runs out | no |
 
 On the toy graph:
@@ -100,28 +103,18 @@ On the toy graph:
 | `simple`, default | −16, −15 (optimal) |
 | `pushing`, `max_solutions = 1` | −16 |
 | `pushing`, `max_solutions = 1`, `return_dominated_solutions = True` | −15 only: it reached the sink first |
-| `simple`, `max_extended_labels_per_node = 1` | −15 only (missed the best route) |
+| `simple`, `max_extended_labels_per_node = 1` | **none** |
 | `simple`, `max_extended_labels_per_node = 1`, `max_phases = 3` | −16, −15 |
-| `simple`, `max_extended_labels_per_node = 1`, `max_phases = 3`, `max_solutions = 1` | −15 only: the first pass already had one route, so no second pass ran |
+| `simple`, `max_extended_labels_per_node = 1`, `max_phases = 3`, `max_solutions = 1` | −16 only: the first pass found no route, the second found both and kept the cheapest |
+| `simple`, `prune_by_incumbent = True` | −16, −15 |
+
+With one label per node, `simple` misses both routes. It extends labels in the order they were created, so 0→2 and
+0→3 reach customers 2 and 3 before 0→1→2 and 0→1→3 do, and take the one place there. Both negative routes go
+through customer 1, so both are set aside. Leaving out arc 0→2 brings back −16, and leaving out 0→3 brings back −15.
 
 Truncating to k labels per node means different things in different algorithms. `pushing` and `pulling` keep the
-**k cheapest** labels at a node, while `simple` extends the **first k** labels that reach it.
-
-:::{note}
-The `max_phases = 3` example logs a warning that `max_phases` "will not have any effects" unless `max_solutions` is
-set. The table shows it does: the warning is wrong ([#90](https://github.com/lab-core/rcspp/issues/90)).
-:::
-
-:::{warning}
-**`prune_by_upper_bound` loses routes in pricing.** In `simple`, `pushing`, `pulling` and `astar`, it compares a
-partial route's *current* cost with the bound. With negative reduced costs, a partial route can still get much
-cheaper, so routes are lost, and the status still reads `complete`. On the toy graph with the pricing bound
-`upper_bound=-1e-9`, the start label already costs 0, above the bound, so the solve returns **no route at all, with
-status `complete`** ([#93](https://github.com/lab-core/rcspp/issues/93)). It is only safe when no arc cost is
-negative. The bidirectional search prunes on the cost
-*plus a lower bound on the cost still to come*, which stays exact (see
-[`Bidirectional`](../advanced/algorithms.md#bidirectional)).
-:::
+**k cheapest** labels at a node, while `simple` extends the **first k** labels that reach it. With k = 1,
+`pushing` and `pulling` still find both routes on the toy graph.
 
 ---
 
@@ -130,18 +123,22 @@ negative. The bidirectional search prunes on the cost
 | algorithm | how it works |
 |---|---|
 | `greedy` | at every step, extend along all feasible arcs, sort the new labels by cost, continue with the cheapest; at a dead end, back up to the most recent alternative |
-| `tabu` | repeated greedy dives; arcs used by recently found routes become *tabu* (forbidden) for `tabu_tenure` dives, which pushes later dives towards *different* routes. If every extension is tabu, the cheapest one is allowed anyway |
+| `bound_guided_greedy` | `greedy`, but the new labels are sorted by their cost plus a lower bound on the cost still to come, so each step heads for the cheapest completion |
+| `tabu` | repeated greedy dives, each stopping at its first route; arcs used by recently found routes become *tabu* (forbidden) for the next few dives (`tabu_tenure`), which pushes later dives towards *different* routes. If every extension is tabu, one is allowed anyway |
+| `dominance_dive` | `greedy`'s order, but labels stay at the nodes and dominance discards labels, as in a labeling search |
+| `dominance_tabu`, `dominance_improving_tabu` | the tabu dives, with dominance inside each dive |
 
 On the toy graph, `greedy` with `max_solutions = 1` returns −16 after 4 steps (see the figure above). Here
 that is the optimum, but only by luck. `tabu` with `max_iterations = 5` returns three distinct routes (−16, −15 and
 −15 via 0→3→1→0′). That variety is useful when many columns per pricing round are wanted.
 
-Always give a dive a stopping rule (`max_solutions`, `max_iterations` or `timeout_s`). A dive never discards
-a label by dominance, so on a large graph it could spend a very long time backtracking.
+Always give a dive a stopping rule (`max_solutions`, `max_iterations` or `timeout_s`). `greedy`, `bound_guided_greedy`
+and `tabu` never discard a label by dominance, so on a large graph they could spend a very long time backtracking.
 
-The C++ library has two more heuristics that Python doesn't expose. `ImprovingTabuSearch` repeats tabu dives,
-each required to beat the best cost found so far. `DiversificationSearch` wraps another algorithm and re-solves
-repeatedly, temporarily removing the arcs of the routes it found. It needs a finite `max_iterations`.
+The C++ library has two more heuristics that Python doesn't expose. `strategy::ImprovingTabu` dives once with no arc
+tabu, then runs tabu dives, and lengthens the tabu period after dives that find nothing cheaper than the best route
+so far. `strategy::Diversification` wraps another algorithm and re-solves repeatedly, temporarily leaving out the
+arcs of the routes it found. It needs a finite `max_iterations`.
 
 ---
 
@@ -151,31 +148,39 @@ Every solve returns a `status`:
 
 | status | meaning |
 |---|---|
-| `complete` | the search ran out of labels to process |
-| `max_solutions` | stopped once it had `max_solutions` routes |
-| `max_phases` | `max_phases` passes done, labels still set aside. Also what a labeling search stopped by `max_iterations` reports, since no status names that stop ([#91](https://github.com/lab-core/rcspp/issues/91)) |
+| `complete` | no label was left to extend: each was extended, or dropped by a rule of the search (dominance, a prune) |
+| `max_solutions` | stopped once it had `max_solutions` routes, with labels still to extend |
+| `truncated` | labels were left unextended for another reason: `max_iterations` reached, the last of `max_phases` passes ended with labels set aside, or a tabu search stopped its dives |
 | `timeout` | `timeout_s` reached |
 | `interrupted` | stopped from outside (e.g. Ctrl+C in Python) |
 | `memory_limit` | memory limit reached |
 
-**Only an exact labeling algorithm, with no truncation, that returns `complete` proves that no better route
-exists.** In column generation, that is the only situation in which "no negative route found" lets you stop.
+A `complete` status is not enough to prove that no better route exists: the search may have dropped labels along
+the way, and still have run out of labels to extend. **`result.proven` says whether the answer is a proof.** It is
+true when the status is `complete` and nothing was dropped that could have led to a better route. When it is false,
+`result.proof_lost_by` says why. In column generation, a pricing call that returns no negative route lets you stop
+only if `result.proven` is true.
 
-The status tells you when truncation cost something. On the toy graph with duals $\pi = (12, 12.5, 0)$, the exact
-search finds one route, with reduced cost −0.5. With `max_extended_labels_per_node = 1` it returns **no route**,
-and its status is `max_phases`, not `complete`: labels were set aside and never extended, so "no route" proves
-nothing. (In C++, `is_optimal()` on the algorithm answers the same question: did the last solve end `complete`?)
+On the toy graph with duals $\pi = (12, 12.5, 0)$, the exact search finds one route, with reduced cost −0.5. With
+`max_extended_labels_per_node = 1` it returns **no route**, with status `truncated` and `proven` false: labels were
+set aside and never extended, so "no route" proves nothing. (In C++, `is_optimal()` on the algorithm answers the
+same question as `proven`, for the last solve.)
 
-Three cases where `complete` is not enough:
+Three cases where the status is `complete` but `proven` is false:
 
-- **Dives.** A dive that runs out of options also returns `complete`, but a dive never proves anything: it
-  never looked at most paths. Whether a solve was exact depends on the algorithm you chose, not only on the
-  status.
-- **Pruning by the bound.** With `prune_by_upper_bound = True`, a forward labeling search drops labels that could
-  still have become improving routes (section 4.3), and ends `complete` all the same.
+- **Pruning by the incumbent on a cost the library cannot bound.** `prune_by_incumbent` then compares a label's
+  cost alone with the best route so far. With negative reduced costs, a partial route can still get much cheaper,
+  so routes may be lost (section 4.3). `proof_lost_by` is `"incumbent_prune"`.
+- **Relaxed or k-best admission** (`admission_rule`): these keep fewer labels per node than dominance would, so
+  labels that could have led to the best route may be gone. `proof_lost_by` is `"relaxed_admission"`.
 - **Memory pressure.** When memory runs low, every algorithm throws away some labels it has not extended yet, to
-  keep going. The search then ends `complete`, because it did process every label it *kept*. Check
-  `result.memory_pressure_triggered`: if it is true, the answer is not a proof.
+  keep going. The search then ends `complete`, because it did process every label it *kept*.
+  `proof_lost_by` is `"memory_pressure"`.
+
+A dive can prove optimality too, but only by running out of options. `greedy` with no stopping rule returns
+`complete` with `proven` true on the toy graph, after trying every path. On a real instance that takes too long,
+so a dive is given a budget, and a dive stopped by its budget proves nothing. A `tabu` search is a proof only when
+its first dive, with no arc tabu, found no route.
 
 ### A pricing strategy for column generation
 
@@ -185,8 +190,7 @@ confirm the end:
 1. Price with a heuristic, such as `tabu`, `greedy`, or `simple` with a small `max_extended_labels_per_node`. Add
    whatever negative columns it finds.
 2. When the heuristic finds nothing, price with an exact algorithm and default parameters.
-3. Stop only when the **exact** pricing returns no negative route with status `complete`, and without memory
-   pressure.
+3. Stop only when the **exact** pricing returns no negative route and `result.proven` is true.
 
 ### Why `upper_bound=-1e-9`, and not 0
 
@@ -292,9 +296,13 @@ The result is the same as with `LabelList`; only the speed changes.
 ```python
 from rcspp.graph import AlgorithmParams
 
-result = rg.solve(algorithm="simple")              # "simple", "pushing", "pulling", "astar", "bidirectional",
-                                                   # "greedy", "tabu"
-print(result.status_string())                      # "complete", "timeout", "max_solutions", ...
+result = rg.solve(algorithm="simple")              # exact: "simple", "pushing", "pulling", "astar"
+                                                   # heuristics: "greedy", "bound_guided_greedy", "tabu",
+                                                   # "dominance_dive", "dominance_tabu",
+                                                   # "dominance_improving_tabu"
+print(result.status_string())                      # "complete", "truncated", "timeout", "max_solutions", ...
+if not result.proven:                              # no better route exists only if proven
+    print(result.proof_lost_by)                    # why not: "truncated", "memory_pressure", ...
 
 p = AlgorithmParams()
 p.max_solutions = 10                               # exact: the 10 cheapest routes
@@ -314,7 +322,7 @@ result = rg.solve(algorithm="tabu", upper_bound=-1e-9, params=p)
 p = AlgorithmParams()
 p.critical_resource_index = 1                      # bidirectional: the halves split on resource 1 (time)...
 p.half_way_point = 50.0                            # ...and meet around time 50; 0 turns the split off
-result = rg.solve(algorithm="bidirectional", upper_bound=-1e-9, params=p)
+result = rg.solve(direction="bidirectional", upper_bound=-1e-9, params=p)
 
 result = rg.solve(direction="backward")            # "simple" searching from the sinks
 
@@ -323,7 +331,7 @@ result = rg.solve(preprocess=False)                # skip preprocessing (backwar
 ```
 
 In C++ the algorithm is a template parameter, for example
-`graph.solve<PushingDominanceAlgorithm>(upper_bound, params)`. See [Algorithms](../advanced/algorithms.md) for more
+`graph.solve<rcspp::strategy::Pushing>(upper_bound, params)`. See [Algorithms](../advanced/algorithms.md) for more
 examples.
 
 ---
@@ -350,4 +358,4 @@ examples.
 4. Whether a path can use $2 \to 1$ depends only on time windows, which never change. Whether an arc is too
    expensive depends on the reduced costs, which change with the duals every round.
 5. No. `tabu` is a heuristic: finding nothing does not mean nothing exists. Run an exact algorithm with default
-   parameters, and stop only if it returns no negative route with status `complete` and no memory pressure.
+   parameters, and stop only if it returns no negative route and `result.proven` is true.

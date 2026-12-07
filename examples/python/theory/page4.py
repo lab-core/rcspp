@@ -19,12 +19,19 @@ def graph(duals=PI):
     return toy.priced(toy.pricing_graph(windows=True), duals)
 
 
-def solve(duals=PI, algorithm: str = "simple", **params):
-    """Solve page 2's graph with ``upper_bound=-1e-9`` and the given ``AlgorithmParams`` fields."""
+def _params(**params) -> AlgorithmParams:
+    """``AlgorithmParams`` with the given fields set."""
     p = AlgorithmParams()
     for name, value in params.items():
         setattr(p, name, value)
-    return graph(duals).solve(algorithm=algorithm, upper_bound=-toy.EPSILON, params=p)
+    return p
+
+
+def solve(duals=PI, algorithm: str = "simple", **params):
+    """Solve page 2's graph with ``upper_bound=-1e-9`` and the given ``AlgorithmParams`` fields."""
+    return graph(duals).solve(
+        algorithm=algorithm, upper_bound=-toy.EPSILON, params=_params(**params)
+    )
 
 
 def numbers() -> dict:
@@ -48,6 +55,19 @@ def numbers() -> dict:
             solve(max_extended_labels_per_node=1, max_phases=3)
         ),
     }
+    # 4.3: why one label per node misses both routes, and what the other algorithms keep
+    out["quota_without_arc"] = {
+        f"0→{j}": toy.routes(
+            toy.priced(toy.pricing_graph(windows=True, removed_arcs=[(0, j)]), PI).solve(
+                upper_bound=-toy.EPSILON, params=_params(max_extended_labels_per_node=1)
+            )
+        )
+        for j in (2, 3)
+    }
+    out["quota_k1"] = {
+        algorithm: toy.routes(solve(algorithm=algorithm, max_extended_labels_per_node=1))
+        for algorithm in ("pushing", "pulling")
+    }
 
     # 4.3 and 4.5: settings that stop early or drop labels, with the status each reports
     early_stops = {
@@ -58,7 +78,7 @@ def numbers() -> dict:
         "simple, max_extended_labels_per_node = 1, max_phases = 3, max_solutions = 1": solve(
             max_extended_labels_per_node=1, max_phases=3, max_solutions=1
         ),
-        "simple, prune_by_upper_bound = True": solve(prune_by_upper_bound=True),
+        "simple, prune_by_incumbent = True": solve(prune_by_incumbent=True),
         "simple, max_iterations = 1": solve(max_iterations=1),
     }
     out["early_stops"] = {
@@ -70,15 +90,16 @@ def numbers() -> dict:
     out["greedy"] = toy.routes(solve(algorithm="greedy", max_solutions=1))
     out["tabu"] = toy.routes(solve(algorithm="tabu", max_iterations=5))
 
-    # 4.5: a truncated search reports max_phases, not complete
+    # 4.5: a truncated search reports truncated, not complete, and is not a proof
     exact = solve(PI_TRUNCATED)
     truncated = solve(PI_TRUNCATED, max_extended_labels_per_node=1)
     out["truncated_status"] = {
-        "exact": (exact.status_string(), toy.routes(exact)),
-        "truncated": (truncated.status_string(), toy.routes(truncated)),
+        "exact": (exact.status_string(), exact.proven, toy.routes(exact)),
+        "truncated": (truncated.status_string(), truncated.proven, toy.routes(truncated)),
     }
     # 4.5: a dive that runs out of options (the toy graph is small enough to need no stopping rule)
-    out["dive_status"] = solve(algorithm="greedy").status_string()
+    dive = solve(algorithm="greedy")
+    out["dive_status"] = (dive.status_string(), dive.proven)
 
     # 4.6: feasibility preprocessing removes two arcs, which stay removed after the solve
     rg = graph()
@@ -113,7 +134,11 @@ def report() -> str:
         lines.append(f"4.2 {algorithm}: {status}, {_costs(found)}")
     lines.append(f"    1→2→1 at page 1's final duals: {n['cycle_at_final_duals']:g}")
     for setting, found in n["truncation"].items():
-        lines.append(f"4.3 simple, {setting}: {_costs(found)}")
+        lines.append(f"4.3 simple, {setting}: {_costs(found) or 'no route'}")
+    for arc, found in n["quota_without_arc"].items():
+        lines.append(f"    simple, max_extended_labels_per_node = 1, without {arc}: {_costs(found)}")
+    for algorithm, found in n["quota_k1"].items():
+        lines.append(f"    {algorithm}, max_extended_labels_per_node = 1: {_costs(found)}")
     for setting, (status, found) in n["early_stops"].items():
         lines.append(f"4.3 {setting}: {status}, {_costs(found) or 'no route'}")
     lines.append(f"4.4 greedy, max_solutions = 1: {_costs(n['greedy'])}")
@@ -121,9 +146,13 @@ def report() -> str:
         "    tabu, max_iterations = 5: "
         + ", ".join(f"{cost:g} via {_route(path)}" for cost, path in n["tabu"])
     )
-    for name, (status, found) in n["truncated_status"].items():
-        lines.append(f"4.5 pi = (12, 12.5, 0), {name}: {status}, {_costs(found) or 'no route'}")
-    lines.append(f"    greedy with no stopping rule: {n['dive_status']}")
+    for name, (status, proven, found) in n["truncated_status"].items():
+        lines.append(
+            f"4.5 pi = (12, 12.5, 0), {name}: {status}, proven {proven},"
+            f" {_costs(found) or 'no route'}"
+        )
+    status, proven = n["dive_status"]
+    lines.append(f"    greedy with no stopping rule: {status}, proven {proven}")
     lines.append(
         f"4.6 feasibility preprocessing removed {', '.join(n['feasibility_removed'])};"
         f" live arcs before and after the solve: {n['arcs_before_and_after']}"

@@ -31,7 +31,7 @@ def graph(**kwargs):
 def bidirectional(rg, clock: int = TIME, half_way_point: float = 16.0):
     """A bidirectional solve with ``upper_bound=-1e-9``."""
     params = toy.bidirectional_params(clock, half_way_point)
-    return rg.solve(algorithm="bidirectional", upper_bound=-toy.EPSILON, params=params)
+    return rg.solve(direction="bidirectional", upper_bound=-toy.EPSILON, params=params)
 
 
 def numbers() -> dict:
@@ -55,18 +55,18 @@ def numbers() -> dict:
         stats = result.bidirectional
         out["half_way"][h] = {
             "routes": toy.routes(result),
-            "bounded": stats.bounded_by_half_way,
+            "bounded": stats.half_way_used,
             "joined": stats.number_of_joined_paths,
         }
 
     # 5.4: without an upper bound, the join only keeps paths cheaper than the best one so far
     no_bound = toy.bidirectional_params(TIME, 0.0)
-    out["no_bound"] = toy.routes(graph().solve(algorithm="bidirectional", params=no_bound))
+    out["no_bound"] = toy.routes(graph().solve(direction="bidirectional", params=no_bound))
 
     # 5.4: the cost is not a valid clock
     cost_clock = bidirectional(graph(), clock=0, half_way_point=5.0).bidirectional
     out["cost_clock"] = {
-        "bounded": cost_clock.bounded_by_half_way,
+        "bounded": cost_clock.half_way_used,
         "reason": cost_clock.half_way_off_reason,
     }
 
