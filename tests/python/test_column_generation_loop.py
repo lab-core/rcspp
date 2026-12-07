@@ -6,13 +6,15 @@ Python (the cases of the example's test_cpp_column_generation.py), its options a
 results."""
 
 import gc
+import logging
 import math
 import os
+import re
 import sys
 import time
 from dataclasses import FrozenInstanceError, replace
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -35,10 +37,9 @@ from rcspp.column_generation import (  # noqa: E402
     ColumnGenerationParams,
     ColumnGenerationResult,
     ColumnGenerationStatus,
-    ColumnType,
     GraphPricer,
-    IntegerParams,
     IterationInfo,
+    MasterSolver,
     PricingRequest,
     PricingResult,
     PricingStatus,
@@ -148,7 +149,6 @@ def test_converges_to_the_path() -> None:
     assert toy.pricer.requests[0].reduced_cost_threshold == -1e-9
     assert toy.pricer.seen_duals[0].dtype == np.float64
     assert toy.pricer.seen_duals[1].tolist() == [PATH_COST]
-    assert toy.solver.restore_calls == 1
 
 
 def test_threshold_includes_the_convexity_dual() -> None:
@@ -196,12 +196,12 @@ def test_the_iteration_hook_can_stop_the_run() -> None:
     # Stopped after the first complete iteration: its column is in, not yet solved over.
     assert result.status == ColumnGenerationStatus.Stopped
     assert result.iterations == 1 and result.objective == START_COST
-    assert len(loop.columns) == 1 and toy.solver.restore_calls == 1
+    assert len(loop.columns) == 1
 
     # Run again: it goes on from that column.
     result = loop.run()
     assert result.status == ColumnGenerationStatus.Optimal and result.objective == PATH_COST
-    assert len(loop.columns) == 1 and toy.solver.restore_calls == 2
+    assert len(loop.columns) == 1
 
 
 @pytest.mark.parametrize("answer", [None, False, 1, "yes"])
@@ -211,21 +211,12 @@ def test_only_true_stops_the_run(answer: Any) -> None:
     assert result.status == ColumnGenerationStatus.Optimal and result.iterations == 2
 
 
-def test_limits_statistics_and_the_integer_solve() -> None:
+def test_the_iteration_limit_stops_the_run() -> None:
     toy = CoverOneRow()
-    loop = toy.loop(ColumnGenerationParams(max_iterations=1))
-    result = loop.run()
+    result = toy.loop(ColumnGenerationParams(max_iterations=1)).run()
 
     assert result.status == ColumnGenerationStatus.IterationLimit
     assert result.iterations == 1
-
-    status = loop.solve_restricted_master_integer(
-        IntegerParams(column_type=ColumnType.Binary, relative_gap=0.01, timeout_s=5.0)
-    )
-    assert status == SolverStatus.Optimal
-    received = toy.solver.integer_calls[0]
-    assert received.column_type == ColumnType.Binary
-    assert (received.relative_gap, received.timeout_s) == (0.01, 5.0)
 
 
 def test_no_iteration_allowed_solves_nothing() -> None:
@@ -297,7 +288,6 @@ def test_a_run_without_time_stops_before_the_first_solve() -> None:
     assert result.status == ColumnGenerationStatus.TimeLimit
     assert result.iterations == 0 and result.objective is None
     assert toy.solver.solve_calls == []
-    assert toy.solver.restore_calls == 1
 
 
 def test_pricing_cut_short_by_the_time_limit_is_a_time_limit() -> None:
@@ -333,7 +323,6 @@ def test_a_failed_lp_solve_ends_the_run(
     assert result.status == run_status
     assert result.iterations == 0 and result.objective is None
     assert toy.pricer.requests == []
-    assert toy.solver.restore_calls == 1
 
 
 def test_a_status_that_is_not_a_solver_status_is_refused() -> None:
@@ -344,8 +333,6 @@ def test_a_status_that_is_not_a_solver_status_is_refused() -> None:
 
     with pytest.raises(TypeError, match=message):
         toy.loop().run()
-
-    assert toy.solver.restore_calls == 1
 
 
 def test_an_infeasible_start_is_left_as_it_is() -> None:
@@ -422,7 +409,6 @@ def test_a_second_run_continues_from_the_columns_it_has() -> None:
 
     assert result.status == ColumnGenerationStatus.Optimal
     assert result.iterations == 1 and result.statistics.generated_columns == 0
-    assert toy.solver.restore_calls == 2
     assert len(toy.solver.columns) == 1
 
 
@@ -512,10 +498,93 @@ def test_the_columns_found_go_to_the_pricer_that_found_them() -> None:
     assert [(column.pricer, column.id) for column in cg.columns] == [(0, 0), (1, 1)]
 
 
+# MARK: The integer solve
+
+
+class WithoutIntegerSolve(ScriptedMasterSolver):
+    """A scripted master solver that keeps MasterSolver's solve_integer, which has
+    none."""
+
+    solve_integer = MasterSolver.solve_integer
+
+
+def test_without_the_flag_there_is_no_integer_solve() -> None:
+    toy = CoverOneRow()
+    result = toy.loop().run()
+
+    assert toy.solver.integer_calls == 0
+    assert result.integer_status is None and result.integer_objective is None
+    assert result.statistics.integer_seconds == 0.0
+
+
+def test_the_integer_solve_follows_the_loop() -> None:
+    toy = CoverOneRow()
+    toy.solver.integer_objective = 12.0
+    result = toy.loop().run(solve_integer=True)
+
+    # The loop's result is the LP's; the integer solve's comes beside it.
+    assert result.status == ColumnGenerationStatus.Optimal and result.objective == PATH_COST
+    assert result.integer_status == SolverStatus.Optimal and result.integer_objective == 12.0
+    assert toy.solver.integer_calls == 1 and len(toy.solver.solve_calls) == 2
+
+    statistics = result.statistics
+    assert 0.0 <= statistics.integer_seconds <= statistics.total_seconds
+
+
+def test_the_integer_solve_runs_however_the_loop_ended() -> None:
+    toy = CoverOneRow()
+    result = toy.loop(ColumnGenerationParams(max_iterations=0)).run(solve_integer=True)
+
+    assert result.status == ColumnGenerationStatus.IterationLimit
+    assert result.integer_status == SolverStatus.Optimal and toy.solver.integer_calls == 1
+
+
+def test_an_integer_solve_without_its_optimum_gives_no_objective() -> None:
+    toy = CoverOneRow()
+    toy.solver.integer_status = SolverStatus.TimeLimit
+    result = toy.loop().run(solve_integer=True)
+
+    assert result.integer_status == SolverStatus.TimeLimit and result.integer_objective is None
+
+
+def test_the_flag_without_an_integer_solve_fails_before_the_loop() -> None:
+    toy = CoverOneRow(WithoutIntegerSolve())
+    message = (
+        "^ColumnGeneration.run: solve_integer=True needs an integer solve, and "
+        "WithoutIntegerSolve does not override MasterSolver.solve_integer$"
+    )
+
+    with pytest.raises(NotImplementedError, match=message):
+        toy.loop().run(solve_integer=True)
+
+    assert toy.solver.solve_calls == []
+
+
+def test_an_integer_status_that_is_not_a_solver_status_is_refused() -> None:
+    toy = CoverOneRow()
+    toy.solver.integer_status = cast(Any, "Optimal")
+    message = "^MasterSolver.solve_integer: expected a SolverStatus, got str$"
+
+    with pytest.raises(TypeError, match=message):
+        toy.loop().run(solve_integer=True)
+
+
+def test_the_log_ends_with_the_integer_solve(caplog: pytest.LogCaptureFixture) -> None:
+    toy = CoverOneRow()
+    toy.solver.integer_objective = 12.0
+
+    with caplog.at_level(logging.INFO, logger="rcspp.column_generation"):
+        toy.loop(ColumnGenerationParams(log_frequency=1)).run(solve_integer=True)
+
+    assert re.fullmatch(
+        r"integer solve Optimal, \d+\.\d\d s, value 12", caplog.records[-1].getMessage()
+    )
+
+
 # MARK: Errors
 
 
-def test_a_python_exception_leaves_run_and_the_model_is_restored() -> None:
+def test_a_python_exception_leaves_run() -> None:
     toy = CoverOneRow()
 
     def respond(duals: FloatArray, request: PricingRequest) -> PricingResult:
@@ -525,8 +594,6 @@ def test_a_python_exception_leaves_run_and_the_model_is_restored() -> None:
 
     with pytest.raises(ValueError, match="pricing failed"):
         toy.loop().run()
-
-    assert toy.solver.restore_calls == 1
 
 
 def test_a_hook_exception_leaves_run() -> None:
@@ -538,10 +605,8 @@ def test_a_hook_exception_leaves_run() -> None:
     with pytest.raises(KeyError):
         toy.loop(ColumnGenerationParams(on_iteration=on_iteration)).run()
 
-    assert toy.solver.restore_calls == 1
 
-
-def test_ctrl_c_in_pricing_stops_the_run_and_restores_the_model() -> None:
+def test_ctrl_c_in_pricing_stops_the_run() -> None:
     toy = CoverOneRow()
 
     def interrupted(duals: FloatArray, request: PricingRequest) -> PricingResult:
@@ -552,10 +617,8 @@ def test_ctrl_c_in_pricing_stops_the_run_and_restores_the_model() -> None:
     with pytest.raises(KeyboardInterrupt):
         toy.loop().run()
 
-    assert toy.solver.restore_calls == 1
 
-
-def test_ctrl_c_in_an_lp_solve_stops_the_run_and_restores_the_model() -> None:
+def test_ctrl_c_in_an_lp_solve_stops_the_run() -> None:
     toy = CoverOneRow()
 
     def interrupted(lp: ScriptedMasterSolver) -> SolverStatus:
@@ -566,8 +629,6 @@ def test_ctrl_c_in_an_lp_solve_stops_the_run_and_restores_the_model() -> None:
     with pytest.raises(KeyboardInterrupt):
         toy.loop().run()
 
-    assert toy.solver.restore_calls == 1
-
 
 def test_duals_of_the_wrong_shape_are_refused() -> None:
     solver = MisbehavingMasterSolver()
@@ -576,8 +637,6 @@ def test_duals_of_the_wrong_shape_are_refused() -> None:
 
     with pytest.raises(ValueError, match="^MasterSolver.duals: expected one value per row$"):
         toy.loop().run()
-
-    assert solver.restore_calls == 1
 
 
 def test_duals_that_are_not_numbers_are_refused() -> None:
