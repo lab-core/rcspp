@@ -24,7 +24,6 @@ from .master_solvers import GurobipyMasterSolver, HighspyMasterSolver
 from .params import ColumnGenerationParams
 from .pricer import (
     Pricer,
-    PricingChanges,
     PricingRequest,
     PricingResult,
     PricingStageInfo,
@@ -58,7 +57,6 @@ __all__ = [
     "Pricer",
     "PricerEntry",
     "PricerIterationInfo",
-    "PricingChanges",
     "PricingRequest",
     "PricingResult",
     "PricingStage",
