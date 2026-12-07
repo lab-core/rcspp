@@ -1,0 +1,1 @@
+R201-cpp-bindings-highs-pricing_cd812a-artificial-graph_220e4d-column_generation_c4ce17-integer_4af6c6-statistics_dc24f2: Optimal, objective 1140.130144533556

@@ -1,0 +1,1 @@
+R201-package-highspy-pricing_2a227f-artificial-graph_220e4d-column_generation_c4ce17-integer_4af6c6-statistics_dc24f2: Optimal, objective 1140.1301445335528

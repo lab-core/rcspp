@@ -77,8 +77,10 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   first server run ran out of memory, `F-254`, `F-256`, `F-257`), `speed_table.py`. **Done on the server
   (2026-12-07, §7):** 240 rounds, all Optimal and adding up; the package's extra time over the C++ example from
   Python is 0.64-1.16 ms per iteration on every run (`F-258`), 1.2-5.1x the C++ example's own time but 0.97-1.24x its
-  whole run (`F-259`). **Next:** the user's answer on `Q-106`'s threshold (`D-572`, proposed: at most 2 ms per
-  iteration and 5 ms per 1,000 columns).
+  whole run (`F-259`). **Before and after the column arrays (§9):** the package's extra time per new column fell
+  from +8-10 to about 0 microseconds, the fixed ~0.7 ms per iteration unchanged (`F-264`); at 10,000 columns per call
+  19-40 ms per iteration became 2.2-2.8 ms (`F-265`); whole runs barely moved (`F-266`). **Next:** the user's answer
+  on `Q-106`'s threshold (`D-572`, proposed: at most 2 ms per iteration and 5 ms per 1,000 columns).
 - **The new stack (`T-1.40`, 2026-12-06 to 2026-12-07, `implementation.md`):** L0 is PR #143 (draft, into
   `feature/column-generation-v2`). L1 is PR #144 (draft, on #143's branch, no description yet): the package moved
   (`b9086e610`), then 11 deletion commits, one per dropped feature, to `5f12228d4`; the layers regrouped, deletions

@@ -189,3 +189,57 @@ the prototype passes. 2 ms is twice today's worst, room for the new stack's feat
 takes 2.5 s (R201, buckets) to 42 ms (C101, forward), so 2 ms is at most 5 % of an iteration there. The per-column
 bound catches a cost that grows with the columns, which the per-iteration bound alone could hide on few-column runs.
 Measured again at L1.8 and L5.2 with the same file and `speed_table.py`.
+
+Checked against §9: the code before the column arrays fails both bounds (2.5-6.4 ms per iteration on 8 of the 16
+runs, 10.9 and 11.5 ms per 1,000 columns on R201 and RC201 with buckets), so the rule catches the per-column cost it
+is meant to. At 10,000 columns per call (`speed-many.toml`) the fixed code takes 2.2-2.8 ms per iteration, over
+2 ms, from 0.3-0.5 microseconds per column on about 4,000 columns per iteration on average, but 0.7-1.1 ms per 1,000
+columns. So the per-iteration bound holds only on `speed.toml`'s 1,000 columns at most. Recommendation: keep the
+rule on `speed.toml` as stated, and run `speed-many.toml` as a further check on the per-1,000-columns bound alone.
+
+## 9. Before and after the column arrays, on the server (2026-12-07)
+
+The same measurement on the code before the column arrays: `test/column-generation-timers-before`, `0f66c914` with
+the timers and `RC201_25` cherry-picked (`27ecbfbf1`; in the old loop the LP timer covers only the LP solve, the
+column add timed apart, as in §2). Two plans, each on both versions, all on the home server, one process:
+
+- `speed.toml`, 240 rounds before (`benchmark-results/colgen/home-server/speed-before/`), against §7's run after;
+- `speed-many.toml` (the bucket pricing of `speed.toml` on R201_50 and R201, 10,000 columns per call in place of
+  1,000; package and C++ example from Python, 3 rounds): `many-before/` and `many-after/`. 5 of R201_50's 33
+  iterations and 30 of R201's 78 hit the 10,000 cap; the rest are tabu iterations with under 100 columns.
+
+Every round finished Optimal and adds up; before and after take exactly the same iterations, columns and LP value on
+every run (the C++ example's own time unchanged, a control). Other processes used at most 16 % of the processor on
+average in a run (2 % in the many-column runs); the largest run peaked at 1,005 MB. Tables:
+`speed-before-tables.md`, `many-before-tables.md`, `many-after-tables.md` next to the folders.
+
+Each cell: before, after. The extra time is the package's time outside LP solves and search less the C++ example's
+(from Python); the fixed and per-column parts are §7's straight line.
+
+| plan | pricing | instance | new columns per iteration: median, largest | package's extra time per iteration (ms) | package's extra time per 1,000 columns (ms) | package's extra fixed time per iteration (ms) | package's extra time per new column (microseconds) | package's whole run time, divided by the C++ example's |
+|---|---|---|---|---|---|---|---|---|
+| speed.toml | forward exact | C101_25 | 28, 113 | 1.11, 0.90 | 29.7, 24.2 | 0.57, 0.66 | +10.24, +1.65 | 1.28, 1.24 |
+| speed.toml | forward exact | R201_25 | 34, 1000 | 2.76, 1.03 | 12.4, 4.7 | 0.68, 0.71 | +8.82, +0.62 | 0.99, 1.01 |
+| speed.toml | forward exact | RC201_25 | 24, 535 | 1.52, 0.91 | 17.7, 10.6 | 0.69, 0.74 | +8.88, +0.61 | 1.06, 1.03 |
+| speed.toml | forward exact | C101_50 | 24, 217 | 1.33, 1.00 | 27.4, 20.7 | 0.67, 0.72 | +9.05, +0.75 | 1.14, 1.12 |
+| speed.toml | forward exact | R201_50 | 76, 1000 | 3.63, 0.93 | 12.2, 3.1 | 0.90, 0.70 | +8.67, -0.01 | 1.01, 0.98 |
+| speed.toml | forward exact | RC201_50 | 62, 1000 | 2.49, 0.94 | 15.0, 5.6 | 0.95, 0.80 | +8.17, +0.16 | 1.01, 0.99 |
+| speed.toml | forward exact | C101 | 32, 235 | 1.49, 1.16 | 33.1, 25.8 | 0.76, 0.75 | +8.78, +0.59 | 1.06, 1.04 |
+| speed.toml | tabu, then buckets | C101_25 | 7, 440 | 0.93, 0.80 | 35.3, 30.5 | 0.63, 0.71 | +8.62, +0.19 | 1.05, 1.05 |
+| speed.toml | tabu, then buckets | R201_25 | 20, 1000 | 2.48, 0.97 | 13.2, 5.2 | 0.65, 0.71 | +8.49, +0.36 | 1.12, 1.08 |
+| speed.toml | tabu, then buckets | RC201_25 | 8, 1000 | 1.92, 0.90 | 14.2, 6.7 | 0.67, 0.75 | +8.34, +0.26 | 1.07, 1.05 |
+| speed.toml | tabu, then buckets | C101_50 | 10, 854 | 1.00, 0.87 | 38.3, 33.5 | 0.68, 0.76 | +7.97, +0.07 | 1.03, 1.02 |
+| speed.toml | tabu, then buckets | R201_50 | 20, 1000 | 3.81, 1.06 | 12.0, 3.3 | 0.70, 0.80 | +9.25, +0.06 | 1.02, 0.99 |
+| speed.toml | tabu, then buckets | RC201_50 | 20, 1000 | 3.87, 1.15 | 11.9, 3.5 | 0.73, 0.81 | +9.05, +0.38 | 1.03, 1.00 |
+| speed.toml | tabu, then buckets | C101 | 6, 1000 | 1.15, 0.93 | 37.3, 30.1 | 0.73, 0.78 | +8.71, +0.37 | 1.02, 0.99 |
+| speed.toml | tabu, then buckets | R201 | 1000, 1000 | 6.13, 0.64 | 10.9, 1.1 | 0.70, 0.80 | +9.46, -0.72 | 1.00, 0.98 |
+| speed.toml | tabu, then buckets | RC201 | 1000, 1000 | 6.40, 1.04 | 11.5, 1.9 | 0.70, 0.81 | +9.59, -0.21 | 0.99, 0.97 |
+| speed-many.toml | tabu, then buckets | R201_50 | 20, 10000 | 18.99, 2.22 | 9.8, 1.1 | 0.80, 0.88 | +9.24, +0.48 | 1.04, 1.00 |
+| speed-many.toml | tabu, then buckets | R201 | 52, 10000 | 40.33, 2.83 | 10.1, 0.7 | 0.78, 0.89 | +9.72, +0.33 | 1.00, 0.98 |
+
+| ID | finding |
+|---|---|
+| F-264 | **The column arrays removed the package's cost per column, and only that:** before, the package's extra time per new column was +8.0 to +10.2 microseconds on all 18 runs (of which +5.3 to +7.4 in adding the columns to the LP); after, -0.72 to +0.75 on 17 runs (+1.65 on C101_25 forward). The extra fixed time per iteration did not move (0.57-0.95 ms before, 0.66-0.89 ms after): it is the one highspy call adding the columns plus the loop, not the columns |
+| F-265 | **With many columns the difference is a factor 8 to 14:** at 10,000 columns per call the package's extra time per iteration goes from 19.0 to 2.2 ms (R201_50) and from 40.3 to 2.8 ms (R201); per 1,000 columns from 9.8-10.1 to 0.7-1.1 ms; against the C++ example's own time, from +499 % and +411 % to +59 % and +28 %. On `speed.toml` (1,000 columns at most) the per-iteration extra went from 0.93-6.40 ms to 0.64-1.16 ms, the largest drops where an iteration has the most columns (R201 and RC201 with buckets: 6.1-6.4 to 0.6-1.0 ms) |
+| F-266 | **The whole runs barely show it:** the package's whole run against the C++ example's is 0.99-1.28x before and 0.97-1.24x after on `speed.toml`, 1.00-1.04x before and 0.98-1.00x after at 10,000 columns. Even before, the extra time was 0.7-4.2 % of the runs between 10 and 20 s (4.2 % on R201_50 at 10,000 columns, 0.5 % after) and 0.05-0.5 % of the runs over 100 s, the LP solves and the search taking the rest; it weighs most on short runs (17 % of C101_25's 0.1 s forward run before, 14 % after, that run's extra being mostly fixed) |
+| F-267 | **10,000 columns per call make R201 slower, through the LP:** with buckets the C++ example takes 585 s (78 iterations, 311,393 columns; LP solves 400 s, search 184 s) against 275 s at 1,000 (106 iterations, 59,534 columns; 67 s and 208 s). The cap of 1,000 in `speed.toml` (`D-571`) is also the faster setting here |

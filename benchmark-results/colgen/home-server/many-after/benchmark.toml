@@ -1,0 +1,206 @@
+[benchmark]
+processes = 1
+repeats = 3
+timeout = 2100.0
+machine = "home-server"
+logs = true
+
+[[runs]]
+name = "R201_50-package-highspy-tabu-buckets-r-artificial-graph_220e4d-column_generation_c4ce17-integer_4af6c6-statistics_dc24f2"
+layer = "package"
+
+[runs.instance]
+type = "solomon"
+name = "R201_50"
+
+[runs.master]
+type = "highspy"
+
+[runs.master.parameters]
+
+[[runs.pricing.stages]]
+algorithm = "tabu"
+max_solutions = 20
+max_iterations = 1000
+
+[[runs.pricing.stages]]
+algorithm = "simple"
+direction = "bidirectional"
+bucket_width = 20
+bucket_resource = "time"
+half_way_point = 500
+critical_resource_index = 1
+max_solutions = 10000
+
+[runs.start]
+type = "artificial"
+cost_factor = 10000.0
+
+[runs.graph]
+relaxation = "ng"
+ng_size = 8
+
+[runs.column_generation]
+timeout_s = 1800.0
+
+[runs.integer]
+solve = false
+timeout_s = 60.0
+column_type = "binary"
+
+[runs.statistics]
+process = true
+solution = true
+iterations = [
+    "times",
+]
+
+[[runs]]
+name = "R201-package-highspy-tabu-buckets-r-artificial-graph_220e4d-column_generation_c4ce17-integer_4af6c6-statistics_dc24f2"
+layer = "package"
+
+[runs.instance]
+type = "solomon"
+name = "R201"
+
+[runs.master]
+type = "highspy"
+
+[runs.master.parameters]
+
+[[runs.pricing.stages]]
+algorithm = "tabu"
+max_solutions = 20
+max_iterations = 1000
+
+[[runs.pricing.stages]]
+algorithm = "simple"
+direction = "bidirectional"
+bucket_width = 20
+bucket_resource = "time"
+half_way_point = 500
+critical_resource_index = 1
+max_solutions = 10000
+
+[runs.start]
+type = "artificial"
+cost_factor = 10000.0
+
+[runs.graph]
+relaxation = "ng"
+ng_size = 8
+
+[runs.column_generation]
+timeout_s = 1800.0
+
+[runs.integer]
+solve = false
+timeout_s = 60.0
+column_type = "binary"
+
+[runs.statistics]
+process = true
+solution = true
+iterations = [
+    "times",
+]
+
+[[runs]]
+name = "R201_50-cpp-bindings-highs-tabu-buckets-r-artificial-graph_220e4d-column_generation_c4ce17-integer_4af6c6-statistics_dc24f2"
+layer = "cpp-bindings"
+
+[runs.instance]
+type = "solomon"
+name = "R201_50"
+
+[runs.master]
+type = "highs"
+
+[runs.master.parameters]
+
+[[runs.pricing.stages]]
+algorithm = "tabu"
+max_solutions = 20
+max_iterations = 1000
+
+[[runs.pricing.stages]]
+algorithm = "simple"
+direction = "bidirectional"
+bucket_width = 20
+bucket_resource = "time"
+half_way_point = 500
+critical_resource_index = 1
+max_solutions = 10000
+
+[runs.start]
+type = "artificial"
+cost_factor = 10000.0
+
+[runs.graph]
+relaxation = "ng"
+ng_size = 8
+
+[runs.column_generation]
+timeout_s = 1800.0
+
+[runs.integer]
+solve = false
+timeout_s = 60.0
+column_type = "binary"
+
+[runs.statistics]
+process = true
+solution = true
+iterations = [
+    "times",
+]
+
+[[runs]]
+name = "R201-cpp-bindings-highs-tabu-buckets-r-artificial-graph_220e4d-column_generation_c4ce17-integer_4af6c6-statistics_dc24f2"
+layer = "cpp-bindings"
+
+[runs.instance]
+type = "solomon"
+name = "R201"
+
+[runs.master]
+type = "highs"
+
+[runs.master.parameters]
+
+[[runs.pricing.stages]]
+algorithm = "tabu"
+max_solutions = 20
+max_iterations = 1000
+
+[[runs.pricing.stages]]
+algorithm = "simple"
+direction = "bidirectional"
+bucket_width = 20
+bucket_resource = "time"
+half_way_point = 500
+critical_resource_index = 1
+max_solutions = 10000
+
+[runs.start]
+type = "artificial"
+cost_factor = 10000.0
+
+[runs.graph]
+relaxation = "ng"
+ng_size = 8
+
+[runs.column_generation]
+timeout_s = 1800.0
+
+[runs.integer]
+solve = false
+timeout_s = 60.0
+column_type = "binary"
+
+[runs.statistics]
+process = true
+solution = true
+iterations = [
+    "times",
+]

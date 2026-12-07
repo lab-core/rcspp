@@ -1,0 +1,1 @@
+C101-cpp-native-highs-pricing_c9b36a-artificial-graph_220e4d-column_generation_c4ce17-integer_4af6c6-statistics_dc24f2: Optimal, objective 828.936866942834

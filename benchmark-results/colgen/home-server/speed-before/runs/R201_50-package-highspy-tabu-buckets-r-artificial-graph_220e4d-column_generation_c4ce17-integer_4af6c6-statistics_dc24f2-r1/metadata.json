@@ -1,0 +1,71 @@
+{
+  "start": "2026-12-07T16:22:37.574+00:00",
+  "end": "2026-12-07T16:22:45.571+00:00",
+  "processor_seconds": 8.629999999999999,
+  "source": {
+    "commit": "27ecbfbf1b0a2dc3bef6d3cb0fc13da28c4fd702",
+    "uncommitted_changes": false,
+    "changes_digest": null,
+    "branch": "test/column-generation-timers-before"
+  },
+  "code": {
+    "rcspp": "/home/leo/rcspp/build-python/python/rcspp/__init__.py",
+    "core": "/home/leo/rcspp/build-python/python/rcspp/_core.cpython-312-x86_64-linux-gnu.so",
+    "core_file": {
+      "bytes": 18445672,
+      "modified": "2026-12-07T16:04:32.866543+00:00"
+    },
+    "build": "/home/leo/rcspp/build-python",
+    "generator": "Ninja",
+    "build_type": "Release",
+    "compiler": "/usr/bin/c++",
+    "compiler_id": "GNU",
+    "compiler_version": "13.3.0",
+    "options": {
+      "USE_COLUMN_GENERATION_EXAMPLE": "ON",
+      "USE_COLUMN_GENERATION_EXAMPLE_GUROBI": "ON",
+      "USE_COLUMN_GENERATION_EXAMPLE_HIGHS": "ON",
+      "USE_COVERAGE": "OFF",
+      "USE_DOTNET_STD_21": "ON",
+      "USE_EXAMPLES": "ON",
+      "USE_PYTHON": "ON",
+      "USE_TESTS": "OFF"
+    }
+  },
+  "versions": {
+    "python": "3.12.16",
+    "rcspp": "0.0.2.dev1",
+    "numpy": "2.5.5",
+    "highspy": "1.15.1",
+    "highspy_highs": "1.15.1",
+    "highs": "1.15.1"
+  },
+  "machine": {
+    "label": "home-server",
+    "system": "Linux-6.8.0-149-generic-x86_64-with-glibc2.39",
+    "processor": "Intel(R) Celeron(R) CPU 2950M @ 2.00GHz",
+    "physical_cores": 2,
+    "logical_cores": 2,
+    "memory_bytes": 8236953600
+  },
+  "benchmark": {
+    "processes": 1,
+    "solver_threads": null,
+    "integer_threads": null
+  },
+  "exit_code": 0,
+  "outcome": "finished",
+  "started": "2026-12-07T16:22:37.050+00:00",
+  "wall_seconds": 8.69471255200915,
+  "load": {
+    "interval_seconds": 1.0,
+    "samples": 11,
+    "other_processor_percent_mean": 1.266551525550863,
+    "other_processor_percent_max": 34.782608730862854,
+    "memory_used_bytes_mean": 843647162,
+    "memory_used_bytes_max": 860233728,
+    "frequency_mhz_mean": 1722.7207272727273,
+    "frequency_mhz_min": 797.962,
+    "on_battery": null
+  }
+}
