@@ -115,17 +115,14 @@ def test_a_pricing_result() -> None:
     result = layer.PricingResult()
     assert result.columns == []
     assert result.status == layer.PricingStatus.Unknown
-    assert result.min_reduced_cost_bound == -math.inf
     assert not result.exact_stage
 
     path = make_path(5.0, [(0, 1.0)], -1.0)
-    result = layer.PricingResult(
-        columns=[path], status=layer.PricingStatus.Optimal, min_reduced_cost_bound=0.0
-    )
+    result = layer.PricingResult(columns=[path], status=layer.PricingStatus.Optimal)
     result.exact_stage = True
     result.columns = [path, path]
     assert result.columns[0].column.cost == 5.0 and len(result.columns) == 2
-    assert result.exact_stage and result.min_reduced_cost_bound == 0.0
+    assert result.exact_stage
 
 
 # MARK: Batches

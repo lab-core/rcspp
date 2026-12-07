@@ -5,7 +5,6 @@
 switches, the fields they fill, and the progress log."""
 
 import logging
-import math
 import os
 import sys
 
@@ -222,7 +221,7 @@ def test_the_switches_change_nothing_else() -> None:
         full.objective,
         full.iterations,
     )
-    assert [info.lower_bound for info in plain_seen] == [info.lower_bound for info in full_seen]
+    assert [info.objective for info in plain_seen] == [info.objective for info in full_seen]
 
 
 # MARK: The log
@@ -255,15 +254,12 @@ def test_the_log_has_every_nth_iteration_the_last_one_and_the_end(
     assert logged(caplog, 0) == []
 
 
-def test_a_log_line_shows_the_bound_and_the_gap(caplog: pytest.LogCaptureFixture) -> None:
+def test_a_log_line_shows_the_lp_value(caplog: pytest.LogCaptureFixture) -> None:
     first, second, _ = logged(caplog, 1)
-
-    # 100 + 1 path * (-90 - 2) = 8, a gap of 92 (92 %).
-    assert "LP value 100" in first and "bound 8 " in first and "gap 92 (92.00%)" in first
-    assert "bound 10 " in second and "gap 0 (0.00%)" in second
+    assert first.endswith("LP value 100") and second.endswith("LP value 10")
 
 
-def test_an_unknown_bound_is_logged_as_a_dash(caplog: pytest.LogCaptureFixture) -> None:
+def test_unmeasured_times_are_logged_as_a_dash(caplog: pytest.LogCaptureFixture) -> None:
     solver = ScriptedMasterSolver()
     master = MasterProblem(solver)
     master.add_rows(1, RowSense.GreaterEqual, 1.0)
@@ -278,9 +274,9 @@ def test_an_unknown_bound_is_logged_as_a_dash(caplog: pytest.LogCaptureFixture) 
         result = ColumnGeneration(master, params).run()
 
     line, end = (record.getMessage() for record in caplog.records)
-    assert result.lower_bound == -math.inf
-    assert "LP -  pricing -" in line and "bound -  gap -" in line
-    assert end.startswith("NotProven after 1 iterations") and end.endswith("bound -")
+    assert result.status == ColumnGenerationStatus.NotProven
+    assert "LP -  pricing -" in line
+    assert end.startswith("NotProven after 1 iterations")
 
 
 def test_a_run_without_an_iteration_logs_its_end(caplog: pytest.LogCaptureFixture) -> None:
