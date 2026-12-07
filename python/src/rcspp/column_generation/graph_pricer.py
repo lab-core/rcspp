@@ -259,9 +259,8 @@ class GraphPricer(Pricer):
 
         Returns:
             The paths below the threshold as columns, each with its original cost and
-            rows. The status is ``Optimal`` and ``min_reduced_cost_bound`` the best path
-            found (the threshold when there is none) only after an exact stage whose
-            search is a proof; otherwise ``SolverLimit`` and ``-inf``. When the request
+            rows. The status is ``Optimal`` only after an exact stage whose search is a
+            proof; otherwise ``SolverLimit``. When the request
             asks for ``search_details``, one :class:`PricingStageInfo` per stage run.
 
         Raises:
@@ -376,16 +375,11 @@ def _to_pricing_result(searched: SolveResult, exact: bool, threshold: float) -> 
     path)."""
     result = PricingResult(exact_stage=exact, status=PricingStatus.SolverLimit)
 
-    best = threshold
-
     for solution in searched.solutions:
-        best = min(best, solution.cost)
-
         if solution.cost < threshold:
             result.columns.append(solution)
 
     if exact and searched.proven:
         result.status = PricingStatus.Optimal
-        result.min_reduced_cost_bound = best
 
     return result

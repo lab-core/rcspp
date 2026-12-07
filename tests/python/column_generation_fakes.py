@@ -58,7 +58,7 @@ def make_path(cost: float, rows: Sequence[tuple[int, float]], reduced_cost: floa
 
 def proven_none() -> PricingResult:
     """No column, proven by an exact stage."""
-    return PricingResult(status=PricingStatus.Optimal, min_reduced_cost_bound=0.0, exact_stage=True)
+    return PricingResult(status=PricingStatus.Optimal, exact_stage=True)
 
 
 class ReceivedColumn(NamedTuple):

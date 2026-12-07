@@ -296,13 +296,11 @@ def test_every_feature_together_gives_the_lp_and_a_plan(
     # The LP of every route, reached by pricing from the artificial columns alone.
     assert result.status == ColumnGenerationStatus.Optimal
     assert result.objective == pytest.approx(lp, rel=TOLERANCE)
-    assert result.lower_bound == pytest.approx(lp, rel=TOLERANCE)
     assert result.statistics.artificial_columns == CUSTOMERS  # the start's, none left in use
 
-    # Every iteration reached the iteration hook, each bound below the LP; the convergence
-    # hook ran twice, the second time on the same LP.
+    # Every iteration reached the iteration hook; the convergence hook ran twice, the second
+    # time on the same LP.
     assert [info.iteration for info in seen] == list(range(1, len(seen) + 1))
-    assert all(info.lower_bound <= lp + TOLERANCE * abs(lp) for info in seen)
     assert seen[-1].objective == pytest.approx(lp, rel=TOLERANCE)
     assert len(converged) == 2
     assert converged[1].objective == pytest.approx(lp, rel=TOLERANCE)

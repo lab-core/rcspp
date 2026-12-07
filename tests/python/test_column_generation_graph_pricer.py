@@ -105,7 +105,6 @@ def test_returns_the_paths_below_the_threshold_as_columns() -> None:
     assert path.cost == -7.0
     assert path.column.cost == COST_A
     assert [(row.index, row.coefficient) for row in path.column.rows] == [(0, 1.0)]
-    assert result.min_reduced_cost_bound == -7.0
 
 
 def test_nothing_below_the_threshold_is_a_proof() -> None:
@@ -114,7 +113,6 @@ def test_nothing_below_the_threshold_is_a_proof() -> None:
 
     assert result.status == PricingStatus.Optimal and result.exact_stage
     assert result.columns == []
-    assert result.min_reduced_cost_bound == -0.5
 
 
 def test_the_default_request_asks_for_negative_reduced_costs() -> None:
@@ -130,7 +128,6 @@ def test_a_heuristic_stage_that_finds_columns_stops_the_call() -> None:
     # Found by the greedy stage, which proves nothing.
     assert len(result.columns) == 1
     assert result.status == PricingStatus.SolverLimit and not result.exact_stage
-    assert result.min_reduced_cost_bound == -math.inf
 
 
 def test_a_stage_that_finds_nothing_hands_over_to_the_next() -> None:
@@ -205,14 +202,13 @@ def test_a_search_that_is_not_a_proof_proves_nothing(monkeypatch: pytest.MonkeyP
         monkeypatch.setattr(pricer.graph, "solve", Searches(answer))
         result = pricer.price(np.array([1.0, 1.0]), threshold(-0.5))
         assert result.status == PricingStatus.SolverLimit
-        assert result.exact_stage and result.min_reduced_cost_bound == -math.inf
+        assert result.exact_stage
 
 
-def test_a_path_at_the_threshold_is_not_a_column_but_bounds_the_best() -> None:
+def test_a_path_at_the_threshold_is_not_a_column() -> None:
     # A path of reduced cost exactly the threshold is not below it.
     result = GraphPricer(two_path_graph()).price(np.array([5.0, 0.0]), threshold(-2.0))
     assert result.columns == []
-    assert result.min_reduced_cost_bound == -2.0
 
 
 # MARK: Time
@@ -487,7 +483,7 @@ def test_the_paths_a_search_returns_at_the_threshold_are_not_columns() -> None:
 
     assert found == [-2.0]
     assert result.columns == []
-    assert result.status == PricingStatus.Optimal and result.min_reduced_cost_bound == -2.0
+    assert result.status == PricingStatus.Optimal
 
 
 def test_a_stage_with_its_own_search_needs_exact_and_nothing_else() -> None:
