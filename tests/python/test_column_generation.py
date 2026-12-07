@@ -70,8 +70,6 @@ def test_option_defaults_and_attributes() -> None:
 
     request = layer.PricingRequest()
     assert request.reduced_cost_threshold == 0.0 and request.timeout_s == math.inf
-    changes = layer.PricingChanges(costs=True)
-    assert changes.costs and not changes.bounds and not changes.structure
 
 
 def test_the_option_records_are_frozen() -> None:
@@ -79,7 +77,6 @@ def test_the_option_records_are_frozen() -> None:
     records: list[Any] = [
         layer.IntegerParams(),
         layer.PricingRequest(),
-        layer.PricingChanges(),
     ]
 
     for record in records:
@@ -95,14 +92,11 @@ def test_a_pricing_result() -> None:
     result = layer.PricingResult()
     assert result.columns == []
     assert result.status == layer.PricingStatus.Unknown
-    assert not result.exact_stage
 
     path = make_path(5.0, [(0, 1.0)], -1.0)
     result = layer.PricingResult(columns=[path], status=layer.PricingStatus.Optimal)
-    result.exact_stage = True
     result.columns = [path, path]
     assert result.columns[0].column.cost == 5.0 and len(result.columns) == 2
-    assert result.exact_stage
 
 
 # MARK: Batches
@@ -270,34 +264,16 @@ class Pricing(layer.Pricer):
         request: layer.PricingRequest = layer.PricingRequest(),
     ) -> layer.PricingResult:
         return layer.PricingResult(
-            columns=[make_path(5.0, [(0, 1.0)], -1.0)],
+            columns=[make_path(5.0, [(0, 1.0)], request.reduced_cost_threshold)],
             status=layer.PricingStatus.Optimal,
-            exact_stage=request.reduced_cost_threshold < 0.0,
         )
-
-    def cost_scale(self) -> float:
-        return 3.0
-
-
-class OnlyPrice(layer.Pricer):
-    """A pricer that keeps the default of every optional method."""
-
-    def price(
-        self, duals: Any, request: layer.PricingRequest = layer.PricingRequest()
-    ) -> layer.PricingResult:
-        return layer.PricingResult()
 
 
 def test_a_python_pricer() -> None:
     pricer = Pricing()
     result = pricer.price(np.array([1.0]), layer.PricingRequest(reduced_cost_threshold=-1.0))
-    assert result.exact_stage and result.columns[0].column.cost == 5.0
-    assert pricer.cost_scale() == 3.0
-
-    # The optional methods' defaults.
-    default = OnlyPrice()
-    assert default.cost_scale() == 1.0
-    default.update(layer.PricingChanges(costs=True))
+    assert result.status == layer.PricingStatus.Optimal
+    assert result.columns[0].column.cost == 5.0 and result.columns[0].cost == -1.0
 
 
 # MARK: Importing

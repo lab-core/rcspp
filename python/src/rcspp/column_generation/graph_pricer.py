@@ -302,12 +302,6 @@ class GraphPricer(Pricer):
         result.search_details = tuple(details)
         return result
 
-    def cost_scale(self) -> float:
-        """The largest absolute arc cost (original costs, not reduced ones)."""
-        self._internals._flush()
-        graph = self._internals._graph
-        return max((abs(graph.get_arc(arc_id).cost) for arc_id in graph.arc_ids()), default=0.0)
-
     def _search(
         self,
         index: int,
@@ -373,7 +367,7 @@ def _to_pricing_result(searched: SolveResult, exact: bool, threshold: float) -> 
     """Keeps the paths below the threshold, and proves only when an exact stage's search
     is a proof (``searched.proven``: it finished, and dropped no label that could hide a
     path)."""
-    result = PricingResult(exact_stage=exact, status=PricingStatus.SolverLimit)
+    result = PricingResult(status=PricingStatus.SolverLimit)
 
     for solution in searched.solutions:
         if solution.cost < threshold:
