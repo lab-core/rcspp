@@ -82,8 +82,8 @@ Status: `-` todo, `~` in progress, `x` done. Sizes: S < 200 lines changed, M < 1
 
 | # | task | size | status |
 |---|---|---|---|
-| L0.1 | Backups of `simplification.md` §5.1 pushed (stack, plans); the pricing schedule's done | S | ~ (1 of 3) |
-| L0.2 | The new branch from `main`: `feature/column-generation-v2` (`D-563`) | S | - |
+| L0.1 | Backups of `simplification.md` §5.1 pushed: stack `0f66c914`, plans `03f13bcab`, pricing schedule `c3215efbb` (2026-12-06) | S | x |
+| L0.2 | The new branch from `main`: `feature/column-generation-v2` (`D-563`), pushed at `main`'s `bdff154d` (2026-12-06) | S | x |
 | L0.3 | **Speed baseline on the old stack**, while it runs: the replay of §2, 3 rounds, on C101_25 and R201_25 (+ heuristic pricing on C101_25's 56 iterations); the dual files saved under `benchmark-results/colgen/` for later | S | x |
 | L0.4 | **Profile the package's replay** (buckets and forward): the share of reduced costs, column conversion, result building | S | x |
 | L0.5 | One binding call, `SolveResult.column_arrays(threshold) -> ColumnArrays` (`D-536`, `D-562`): prototype part 1 (`replay-speed.md` §5) ported with its tests, minus node ids; next gain if wanted: arrays written into numpy directly | M | ~ |
