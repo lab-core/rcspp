@@ -83,7 +83,7 @@ Status: `-` todo, `~` in progress, `x` done. Sizes: S < 200 lines changed, M < 1
 | # | task | size | status |
 |---|---|---|---|
 | L0.1 | Backups of `simplification.md` §5.1 pushed (stack, plans); the pricing schedule's done | S | ~ (1 of 3) |
-| L0.2 | The new branch from `main` (name: `Q-108`) | S | - |
+| L0.2 | The new branch from `main`: `feature/column-generation-v2` (`D-563`) | S | - |
 | L0.3 | **Speed baseline on the old stack**, while it runs: the replay of §2, 3 rounds, on C101_25 and R201_25 (+ heuristic pricing on C101_25's 56 iterations); the dual files saved under `benchmark-results/colgen/` for later | S | x |
 | L0.4 | **Profile the package's replay** (buckets and forward): the share of reduced costs, column conversion, result building | S | x |
 | L0.5 | One binding call, `SolveResult.column_arrays(threshold) -> ColumnArrays` (`D-536`, `D-562`): prototype part 1 (`replay-speed.md` §5) ported with its tests, minus node ids; next gain if wanted: arrays written into numpy directly | M | ~ |
@@ -153,7 +153,7 @@ Status: `-` todo, `~` in progress, `x` done. Sizes: S < 200 lines changed, M < 1
 |---|---|---|
 | Q-106 | "Clearly as fast": the rule to drop the C++ example | the overhead (total minus LP solves minus search) per iteration, package against C++ bindings, plus whole runs; the threshold set from L0.9's numbers (the user, 2026-12-06: a small share of a long run can still hide a large overhead gap) |
 | Q-107 | The row mapping | → `D-537`: identity only for now |
-| Q-108 | The new branch's name (`D-12`) | `feature/column-generation-v2`, each layer's PR branch `feature/column-generation-v2-<layer>` |
+| Q-108 | The new branch's name (`D-12`) | → `D-563` |
 | Q-130 | The master's handling | → `D-556` (and `D-555`, the minimal integer solve) |
 | Q-110 | The convexity row | → `D-538`: kept, `convexity_row=k` |
 | Q-131 | Starting columns as `(cost, rows)` | → `D-558`: no `add_columns`, the user's own variables |
