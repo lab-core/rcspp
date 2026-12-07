@@ -569,16 +569,18 @@ def test_an_integer_status_that_is_not_a_solver_status_is_refused() -> None:
         toy.loop().run(solve_integer=True)
 
 
-def test_the_log_ends_with_the_integer_solve(caplog: pytest.LogCaptureFixture) -> None:
+def test_the_log_shows_the_integer_solve_start_and_end(caplog: pytest.LogCaptureFixture) -> None:
     toy = CoverOneRow()
     toy.solver.integer_objective = 12.0
 
     with caplog.at_level(logging.INFO, logger="rcspp.column_generation"):
         toy.loop(ColumnGenerationParams(log_frequency=1)).run(solve_integer=True)
 
-    assert re.fullmatch(
-        r"integer solve Optimal, \d+\.\d\d s, value 12", caplog.records[-1].getMessage()
-    )
+    # The end of the loop, then the integer solve's start and end.
+    *_, end, started, ended = (record.getMessage() for record in caplog.records)
+    assert end.startswith("Optimal after 2 iterations")
+    assert started == "integer solve started: 1 generated columns"
+    assert re.fullmatch(r"integer solve Optimal, \d+\.\d\d s, value 12", ended)
 
 
 # MARK: Errors

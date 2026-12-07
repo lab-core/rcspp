@@ -185,8 +185,9 @@ added and the total, the times, the duals, and what each pricer did (`PricerInfo
 columns, its best reduced cost, its time and its stages).  Returning `True` stops the run with the
 status `Stopped`; change the model if you need to, then `run()` again.
 
-`ColumnGenerationParams(log_frequency=n)` logs a line every `n` iterations, and one at the end,
-to the logger `rcspp.column_generation` at level INFO.
+`ColumnGenerationParams(log_frequency=n)` logs a line when the run starts, every `n` iterations
+and at the end, and one before and after the integer solve, to the logger
+`rcspp.column_generation` at level INFO.
 
 ### The integer solve
 

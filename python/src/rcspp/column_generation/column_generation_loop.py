@@ -4,6 +4,7 @@
 """The column generation loop: solve the master LP, price its duals, add columns."""
 
 import logging
+import math
 import operator
 import time
 from dataclasses import dataclass, replace
@@ -232,10 +233,19 @@ class ColumnGeneration:
             )
 
         start = time.perf_counter()
+        logs = self._params.log_frequency > 0
+
+        if logs:
+            _log_start(len(self._pricers), self._number_of_columns, self._params.timeout_s)
+
         result = self._iterate(start)
 
         if not solve_integer:
             return result
+
+        # The integer solve may run long, under the model's own time limit.
+        if logs:
+            _log_integer_start(self._number_of_columns)
 
         integer_start = time.perf_counter()
         integer_status = _checked(self._solver.solve_integer(), "solve_integer")
@@ -256,7 +266,7 @@ class ColumnGeneration:
             integer_objective=integer_objective,
         )
 
-        if self._params.log_frequency > 0:
+        if logs:
             _log_integer(integer_status, integer_seconds, integer_objective)
 
         return result
@@ -525,6 +535,16 @@ def _pricer_info(priced: PricingResult, convexity_dual: float, seconds: float) -
     )
 
 
+def _log_start(pricers: int, columns: int, timeout_s: float) -> None:
+    """The first line of the progress log: what the run starts from."""
+    logger.info(
+        "run started: %d pricers, %d generated columns so far, %s",
+        pricers,
+        columns,
+        "no time limit" if math.isinf(timeout_s) else f"time limit {timeout_s:g} s",
+    )
+
+
 def _log_iteration(info: IterationInfo) -> None:
     """One line of the progress log."""
     logger.info(
@@ -553,6 +573,11 @@ def _log_end(result: ColumnGenerationResult) -> None:
         statistics.generated_columns,
         "-" if result.objective is None else f"{result.objective:.6g}",
     )
+
+
+def _log_integer_start(columns: int) -> None:
+    """The line of the progress log before the integer solve."""
+    logger.info("integer solve started: %d generated columns", columns)
 
 
 def _log_integer(status: SolverStatus, seconds: float, objective: float | None) -> None:

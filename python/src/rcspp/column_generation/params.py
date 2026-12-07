@@ -22,9 +22,10 @@ class ColumnGenerationParams:
             (:meth:`MasterSolver.dual_tolerance`): the LP solver would leave a column improving
             by less out of its basis, and pricing would return it again and again. For costs
             far from 1, use a larger tolerance.
-        log_frequency: Log a line every this many iterations, the last one too, and one
-            when the run ends, to the logger ``rcspp.column_generation`` at level INFO; 0 (the
-            default) logs nothing.
+        log_frequency: Log a line every this many iterations, the last one too, one when
+            the run starts and one when it ends, and one before and after the integer solve,
+            to the logger ``rcspp.column_generation`` at level INFO; 0 (the default) logs
+            nothing.
         on_iteration: Called after every complete iteration (an LP solve, then pricing and
             the columns added) with an :class:`IterationInfo`, before the loop checks whether
             to stop. Returning ``True`` stops the run, with the status ``Stopped``; any other
