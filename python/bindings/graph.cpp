@@ -7,6 +7,7 @@
 #include <csignal>
 #include <cstdint>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -93,9 +94,16 @@ struct ColumnArrays {
         bool proven = false;
 };
 
+// A vector handed to numpy without a copy: the array owns it, and frees it with itself.
 template <typename T>
-static py::array_t<T> to_numpy(const std::vector<T>& values) {
-    return py::array_t<T>(static_cast<py::ssize_t>(values.size()), values.data());
+static py::array_t<T> to_numpy(std::vector<T>&& values) {
+    auto owned = std::make_unique<std::vector<T>>(std::move(values));
+    const auto size = static_cast<py::ssize_t>(owned->size());
+    const T* data = owned->data();
+    py::capsule owner(owned.get(),
+                      [](void* vector) { delete static_cast<std::vector<T>*>(vector); });
+    owned.release();  // the capsule frees it from now on
+    return py::array_t<T>(size, data, owner);
 }
 
 // Appends one column's entries in row order, a row listed twice given the sum of its entries.
@@ -184,15 +192,15 @@ static ColumnArrays column_arrays(const SolveResult& result, double threshold) {
         node_starts.push_back(static_cast<int64_t>(node_ids.size()));
     }
 
-    return ColumnArrays{to_numpy(costs),
-                        to_numpy(reduced_costs),
-                        to_numpy(starts),
-                        to_numpy(row_indices),
-                        to_numpy(values),
-                        to_numpy(path_starts),
-                        to_numpy(arc_ids),
-                        to_numpy(node_starts),
-                        to_numpy(node_ids),
+    return ColumnArrays{to_numpy(std::move(costs)),
+                        to_numpy(std::move(reduced_costs)),
+                        to_numpy(std::move(starts)),
+                        to_numpy(std::move(row_indices)),
+                        to_numpy(std::move(values)),
+                        to_numpy(std::move(path_starts)),
+                        to_numpy(std::move(arc_ids)),
+                        to_numpy(std::move(node_starts)),
+                        to_numpy(std::move(node_ids)),
                         best,
                         result.proven};
 }
@@ -277,8 +285,8 @@ static ColumnArrays make_column_arrays(
     const std::optional<py::object>& path_starts_in, const std::optional<py::object>& arc_ids_in,
     const std::optional<py::object>& node_starts_in, const std::optional<py::object>& node_ids_in,
     std::optional<double> best_reduced_cost, bool proven) {
-    const auto costs = copy_numbers<double>(costs_in, "costs", false);
-    const auto reduced_costs = copy_numbers<double>(reduced_costs_in, "reduced_costs", false);
+    auto costs = copy_numbers<double>(costs_in, "costs", false);
+    auto reduced_costs = copy_numbers<double>(reduced_costs_in, "reduced_costs", false);
     const auto given_starts = copy_numbers<int64_t>(starts_in, "starts", true);
     const auto given_rows = copy_numbers<int64_t>(row_indices_in, "row_indices", true);
     const auto given_values = copy_numbers<double>(values_in, "values", false);
@@ -333,15 +341,15 @@ static ColumnArrays make_column_arrays(
         reduced_costs.empty() ? std::numeric_limits<double>::infinity()
                               : *std::min_element(reduced_costs.begin(), reduced_costs.end()));
 
-    return ColumnArrays{to_numpy(costs),
-                        to_numpy(reduced_costs),
-                        to_numpy(starts),
-                        to_numpy(row_indices),
-                        to_numpy(values),
-                        to_numpy(path_starts),
-                        to_numpy(arc_ids),
-                        to_numpy(node_starts),
-                        to_numpy(node_ids),
+    return ColumnArrays{to_numpy(std::move(costs)),
+                        to_numpy(std::move(reduced_costs)),
+                        to_numpy(std::move(starts)),
+                        to_numpy(std::move(row_indices)),
+                        to_numpy(std::move(values)),
+                        to_numpy(std::move(path_starts)),
+                        to_numpy(std::move(arc_ids)),
+                        to_numpy(std::move(node_starts)),
+                        to_numpy(std::move(node_ids)),
                         best,
                         proven};
 }

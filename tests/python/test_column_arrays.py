@@ -4,6 +4,7 @@
 """ColumnArrays: a solve's paths below a threshold as column arrays, in one call
 (SolveResult.column_arrays), and columns built in Python."""
 
+import gc
 import math
 import os
 import sys
@@ -139,6 +140,18 @@ def test_a_real_solve_gives_its_solutions_columns() -> None:
         arcs = arrays.arc_ids[arrays.path_starts[position] : arrays.path_starts[position + 1]]
         assert nodes.tolist() == list(solution.path_node_ids)
         assert arcs.tolist() == list(solution.path_arc_ids)
+
+
+def test_an_array_outlives_its_column_arrays() -> None:
+    result = _result(_solution(-3.0, 10.0, [(0, 1.0), (2, 1.0)], [4, 5, 6], [0, 1, 3, 9]))
+    arrays = result.column_arrays(0.0)
+    row_indices = arrays.row_indices
+    node_ids = arrays.node_ids
+    del arrays, result
+    gc.collect()
+
+    np.testing.assert_array_equal(row_indices, [0, 2])
+    np.testing.assert_array_equal(node_ids, [0, 1, 3, 9])
 
 
 def _built(**changes: Any) -> ColumnArrays:
