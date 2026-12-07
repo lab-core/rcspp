@@ -115,7 +115,7 @@ borrows from part 2 where it fits.
 
 | # | commit | deletes, with every use and test | decision |
 |---|---|---|---|
-| 0 | `feat(python): the column generation package` (**move**) | nothing: the 19 package files and 12 test files as they are; `pyproject.toml`'s numpy, extras and pyright (paths to the C++ example and the benchmark left out); `tests/python/requirements.txt` | |
+| 0 | `feat(python): the column generation package` (**move**), `b9086e610` | nothing: the 19 package files and 12 test files as they are; `pyproject.toml`'s numpy, extras and pyright (paths to the C++ example and the benchmark left out; the wheel's CMake options stay for L5); `tests/python/requirements.txt` gains `highspy` but keeps `mip` (`test_vrp.py` stays until L4); `.flake8`'s A005 ignores for `types.py`, `statistics.py`. 698 passed | |
 | 1 | `refactor(column_generation): no component registry` | `registry.py` (`make_tolerances`, `make_initialization`, names in the params), its test; an algorithm by name stays (`graph.py`'s `_algorithm`) | S8 (the benchmark's) |
 | 2 | `refactor(column_generation): the master solver self-test in the tests` | `master_solver_self_test.py` from the package, its checks a helper of the adapter tests | `D-520` |
 | 3 | `refactor(column_generation): no debug checks` | `debug_checks.py`, `params.debug_checks`, the loop's `_check_solution` (dual signs, reduced costs), `test_column_generation_debug_checks.py` | `D-530` |
