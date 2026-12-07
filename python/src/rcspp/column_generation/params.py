@@ -8,7 +8,6 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from .statistics import IterationInfo, StatisticsParams
-from .types import RelaxationParams
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -18,8 +17,6 @@ class ColumnGenerationParams:
     Args:
         max_iterations: Maximum number of iterations (LP solves); no limit by default.
         timeout_s: Wall-clock limit of the run, in seconds.
-        relaxation: Options of every LP solve; its time limit is capped by what is left of
-            ``timeout_s``.
         reduced_cost_tolerance: A column improves when its reduced cost is below minus this.
             The loop never uses less than the master solver's own tolerance
             (:meth:`MasterSolver.dual_tolerance`): the LP solver would leave a column improving
@@ -38,7 +35,6 @@ class ColumnGenerationParams:
 
     max_iterations: float = math.inf
     timeout_s: float = math.inf
-    relaxation: RelaxationParams = field(default_factory=RelaxationParams)
     reduced_cost_tolerance: float = 1e-9
     statistics: StatisticsParams = field(default_factory=StatisticsParams)
     log_frequency: int = 0

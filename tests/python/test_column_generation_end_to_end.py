@@ -40,7 +40,6 @@ from rcspp.column_generation import (  # noqa: E402
     MasterProblem,
     MasterSolver,
     PricingStage,
-    RelaxationParams,
     SolverStatus,
 )
 from rcspp.graph import ResourceGraph  # noqa: E402
@@ -418,7 +417,7 @@ def interrupted_run(master: MasterProblem, interrupter: Callable[[threading.Even
     set when the run ends, and checks that the run raises KeyboardInterrupt."""
     pricer = ScriptedPricer()
     master.add_pricer(pricer)
-    params = ColumnGenerationParams(relaxation=RelaxationParams(timeout_s=120.0))
+    params = ColumnGenerationParams(timeout_s=120.0)
     done = threading.Event()
     thread = threading.Thread(target=interrupter, args=(done,))
     thread.start()

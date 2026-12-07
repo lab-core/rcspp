@@ -3,6 +3,7 @@
 #  SPDX-License-Identifier: MIT
 """The adapter to the LP/MIP solver that holds the master."""
 
+import math
 from abc import ABC, abstractmethod
 
 from .types import (
@@ -12,7 +13,6 @@ from .types import (
     IdArray,
     IntegerParams,
     OptionValue,
-    RelaxationParams,
     RowBatch,
     SolverStatus,
 )
@@ -72,11 +72,12 @@ class MasterSolver(ABC):
         """
 
     @abstractmethod
-    def solve_relaxation(self, params: RelaxationParams = RelaxationParams()) -> SolverStatus:
+    def solve_relaxation(self, timeout_s: float = math.inf) -> SolverStatus:
         """Solves the LP relaxation; integer variables are relaxed in place.
 
         Args:
-            params: The time limit, threads and log options.
+            timeout_s: The time limit of the solve, in seconds; the solver's other options
+                are the user's.
 
         Returns:
             The solver's status.

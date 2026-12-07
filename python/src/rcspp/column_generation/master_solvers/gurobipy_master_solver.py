@@ -22,7 +22,6 @@ from ..types import (
     IdArray,
     IntegerParams,
     OptionValue,
-    RelaxationParams,
     RowBatch,
     SolverStatus,
 )
@@ -79,9 +78,9 @@ class GurobipyMasterSolver(MasterSolver):
       type. The model must become an LP once relaxed (no SOS or general constraints). The
       types restored are those the variables had when first seen, and variables must not be
       deleted during the run.
-    - **Solver options:** every solve sets ``TimeLimit``, ``Threads`` and ``OutputFlag``
-      (and ``MIPGap`` for the integer solve) from its parameters, and puts the user's values
-      back after it. LP solves use primal simplex while ``Method`` is automatic.
+    - **Solver options:** an LP solve sets ``TimeLimit`` only, and uses primal simplex while
+      ``Method`` is automatic; the integer solve also sets ``Threads``, ``OutputFlag`` and
+      ``MIPGap`` from its parameters. Each puts the user's values back after it.
     - **Errors:** Gurobi's own errors are raised as ``gurobipy.GurobiError``, except a
       refused option (``ValueError``, as for every master solver).
     - **Ctrl-C:** Gurobi catches it during a solve and stops with the status ``INTERRUPTED``;
@@ -232,12 +231,12 @@ class GurobipyMasterSolver(MasterSolver):
 
     # MARK: The solves
 
-    def solve_relaxation(self, params: RelaxationParams = RelaxationParams()) -> SolverStatus:
+    def solve_relaxation(self, timeout_s: float = math.inf) -> SolverStatus:
         from gurobipy import GRB
 
         self._relax()
 
-        with self._solve_options(params.timeout_s, params.threads, params.verbose):
+        with self._solve_options(timeout_s):
             # After columns are added the last basis stays primal feasible, so primal simplex
             # resumes from it; a method the user chose is kept.
             if self._model.Params.Method == GRB.METHOD_AUTO:
@@ -353,16 +352,22 @@ class GurobipyMasterSolver(MasterSolver):
 
     @contextmanager
     def _solve_options(
-        self, timeout_s: float, threads: int, verbose: bool
+        self, timeout_s: float, threads: int | None = None, verbose: bool | None = None
     ) -> Generator[None, None, None]:
-        """The options every solve sets from its parameters, for the duration of the
-        solve: the user's values come back after it."""
-        with _temporary_parameters(
-            self._model,
-            TimeLimit=max(0.0, timeout_s),
-            Threads=threads,
-            OutputFlag=verbose,
-        ):
+        """The options a solve sets, for the duration of the solve: the user's values
+        come back after it.
+
+        Threads and the log stay the user's when not given.
+        """
+        parameters: dict[str, Any] = {"TimeLimit": max(0.0, timeout_s)}
+
+        if threads is not None:
+            parameters["Threads"] = threads
+
+        if verbose is not None:
+            parameters["OutputFlag"] = verbose
+
+        with _temporary_parameters(self._model, **parameters):
             yield
 
     def _relax(self) -> None:
