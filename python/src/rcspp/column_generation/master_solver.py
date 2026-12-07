@@ -6,16 +6,7 @@
 import math
 from abc import ABC, abstractmethod
 
-from .types import (
-    Capabilities,
-    ColumnBatch,
-    FloatArray,
-    IdArray,
-    IntegerParams,
-    OptionValue,
-    RowBatch,
-    SolverStatus,
-)
+from .types import ColumnBatch, FloatArray, IntegerParams, SolverStatus
 
 
 class MasterSolver(ABC):
@@ -30,36 +21,15 @@ class MasterSolver(ABC):
     assigns; the master solver maps ids to its own indices. The loop calls these methods a few
     times per iteration, never inside pricing.
 
-    Subclass it to use another solver: implement :meth:`number_of_rows`, :meth:`row_bounds`
-    (returns ``(lower, upper)``), :meth:`add_columns`, :meth:`solve_relaxation`,
-    :meth:`objective`, :meth:`duals` (returns one value per row), :meth:`primal` (returns one
-    value per id), :meth:`solve_integer`, :meth:`set_option` and :meth:`capabilities`;
-    :meth:`add_rows`, :meth:`farkas` (returns a ray or None), :meth:`dual_tolerance`,
-    :meth:`largest_user_cost` and :meth:`restore_user_model` are optional (:meth:`add_rows`
-    raises ``NotImplementedError`` unless overridden: the solver cannot add rows).
+    Subclass it to use another solver: implement :meth:`number_of_rows`, :meth:`add_columns`,
+    :meth:`solve_relaxation`, :meth:`objective`, :meth:`duals` (returns one value per row) and
+    :meth:`solve_integer`; :meth:`dual_tolerance` and :meth:`restore_user_model` are
+    optional. The rows are the user's: a master solver wraps a model that holds them.
     """
 
     @abstractmethod
     def number_of_rows(self) -> int:
         """The number of rows of the master."""
-
-    @abstractmethod
-    def row_bounds(self) -> tuple[FloatArray, FloatArray]:
-        """The bounds ``lower <= a*x <= upper`` of every row: ``(lower, upper)``."""
-
-    def add_rows(self, rows: RowBatch) -> None:
-        """Appends rows. Optional: only master solvers that set
-        :attr:`Capabilities.add_rows` override it; a master solver wrapping a user's
-        model, whose rows exist, does not.
-
-        New rows get the next row numbers. A master solver may refuse rows its solver cannot
-        hold, e.g. ranges: the batch then adds nothing.
-
-        Raises:
-            NotImplementedError: Unless overridden.
-            ValueError: For a row the solver cannot hold.
-        """
-        raise NotImplementedError("MasterSolver.add_rows: this master solver cannot add rows")
 
     @abstractmethod
     def add_columns(self, columns: ColumnBatch) -> None:
@@ -97,10 +67,6 @@ class MasterSolver(ABC):
         row."""
 
     @abstractmethod
-    def primal(self, ids: IdArray) -> FloatArray:
-        """The values of the given columns in the last solve: one per id."""
-
-    @abstractmethod
     def solve_integer(self, params: IntegerParams = IntegerParams()) -> SolverStatus:
         """Restores integrality, makes the generated columns of ``params.column_type``,
         solves.
@@ -109,35 +75,12 @@ class MasterSolver(ABC):
             The solver's status.
         """
 
-    def farkas(self) -> FloatArray | None:
-        """The Farkas ray of an infeasible LP, when :attr:`Capabilities.farkas` is set;
-        ``None`` when the master solver gives no ray (the default)."""
-        return None
-
-    @abstractmethod
-    def set_option(self, name: str, value: OptionValue) -> None:
-        """Sets a solver-specific option by name.
-
-        Raises:
-            ValueError: When the solver refuses the name or the value.
-        """
-
-    @abstractmethod
-    def capabilities(self) -> Capabilities:
-        """What this master solver supports."""
-
     def dual_tolerance(self) -> float:
         """The LP solver's own tolerance on reduced costs.
 
         E.g. Gurobi's ``OptimalityTol``: a column whose reduced cost is above minus this is
         priced out for the solver. The loop never asks pricers for less. 0 by default.
         """
-        return 0.0
-
-    def largest_user_cost(self) -> float:
-        """The largest absolute cost among the variables the master did not add: the
-        user's own, e.g. starting columns built in the model. 0 when there are none (the
-        default)."""
         return 0.0
 
     def restore_user_model(self) -> None:

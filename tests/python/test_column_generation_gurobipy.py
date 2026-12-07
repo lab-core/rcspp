@@ -122,32 +122,17 @@ def lp_solver(model: Any = None) -> Any:
     return solver
 
 
-def test_row_bounds_from_the_model() -> None:
+def test_the_rows_of_the_model() -> None:
     model = new_model()
     solver = layer.GurobipyMasterSolver(model, lp_rows(model))
-    lower, upper = solver.row_bounds()
-
     assert solver.number_of_rows() == 3
-    assert lower.tolist() == [2.0, 1.0, -math.inf]
-    assert upper.tolist() == [2.0, math.inf, 1.5]
     assert solver.model is model
-
-
-def test_gurobis_infinity_is_read_as_infinite() -> None:
-    # A row a*x >= -inf, which holds whatever x.
-    model = new_model()
-    row = model.addLConstr(gp.LinExpr(), GRB.GREATER_EQUAL, -GRB.INFINITY)
-    lower, upper = layer.GurobipyMasterSolver(model, [row]).row_bounds()
-    assert lower.tolist() == [-math.inf]
-    assert upper.tolist() == [math.inf]
 
 
 def test_a_master_with_no_row() -> None:
     solver = layer.GurobipyMasterSolver(new_model())
     assert solver.solve_relaxation() == layer.SolverStatus.Optimal
     assert solver.duals().tolist() == []
-    lower, upper = solver.row_bounds()
-    assert lower.tolist() == [] and upper.tolist() == []
 
 
 def test_every_constraint_by_default() -> None:
@@ -157,18 +142,23 @@ def test_every_constraint_by_default() -> None:
 
 
 def test_passes_the_master_solver_script() -> None:
-    master_solver_script(layer.GurobipyMasterSolver(new_model()))
+    model = new_model()
+    lp_rows(model)
+    master_solver_script(layer.GurobipyMasterSolver(model))
 
     maximizing = new_model()
+    lp_rows(maximizing)
     maximizing.ModelSense = GRB.MAXIMIZE
     master_solver_script(layer.GurobipyMasterSolver(maximizing))
 
 
 def test_a_master_problem_over_the_master_solver() -> None:
+    # The LP's rows, then a fleet row "at most 3 routes", empty.
     model = new_model()
-    solver = layer.GurobipyMasterSolver(model, [])
+    lp_rows(model)
+    model.addLConstr(gp.LinExpr(), GRB.LESS_EQUAL, 3.0)
+    solver = layer.GurobipyMasterSolver(model)
     master = layer.MasterProblem(solver)
-    master.add_rows_between([2.0, 1.0, -math.inf], [2.0, math.inf, 1.5])
     pricer = master.add_pricer(ScriptedPricer())
     master.add_columns(
         pricer,
@@ -180,11 +170,11 @@ def test_a_master_problem_over_the_master_solver() -> None:
     )
     assert solver.solve_relaxation() == layer.SolverStatus.Optimal
     assert solver.objective() == pytest.approx(3.75, abs=TOLERANCE)
-    assert solver.duals().tolist() == pytest.approx([1.5, 1.5, -0.5], abs=TOLERANCE)
+    assert solver.duals().tolist() == pytest.approx([1.5, 1.5, -0.5, 0.0], abs=TOLERANCE)
 
     # x4 covers the first two rows at cost 0.5, listing the first one twice (0.25 + 0.75),
-    # next to a convexity row of its own; the sum is what the model holds.
-    convexity = master.add_pricer(ScriptedPricer(), layer.ConvexityRow(max_paths=3.0))
+    # next to the fleet row, its pricer's convexity row; the sum is what the model holds.
+    convexity = master.add_pricer(ScriptedPricer(), layer.ConvexityRow(existing_row=3))
     assert master.pricers[convexity].convexity_row == 3
 
     with warnings.catch_warnings():
@@ -332,9 +322,7 @@ def test_the_user_model_is_restored_after_a_run() -> None:
     solver.restore_user_model()
 
     # The last solve's values can still be read; Gurobi applies the types at the next update.
-    assert solver.primal(np.array([0], dtype=np.uint64)).tolist() == pytest.approx(
-        [1.25], abs=TOLERANCE
-    )
+    assert solver.variable(0).X == pytest.approx(1.25, abs=TOLERANCE)
     model.update()
 
     # The user's type is back; the generated columns stay, continuous.
@@ -428,22 +416,10 @@ def test_a_relaxed_binary_stays_within_zero_and_one() -> None:
     assert binary.VType == GRB.BINARY
 
 
-def test_the_tolerance_and_the_user_costs_come_from_the_model() -> None:
+def test_the_tolerance_comes_from_the_model() -> None:
     model = new_model()
     model.Params.OptimalityTol = 1e-7
-
-    # A starting column of the user's, costlier than every generated one.
-    model.addVar(0.0, GRB.INFINITY, -40.0, GRB.CONTINUOUS)
-    solver = layer.GurobipyMasterSolver(model, lp_rows(model))
-    assert solver.largest_user_cost() == 40.0
-
-    # The generated columns do not count, however costly.
-    solver.add_columns(column(0, 100.0, [(0, 1.0)]))
-    assert solver.largest_user_cost() == 40.0
-    assert solver.dual_tolerance() == 1e-7
-
-    # No variable of the user's: 0.
-    assert layer.GurobipyMasterSolver(new_model()).largest_user_cost() == 0.0
+    assert layer.GurobipyMasterSolver(model, lp_rows(model)).dual_tolerance() == 1e-7
     assert layer.GurobipyMasterSolver(new_model()).dual_tolerance() == 1e-6
 
 
@@ -468,51 +444,6 @@ def test_a_variable_the_user_adds_during_the_run_is_relaxed_too() -> None:
     assert integer.VType == GRB.INTEGER
 
 
-def test_adds_rows_by_sense_with_names() -> None:
-    model = new_model()
-    solver = layer.GurobipyMasterSolver(model, [])
-    assert solver.capabilities().add_rows
-    assert solver.capabilities().integer_solve
-
-    lower = [1.0, 2.0, -math.inf, -math.inf]
-    upper = [1.0, math.inf, 3.0, math.inf]
-    solver.add_rows(layer.RowBatch(lower, upper, ["equal", "greater", "less", "free"]))
-
-    assert solver.number_of_rows() == 4
-    lower_out, upper_out = solver.row_bounds()
-    assert lower_out.tolist() == lower
-    assert upper_out.tolist() == upper
-    assert [row.ConstrName for row in model.getConstrs()] == ["equal", "greater", "less", "free"]
-    assert [row.Sense for row in model.getConstrs()] == ["=", ">", "<", "<"]
-
-    # Rows without names, after others.
-    solver.add_rows(layer.RowBatch([0.0], [math.inf]))
-    assert solver.number_of_rows() == 5
-    assert solver.row_bounds()[0].tolist()[4] == 0.0
-
-
-def test_refused_rows_add_nothing() -> None:
-    model = new_model()
-    solver = layer.GurobipyMasterSolver(model, [])
-
-    # A range, then bounds no Gurobi row holds; each after a valid row.
-    for lower, upper in (
-        (1.0, 2.0),
-        (math.inf, math.inf),
-        (-math.inf, -math.inf),
-        (math.inf, 1.0),
-        (1.0, -math.inf),
-        (math.nan, 1.0),
-        (-math.inf, math.nan),
-    ):
-        with pytest.raises(ValueError):
-            solver.add_rows(layer.RowBatch([0.0, lower], [0.0, upper]))
-
-    model.update()
-    assert solver.number_of_rows() == 0
-    assert model.NumConstrs == 0
-
-
 def test_unknown_ids_and_rows_raise() -> None:
     model = new_model()
     solver = layer.GurobipyMasterSolver(model, lp_rows(model))
@@ -527,11 +458,6 @@ def test_unknown_ids_and_rows_raise() -> None:
 
     with pytest.raises(KeyError, match="no column has the id 42"):
         solver.variable(42)
-
-    with pytest.raises(KeyError):
-        solver.primal(np.array([42], dtype=np.uint64))
-
-    assert solver.primal(np.zeros(0, dtype=np.uint64)).tolist() == []
 
 
 def test_a_refused_batch_adds_no_column() -> None:
@@ -607,42 +533,6 @@ def test_the_bounds_and_costs_of_the_columns_reach_the_model() -> None:
     rows = model.getConstrs()
     assert model.getCoeff(rows[2], first) == 0.5 and model.getCoeff(rows[0], first) == 2.0
     assert model.getCoeff(rows[1], second) == 1.5 and model.getCoeff(rows[0], second) == 0.0
-
-
-def test_options_by_solver_name() -> None:
-    model = new_model()
-    solver = layer.GurobipyMasterSolver(model, [])
-
-    solver.set_option("Threads", 2)
-    solver.set_option("MIPGap", 0.05)
-    solver.set_option("OutputFlag", False)
-    solver.set_option("method", "1")  # Gurobi's names ignore case; text reads as the type
-    solver.set_option("LogFile", "")
-
-    assert model.Params.Threads == 2
-    assert model.Params.MIPGap == 0.05
-    assert model.Params.OutputFlag == 0
-    assert model.Params.Method == GRB.METHOD_DUAL
-
-    # A bool for a number, as gurobipy takes it; an int for a double.
-    solver.set_option("OutputFlag", True)
-    solver.set_option("MIPGap", 1)
-    assert model.Params.OutputFlag == 1 and model.Params.MIPGap == 1.0
-
-    # A name or a value Gurobi refuses.
-    with pytest.raises(ValueError, match="NoSuchParameter"):
-        solver.set_option("NoSuchParameter", 1)
-
-    with pytest.raises(ValueError, match="Threads"):
-        solver.set_option("Threads", "many")
-
-    with pytest.raises(ValueError, match="Threads"):
-        solver.set_option("Threads", -5)
-
-    # A number or a bool for a text parameter: gurobipy fails on it with another error.
-    for value in (True, 1):
-        with pytest.raises(ValueError, match="LogFile"):
-            solver.set_option("LogFile", value)
 
 
 # MARK: Importing

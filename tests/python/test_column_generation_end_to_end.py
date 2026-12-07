@@ -160,6 +160,11 @@ class UserModel(Protocol):
         """The master solver over the rows added."""
         ...
 
+    def column_values(self, count: int) -> list[float]:
+        """The values of the columns 0 to `count` - 1 in the last solve, read from the
+        model."""
+        ...
+
 
 class HighspyModel:
     """The user's rows in a highspy model, which HighspyMasterSolver works on."""
@@ -169,7 +174,7 @@ class HighspyModel:
 
         self.model = highspy.Highs()  # type: ignore[no-untyped-call]
         self.model.setOptionValue("output_flag", False)
-        self._solver: MasterSolver | None = None
+        self._solver: HighspyMasterSolver | None = None
 
     def add_row(
         self, lower: float, upper: float, name: str, start_cost: float | None = None
@@ -182,11 +187,15 @@ class HighspyModel:
         if start_cost is not None:
             self.model.addCol(start_cost, 0.0, math.inf, 1, [row], [1.0])
 
-    def solver(self) -> MasterSolver:
+    def solver(self) -> HighspyMasterSolver:
         if self._solver is None:
             self._solver = HighspyMasterSolver(self.model)
 
         return self._solver
+
+    def column_values(self, count: int) -> list[float]:
+        values = self.model.getSolution().col_value
+        return [values[self.solver().column(column_id)] for column_id in range(count)]
 
 
 class GurobipyModel:
@@ -197,7 +206,7 @@ class GurobipyModel:
 
         self.model = gurobipy.Model()
         self.model.Params.OutputFlag = 0
-        self._solver: MasterSolver | None = None
+        self._solver: GurobipyMasterSolver | None = None
 
     def add_row(
         self, lower: float, upper: float, name: str, start_cost: float | None = None
@@ -217,11 +226,14 @@ class GurobipyModel:
         else:
             self.model.addLConstr(expression, gurobipy.GRB.LESS_EQUAL, upper, name)
 
-    def solver(self) -> MasterSolver:
+    def solver(self) -> GurobipyMasterSolver:
         if self._solver is None:
             self._solver = GurobipyMasterSolver(self.model)
 
         return self._solver
+
+    def column_values(self, count: int) -> list[float]:
+        return [float(self.solver().variable(column_id).X) for column_id in range(count)]
 
 
 def has_highspy() -> bool:
@@ -274,12 +286,6 @@ def add_customer_rows(model: UserModel, customers: int, start_cost: float | None
     `start_cost`, each served at first by a variable of the user's at that cost."""
     for customer in range(1, customers + 1):
         model.add_row(1.0, 1.0, f"customer {customer}", start_cost)
-
-
-def column_values(solver: MasterSolver, count: int) -> list[float]:
-    """The values of the columns 0 to `count` - 1."""
-    values: list[float] = solver.primal(np.arange(count, dtype=np.uint64)).tolist()
-    return values
 
 
 def master_from_scratch(
@@ -337,7 +343,7 @@ def test_the_toy_lp_and_its_duals(make_model: Callable[[], UserModel]) -> None:
     assert result.objective == pytest.approx(Toy.lp, abs=TOLERANCE)
     assert len(pricer.seen_duals) == 1
     assert pricer.seen_duals[0].tolist() == pytest.approx(Toy.duals, abs=TOLERANCE)
-    values = column_values(model.solver(), len(Toy.route_costs))
+    values = model.column_values(len(Toy.route_costs))
     assert values == pytest.approx(Toy.lp_values, abs=TOLERANCE)
 
 
@@ -350,7 +356,7 @@ def test_the_restricted_master_mip_finds_the_best_plan(
 
     assert loop.solve_restricted_master_integer(IntegerParams()) == SolverStatus.Optimal
     assert model.solver().objective() == pytest.approx(Toy.best_plan, abs=TOLERANCE)
-    values = column_values(model.solver(), len(Toy.route_costs))
+    values = model.column_values(len(Toy.route_costs))
     assert values == pytest.approx(Toy.best_plan_values, abs=TOLERANCE)
 
 
