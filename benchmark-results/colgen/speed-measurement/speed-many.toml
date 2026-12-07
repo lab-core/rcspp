@@ -1,0 +1,35 @@
+# The precise speed measurement with many columns per pricing call (speed-measurement.md): speed.toml's bucket
+# pricing on R201_50 and R201 with 10,000 columns per call in place of 1,000, the package against the C++ example
+# run from Python, on the code before and after the column arrays:
+#   python benchmark.py speed-many.toml --processes 1 --machine home-server --output results/many-<before|after>
+
+[benchmark]
+repeats = 3
+timeout = 2100                  # kills a run's process 5 minutes after its own limit
+
+# A capped tabu search, then a bidirectional bucket stage, the halves meeting at half the depot's closing time
+# (R2 closes at 1000); at most 10,000 columns per call.
+[pricing.tabu-buckets-r]
+stages = [
+  { algorithm = "tabu", max_solutions = 20, max_iterations = 1000 },
+  { algorithm = "simple", direction = "bidirectional", bucket_width = 20, bucket_resource = "time", half_way_point = 500, critical_resource_index = 1, max_solutions = 10000 },
+]
+
+[defaults]
+start = { type = "artificial" }
+graph = { relaxation = "ng", ng_size = 8 }
+column_generation = { timeout_s = 1800 }
+integer = { solve = false }
+statistics = { iterations = ["times"] }
+
+[[matrix]]
+instance = ["R201_50", "R201"]
+layer = ["package"]
+master = ["highspy"]
+pricing = ["tabu-buckets-r"]
+
+[[matrix]]
+instance = ["R201_50", "R201"]
+layer = ["cpp-bindings"]
+master = ["highs"]
+pricing = ["tabu-buckets-r"]
