@@ -126,7 +126,7 @@ The L1.x ids above keep their old numbers, now in L2.
 
 | # | task | size | status |
 |---|---|---|---|
-| L3.1 | Several pricers (exists, `T-1.9`), ported | S | - |
+| L3.1 | Several pricers: dropped (`D-576`): `add_pricer` once per pricer already, tested; an example of it comes with the examples | - | x |
 | L3.2 | Stabilization as a plug, none provided (`T-2.4`, `D-564`): the `stabilization` callable, `StabilizationContext`, the mispricing retry, the proof at the LP's duals, the 10-mispricing fallback, the docs' Neame example and its test | S | - |
 | L3.3 | The column pool (`T-2.2`): parked, with column removal (`D-539`) | - | x |
 
@@ -136,7 +136,7 @@ The L1.x ids above keep their old numbers, now in L2.
 |---|---|---|---|
 | L4.1 | The Python VRP example, simplest: a highspy model with its rows and slacks, a graph, `ColumnGeneration(model)`, `add_pricer`, `run()`, print (`examples/python/vrp/column_generation.py`, 180 lines today) | S | - |
 | L4.2 | Vehicle types as the several-pricers example | S | - |
-| L4.3 | `docs/advanced/column-generation.md` (636 lines) rewritten; "your own pricing loop" (callable stage, `Pricer` subclass); the feasible start is the user's | M | - |
+| L4.3 | The docs (`D-576`): the package's section of `docs/advanced/column-generation.md` and its API entry in #144, the hand-written loop kept as "Your own loop"; each later feature PR brings its own docs | M | in #144, for review |
 
 ### L5. The C++ example and the speed gate (`D-533`)
 
@@ -150,7 +150,7 @@ The L1.x ids above keep their old numbers, now in L2.
 | # | task | size | status |
 |---|---|---|---|
 | L6.1 | Each layer a PR (or a few), on the previous one, review and merge order the user's | - | - |
-| L6.2 | The old PRs (#61-#137) closed with a comment pointing to the new ones; #137 retargeted or kept as the benchmark line | S | - |
+| L6.2 | The old PRs closed (`D-576`, 2026-12-07): #61-#80, #88, #97-#99, #114, #124, #125, #127, #128, #131, #132, #137, branches kept; the benchmark ported later only if still needed after the speed gate | S | x |
 
 ## 6. Open questions
 
