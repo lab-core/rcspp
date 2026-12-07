@@ -32,14 +32,12 @@ from .pricer import (
 from .statistics import IterationInfo, PricerIterationInfo, Statistics, StatisticsParams
 from .types import (
     DEFAULT_RELATIVE_GAP,
-    ColumnBatch,
     ColumnType,
     IntegerParams,
     SolverStatus,
 )
 
 __all__ = [
-    "ColumnBatch",
     "ColumnGeneration",
     "ColumnGenerationParams",
     "ColumnGenerationResult",

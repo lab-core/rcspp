@@ -71,11 +71,11 @@ def test_bad_convexity_rows_are_refused() -> None:
     numpy_row = layer.ConvexityRow(existing_row=np.int64(0))  # pyright: ignore[reportArgumentType]
     assert type(numpy_row.existing_row) is int
 
-    with pytest.raises(IndexError):
-        master.add_pricer(pricer, layer.ConvexityRow(existing_row=1))
+    # A row beyond the model's: refused at the first solve, which tells the number of rows.
+    master.add_pricer(pricer, layer.ConvexityRow(existing_row=1))
 
-    assert master.pricers == ()
-    assert master.number_of_rows == 1
+    with pytest.raises(IndexError, match="the convexity row 1 is not a row of the master"):
+        layer.ColumnGeneration(master).run()
 
 
 def test_an_unknown_pricer_is_an_index_error() -> None:
@@ -105,7 +105,7 @@ def test_add_columns_sends_one_batch() -> None:
 
     assert solver.add_columns_calls == 1
     first, second = solver.columns
-    assert (first.id, first.cost, first.lower, first.upper) == (0, 7.0, 0.0, math.inf)
+    assert (first.id, first.cost) == (0, 7.0)
     assert first.entries == [(0, 1.0), (3, 1.0)]
     assert second.id == 1 and second.entries == [(1, 1.0), (2, 2.0), (3, 1.0)]
 
@@ -118,6 +118,15 @@ def test_add_columns_sends_one_batch() -> None:
     # Later columns go on from the ids.
     master.add_columns(k, [make_path(1.0, [(2, 1.0)], 0.0)])
     assert solver.columns[2].id == 2 and master.columns[2].id == 2
+
+
+def test_a_column_id_is_its_index_in_the_model() -> None:
+    # Two variables of the user's come first: the generated columns follow them.
+    master, solver = master_with_rows(1)
+    solver.user_variables = 2
+    master.add_pricer(ScriptedPricer())
+    master.add_columns(0, [make_path(1.0, [(0, 1.0)], 0.0), make_path(2.0, [(0, 1.0)], 0.0)])
+    assert [column.id for column in master.columns] == [2, 3]
 
 
 def test_add_columns_without_a_convexity_row() -> None:
@@ -212,7 +221,7 @@ def test_a_refused_batch_records_no_column() -> None:
     master, solver = master_with_rows(1)
     master.add_pricer(ScriptedPricer())
 
-    def refuse(columns: Any) -> None:
+    def refuse(*arrays: Any) -> int:
         raise ValueError("the solver refuses")
 
     add_columns = solver.add_columns
@@ -231,7 +240,7 @@ def test_a_refused_batch_records_no_column() -> None:
 
 def test_the_state_of_a_new_master() -> None:
     master = layer.MasterProblem(ScriptedMasterSolver())
-    assert master.number_of_rows == 0 and master.number_of_columns == 0
+    assert master.number_of_columns == 0
     assert master.pricers == () and master.columns == []
 
 
@@ -283,19 +292,23 @@ def test_the_columns_of_the_master_are_a_copy() -> None:
     assert master.number_of_columns == 1 and len(master.columns) == 1
 
 
-def test_a_batch_has_the_widths_of_the_column_batch() -> None:
+def test_a_batch_reaches_the_master_solver_as_arrays() -> None:
     received: list[Any] = []
     master, solver = master_with_rows(2)
     master.add_pricer(ScriptedPricer(), solver.convexity_row(1.0))
-    solver.add_columns = received.append
+
+    def record(*arrays: Any) -> int:
+        received.append(arrays)
+        return 0
+
+    solver.add_columns = record
     master.add_columns(0, [make_path(2.5, [(0, 1.0), (1, 2.0)], 0.0)])
 
-    (batch,) = received
-    assert isinstance(batch, layer.ColumnBatch)
-    assert batch.ids.dtype == np.uint64 and batch.starts.dtype == np.uint32
-    assert batch.row_indices.dtype == np.uint32 and batch.values.dtype == np.float64
-    assert batch.starts.tolist() == [0, 3] and batch.row_indices.tolist() == [0, 1, 2]
-    assert (batch.lower.tolist(), batch.upper.tolist()) == ([0.0], [math.inf])
+    ((costs, starts, row_indices, values),) = received
+    assert costs.dtype == values.dtype == np.float64
+    assert starts.dtype == row_indices.dtype == np.int64
+    assert costs.tolist() == [2.5] and starts.tolist() == [0, 3]
+    assert row_indices.tolist() == [0, 1, 2] and values.tolist() == [1.0, 2.0, 1.0]
 
 
 def test_add_columns_takes_any_iterable() -> None:
