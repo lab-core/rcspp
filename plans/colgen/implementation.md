@@ -98,7 +98,9 @@ the C++ counter tests and the changelog, missed by the move). The core changes t
 
 ## 3. L1. The package, moved, then cut
 
-Branch `feature/column-generation-v2-package`, from L0's. **A change to the layers (`D-567`):** `refactor.md` had
+Branch `feature/column-generation-v2-package`, from L0's, **PR #144** (draft, on #143's branch so that it shows L1
+alone, 2026-12-07; no description yet, the user reviews first; 12 commits, `b9086e610`-`5f12228d4`, all done).
+**A change to the layers (`D-567`):** `refactor.md` had
 L1 rewrite the contracts and L2 the loop. The code does not allow that order: the loop calls the master methods
 that L1 would cut (`row_bounds`, `primal`, `largest_user_cost`) for features that L2 drops (debug checks, the
 artificial start, tolerances, used columns). So:
@@ -116,17 +118,17 @@ borrows from part 2 where it fits.
 | # | commit | deletes, with every use and test | decision |
 |---|---|---|---|
 | 0 | `feat(python): the column generation package` (**move**), `b9086e610` | nothing: the 19 package files and 12 test files as they are; `pyproject.toml`'s numpy, extras and pyright (paths to the C++ example and the benchmark left out; the wheel's CMake options stay for L5); `tests/python/requirements.txt` gains `highspy` but keeps `mip` (`test_vrp.py` stays until L4); `.flake8`'s A005 ignores for `types.py`, `statistics.py`. 698 passed | |
-| 1 | `refactor(column_generation): no component registry` | `registry.py` (`make_tolerances`, `make_initialization`, names in the params), its test; an algorithm by name stays (`graph.py`'s `_algorithm`) | S8 (the benchmark's) |
-| 2 | `refactor(column_generation): the master solver self-test in the tests` | `master_solver_self_test.py` from the package, its checks a helper of the adapter tests | `D-520` |
-| 3 | `refactor(column_generation): no debug checks` | `debug_checks.py`, `params.debug_checks`, the loop's `_check_solution` (dual signs, reduced costs), `test_column_generation_debug_checks.py` | `D-530` |
-| 4 | `refactor(column_generation): no Lagrangian bound` | `IterationInfo.lower_bound`, `ColumnGenerationResult.lower_bound`, the gap params and `_early_stop`'s 4 stops, `_paths_allowed`, `PricingResult.min_reduced_cost_bound`, the convexity row's upper bound, the log's bound and gap | `D-534` |
-| 5 | `refactor(column_generation): no initialization` | `master_initialization.py`, the store's `add_artificial_columns`, `ColumnTag.ARTIFICIAL`, `Statistics.artificial_*`, the `Infeasible` status (artificial columns used), `params.initialization`; the user's model starts feasible (`D-558`) | `D-530`, `D-551` |
-| 6 | `refactor(column_generation): no on_converged` | `convergence.py` (`ConvergenceAction`, `ConvergenceContext`), `params.on_converged`, `_column_values` | `D-530`, `D-552` |
-| 7 | `refactor(column_generation): one reduced cost tolerance` | `tolerances.py`, `_compute_tolerance_context`, `largest_user_cost`'s use; `params.reduced_cost_tolerance: float = 1e-9`, used as `max(it, master.dual_tolerance())` | `D-550` (the one small addition of L1) |
-| 8 | `refactor(column_generation): no relaxation params` | `RelaxationParams`, `params.relaxation`; the LP solve takes only the time left | `D-530`, `D-556` (3) |
-| 9 | `refactor(column_generation): no used columns` | `_nonzero_values`, `primal`'s uses, the `master_values` and `columns` statistics switches | `D-553`, `D-561` |
-| 10 | `refactor(column_generation): the master solver without rows and options` | `add_rows`, `RowBatch`, `RowSense`, `Capabilities`, `set_option`, `farkas`, `row_bounds`, `primal`, `largest_user_cost` from `MasterSolver` and both adapters; the store's `add_rows`, `add_rows_between`, `RowRange` | `D-520`, `D-521`, `D-534` |
-| 11 | `refactor(column_generation): no pricing changes` | `PricingChanges`, `Pricer.update`, `Pricer.cost_scale`, `PricingResult.exact_stage` | `D-528`, `D-550` |
+| 1 | `refactor(column_generation): no component registry`, `4ed544ce7` | `registry.py` (`make_tolerances`, `make_initialization`, names in the params), its test; an algorithm by name stays (`graph.py`'s `_algorithm`) | S8 (the benchmark's) |
+| 2 | `refactor(column_generation): the master solver self-test in the tests`, `76830c524` | `master_solver_self_test.py` from the package, its checks a helper of the adapter tests (`master_solver_script` in `column_generation_fakes.py`) | `D-520` |
+| 3 | `refactor(column_generation): no debug checks`, `e94b254ae` | `debug_checks.py`, `params.debug_checks`, the loop's `_check_solution` (dual signs, reduced costs), `test_column_generation_debug_checks.py` | `D-530` |
+| 4 | `refactor(column_generation): no Lagrangian bound`, `7b7232757` | `IterationInfo.lower_bound`, `ColumnGenerationResult.lower_bound`, the gap params and `_early_stop`'s 4 stops, `_paths_allowed`, `PricingResult.min_reduced_cost_bound`, the convexity row's upper bound, the log's bound and gap | `D-534` |
+| 5 | `refactor(column_generation): no initialization`, `2cfe6e0b5` | `master_initialization.py`, the store's `add_artificial_columns`, `ColumnTag.ARTIFICIAL`, `Statistics.artificial_*`, the `Infeasible` status (artificial columns used), `params.initialization`, `ColumnTag` (`MasterColumn.pricer` an `int`); the user's model starts feasible (`D-558`): every test that used the artificial start covers its rows with variables of its own | `D-530`, `D-551` |
+| 6 | `refactor(column_generation): no on_converged`, `b8c63775f` | `convergence.py` (`ConvergenceAction`, `ConvergenceContext`), `params.on_converged`, `_column_values` | `D-530`, `D-552` |
+| 7 | `refactor(column_generation): one reduced cost tolerance`, `824d643b6` | `tolerances.py`, `_compute_tolerance_context`, `largest_user_cost`'s use; `params.reduced_cost_tolerance: float = 1e-9`, used as `max(it, master.dual_tolerance())` | `D-550` (the one small addition of L1) |
+| 8 | `refactor(column_generation): no relaxation params`, `d5839d667` | `RelaxationParams`, `params.relaxation`; the LP solve takes only the time left (`solve_relaxation(timeout_s)`) | `D-530`, `D-556` (3) |
+| 9 | `refactor(column_generation): no used columns`, `ce5317426` | `_nonzero_values`, `primal`'s uses, the `master_values` and `columns` statistics switches | `D-553`, `D-561` |
+| 10 | `refactor(column_generation): the master solver without rows and options`, `9645123ff` | `add_rows`, `RowBatch`, `RowSense`, `Capabilities`, `OptionValue`, `set_option`, `farkas`, `row_bounds`, `primal`, `largest_user_cost` from `MasterSolver` and both adapters; the store's `add_rows`, `add_rows_between`, `RowRange`, and `ConvexityRow.max_paths` with them (the master can no longer make the row, `D-521`): the tests build their rows in the model, the self-test checks objectives and duals only | `D-520`, `D-521`, `D-534` |
+| 11 | `refactor(column_generation): no pricing changes`, `5f12228d4` | `PricingChanges`, `Pricer.update`, `Pricer.cost_scale`, `PricingResult.exact_stage`: the status alone proves (`Optimal`, `Infeasible`, `NotApplicable`), so a Python pricer answering `Optimal` now proves; the graph pricer answers `Optimal` only after an exact stage's proof, as before. 555 passed, 1 skipped | `D-528`, `D-550` |
 
 After it, the package still runs end to end (the loop, both adapters, the graph pricer, the tests), with the features
 `D-530`-`D-561` dropped and nothing new. Each commit's tests: the deleted feature's tests go with it; the rest pass

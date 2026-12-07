@@ -15,7 +15,7 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   (`D-516`). All drafts; review and merge order are the user's. `main` takes squash merges only: after each, the next
   PR is rebased with `--onto origin/main <parent's old head>`.
 - **This branch:** the plan, on #137's head (`D-565`). #60 (theory docs) conflicts with `main`.
-- **Worktrees:** `../rcspp-dev` on `feature/column-generation-v2-prerequisites` (the new stack's L0, 2026-12-06;
+- **Worktrees:** `../rcspp-dev` on `feature/column-generation-v2-package` (the new stack's L1, 2026-12-07;
   build `build-python/`, `implementation.md`), `../rcspp-options` on #137
   (`feature/column-generation-replay`; its own `.venv` and build `build-python/`), `../rcspp-rebase` detached on
   `595a75a3` (for rebases; Release build `build/` with tests, HiGHS and the C++ example). All builds up to date.
@@ -79,6 +79,11 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   Python is 0.64-1.16 ms per iteration on every run (`F-258`), 1.2-5.1x the C++ example's own time but 0.97-1.24x its
   whole run (`F-259`). **Next:** the user's answer on `Q-106`'s threshold (`D-572`, proposed: at most 2 ms per
   iteration and 5 ms per 1,000 columns).
+- **The new stack (`T-1.40`, 2026-12-06 to 2026-12-07, `implementation.md`):** L0 is PR #143 (draft, into
+  `feature/column-generation-v2`). L1 is PR #144 (draft, on #143's branch, no description yet): the package moved
+  (`b9086e610`), then 11 deletion commits, one per dropped feature, to `5f12228d4`; the layers regrouped, deletions
+  before rewrites (`D-567`). **Next:** the user's review of #144, its description, then L2's plan in
+  `implementation.md` before its code.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);
