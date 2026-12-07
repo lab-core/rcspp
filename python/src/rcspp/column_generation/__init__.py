@@ -24,7 +24,7 @@ from .column_generation_loop import (
     MasterColumn,
 )
 from .graph_pricer import GraphPricer, PricingStage, StageRequest
-from .master_solver import MasterSolver
+from .master_solver import MasterSolver, SolverStatus
 from .master_solvers import GurobipyMasterSolver, HighspyMasterSolver
 from .params import ColumnGenerationParams
 from .pricer import (
@@ -35,7 +35,6 @@ from .pricer import (
     PricingStatus,
 )
 from .statistics import IterationInfo, PricerInfo, Statistics
-from .types import SolverStatus
 
 __all__ = [
     "ColumnArrays",

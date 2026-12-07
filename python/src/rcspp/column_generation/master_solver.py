@@ -5,8 +5,19 @@
 
 import math
 from abc import ABC, abstractmethod
+from enum import Enum, auto
 
-from .types import FloatArray, IntArray, SolverStatus
+from .types import FloatArray, IntArray
+
+
+class SolverStatus(Enum):
+    """Outcome of an LP or MIP solve by a MasterSolver."""
+
+    Optimal = auto()
+    Infeasible = auto()
+    Unbounded = auto()
+    TimeLimit = auto()
+    Other = auto()
 
 
 class MasterSolver(ABC):
