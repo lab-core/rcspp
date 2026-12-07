@@ -109,9 +109,9 @@ Status: `-` todo, `~` in progress, `x` done. Sizes: S < 200 lines changed, M < 1
 
 | # | task | size | status |
 |---|---|---|---|
-| L2.1 | Review the open layer-2 proposals (IDs here `D-550`+, `Q-130`+): tolerances `D-550`, statuses `D-551`, `on_iteration` `D-552`, the result `D-553`, `cg.columns` `D-554`, the master's handling `D-556`, starting columns `D-558`, the integer solve `D-559`, `D-560`; **left: statistics' names** (`IterationInfo`, `Statistics`, `StatisticsParams`) | - | ~ |
+| L2.1 | Review the open layer-2 proposals (IDs here `D-550`+, `Q-130`+): tolerances `D-550`, statuses `D-551`, `on_iteration` `D-552`, the result `D-553`, `cg.columns` `D-554`, the master's handling `D-556`, starting columns `D-558`, the integer solve `D-559`, `D-560`; statistics `D-561` | - | x |
 | L2.2 | `ColumnGeneration(model, params)`, `add_pricer`, `run()` and `run()` again; starting columns are the user's own variables (`D-558`) | M | - |
-| L2.3 | `on_iteration(info) -> bool`, statistics (`D-525`), the log (`log_frequency`) | M | - |
+| L2.3 | `on_iteration(info) -> bool` (`D-552`), statistics without switches (`D-525`, `D-561`), the log (`log_frequency`) | M | - |
 | L2.4 | The result: status, `objective` (when the master has it), iterations, statistics (`D-553`); `cg.columns` (`D-554`); `run(solve_integer=True)` when the master has it, `integer_status`, `integer_objective` (`D-559`, `D-560`) | S | - |
 | L2.5 | The package's per-iteration Python cost measured (statistics off and on), C201_50 | S | - |
 | L2.6 | The master's handling (`Q-130`): decided, `D-556` | - | x |
