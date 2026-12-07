@@ -167,8 +167,11 @@ A run ends with one of these statuses (`ColumnGenerationStatus`):
 | `Stopped` | `on_iteration` returned `True` |
 | `SolverError` | an LP solve failed for another reason |
 
-The result also gives `objective` (the last LP's value), `iterations` and `statistics`
-(`generated_columns`, `total_seconds`, `master_seconds`, `pricing_seconds`, `integer_seconds`).
+The result also gives `objective` (the last LP's value), `iterations` and `statistics`:
+`generated_columns`, and the times of the run (`total_seconds`), of the master solver's calls
+(`master_seconds`: the LP solves, the duals and objective read, the columns added), of the
+pricers' calls (`pricing_seconds`) and of the integer solve (`integer_seconds`).  What the total
+leaves is the loop's own work, the `on_iteration` hook and the log.
 `cg.columns` lists the generated columns: each one's index in the model (`id`), its pricer, its
 cost and its path.
 

@@ -239,10 +239,10 @@ class ColumnGeneration:
 
         integer_start = time.perf_counter()
         integer_status = _checked(self._solver.solve_integer(), "solve_integer")
-        integer_seconds = time.perf_counter() - integer_start
         integer_objective = (
             self._solver.objective() if integer_status == SolverStatus.Optimal else None
         )
+        integer_seconds = time.perf_counter() - integer_start
 
         statistics = replace(
             result.statistics,
@@ -296,12 +296,11 @@ class ColumnGeneration:
                 break
 
             # Solve the master LP, within the time left.
-            solve_start = time.perf_counter()
+            master_start = time.perf_counter()
             solver_status = _checked(solver.solve(remaining), "solve")
-            solve_seconds = time.perf_counter() - solve_start
-            master_seconds += solve_seconds
 
             if solver_status != SolverStatus.Optimal:
+                master_seconds += time.perf_counter() - master_start
                 status = _STATUS_AFTER_FAILED_SOLVE[solver_status]
                 break
 
@@ -309,6 +308,7 @@ class ColumnGeneration:
             iterations += 1
             objective = solver.objective()
             duals = np.asarray(solver.duals(), dtype=np.float64)
+            iteration_master_seconds = time.perf_counter() - master_start
 
             if duals.ndim != 1:
                 raise ValueError("MasterSolver.duals: expected one value per row")
@@ -321,12 +321,13 @@ class ColumnGeneration:
                         f"({len(duals)} rows)"
                     )
 
-            # Price the duals and add the columns found.
-            pricing_start = time.perf_counter()
-            new_columns, proven, pricers = self._price(
+            # Price the duals and add the columns found: the pricers' time, and the master's
+            # in adding the columns.
+            new_columns, proven, pricers, iteration_pricing_seconds, adding_seconds = self._price(
                 duals, start, reduced_cost_tolerance, wants_info
             )
-            iteration_pricing_seconds = time.perf_counter() - pricing_start
+            iteration_master_seconds += adding_seconds
+            master_seconds += iteration_master_seconds
             pricing_seconds += iteration_pricing_seconds
             generated_columns += new_columns
 
@@ -337,7 +338,7 @@ class ColumnGeneration:
                     new_columns=new_columns,
                     total_columns=self._number_of_columns,
                     elapsed_seconds=time.perf_counter() - start,
-                    master_seconds=solve_seconds,
+                    master_seconds=iteration_master_seconds,
                     pricing_seconds=iteration_pricing_seconds,
                     pricers=pricers,
                     duals=duals.copy(),
@@ -394,13 +395,15 @@ class ColumnGeneration:
         start: float,
         reduced_cost_tolerance: float,
         wants_info: bool,
-    ) -> tuple[int, bool, tuple[PricerInfo, ...]]:
+    ) -> tuple[int, bool, tuple[PricerInfo, ...], float, float]:
         """Prices every pricer once and adds what they find: the number of columns added,
-        whether pricing proved that no column improves, and what each pricer did when
-        ``wants_info`` (empty otherwise)."""
+        whether pricing proved that no column improves, what each pricer did when
+        ``wants_info`` (empty otherwise), the time of the pricers' calls and that of the
+        master solver adding the columns."""
         pricers: list[PricerInfo] = []
         new_columns = 0
         proven = True
+        pricing_seconds = adding_seconds = 0.0
 
         for index, (pricer, convexity) in enumerate(self._pricers):
             # A column improves when its reduced cost, convexity dual included, is negative.
@@ -412,21 +415,22 @@ class ColumnGeneration:
             )
 
             priced = pricer.price(duals, request)
+            seconds = time.perf_counter() - pricing_start
+            pricing_seconds += seconds
 
             if wants_info:
-                seconds = time.perf_counter() - pricing_start
                 pricers.append(_pricer_info(priced, convexity_dual, seconds))
 
             proven = proven and priced.proved
 
             new_columns += len(priced.columns)
-            self._add_columns(index, priced.columns)
+            adding_seconds += self._add_columns(index, priced.columns)
 
-        return new_columns, proven, tuple(pricers)
+        return new_columns, proven, tuple(pricers), pricing_seconds, adding_seconds
 
-    def _add_columns(self, pricer: int, columns: ColumnArrays) -> None:
+    def _add_columns(self, pricer: int, columns: ColumnArrays) -> float:
         """Adds a pricer's columns to the model in one master solver call, each with a 1
-        in the pricer's convexity row, and records them.
+        in the pricer's convexity row, and records them; returns the time of that call.
 
         Raises:
             TypeError: When ``columns`` is not a :class:`ColumnArrays`.
@@ -438,7 +442,7 @@ class ColumnGeneration:
             )
 
         if len(columns) == 0:
-            return
+            return 0.0
 
         starts = columns.starts
         row_indices = columns.row_indices
@@ -455,9 +459,13 @@ class ColumnGeneration:
                 starts, row_indices, values, convexity
             )
 
+        adding_start = time.perf_counter()
         first = self._solver.add_columns(columns.costs, starts, row_indices, values)
+        adding_seconds = time.perf_counter() - adding_start
+
         self._batches.append((pricer, first, columns))
         self._number_of_columns += len(columns)
+        return adding_seconds
 
 
 def _master_solver(model: object) -> MasterSolver:
@@ -520,7 +528,7 @@ def _pricer_info(priced: PricingResult, convexity_dual: float, seconds: float) -
 def _log_iteration(info: IterationInfo) -> None:
     """One line of the progress log."""
     logger.info(
-        "iteration %d  %.2f s  LP %.3f s  pricing %.3f s  columns +%d / %d  LP value %.6g",
+        "iteration %d  %.2f s  master %.3f s  pricing %.3f s  columns +%d / %d  LP value %.6g",
         info.iteration,
         info.elapsed_seconds,
         info.master_seconds,
@@ -535,7 +543,7 @@ def _log_end(result: ColumnGenerationResult) -> None:
     """The last line of the progress log: how the run ended."""
     statistics = result.statistics
     logger.info(
-        "%s after %d iterations, %.2f s (LP %.2f s, pricing %.2f s), %d columns generated, "
+        "%s after %d iterations, %.2f s (master %.2f s, pricing %.2f s), %d columns generated, "
         "LP value %s",
         result.status.name,
         result.iterations,

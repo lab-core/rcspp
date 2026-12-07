@@ -15,13 +15,16 @@ class Statistics:
 
     #: Columns added by the pricers during the run.
     generated_columns: int
-    #: Wall-clock time of the run, in seconds.
+    #: Wall-clock time of the run, in seconds. What the three times below leave is the
+    #: loop's own work, the ``on_iteration`` hook and the log.
     total_seconds: float
-    #: Time spent in the master's LP solves, in seconds.
+    #: Time in the master solver during the loop, in seconds: its LP solves, the objective
+    #: and the duals read, and the columns added.
     master_seconds: float
-    #: Time spent in pricing, the columns' addition to the master included, in seconds.
+    #: Time in the pricers' calls, in seconds.
     pricing_seconds: float
-    #: Time of the integer solve (``run(solve_integer=True)``), in seconds; 0 without it.
+    #: Time of the integer solve (``run(solve_integer=True)``) and of its objective read, in
+    #: seconds; 0 without it.
     integer_seconds: float = 0.0
 
 
@@ -56,10 +59,10 @@ class IterationInfo:
     total_columns: int
     #: Time since the run started, in seconds.
     elapsed_seconds: float
-    #: Time of this iteration's LP solve, in seconds.
+    #: Time in the master solver at this iteration, in seconds: its LP solve, the objective
+    #: and the duals read, and the columns added after pricing.
     master_seconds: float
-    #: Time of this iteration's pricing, the columns' addition to the master included, in
-    #: seconds.
+    #: Time of this iteration's pricer calls, in seconds.
     pricing_seconds: float
     #: One entry per pricer, in the order they were added.
     pricers: tuple[PricerInfo, ...]

@@ -30,7 +30,8 @@ class ColumnGenerationParams:
             to stop. Returning ``True`` stops the run, with the status ``Stopped``; any other
             answer (``None`` too) lets it go on. To change the model, stop, change it, and
             :meth:`ColumnGeneration.run` again. An exception in it ends the run and is
-            raised from :meth:`ColumnGeneration.run`.
+            raised from :meth:`ColumnGeneration.run`. Its time counts in
+            :attr:`Statistics.total_seconds` only.
 
     Raises:
         ValueError: When ``log_frequency`` is negative.
