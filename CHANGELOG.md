@@ -447,6 +447,41 @@ New features are summarised, with a pointer to where they are documented.
   best reduced cost found and whether the solve proved it. No Python object per path, and no copy of
   the arrays. `ColumnArrays(...)` builds the same from numpy arrays, checked, for a pricer written in
   Python. The arrays are read-only, so the checks they passed hold.
+- **Column generation in Python** (`rcspp.column_generation`): a loop that solves the master LP,
+  prices its duals on resource graphs and adds the columns found, until no column improves. The
+  master is the user's own model, a `highspy.Highs` or a `gurobipy.Model` holding the rows (and any
+  starting columns or slacks of the user's), passed as is; another LP solver plugs in as a
+  `MasterSolver` subclass of four methods (`add_columns`, `solve`, `duals`, `objective`).
+
+  ```python
+  from rcspp.column_generation import ColumnGeneration, GraphPricer, PricingStage
+
+  cg = ColumnGeneration(model)  # the user's highspy or gurobipy LP
+  cg.add_pricer(GraphPricer(graph, [PricingStage("greedy"), PricingStage("simple")]), convexity_row=0)
+  result = cg.run(solve_integer=True)
+  ```
+
+  - **Pricers:** `GraphPricer` writes the reduced costs into a `ResourceGraph` whose arcs carry
+    master rows and runs its stages, cheapest first, until one finds a path or proves none
+    exists. A stage is a `PricingStage` (an algorithm, its params, a direction) or a function
+    of the user's. A pricer written in Python subclasses `Pricer` and returns a `ColumnArrays`.
+    A pricer's convexity row (a fleet size, say) gets a 1 in each of its columns, and its dual
+    is the pricer's threshold.
+  - **The run** ends `Optimal` only when every pricer proved that no improving column exists
+    (a heuristic stage never proves); otherwise `NotProven`, or on a limit (`timeout_s`,
+    `max_iterations`), an infeasible or unbounded master, or `on_iteration` returning `True`
+    (`Stopped`). `run()` again goes on from the columns it has. `run(solve_integer=True)` then
+    solves the model once more with the generated columns integer, under the model's own
+    settings, and gives `integer_status` and `integer_objective`.
+  - **What it gives:** the result's status, LP value, iterations and `Statistics` (columns, LP,
+    pricing and integer times); `cg.columns`, each generated column's index in the model, its
+    pricer, cost and path; `on_iteration` and a log (`log_frequency`) that see each iteration's
+    times, columns, duals and what each pricer and stage did.
+  - **The master solvers** keep the model an LP (integer variables are refused), set only the
+    time limit of each LP solve and put the user's back, take maximizing models, and handle
+    Ctrl-C. Install them with `pip install rcspp[highspy]` or `rcspp[gurobipy]`.
+
+  The classes' docstrings document it.
 - **The C++ pool classes have a public Python home**: `SolutionPool`, `FilteredSolutionPool`,
   `ColumnActivity` and `PricedColumn` are importable from `rcspp.pricing_pool`, with
   `DEFAULT_PRICE_THRESHOLD`. The docs no longer import from the private `rcspp._core`.
