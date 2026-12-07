@@ -32,6 +32,7 @@ anything better than another label (**dominance**).
 | 4 | [Algorithms and preprocessing](algorithms-and-preprocessing.md) | Exact vs heuristic search; removing arcs before the search |
 | 5 | [Searching from both ends](searching-from-both-ends.md) | Backward labels, the join, and when a bidirectional search pays off |
 | 6 | [From LP to integer solutions](lp-to-integer.md) | Branch-and-price, and what the examples do instead |
+| 7 | [Pricing faster](pricing-faster.md) | Which shortcuts keep the proof, and how to combine heuristics with exact pricing |
 
 The pages use vehicle routing as their running example because it is easy to picture. The library itself is not
 specific to routing.
@@ -78,6 +79,7 @@ dominance-and-elementarity
 algorithms-and-preprocessing
 searching-from-both-ends
 lp-to-integer
+pricing-faster
 :::
 
 :::{toctree}

@@ -4,7 +4,7 @@ import argparse
 import importlib
 import sys
 
-PAGES = (1, 2, 3, 4, 5, 6)
+PAGES = (1, 2, 3, 4, 5, 6, 7)
 CASE_STUDIES = ("crew",)
 
 

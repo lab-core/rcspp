@@ -14,7 +14,7 @@ _here = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(_here, "..", "..", "python", "src"))
 sys.path.insert(0, os.path.join(_here, "..", "..", "examples", "python"))
 
-from theory import crew, page1, page2, page3, page4, page5, page6  # noqa: E402
+from theory import crew, page1, page2, page3, page4, page5, page6, page7  # noqa: E402
 from theory.toy import SINK  # noqa: E402
 
 
@@ -341,6 +341,98 @@ def test_page6_vehicle_count_cut(p6):
     cut = p6["cut"]
     assert cut["lp"] == approx(44) and sorted(cut["solution"]) == ["{1,2}", "{3}"]
     assert cut["duals"] == approx([4, 4, 4]) and cut["sigma"] == approx(16)
+
+
+# --- Page 7: pricing faster ------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def p7():
+    """Page 7's numbers."""
+    return page7.numbers()
+
+
+def test_page7_exact_pricing_and_bound(p7):
+    """Section 7.1: exact column generation on the crew problem, and its bound."""
+    assert p7["exact"] == [(4, -2), (4, -4), (4, -6), (4, -3), (2.5, None)]
+    assert p7["bounds"] == approx([-4, -12, -20, -8, 2.5])
+    assert p7["lp"] == approx(2.5)
+    assert all(bound <= p7["lp"] + 1e-9 for bound in p7["bounds"])
+
+
+def test_page7_dive_alone_stops_too_early(p7):
+    """Section 7.1: a dive alone stops at 4, where exact pricing still finds columns."""
+    assert p7["dive"] == [(4, -2), (4, -4), (4, -2), (4, None)]
+    assert p7["dive_last_proven"] is False
+    assert p7["exact_at_dive_stop"] == [(-4, (5, 6)), (-2, (6,))]
+    # The false bound: z_RMP + 4 * 0 = 4, above the LP value
+    assert p7["dive"][-1][0] > p7["lp"]
+
+
+def test_page7_dive_then_exact(p7):
+    """Section 7.1: the dive while it finds columns, then exact pricing."""
+    assert p7["schedule"] == [
+        (4, ["dive"], -2, False),
+        (4, ["dive"], -4, False),
+        (4, ["dive"], -2, False),
+        (4, ["dive", "simple"], -4, True),
+        (4, ["dive", "simple"], -3, True),
+        (2.5, ["dive", "simple"], None, True),
+    ]
+
+
+def test_page7_bound_on_cost_to_go(p7):
+    """Section 7.2: a negative cycle, and the prune against preprocessing."""
+    assert p7["toy_cycle_1_3_1"] == -30
+    assert p7["toy_labels"] == {"default": 10, "prune_by_threshold": 10}
+    assert p7["crew_labels"] == {
+        (False, "default"): 11,
+        (False, "prune_by_threshold"): 10,
+        (True, "default"): 5,
+        (True, "prune_by_threshold"): 5,
+    }
+
+
+def test_page7_incumbent_prune_returns_fewer_columns(p7):
+    """Section 7.2: the incumbent prune drops the column (5,)."""
+    # Sorted: a solve lists columns of equal reduced cost in no fixed order
+    every = sorted([(-4, (4, 5)), (-2, (5,)), (-2, (4,))])
+    for preprocess in (False, True):
+        columns = p7["incumbent_columns"]
+        assert sorted(columns[(preprocess, "default")]) == every
+        assert sorted(columns[(preprocess, "prune_by_threshold")]) == every
+        assert sorted(columns[(preprocess, "prune_by_incumbent")]) == [(-4, (4, 5)), (-2, (4,))]
+
+
+def test_page7_admission_rules(p7):
+    """Section 7.3: relaxed and k-best admission, labels taken, routes, and no proof."""
+    runs = {
+        name: (run["labels"], [c for c, _ in run["routes"]], run["proven"], run["lost_by"])
+        for name, run in p7["admission"].items()
+    }
+    assert runs == {
+        "exact": (10, approx([-16, -15]), True, ""),
+        "Relaxed, load left out": (9, approx([-16, -15]), False, "relaxed_admission"),
+        "Relaxed, time left out": (9, approx([-16]), False, "relaxed_admission"),
+        "KBest, k = 1": (5, approx([-16]), False, "relaxed_admission"),
+        "KBest, k = 2": (9, approx([-16, -15]), False, "relaxed_admission"),
+    }
+
+
+def test_page7_dives(p7):
+    """Section 7.4: greedy and the dominance dive, with no budget and with 3 labels."""
+    greedy, dive = p7["dives"]["greedy"], p7["dives"]["dominance_dive"]
+    assert greedy["labels"] == 15 and greedy["proven"]
+    assert sorted((c, customers_of(p)) for c, p in greedy["routes"]) == [
+        (-16, [1, 2]),
+        (-15, [1, 3]),
+        (-15, [3, 1]),
+        (-14, [3, 2]),
+    ]
+    assert dive["labels"] == 10 and dive["proven"]
+    assert [c for c, _ in dive["routes"]] == approx([-16, -15])
+    status, proven, found = p7["short_dive"]
+    assert (status, proven, [c for c, _ in found]) == ("truncated", False, approx([-16]))
 
 
 # --- Case study: crew scheduling ---------------------------------------------------------------

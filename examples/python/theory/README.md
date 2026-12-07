@@ -46,7 +46,7 @@ python -m theory --page 3      # one page
 python -m theory --case crew   # one case study
 ```
 
-Each page's module (`page1.py` to `page6.py`) has a `numbers()` function that returns the values as a dictionary,
+Each page's module (`page1.py` to `page7.py`) has a `numbers()` function that returns the values as a dictionary,
 and a `report()` function that formats them. `toy.py` holds what the pages share: the toy instance, the pricing
 graphs, the master problem and the column generation loop.
 
