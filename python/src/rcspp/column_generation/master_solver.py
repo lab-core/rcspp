@@ -136,11 +136,7 @@ class MasterSolver(ABC):
     def largest_user_cost(self) -> float:
         """The largest absolute cost among the variables the master did not add: the
         user's own, e.g. starting columns built in the model. 0 when there are none (the
-        default).
-
-        With the pricers' :meth:`Pricer.cost_scale`, it sets the scale of relative
-        tolerances.
-        """
+        default)."""
         return 0.0
 
     def restore_user_model(self) -> None:
