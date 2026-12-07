@@ -13,16 +13,8 @@ from .types import FloatArray
 
 
 class PricingStatus(Enum):
-    """How a pricing call ended.
-
-    A pricer proves that no improving column exists by answering ``Optimal`` or
-    ``Infeasible`` (its search finished) or ``NotApplicable``. Any other answer proves
-    nothing; a heuristic search, which may miss a column, never answers ``Optimal``. The
-    loop adds the columns returned and solves the master again; when no pricer returns a
-    column, the run is optimal only if every pricer proved it, and ends ``NotProven``
-    otherwise (``TimeLimit`` when its time is up). A pricer that stopped before the end of
-    its search answers ``SolverLimit``, never ``Optimal``.
-    """
+    """How a pricing call ended, for the statistics: :attr:`PricingResult.proved`, not
+    the status, says whether the call proved that no improving column exists."""
 
     #: The search finished: no column better than those returned exists.
     Optimal = auto()
@@ -80,7 +72,13 @@ class PricingResult:
     #: The new columns: a graph search's ``SolveResult.column_arrays(threshold)``, or a
     #: :class:`ColumnArrays` built from numpy arrays.
     columns: ColumnArrays = field(default_factory=_no_columns)
-    #: Optimal, Infeasible or NotApplicable proves that no improving column exists.
+    #: Whether no column below the request's threshold exists beyond those returned. The
+    #: loop adds the columns and solves the master again; when no pricer returns a column,
+    #: the run is optimal only if every pricer proved it, and ends ``NotProven`` otherwise
+    #: (``TimeLimit`` when its time is up). A heuristic search, which may miss a column,
+    #: never proves.
+    proved: bool = False
+    #: How the call ended, for the statistics.
     status: PricingStatus = PricingStatus.Unknown
     #: The stages the call ran, in order, the last one the stage it ended with; filled when
     #: :attr:`PricingRequest.search_details` asks for it, and empty from a pricer without

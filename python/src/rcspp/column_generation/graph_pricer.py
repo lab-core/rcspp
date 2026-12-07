@@ -259,9 +259,9 @@ class GraphPricer(Pricer):
 
         Returns:
             The paths below the threshold as columns, each with its original cost, rows and
-            path. The status is ``Optimal`` only after an exact stage whose search is a
-            proof; otherwise ``SolverLimit``. When the request
-            asks for ``search_details``, one :class:`PricingStageInfo` per stage run.
+            path. ``proved`` only after an exact stage whose search is a proof, the status
+            then ``Optimal``, and ``SolverLimit`` otherwise. When the request asks for
+            ``search_details``, one :class:`PricingStageInfo` per stage run.
 
         Raises:
             RuntimeError: When the graph has no source or no sink.
@@ -289,11 +289,9 @@ class GraphPricer(Pricer):
             self._last_stage_index = index
             result = self._search(index, stage, request, start, details)
 
-            # Only an exact stage whose search is a proof is optimal.
-            proven = result.status == PricingStatus.Optimal
             out_of_time = time.perf_counter() - start >= request.timeout_s
 
-            if len(result.columns) > 0 or proven or out_of_time:
+            if len(result.columns) > 0 or result.proved or out_of_time:
                 result.search_details = tuple(details)
                 return result
 
@@ -370,5 +368,6 @@ def _to_pricing_result(searched: SolveResult, exact: bool, threshold: float) -> 
     proved = exact and searched.proven
     return PricingResult(
         columns=searched.column_arrays(threshold),
+        proved=proved,
         status=PricingStatus.Optimal if proved else PricingStatus.SolverLimit,
     )

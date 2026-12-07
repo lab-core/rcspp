@@ -404,22 +404,19 @@ def test_a_second_run_continues_from_the_columns_it_has() -> None:
 # MARK: What proves convergence
 
 
-def test_a_pricer_proves_with_a_search_that_finished() -> None:
+def test_proved_decides_whatever_the_status() -> None:
     assert run_with_answer(proven_none()).status == ColumnGenerationStatus.Optimal
-    infeasible = PricingResult(status=PricingStatus.Infeasible)
-    assert run_with_answer(infeasible).status == ColumnGenerationStatus.Optimal
 
-
-def test_a_pricer_with_nothing_to_price_proves_nothing_is_missing() -> None:
-    result = run_with_answer(PricingResult(status=PricingStatus.NotApplicable))
-    assert result.status == ColumnGenerationStatus.Optimal
+    for status in PricingStatus:
+        result = run_with_answer(PricingResult(proved=True, status=status))
+        assert result.status == ColumnGenerationStatus.Optimal
 
 
 @pytest.mark.parametrize(
     "answer",
     [
-        PricingResult(status=PricingStatus.Infeasible),
-        PricingResult(status=PricingStatus.NotApplicable),
+        PricingResult(proved=True, status=PricingStatus.Infeasible),
+        PricingResult(proved=True, status=PricingStatus.NotApplicable),
     ],
 )
 def test_a_second_pricer_without_a_path_does_not_block_the_proof(answer: PricingResult) -> None:
@@ -431,13 +428,9 @@ def test_a_second_pricer_without_a_path_does_not_block_the_proof(answer: Pricing
 
 @pytest.mark.parametrize(
     "answer",
-    [
-        PricingResult(status=PricingStatus.SolverLimit),
-        PricingResult(status=PricingStatus.Unknown),
-        PricingResult(),
-    ],
+    [PricingResult(status=status) for status in PricingStatus] + [PricingResult()],
 )
-def test_anything_else_proves_nothing(answer: PricingResult) -> None:
+def test_a_status_without_proved_proves_nothing(answer: PricingResult) -> None:
     result = run_with_answer(answer)
     assert result.status == ColumnGenerationStatus.NotProven
 
