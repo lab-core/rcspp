@@ -7,7 +7,6 @@ import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from .convergence import ConvergenceAction, ConvergenceContext
 from .statistics import IterationInfo, StatisticsParams
 from .tolerances import AbsoluteTolerances, Tolerances
 from .types import RelaxationParams
@@ -28,8 +27,6 @@ class ColumnGenerationParams:
             when the run ends, to the logger ``rcspp.column_generation`` at level INFO; 0 (the
             default) logs nothing.
         on_iteration: Called after every iteration with an :class:`IterationInfo`.
-        on_converged: Called after each proven convergence with a
-            :class:`ConvergenceContext`; returns a :class:`ConvergenceAction`.
 
     Raises:
         ValueError: When ``log_frequency`` is negative.
@@ -43,7 +40,6 @@ class ColumnGenerationParams:
     statistics: StatisticsParams = field(default_factory=StatisticsParams)
     log_frequency: int = 0
     on_iteration: Callable[[IterationInfo], None] | None = None
-    on_converged: Callable[[ConvergenceContext], ConvergenceAction] | None = None
 
     def __post_init__(self) -> None:
         # A float would never divide the iteration count evenly.

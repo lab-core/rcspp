@@ -35,8 +35,6 @@ from rcspp.column_generation import (  # noqa: E402
     ColumnGenerationResult,
     ColumnGenerationStatus,
     ColumnType,
-    ConvergenceAction,
-    ConvergenceContext,
     ConvexityRow,
     GraphPricer,
     IntegerParams,
@@ -196,61 +194,6 @@ def test_the_iteration_hook_keeps_what_it_is_given() -> None:
 
     with pytest.raises(AttributeError):
         seen[0].iteration = 5  # type: ignore[misc]
-
-
-def test_the_convergence_hook_can_restart_the_loop() -> None:
-    toy = CoverOneRow()
-    toy.path_allowed = False
-    seen: list[tuple[int, float, FloatArray, FloatArray]] = []
-
-    def on_converged(context: ConvergenceContext) -> ConvergenceAction:
-        seen.append((context.iteration, context.objective, context.duals, context.values))
-        assert context.master is toy.master
-
-        if not toy.path_allowed:
-            toy.path_allowed = True  # e.g. a pricer changed its problem
-            context.master.pricers[0].pricer.update(PricingChanges(structure=True))
-            return ConvergenceAction.Continue
-
-        return ConvergenceAction.Stop
-
-    result = ColumnGeneration(toy.master, ColumnGenerationParams(on_converged=on_converged)).run()
-
-    assert result.status == ColumnGenerationStatus.Optimal
-    assert result.objective == PATH_COST
-    assert len(seen) == 2
-    iteration, objective, duals, values = seen[0]
-    assert (iteration, objective) == (1, START_COST)
-    assert duals.tolist() == [START_COST]
-    assert values.tolist() == []
-    assert seen[1][0] == 3 and seen[1][3].tolist() == [1.0]
-    assert len(toy.pricer.updates) == 1 and toy.pricer.updates[0].structure
-
-
-def test_the_convergence_hook_stopping_ends_the_run_as_converged() -> None:
-    toy = CoverOneRow()
-    result = ColumnGeneration(
-        toy.master, ColumnGenerationParams(on_converged=lambda context: ConvergenceAction.Stop)
-    ).run()
-    assert result.status == ColumnGenerationStatus.Optimal and result.iterations == 2
-
-
-def test_the_hooks_are_not_called_without_a_proof() -> None:
-    called: list[str] = []
-    solver = ScriptedMasterSolver()
-    master = MasterProblem(solver)
-    master.add_rows(1, RowSense.GreaterEqual, 1.0)
-    master.add_pricer(ScriptedPricer(lambda duals, request: PricingResult()))
-
-    def on_converged(context: ConvergenceContext) -> ConvergenceAction:
-        called.append("converged")
-        return ConvergenceAction.Stop
-
-    params = ColumnGenerationParams(on_converged=on_converged)
-    result = ColumnGeneration(master, params).run()
-
-    assert result.status == ColumnGenerationStatus.NotProven
-    assert called == []
 
 
 def test_limits_statistics_and_the_integer_solve() -> None:
@@ -523,7 +466,6 @@ def test_the_default_components_are_filled_in() -> None:
     loop = ColumnGeneration(toy.master)
     assert isinstance(loop.params.tolerances, AbsoluteTolerances)
     assert loop.params.on_iteration is None
-    assert loop.params.on_converged is None
 
 
 def test_the_loop_keeps_the_params_it_was_given() -> None:
@@ -807,7 +749,7 @@ def test_the_defaults_of_the_params() -> None:
     assert params.max_iterations == math.inf and params.timeout_s == math.inf
     assert params.relaxation.timeout_s == math.inf and params.statistics.timers
     assert isinstance(params.tolerances, AbsoluteTolerances)
-    assert params.on_iteration is None and params.on_converged is None
+    assert params.on_iteration is None
 
     # Each set of params has its own components.
     assert ColumnGenerationParams().tolerances is not params.tolerances
@@ -841,7 +783,7 @@ def test_the_statistics_and_the_result_are_frozen_records() -> None:
         result.statistics.generated_columns = 1  # type: ignore[misc]
 
 
-def test_the_statuses_and_actions() -> None:
+def test_the_statuses() -> None:
     assert list(ColumnGenerationStatus.__members__) == [
         "Optimal",
         "NotProven",
@@ -851,7 +793,6 @@ def test_the_statuses_and_actions() -> None:
         "IterationLimit",
         "SolverError",
     ]
-    assert list(ConvergenceAction.__members__) == ["Stop", "Continue"]
 
 
 # MARK: Tolerances written in Python

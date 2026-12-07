@@ -5,12 +5,12 @@
 two vehicle types, each its own graph and convexity row, priced by several stages each
 (greedy, tabu, a bidirectional search with a half-way point, label buckets, the
 incumbent prune, ng-routes, a backward A* without preprocessing), from a start of the
-user's own variables, with relative tolerances, both hooks and the integer solve after
-(the threads, which HiGHS fixes per process, are the benchmark's). The LP and the best
-plan are checked against every route enumerated.
+user's own variables, with relative tolerances, the iteration hook and the integer solve
+after (the threads, which HiGHS fixes per process, are the benchmark's). The LP and the
+best plan are checked against every route enumerated.
 
 The benchmark's all-features test covers the features a benchmark file can set; this one adds
-what only code can: several pricers and the hooks. A new feature of the package that the
+what only code can: several pricers and the iteration hook. A new feature of the package that the
 benchmark cannot set adds itself here.
 """
 
@@ -42,14 +42,11 @@ from rcspp.column_generation import (  # noqa: E402
     ColumnGeneration,
     ColumnGenerationParams,
     ColumnGenerationStatus,
-    ConvergenceAction,
-    ConvergenceContext,
     ConvexityRow,
     GraphPricer,
     IntegerParams,
     IterationInfo,
     MasterProblem,
-    PricingChanges,
     PricingStage,
     RelativeTolerances,
     SolverStatus,
@@ -270,27 +267,9 @@ def test_every_feature_together_gives_the_lp_and_a_plan(
     master.add_pricer(large, convexity(LARGE))
     master.add_pricer(small, convexity(SMALL))
 
-    # The hooks: every iteration kept; at the first convergence, the pricers are told that
-    # their problem changed (it did not) and the loop goes on, then it stops.
+    # The iteration hook: every iteration kept.
     seen: list[IterationInfo] = []
-    converged: list[ConvergenceContext] = []
-
-    def on_converged(context: ConvergenceContext) -> ConvergenceAction:
-        converged.append(context)
-
-        if len(converged) == 1:
-            for entry in context.master.pricers:
-                entry.pricer.update(PricingChanges(structure=True))
-
-            return ConvergenceAction.Continue
-
-        return ConvergenceAction.Stop
-
-    params = ColumnGenerationParams(
-        tolerances=RelativeTolerances(),
-        on_iteration=seen.append,
-        on_converged=on_converged,
-    )
+    params = ColumnGenerationParams(tolerances=RelativeTolerances(), on_iteration=seen.append)
     loop = ColumnGeneration(master, params)
     result = loop.run()
 
@@ -298,13 +277,9 @@ def test_every_feature_together_gives_the_lp_and_a_plan(
     assert result.status == ColumnGenerationStatus.Optimal
     assert result.objective == pytest.approx(lp, rel=TOLERANCE)
 
-    # Every iteration reached the iteration hook; the convergence hook ran twice, the second
-    # time on the same LP.
+    # Every iteration reached the iteration hook.
     assert [info.iteration for info in seen] == list(range(1, len(seen) + 1))
     assert seen[-1].objective == pytest.approx(lp, rel=TOLERANCE)
-    assert len(converged) == 2
-    assert converged[1].objective == pytest.approx(lp, rel=TOLERANCE)
-    assert len(converged[1].duals) == CUSTOMERS + 1  # the customers, the large type's row
 
     # The plan over the columns found costs at least the best plan, and at least the LP.
     assert loop.solve_restricted_master_integer(IntegerParams()) == SolverStatus.Optimal
