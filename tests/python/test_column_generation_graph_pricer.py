@@ -75,6 +75,19 @@ def no_columns(threshold: float) -> ColumnArrays:
     return ColumnArrays([], [], [0], [], [])
 
 
+def not_a_proof() -> Any:
+    """A complete search that found nothing and is not a proof."""
+    return SimpleNamespace(
+        column_arrays=no_columns,
+        extended_labels=0,
+        bidirectional=None,
+        status=AlgorithmStatus.Complete,
+        memory_pressure_triggered=True,
+        proven=False,
+        proof_lost_by="memory_pressure",
+    )
+
+
 class Searches:
     """Stands in for ``graph.solve``: records each search and answers a complete one
     that found nothing, as a proof, or what the test gives."""
@@ -131,26 +144,48 @@ def test_the_default_request_asks_for_negative_reduced_costs() -> None:
     assert len(pricer.price(np.array([1.0, 1.0])).columns) == 0
 
 
-def test_a_heuristic_stage_that_finds_columns_stops_the_call() -> None:
-    pricer = GraphPricer(two_path_graph(), [PricingStage("greedy"), PricingStage("simple")])
-    result = pricer.price(np.array([10.0, 0.0]), threshold(0.0))
+def budgeted(algorithm: str, labels: int) -> PricingStage:
+    """A stage of `algorithm` that takes at most `labels` labels."""
+    params = AlgorithmParams()
+    params.max_iterations = labels
+    return PricingStage(algorithm, params)
 
-    # Found by the greedy stage, which proves nothing.
+
+def test_a_stage_that_finds_columns_stops_the_call_and_proves_only_if_its_search_does() -> None:
+    # A dive cut short by its budget, after it found a column: no proof.
+    stages = [budgeted("dominance_dive", 2), PricingStage("simple")]
+    result = GraphPricer(two_path_graph(), stages).price(np.array([10.0, 0.0]), threshold(0.0))
     assert len(result.columns) == 1
     assert not result.proved and result.status == PricingStatus.SolverLimit
 
+    # A dive that tried every path: a proof, as the engine says.
+    stages = [PricingStage("greedy"), PricingStage("simple")]
+    result = GraphPricer(two_path_graph(), stages).price(np.array([10.0, 0.0]), threshold(0.0))
+    assert len(result.columns) == 1
+    assert result.proved and result.status == PricingStatus.Optimal
 
-def test_a_stage_that_finds_nothing_hands_over_to_the_next() -> None:
+
+def test_a_stage_that_finds_nothing_without_a_proof_hands_over_to_the_next() -> None:
+    pricer = GraphPricer(two_path_graph(), [budgeted("greedy", 2), PricingStage("simple")])
+    result = pricer.price(np.array([10.0, 0.0]), threshold(0.0))
+
+    # The greedy stage ran out of labels; the simple one found the column, and proves it.
+    assert pricer.last_stage_index == 1
+    assert len(result.columns) == 1
+    assert result.proved and result.status == PricingStatus.Optimal
+
+
+def test_a_dive_that_tries_every_path_proves_and_ends_the_call() -> None:
     pricer = GraphPricer(two_path_graph(), [PricingStage("greedy"), PricingStage("simple")])
     result = pricer.price(np.array([1.0, 1.0]), threshold(-0.5))
 
-    # The exact stage ran after the greedy one, and proves it.
+    assert pricer.last_stage_index == 0
     assert result.proved and result.status == PricingStatus.Optimal
 
 
 def test_every_call_starts_from_the_first_stage(monkeypatch: pytest.MonkeyPatch) -> None:
     pricer = GraphPricer(two_path_graph(), [PricingStage("greedy"), PricingStage("simple")])
-    searches = Searches()
+    searches = Searches(not_a_proof())
     monkeypatch.setattr(pricer.graph, "solve", searches)
     pricer.price(np.array([1.0, 1.0]), threshold(-0.5))
     pricer.price(np.array([1.0, 1.0]), threshold(-0.5))
@@ -158,13 +193,7 @@ def test_every_call_starts_from_the_first_stage(monkeypatch: pytest.MonkeyPatch)
     assert searches.algorithms == [Algorithm.Greedy, Algorithm.Simple] * 2
 
 
-def test_a_stage_said_exact_proves() -> None:
-    pricer = GraphPricer(two_path_graph(), [PricingStage(Algorithm.Greedy, exact=True)])
-    result = pricer.price(np.array([1.0, 1.0]), threshold(-0.5))
-    assert result.proved and result.status == PricingStatus.Optimal
-
-
-def test_an_exact_stage_that_proves_ends_the_call(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_stage_that_proves_ends_the_call(monkeypatch: pytest.MonkeyPatch) -> None:
     # Nothing below the threshold, proven by the first stage: the next one does not run.
     pricer = GraphPricer(two_path_graph(), [PricingStage("simple"), PricingStage("greedy")])
     searches = Searches()
@@ -173,12 +202,6 @@ def test_an_exact_stage_that_proves_ends_the_call(monkeypatch: pytest.MonkeyPatc
 
     assert searches.algorithms == [Algorithm.Simple]
     assert result.proved and result.status == PricingStatus.Optimal
-
-
-def test_a_stage_said_not_exact_does_not_prove() -> None:
-    pricer = GraphPricer(two_path_graph(), [PricingStage("simple", exact=False)])
-    result = pricer.price(np.array([1.0, 1.0]), threshold(-0.5))
-    assert not result.proved and result.status == PricingStatus.SolverLimit
 
 
 def test_a_bucket_stage_and_its_params() -> None:
@@ -232,7 +255,7 @@ def test_the_time_of_a_call_caps_the_limit_of_a_stage(monkeypatch: pytest.Monkey
         two_path_graph(),
         [PricingStage("greedy", capped), PricingStage("simple", free)],
     )
-    searches = Searches()
+    searches = Searches(not_a_proof())
     monkeypatch.setattr(pricer.graph, "solve", searches)
     pricer.price(np.array([1.0, 1.0]), threshold(-0.5, timeout_s=50.0))
 
@@ -247,7 +270,7 @@ def test_the_time_of_a_call_caps_the_limit_of_a_stage(monkeypatch: pytest.Monkey
 def test_a_stage_gets_the_time_the_stages_before_left(monkeypatch: pytest.MonkeyPatch) -> None:
     # A clock that each search moves 10 seconds on.
     clock = [0.0]
-    searches = Searches()
+    searches = Searches(not_a_proof())
 
     def search(algorithm: Algorithm, *arguments: Any) -> Any:
         clock[0] += 10.0
@@ -402,14 +425,9 @@ def test_wrong_types_are_refused() -> None:
         GraphPricer(two_path_graph(), ["simple"])  # type: ignore[list-item]
 
 
-def test_the_stages_are_one_exact_simple_stage_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_stages_are_one_simple_stage_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
     stage = PricingStage()
-    assert (stage.algorithm, stage.params, stage.direction, stage.exact) == (
-        "simple",
-        None,
-        None,
-        None,
-    )
+    assert (stage.algorithm, stage.params, stage.direction) == ("simple", None, None)
     searches = Searches()
     pricer = GraphPricer(two_path_graph())
     monkeypatch.setattr(pricer.graph, "solve", searches)
@@ -444,6 +462,13 @@ def test_a_function_stage_is_asked_what_the_call_asks() -> None:
     (request,) = requests
     assert request.upper_bound == -1.0 and 0.0 < request.timeout_s <= 5.0
     assert not request.preprocess and request.cost_index == 0
+
+
+def test_a_tabu_stage_proves_nothing_once_it_made_an_arc_tabu() -> None:
+    # Both paths improve: the tabu search finds them, and each makes arcs tabu.
+    result = GraphPricer(two_path_graph(), [budgeted("tabu", 100)]).price(np.array([10.0, 10.0]))
+    assert len(result.columns) == 2
+    assert not result.proved and result.status == PricingStatus.SolverLimit
 
 
 def test_a_function_stage_proves_what_its_result_proves() -> None:
@@ -491,45 +516,43 @@ def test_a_function_stage_that_returns_something_else_is_refused() -> None:
 # MARK: The stages and the last one run
 
 
-def test_the_pricer_shows_its_stages_and_the_last_one_run() -> None:
+def test_the_pricer_shows_its_stages_and_the_last_one_run(monkeypatch: pytest.MonkeyPatch) -> None:
     tabu = AlgorithmParams()
     tabu.max_iterations = 100
     stages = [PricingStage("greedy"), PricingStage("tabu", tabu), PricingStage("simple")]
     pricer = GraphPricer(two_path_graph(), stages)
     assert pricer.stages == tuple(stages) and pricer.last_stage_index is None
 
-    # Found by the first stage, then nothing until the last one proves it.
-    pricer.price(np.array([10.0, 0.0]))
-    assert pricer.last_stage_index == 0
+    # Nothing found and no proof until the last stage; then a proof at the first.
+    monkeypatch.setattr(pricer.graph, "solve", Searches(not_a_proof()))
     pricer.price(np.array([1.0, 1.0]))
     assert pricer.last_stage_index == 2
+    monkeypatch.setattr(pricer.graph, "solve", Searches())
+    pricer.price(np.array([1.0, 1.0]))
+    assert pricer.last_stage_index == 0
     assert GraphPricer(two_path_graph()).stages == (PricingStage(),)
 
 
 def test_the_result_lists_the_stages_run() -> None:
-    stages = [PricingStage("greedy"), PricingStage("simple", direction="bidirectional")]
+    stages = [budgeted("greedy", 2), PricingStage("simple", direction="bidirectional")]
     pricer = GraphPricer(two_path_graph(), stages)
 
-    # Nothing found: the greedy stage hands over to the exact one, which proves it.
-    greedy, simple = pricer.price(np.array([1.0, 1.0])).stages
+    # The greedy stage runs out of labels and hands over to the simple one, which finds the
+    # column.
+    greedy, simple = pricer.price(np.array([10.0, 0.0])).stages
 
     assert (greedy.stage, simple.stage) == (0, 1)
-    assert greedy.status == simple.status == AlgorithmStatus.Complete
-    assert greedy.new_columns == simple.new_columns == 0
+    assert greedy.status == AlgorithmStatus.Truncated
+    assert simple.status == AlgorithmStatus.Complete
+    assert (greedy.new_columns, simple.new_columns) == (0, 1)
     assert greedy.seconds >= 0.0 and simple.seconds >= 0.0
-    # Greedy does not count its labels. Here no path can beat the threshold, so the
-    # preprocessing leaves the exact search nothing to extend.
-    assert greedy.extended_labels == 0 and greedy.bidirectional is None
-    assert simple.extended_labels == 0 and simple.bidirectional is not None
+    assert greedy.extended_labels == 2 and greedy.bidirectional is None
+    assert simple.extended_labels is not None and simple.extended_labels > 0
+    assert simple.bidirectional is not None
 
-    # Found by the first stage: only it ran.
-    (found,) = pricer.price(np.array([10.0, 0.0])).stages
-    assert found.stage == 0 and found.new_columns == 1
-
-    # An exact search that finds a path counts its extensions.
-    (exact,) = GraphPricer(two_path_graph()).price(np.array([10.0, 0.0])).stages
-    assert exact.new_columns == 1
-    assert exact.extended_labels is not None and exact.extended_labels > 0
+    # Nothing can beat the threshold: the first stage proves it, and only it ran.
+    (proof,) = pricer.price(np.array([1.0, 1.0])).stages
+    assert proof.stage == 0 and proof.new_columns == 0
 
 
 def test_the_next_stage_returns_what_it_finds() -> None:

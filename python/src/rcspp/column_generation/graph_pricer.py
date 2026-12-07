@@ -18,17 +18,6 @@ from ..graph import BucketAlgorithmParams, ResourceGraph, _algorithm, _chosen_di
 from .pricer import Pricer, PricingRequest, PricingResult, PricingStageInfo, PricingStatus
 from .types import FloatArray
 
-# Algorithms that may miss a better path even when they finish: the dives. Greedy and
-# DominanceDive with no max_iterations do find the optimum, and say so in their result.
-_HEURISTICS = (
-    Algorithm.Greedy,
-    Algorithm.BoundGuidedGreedy,
-    Algorithm.Tabu,
-    Algorithm.DominanceDive,
-    Algorithm.DominanceTabu,
-    Algorithm.DominanceImprovingTabu,
-)
-
 # Algorithms whose max_iterations counts episodes, and must be finite.
 _EPISODIC = (Algorithm.Tabu, Algorithm.DominanceTabu, Algorithm.DominanceImprovingTabu)
 
@@ -48,6 +37,8 @@ class StageRequest:
 
 
 # A stage as a function: ``search(graph, request)`` searches ``graph`` as ``request`` asks.
+# Like any stage, it proves when the result it returns does (``SolveResult.proven``), which
+# the engine sets: return a result for the graph as the pricer gave it.
 _Search: TypeAlias = Callable[[ResourceGraph, StageRequest], SolveResult]
 
 
@@ -65,24 +56,11 @@ class PricingStage:
             finite ``max_iterations``, which the defaults are not.
         direction: ``"forward"``, ``"backward"`` or ``"bidirectional"``; ``None`` as in
             ``solve``.
-        exact: Whether a search that is a proof (``SolveResult.proven``) proves that no
-            better path exists. ``None`` takes it from the algorithm: the dives (``greedy``,
-            ``bound_guided_greedy``, ``dominance_dive``) and the tabu searches (``tabu``,
-            ``dominance_tabu``, ``dominance_improving_tabu``) are heuristics, the others
-            exact. Only an exact stage whose search is a proof and finds nothing lets the
-            loop stop with a proof.
     """
 
     algorithm: str | Algorithm = "simple"
     params: AlgorithmParams | BucketAlgorithmParams | None = None
     direction: str | SearchDirection | None = None
-    exact: bool | None = None
-
-
-@dataclass(frozen=True, eq=False)
-class _ResolvedStage:
-    search: _Search
-    exact: bool
 
 
 def _copied(params: Any) -> Any:
@@ -148,22 +126,29 @@ class GraphPricer(Pricer):
     Each call writes the reduced costs into the graph (an arc's cost minus the duals of its
     rows, in the cost component ``cost_index``), then runs the stages from the first: it
     stops at the first stage that finds a path below the threshold, or whose search proves
-    that none exists, or when the request's time is up. A call proves that no improving path
-    exists only when an exact stage's search is a proof (``SolveResult.proven``: it finished,
-    and dropped no label that could hide a path). :attr:`last_stage_index` tells which stage
-    the last call ended with.
+    that none exists, or when the request's time is up. :attr:`last_stage_index` tells which
+    stage the last call ended with.
+
+    A stage proves that no path below the threshold exists beyond those it returned when
+    its search says so (``SolveResult.proven``), which the engine sets for every algorithm:
+    a search is a proof when it finished and dropped no label that could hide a path. A
+    heuristic is one only when it ran out of paths to try: a dive that tried every path is
+    a proof, one cut short by its budget is not, and neither is a tabu search once it has
+    made an arc tabu.
 
     A stage is a :class:`PricingStage`, or a function of the user's, e.g. several calls of
     ``solve``: ``stage(graph, request)`` searches ``graph`` as the :class:`StageRequest`
-    asks, honoring every field, and returns a :class:`SolveResult`, whose ``proven`` says
-    whether it proves that no better path exists.
+    asks, honoring every field, and returns a :class:`SolveResult`, whose ``proven`` is the
+    stage's proof. Return a result for the graph as the pricer gave it: a search on a graph
+    changed by the function proves nothing about the pricer's. To decide the proof yourself,
+    write a :class:`Pricer` subclass: its :attr:`PricingResult.proved` is yours to set.
 
     The pricer keeps the graph alive; do not solve the graph elsewhere during a run.
 
     Args:
         graph: The pricing graph; its first resource is the real cost.
-        stages: The stages, from the cheapest to the most exact; one exact ``simple``
-            stage by default.
+        stages: The stages, from the cheapest to the most exact; one ``simple`` stage by
+            default.
         cost_index: The cost component that holds the reduced costs.
         preprocess: Whether each search reduces the graph first.
 
@@ -211,7 +196,7 @@ class GraphPricer(Pricer):
         self._cost_index = cost_index
         self._preprocess = preprocess
         self._stages = tuple(cast(list[PricingStage | _Search], given))
-        self._resolved_stages = [self._resolved(stage) for stage in self._stages]
+        self._searches = [self._resolved(stage) for stage in self._stages]
         self._last_stage_index: int | None = None
 
     @property
@@ -239,8 +224,8 @@ class GraphPricer(Pricer):
 
         Returns:
             The paths below the threshold as columns, each with its original cost, rows and
-            path. ``proved`` only after an exact stage whose search is a proof, the status
-            then ``Optimal``, and ``SolverLimit`` otherwise. One :class:`PricingStageInfo` per
+            path. ``proved`` when the last stage's search is a proof, the status then
+            ``Optimal``, and ``SolverLimit`` otherwise. One :class:`PricingStageInfo` per
             stage run.
 
         Raises:
@@ -262,12 +247,12 @@ class GraphPricer(Pricer):
         graph.update_reduced_costs(duals, self._cost_index)
 
         start = time.perf_counter()
-        *first, last = self._resolved_stages
+        *first, last = self._searches
         stages: list[PricingStageInfo] = []
 
-        for index, stage in enumerate(first):
+        for index, search in enumerate(first):
             self._last_stage_index = index
-            result = self._search(index, stage, request, start, stages)
+            result = self._search(index, search, request, start, stages)
 
             out_of_time = time.perf_counter() - start >= request.timeout_s
 
@@ -283,7 +268,7 @@ class GraphPricer(Pricer):
     def _search(
         self,
         index: int,
-        stage: _ResolvedStage,
+        search: _Search,
         request: PricingRequest,
         start: float,
         stages: list[PricingStageInfo],
@@ -297,8 +282,8 @@ class GraphPricer(Pricer):
             preprocess=self._preprocess,
             cost_index=self._cost_index,
         )
-        searched = stage.search(self._graph, stage_request)
-        result = _to_pricing_result(searched, stage.exact, request.reduced_cost_threshold)
+        searched = search(self._graph, stage_request)
+        result = _to_pricing_result(searched, request.reduced_cost_threshold)
 
         stages.append(
             PricingStageInfo(
@@ -312,12 +297,12 @@ class GraphPricer(Pricer):
         )
         return result
 
-    def _resolved(self, stage: PricingStage | _Search) -> _ResolvedStage:
+    def _resolved(self, stage: PricingStage | _Search) -> _Search:
         """The stage as a search: the user's function, or its algorithm's (as
         ``ResourceGraph.solve`` resolves it)."""
-        # A function's proof is its result's.
+        # The user's function, its answer checked.
         if not isinstance(stage, PricingStage):
-            return _ResolvedStage(_checked_search(stage), exact=True)
+            return _checked_search(stage)
 
         algorithm = _algorithm(stage.algorithm)
         params = stage.params if stage.params is not None else AlgorithmParams()
@@ -336,17 +321,14 @@ class GraphPricer(Pricer):
             )
 
         direction = _chosen_direction(params, stage.direction)
-        exact = stage.exact if stage.exact is not None else algorithm not in _HEURISTICS
-        return _ResolvedStage(_algorithm_search(algorithm, params, direction), exact)
+        return _algorithm_search(algorithm, params, direction)
 
 
-def _to_pricing_result(searched: SolveResult, exact: bool, threshold: float) -> PricingResult:
-    """Keeps the paths below the threshold, as arrays, and proves only when an exact
-    stage's search is a proof (``searched.proven``: it finished, and dropped no label
-    that could hide a path)."""
-    proved = exact and searched.proven
+def _to_pricing_result(searched: SolveResult, threshold: float) -> PricingResult:
+    """Keeps the paths below the threshold, as arrays; proves when the search is a proof
+    (``searched.proven``)."""
     return PricingResult(
         columns=searched.column_arrays(threshold),
-        proved=proved,
-        status=PricingStatus.Optimal if proved else PricingStatus.SolverLimit,
+        proved=searched.proven,
+        status=PricingStatus.Optimal if searched.proven else PricingStatus.SolverLimit,
     )
