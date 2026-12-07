@@ -23,7 +23,6 @@ sys.path.insert(
 from rcspp.column_generation import (  # noqa: E402
     ColumnArrays,
     ColumnType,
-    ConvexityRow,
     IntegerParams,
     MasterSolver,
     Pricer,
@@ -119,10 +118,10 @@ class ScriptedMasterSolver(MasterSolver):
         self.upper.extend([upper] * count)
         return first
 
-    def convexity_row(self, max_paths: float) -> ConvexityRow:
-        """Appends the row "at most ``max_paths`` paths", for a pricer's convexity
-        row."""
-        return ConvexityRow(existing_row=self.make_rows(1, -math.inf, max_paths))
+    def convexity_row(self, max_paths: float) -> int:
+        """Appends the row "at most ``max_paths`` paths", for a pricer's convexity row;
+        returns it."""
+        return self.make_rows(1, -math.inf, max_paths)
 
     def add_columns(
         self, costs: FloatArray, starts: IntArray, row_indices: IntArray, values: FloatArray
@@ -185,6 +184,18 @@ class ScriptedPricer(Pricer):
             return self.respond(duals, request)
 
         return proven_none()
+
+
+def offering_once(columns: ColumnArrays) -> ScriptedPricer:
+    """A pricer that returns `columns` at its first call, then proves that nothing is
+    missing."""
+    calls: list[None] = []
+
+    def respond(duals: FloatArray, request: PricingRequest) -> PricingResult:
+        calls.append(None)
+        return PricingResult(columns=columns) if len(calls) == 1 else proven_none()
+
+    return ScriptedPricer(respond)
 
 
 # MARK: The master solver script

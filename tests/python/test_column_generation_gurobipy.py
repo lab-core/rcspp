@@ -25,11 +25,11 @@ sys.path.insert(
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from column_generation_fakes import (  # noqa: E402
-    ScriptedPricer,
     add_columns,
     make_columns,
     make_path,
     master_solver_script,
+    offering_once,
 )
 
 import rcspp.column_generation as layer  # noqa: E402
@@ -154,41 +154,28 @@ def test_passes_the_master_solver_script() -> None:
     master_solver_script(layer.GurobipyMasterSolver(maximizing))
 
 
-def test_a_master_problem_over_the_master_solver() -> None:
-    # The LP's rows, then a fleet row "at most 3 routes", empty.
+def test_a_run_over_the_master_solver() -> None:
+    # The LP's rows and its columns, then a fleet row "at most 3 routes", empty.
     model = new_model()
     lp_rows(model)
     model.addLConstr(gp.LinExpr(), GRB.LESS_EQUAL, 3.0)
     solver = layer.GurobipyMasterSolver(model)
-    master = layer.MasterProblem(solver)
-    pricer = master.add_pricer(ScriptedPricer())
-    master.add_columns(
-        pricer,
-        make_columns(
-            [
-                make_path(1.0, [(0, 1.0), (2, 1.0)], 0.0),
-                make_path(3.0, [(0, 1.0), (1, 1.0)], 0.0),
-                make_path(1.0, [(1, 1.0), (2, 1.0)], 0.0),
-            ]
-        ),
-    )
-    assert solver.solve() == layer.SolverStatus.Optimal
-    assert solver.objective() == pytest.approx(3.75, abs=TOLERANCE)
-    assert solver.duals().tolist() == pytest.approx([1.5, 1.5, -0.5, 0.0], abs=TOLERANCE)
+    add_columns(solver, LP_COLUMNS)
 
     # x4 covers the first two rows at cost 0.5, listing the first one twice (0.25 + 0.75),
     # next to the fleet row, its pricer's convexity row; the sum is what the model holds.
-    convexity = master.add_pricer(ScriptedPricer(), layer.ConvexityRow(existing_row=3))
-    assert master.pricers[convexity].convexity_row == 3
-
     x4 = make_path(0.5, [(0, 0.25), (1, 1.0), (0, 0.75)], 0.0)
-    master.add_columns(convexity, make_columns([x4]))
-    model.update()
+    loop = layer.ColumnGeneration(solver)
+    loop.add_pricer(offering_once(make_columns([x4])), 3)
+    result = loop.run()
+
+    assert result.status == layer.ColumnGenerationStatus.Optimal
+    assert result.objective == pytest.approx(1.0, abs=TOLERANCE)
+    (column,) = loop.columns
     rows = model.getConstrs()
+    assert column.id == 3
     assert model.getCoeff(rows[0], variable(solver, 3)) == 1.0
     assert model.getCoeff(rows[3], variable(solver, 3)) == 1.0
-    assert solver.solve() == layer.SolverStatus.Optimal
-    assert solver.objective() == pytest.approx(1.0, abs=TOLERANCE)
 
 
 def test_a_maximizing_model_is_seen_as_a_minimization() -> None:
