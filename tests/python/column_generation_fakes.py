@@ -74,7 +74,7 @@ def make_columns(paths: Sequence[Path]) -> ColumnArrays:
 
 def proven_none() -> PricingResult:
     """No column, proven by an exact stage."""
-    return PricingResult(status=PricingStatus.Optimal)
+    return PricingResult(proved=True, status=PricingStatus.Optimal)
 
 
 class ReceivedColumn(NamedTuple):
