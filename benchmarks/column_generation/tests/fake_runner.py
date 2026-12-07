@@ -101,6 +101,9 @@ def main() -> int:
         master_seconds=0.0,
         pricing_seconds=0.0,
         other_seconds=0.0,
+        search_seconds=0.0,
+        column_add_seconds=0.0,
+        overhead_seconds=0.0,
         solve_seconds=0.0,
         solution_check="failed" if what.get("check_failed") else "passed",
     )

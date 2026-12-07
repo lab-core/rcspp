@@ -87,6 +87,7 @@ class GraphPricer final : public Pricer {
 
             const Timer timer(true);
             std::vector<PricingStageInfo> details;
+            double searched_seconds = 0.0;
             strategy_.reset();
             while (true) {
                 const double stage_start = timer.elapsed_seconds();
@@ -95,7 +96,9 @@ class GraphPricer final : public Pricer {
                     .timeout_s = std::max(0.0, request.timeout_s - stage_start),
                     .preprocess = preprocess_,
                     .cost_index = cost_index_};
+                const double search_start = timer.elapsed_seconds();
                 SolveResult searched = strategy_.current().search(graph_, stage_request);
+                searched_seconds += timer.elapsed_seconds() - search_start;
                 const AlgorithmStatus search_status = searched.status;
                 const size_t extended_labels = searched.extended_labels;
                 std::optional<BidirectionalStats> bidirectional = std::move(searched.bidirectional);
@@ -118,6 +121,7 @@ class GraphPricer final : public Pricer {
                 const bool out_of_time = timer.elapsed_seconds() >= request.timeout_s;
                 if (!result.columns.empty() || proven || out_of_time || !strategy_.next_stage()) {
                     result.search_details = std::move(details);
+                    result.search_seconds = searched_seconds;
                     return result;
                 }
             }

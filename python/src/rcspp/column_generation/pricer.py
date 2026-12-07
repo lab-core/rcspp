@@ -90,6 +90,10 @@ class PricingResult:
     #: :attr:`PricingRequest.search_details` asks for it, and empty from a pricer without
     #: stages.
     search_details: tuple[PricingStageInfo, ...] = ()
+    #: Time of the engine's own searches in the call, in seconds, every stage's added up: the
+    #: search alone, not the reading of its paths into columns. 0 from a pricer that does not
+    #: measure it.
+    search_seconds: float = 0.0
 
     def number_of_columns(self) -> int:
         """How many columns the call returned."""

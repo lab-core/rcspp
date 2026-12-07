@@ -1180,7 +1180,9 @@ std::string iteration_json(const cg::IterationInfo& info, const std::set<std::st
         .add("elapsed_seconds", json_number(info.elapsed_seconds));
     if (groups.contains("times")) {
         record.add("relaxation_seconds", json_number(info.relaxation_seconds.value_or(unknown)))
-            .add("pricing_seconds", json_number(info.pricing_seconds.value_or(unknown)));
+            .add("pricing_seconds", json_number(info.pricing_seconds.value_or(unknown)))
+            .add("search_seconds", json_number(info.search_seconds.value_or(unknown)))
+            .add("column_add_seconds", json_number(info.column_add_seconds.value_or(unknown)));
     }
     if (groups.contains("pricers") && info.pricers.has_value()) {
         const bool search = groups.contains("search");
@@ -1784,6 +1786,9 @@ std::string replay_on(const Options& options) {
         .add("columns", std::to_string(columns))
         .add("pricing_seconds", json_number(pricing_seconds))
         .add("other_seconds", json_number(seconds - pricing_seconds))
+        .add("search_seconds", "null")
+        .add("column_add_seconds", "null")
+        .add("overhead_seconds", "null")
         .add("solve_seconds", json_number(seconds))
         .add("versions", versions_json())
         .add("build", build_json())
@@ -1822,6 +1827,10 @@ std::string run_on(const Options& options) {
         .add("pricing_seconds", json_number(statistics.pricing_seconds))
         .add("other_seconds",
              json_number(seconds - statistics.relaxation_seconds - statistics.pricing_seconds))
+        .add("search_seconds", json_number(statistics.search_seconds))
+        .add("column_add_seconds", json_number(statistics.column_add_seconds))
+        .add("overhead_seconds",
+             json_number(seconds - statistics.relaxation_seconds - statistics.search_seconds))
         .add("solve_seconds", json_number(seconds));
 
     // Read before the integer solve, which replaces the LP's values. After a limit or a failed

@@ -62,6 +62,12 @@ class Statistics:
     relaxation_seconds: float
     #: Time spent in pricing, in seconds (0 when timers are off).
     pricing_seconds: float
+    #: Time of the engine's own searches, in seconds, as the pricers measure it
+    #: (:attr:`PricingResult.search_seconds`; 0 when timers are off): part of the pricing time.
+    search_seconds: float = 0.0
+    #: Time spent adding the pricers' columns to the master, in seconds (0 when timers are off):
+    #: part of the pricing time.
+    column_add_seconds: float = 0.0
 
 
 @dataclass(frozen=True, eq=False, kw_only=True)
@@ -105,6 +111,12 @@ class IterationInfo:
     #: Time of this iteration's pricing, the columns' addition to the master included, in
     #: seconds (``StatisticsParams.timers``).
     pricing_seconds: float | None = None
+    #: Time of this iteration's searches by the engine, in seconds, part of the pricing time
+    #: (``StatisticsParams.timers``).
+    search_seconds: float | None = None
+    #: Time of this iteration's column addition to the master, in seconds, part of the pricing
+    #: time (``StatisticsParams.timers``).
+    column_add_seconds: float | None = None
     #: One entry per pricer, in the master's order (``StatisticsParams.pricers``).
     pricers: tuple[PricerIterationInfo, ...] | None = None
     #: The LP's duals, one per row, as the pricers received them (``StatisticsParams.duals``).

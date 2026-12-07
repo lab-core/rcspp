@@ -285,10 +285,13 @@ class GraphPricer(Pricer):
         start = time.perf_counter()
         *first, last = self._resolved_stages
         details: list[PricingStageInfo] = []
+        searched_seconds = 0.0
 
         for index, stage in enumerate(first):
             self._last_stage_index = index
             result = self._search(index, stage, request, start, details)
+            searched_seconds += result.search_seconds
+            result.search_seconds = searched_seconds
 
             # Only an exact stage whose search is a proof is optimal.
             proven = result.status == PricingStatus.Optimal
@@ -300,6 +303,7 @@ class GraphPricer(Pricer):
 
         self._last_stage_index = len(first)
         result = self._search(len(first), last, request, start, details)
+        result.search_seconds += searched_seconds
         result.search_details = tuple(details)
         return result
 
@@ -326,8 +330,11 @@ class GraphPricer(Pricer):
             preprocess=self._preprocess,
             cost_index=self._cost_index,
         )
+        search_start = time.perf_counter()
         searched = stage.search(self._graph, stage_request)
+        search_seconds = time.perf_counter() - search_start
         result = _to_pricing_result(searched, stage.exact, request.reduced_cost_threshold)
+        result.search_seconds = search_seconds
 
         if request.search_details:
             details.append(

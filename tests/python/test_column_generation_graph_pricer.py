@@ -281,6 +281,33 @@ def test_a_stage_gets_the_time_the_stages_before_left(monkeypatch: pytest.Monkey
     assert searches.timeouts == [50.0, 40.0, 30.0]
 
 
+def test_the_search_time_adds_up_every_stage_and_only_the_searches(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A clock that each search moves 10 seconds on, and each read 1 second.
+    clock = [0.0]
+    searches = Searches()
+
+    def search(algorithm: Algorithm, *arguments: Any) -> Any:
+        clock[0] += 10.0
+        return searches(algorithm, *arguments)
+
+    def perf_counter() -> float:
+        clock[0] += 1.0
+        return clock[0]
+
+    module = sys.modules[GraphPricer.__module__]
+    monkeypatch.setattr(module, "time", SimpleNamespace(perf_counter=perf_counter))
+    stages = [PricingStage("greedy"), PricingStage("greedy"), PricingStage("simple")]
+    pricer = GraphPricer(two_path_graph(), stages)
+    monkeypatch.setattr(pricer.graph, "solve", search)
+    result = pricer.price(np.array([1.0, 1.0]), threshold(-0.5))
+
+    # Three searches, each 10 seconds and the 1 of the clock's second read.
+    assert len(searches.algorithms) == 3
+    assert result.search_seconds == 33.0
+
+
 def test_a_call_out_of_time_does_not_run_the_next_stage(monkeypatch: pytest.MonkeyPatch) -> None:
     pricer = GraphPricer(two_path_graph(), [PricingStage("greedy"), PricingStage("simple")])
     searches = Searches()

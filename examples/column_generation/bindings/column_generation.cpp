@@ -672,19 +672,22 @@ void init_column_generation(py::module_& m) {
                          double min_reduced_cost_bound,
                          bool exact_stage,
                          std::vector<PricingStageInfo>
-                             search_details) {
+                             search_details,
+                         double search_seconds) {
                  return PricingResult{.columns = std::move(columns),
                                       .status = status,
                                       .min_reduced_cost_bound = min_reduced_cost_bound,
                                       .exact_stage = exact_stage,
-                                      .search_details = std::move(search_details)};
+                                      .search_details = std::move(search_details),
+                                      .search_seconds = search_seconds};
              }),
              py::kw_only(),
              py::arg("columns") = std::vector<Solution>{},
              py::arg("status") = result_defaults.status,
              py::arg("min_reduced_cost_bound") = result_defaults.min_reduced_cost_bound,
              py::arg("exact_stage") = result_defaults.exact_stage,
-             py::arg("search_details") = std::vector<PricingStageInfo>{})
+             py::arg("search_details") = std::vector<PricingStageInfo>{},
+             py::arg("search_seconds") = result_defaults.search_seconds)
         .def_readwrite("columns",
                        &PricingResult::columns,
                        "The new columns (a copy: assign a new list to change them); each "
@@ -699,7 +702,11 @@ void init_column_generation(py::module_& m) {
                        &PricingResult::search_details,
                        "The stages the call ran, in order (a copy: assign a new list to change "
                        "them); filled when the request asks for them, empty from a pricer "
-                       "without stages.");
+                       "without stages.")
+        .def_readwrite("search_seconds",
+                       &PricingResult::search_seconds,
+                       "Time of the engine's own searches in the call, in seconds; 0 from a "
+                       "pricer that does not measure it.");
 
     const PricingChanges changes_defaults;
     py::class_<PricingChanges>(m, "PricingChanges", "What changed in the pricing problem.")
@@ -1014,7 +1021,9 @@ void init_column_generation(py::module_& m) {
         .def_readonly("artificial_cost", &Statistics::artificial_cost)
         .def_readonly("total_seconds", &Statistics::total_seconds)
         .def_readonly("relaxation_seconds", &Statistics::relaxation_seconds)
-        .def_readonly("pricing_seconds", &Statistics::pricing_seconds);
+        .def_readonly("pricing_seconds", &Statistics::pricing_seconds)
+        .def_readonly("search_seconds", &Statistics::search_seconds)
+        .def_readonly("column_add_seconds", &Statistics::column_add_seconds);
 
     py::class_<PricerIterationInfo>(m,
                                     "PricerIterationInfo",
@@ -1049,6 +1058,13 @@ void init_column_generation(py::module_& m) {
                       &IterationInfo::pricing_seconds,
                       "Time of this iteration's pricing, the columns' addition included; None "
                       "without timers.")
+        .def_readonly("search_seconds",
+                      &IterationInfo::search_seconds,
+                      "Time of this iteration's searches by the engine; None without timers.")
+        .def_readonly("column_add_seconds",
+                      &IterationInfo::column_add_seconds,
+                      "Time of this iteration's column addition to the master; None without "
+                      "timers.")
         .def_property_readonly(
             "pricers",
             [](const IterationInfo& info) -> py::object {

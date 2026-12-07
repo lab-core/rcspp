@@ -280,6 +280,8 @@ ColumnGenerationResult ColumnGeneration::iterate() {
         const size_t new_columns = round.new_columns;
         const bool proven = round.proven;
         result.statistics.generated_columns += new_columns;
+        result.statistics.search_seconds += round.search_seconds;
+        result.statistics.column_add_seconds += round.column_add_seconds;
         const double iteration_bound = result.objective + round.bound_terms;
         result.lower_bound = std::max(result.lower_bound, iteration_bound);
 
@@ -293,6 +295,8 @@ ColumnGenerationResult ColumnGeneration::iterate() {
             if (timers) {
                 info.relaxation_seconds = relaxation_seconds;
                 info.pricing_seconds = pricing_timer.elapsed_seconds() - pricing_before;
+                info.search_seconds = round.search_seconds;
+                info.column_add_seconds = round.column_add_seconds;
             }
             info.pricers = std::move(round.pricers);
             if (statistics.duals) {
@@ -403,6 +407,7 @@ ColumnGeneration::PricingRound ColumnGeneration::price(std::span<const double> d
     const bool check_columns = params_.debug_checks.pricer_reduced_costs;
     const bool collect = wants_info && statistics.pricers;
     PricingRound round{.new_columns = 0, .proven = true, .bound_terms = 0.0, .pricers = {}};
+    Timer adding;
     if (collect) {
         round.pricers.emplace();
     }
@@ -463,9 +468,20 @@ ColumnGeneration::PricingRound ColumnGeneration::price(std::span<const double> d
         }
 
         round.new_columns += priced.columns.size();
+        round.search_seconds += priced.search_seconds;
+        if (statistics.timers) {
+            adding.start();
+        }
         master_.add_columns(index, std::move(priced.columns));
+        if (statistics.timers) {
+            adding.stop();
+        }
     }
 
+    if (!statistics.timers) {
+        round.search_seconds = 0.0;
+    }
+    round.column_add_seconds = adding.elapsed_seconds();
     return round;
 }
 

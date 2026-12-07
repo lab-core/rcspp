@@ -57,6 +57,9 @@ RESULT_FIELDS = (
     "master_seconds",
     "pricing_seconds",
     "other_seconds",
+    "search_seconds",
+    "column_add_seconds",
+    "overhead_seconds",
     "solve_seconds",
     "lp_solved_again_seconds",
 )
