@@ -21,6 +21,8 @@ class Statistics:
     master_seconds: float
     #: Time spent in pricing, the columns' addition to the master included, in seconds.
     pricing_seconds: float
+    #: Time of the integer solve (``run(solve_integer=True)``), in seconds; 0 without it.
+    integer_seconds: float = 0.0
 
 
 @dataclass(frozen=True, eq=False, kw_only=True)

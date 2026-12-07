@@ -35,7 +35,6 @@ from rcspp.column_generation import (  # noqa: E402
     GraphPricer,
     GurobipyMasterSolver,
     HighspyMasterSolver,
-    IntegerParams,
     MasterSolver,
     PricingStage,
     SolverStatus,
@@ -356,10 +355,10 @@ def test_the_restricted_master_mip_finds_the_best_plan(
 ) -> None:
     model = make_model()
     loop, _ = toy_with_every_route(model)
-    loop.run()
+    result = loop.run(solve_integer=True)
 
-    assert loop.solve_restricted_master_integer(IntegerParams()) == SolverStatus.Optimal
-    assert model.solver().objective() == pytest.approx(Toy.best_plan, abs=TOLERANCE)
+    assert result.integer_status == SolverStatus.Optimal
+    assert result.integer_objective == pytest.approx(Toy.best_plan, abs=TOLERANCE)
     values = model.column_values(len(Toy.route_costs))
     assert values == pytest.approx(Toy.best_plan_values, abs=TOLERANCE)
 

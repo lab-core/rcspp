@@ -6,7 +6,7 @@
 import math
 from abc import ABC, abstractmethod
 
-from .types import FloatArray, IntArray, IntegerParams, SolverStatus
+from .types import FloatArray, IntArray, SolverStatus
 
 
 class MasterSolver(ABC):
@@ -22,8 +22,9 @@ class MasterSolver(ABC):
     methods a few times per iteration, never inside pricing.
 
     Subclass it to use another solver: implement :meth:`add_columns`, :meth:`solve`,
-    :meth:`duals` and :meth:`objective`; :meth:`dual_tolerance`, :meth:`restore_user_model`
-    and :meth:`solve_integer` are optional.
+    :meth:`duals` and :meth:`objective`; :meth:`dual_tolerance` and :meth:`solve_integer`
+    are optional. A master solver that changes the user's model for a solve (an option, a
+    variable's type) puts it back within that solve, or at the next one.
     """
 
     @abstractmethod
@@ -76,19 +77,13 @@ class MasterSolver(ABC):
         """
         return 0.0
 
-    def restore_user_model(self) -> None:
-        """Puts back what the solves of a run changed in the user's model (solver
-        options, variable types...). ``ColumnGeneration.run`` calls it when the run
-        ends, however it ends.
+    def solve_integer(self) -> SolverStatus:
+        """Solves the master with the generated columns integer, under the user's own
+        settings (time limit, gap, threads); the next :meth:`solve` makes them
+        continuous again. Optional: ``ColumnGeneration.run(solve_integer=True)`` needs
+        it.
 
-        During a run the model is in the master solver's hands: what it holds between
-        two solves must not be relied on. Optional: a master solver that changes nothing
-        keeps this default, which does nothing.
-        """
-
-    def solve_integer(self, params: IntegerParams = IntegerParams()) -> SolverStatus:
-        """Solves the master with the generated columns of ``params.column_type``.
-        Optional.
+        :meth:`objective` then reads this solve, when it returned ``SolverStatus.Optimal``.
 
         Returns:
             The solver's status.

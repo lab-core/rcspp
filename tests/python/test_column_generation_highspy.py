@@ -8,9 +8,7 @@ import os
 import signal
 import sys
 import time
-import warnings
 from collections.abc import Callable
-from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
@@ -32,9 +30,7 @@ from column_generation_fakes import (  # noqa: E402
 
 import rcspp.column_generation as layer  # noqa: E402
 from rcspp.column_generation import (  # noqa: E402
-    ColumnType,
     HighspyMasterSolver,
-    IntegerParams,
     SolverStatus,
 )
 
@@ -255,9 +251,7 @@ def test_the_generated_columns_of_an_integer_solve_are_integer() -> None:
     # The relaxation takes x11 = 0.5; as an integer column it must be 0.
     assert solver.solve() == SolverStatus.Optimal
     assert solver.objective() == pytest.approx(0.1)
-    assert solver.solve_integer(IntegerParams(column_type=ColumnType.Integer)) == (
-        SolverStatus.Optimal
-    )
+    assert solver.solve_integer() == SolverStatus.Optimal
     assert solver.objective() == pytest.approx(1.0)
     assert list(model.getSolution().col_value) == pytest.approx([2.0, 0.0])
     assert list(model.getLp().integrality_) == [highspy.HighsVarType.kInteger] * 2
@@ -269,35 +263,19 @@ def test_the_generated_columns_of_an_integer_solve_are_integer() -> None:
     assert list(model.getLp().integrality_) == []
 
 
-def test_a_binary_solve_bounds_the_generated_columns_until_the_next_solve() -> None:
-    model = model_with_rows([-INFINITY, -INFINITY], [10.0, 7.0])
+def test_the_integer_solve_leaves_the_users_variables_alone() -> None:
+    # min x0 + 0.2 x1 s.t. x0 + 4 x1 = 5.5: with x1 integer, x1 = 1 and the user's x0 = 1.5,
+    # which only a continuous x0 can take.
+    model = model_with_rows([5.5], [5.5])
+    model.addCol(1.0, 0.0, INFINITY, 1, np.array([0], np.int32), np.array([1.0]))
     solver = HighspyMasterSolver(model)
+    add_columns(solver, column(0.2, [(0, 4.0)]))
 
-    # min -x1 - 2 x2 s.t. x1 + x2 <= 10, x2 <= 7: the LP gives -17 (x1 = 3, x2 = 7), binary -3.
-    add_columns(solver, column(-1.0, [(0, 1.0)]))
-    add_columns(solver, column(-2.0, [(0, 1.0), (1, 1.0)]))
-
-    binary = IntegerParams(column_type=ColumnType.Binary)
-    assert solver.solve_integer(binary) == SolverStatus.Optimal
-    assert solver.objective() == pytest.approx(-3.0)
-    assert list(model.getLp().col_upper_) == [1.0, 1.0]
-
-    # The next LP solve puts the generated columns' bounds back.
-    assert solver.solve() == SolverStatus.Optimal
-    assert solver.objective() == pytest.approx(-17.0)
-    assert list(model.getLp().col_upper_) == [INFINITY, INFINITY]
-
-    # So does restore_user_model, which a run calls when it ends.
-    assert solver.solve_integer(binary) == SolverStatus.Optimal
-    assert list(model.getLp().col_upper_) == [1.0, 1.0]
-    solver.restore_user_model()
-    assert list(model.getLp().col_upper_) == [INFINITY, INFINITY]
-    solver.restore_user_model()
-    assert list(model.getLp().col_upper_) == [INFINITY, INFINITY]
-
-    # An integer (not binary) solve leaves the bounds alone.
-    assert solver.solve_integer(IntegerParams()) == SolverStatus.Optimal
-    assert solver.objective() == pytest.approx(-17.0)
+    assert solver.solve_integer() == SolverStatus.Optimal
+    assert solver.objective() == pytest.approx(1.7)
+    assert list(model.getSolution().col_value) == pytest.approx([1.5, 1.0])
+    kinds = highspy.HighsVarType
+    assert list(model.getLp().integrality_) == [kinds.kContinuous, kinds.kInteger]
     assert list(model.getLp().col_upper_) == [INFINITY, INFINITY]
 
 
@@ -467,40 +445,6 @@ def test_the_integer_solve_is_not_solved_again() -> None:
     assert calls == ["run presolve=choose"] and solver.retried_solves == 0
 
 
-def test_a_thread_count_highs_refuses_runs_with_the_count_in_force() -> None:
-    model = script_lp_by_rows()
-    solver = HighspyMasterSolver(model)
-    real_run = model.run
-
-    def run() -> Any:
-        # HiGHS keeps the count of its first solve in the process.
-        if model.getOptionValue("threads")[1] > 0:
-            return highspy.HighsStatus.kError
-
-        return real_run()
-
-    model.run = run
-
-    with pytest.warns(RuntimeWarning, match="asked for 3 threads") as caught:
-        assert solver.solve_integer(IntegerParams(threads=3)) == SolverStatus.Optimal
-
-    # The warning points at the line that asked for the solve.
-    assert caught[0].filename == __file__
-
-    # The user's count is back; the same request does not warn again, another one does.
-    assert model.getOptionValue("threads")[1] == 0
-
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
-        assert solver.solve_integer(IntegerParams(threads=3)) == SolverStatus.Optimal
-
-    with pytest.warns(RuntimeWarning, match="asked for 2 threads"):
-        assert solver.solve_integer(IntegerParams(threads=2)) == SolverStatus.Optimal
-
-    # No retry for the thread count: it is not a failed LP.
-    assert solver.retried_solves == 0
-
-
 def cover_mip(rows: int, columns: int, rows_per_column: int) -> tuple[Any, HighspyMasterSolver]:
     """A random cover MIP: every row covered at least once by columns of
     random costs, each in `rows_per_column` rows. The columns are generated ones, made
@@ -519,10 +463,12 @@ def cover_mip(rows: int, columns: int, rows_per_column: int) -> tuple[Any, Highs
     return model, solver
 
 
-def test_the_integer_solve_keeps_its_time_limit_after_lp_solves() -> None:
+def test_the_integer_solve_keeps_the_users_time_limit_after_lp_solves() -> None:
     # A cover MIP that takes seconds, after LP solves that run HiGHS's clock: its MIP solver
-    # compares the time limit with a clock of its own, and overran a limit set from the other.
+    # compares the user's time limit with a clock of its own, and the LP solves put that limit
+    # back.
     model, solver = cover_mip(rows=300, columns=6000, rows_per_column=8)
+    model.setOptionValue("time_limit", 0.2)
 
     for _ in range(10):
         model.clearSolver()
@@ -530,56 +476,10 @@ def test_the_integer_solve_keeps_its_time_limit_after_lp_solves() -> None:
 
     assert model.getRunTime() > 0.2
 
+    # It stops in about half a second, against over eight without the limit.
     start = time.perf_counter()
-    assert solver.solve_integer(IntegerParams(timeout_s=0.2)) == SolverStatus.TimeLimit
-    assert time.perf_counter() - start < 1.0
-
-    # The solve leaves no callback behind.
-    assert not model.cbMipInterrupt.callbacks
-
-
-def larger_cover_mip() -> tuple[Any, HighspyMasterSolver]:
-    """A cover MIP that HiGHS solves in some twenty callbacks, not in presolve alone."""
-    return cover_mip(rows=60, columns=300, rows_per_column=5)
-
-
-def test_an_integer_solve_out_of_time_does_not_stop_the_next_one(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    # HiGHS keeps the interrupt request of a solve stopped in its search for the next solves,
-    # until the model changes. The time is up at the fifth callback: the first reading of the
-    # clock sets the deadline, each callback reads it once.
-    _, solver = larger_cover_mip()
-    readings: list[None] = []
-
-    def perf_counter() -> float:
-        readings.append(None)
-        return 0.0 if len(readings) <= 5 else 1000.0
-
-    module = sys.modules[HighspyMasterSolver.__module__]
-    monkeypatch.setattr(module, "time", SimpleNamespace(perf_counter=perf_counter))
-    assert solver.solve_integer(IntegerParams(timeout_s=100.0)) == SolverStatus.TimeLimit
-    assert len(readings) == 6
-
-    monkeypatch.undo()
-    assert solver.solve_integer(IntegerParams(timeout_s=100.0)) == SolverStatus.Optimal
-
-
-def test_the_integer_solve_keeps_an_interrupt_of_the_users() -> None:
-    # A handler of the user's on the same callback stops the solve at its fifth call.
-    model, solver = larger_cover_mip()
-    calls: list[None] = []
-
-    def stop(event: Any) -> None:
-        calls.append(None)
-
-        if len(calls) == 5:
-            event.interrupt()
-
-    model.cbMipInterrupt.subscribe(stop)
-    assert solver.solve_integer(IntegerParams(timeout_s=100.0)) == SolverStatus.Other
-    assert model.getModelStatus() == highspy.HighsModelStatus.kInterrupt
-    assert len(calls) == 5
+    assert solver.solve_integer() == SolverStatus.TimeLimit
+    assert time.perf_counter() - start < 3.0
 
 
 def test_ctrl_c_during_an_lp_solve_waits_for_its_end_and_leaves_the_model_working() -> None:
@@ -609,7 +509,7 @@ def test_ctrl_c_during_an_lp_solve_waits_for_its_end_and_leaves_the_model_workin
     assert solver.solve() == SolverStatus.Optimal
 
 
-def test_ctrl_c_stops_an_integer_solve_and_leaves_the_model_working() -> None:
+def test_ctrl_c_during_an_integer_solve_waits_for_its_end_and_leaves_the_model_working() -> None:
     model, solver = cover_mip(rows=20, columns=60, rows_per_column=3)
     handler = signal.getsignal(signal.SIGINT)
 
@@ -623,25 +523,27 @@ def test_ctrl_c_stops_an_integer_solve_and_leaves_the_model_working() -> None:
 
     model.cbMipInterrupt.subscribe(press_ctrl_c)
 
-    # The solve stops, then the program gets Ctrl-C.
+    # HiGHS does not stop on it: the program gets it once the solve has returned.
     with pytest.raises(KeyboardInterrupt):
-        solver.solve_integer(IntegerParams(timeout_s=100.0))
+        solver.solve_integer()
 
-    assert model.getModelStatus() == highspy.HighsModelStatus.kInterrupt
+    assert pressed
+    assert model.getModelStatus() == highspy.HighsModelStatus.kOptimal
     assert signal.getsignal(signal.SIGINT) is handler
 
     # An exception raised in a callback would have broken the model: every run would fail.
     model.cbMipInterrupt.unsubscribe(press_ctrl_c)
     assert solver.solve() == SolverStatus.Optimal
-    assert solver.solve_integer(IntegerParams(timeout_s=100.0)) == SolverStatus.Optimal
+    assert solver.solve_integer() == SolverStatus.Optimal
 
 
 # MARK: The options of a solve
 
 
-def test_every_solve_sets_its_options_and_puts_the_users_back() -> None:
+def test_an_lp_solve_sets_its_time_limit_and_the_integer_solve_nothing() -> None:
     model = script_lp_by_rows()
     model.setOptionValue("time_limit", 100.0)
+    model.setOptionValue("mip_rel_gap", 0.25)
     solver = HighspyMasterSolver(model)
     seen: list[dict[str, Any]] = []
     real_run = model.run
@@ -653,9 +555,7 @@ def test_every_solve_sets_its_options_and_puts_the_users_back() -> None:
 
     model.run = run
     assert solver.solve(5.0) == SolverStatus.Optimal
-    assert solver.solve_integer(IntegerParams(timeout_s=7.0, relative_gap=0.25)) == (
-        SolverStatus.Optimal
-    )
+    assert solver.solve_integer() == SolverStatus.Optimal
     assert solver.solve() == SolverStatus.Optimal
 
     relaxation, integer, unlimited = seen
@@ -663,14 +563,14 @@ def test_every_solve_sets_its_options_and_puts_the_users_back() -> None:
     # The time limit counts all the solves of the model: the time run already, plus the solve's.
     assert 5.0 <= relaxation["time_limit"] <= 5.0 + model.getRunTime()
     assert not relaxation["output_flag"]  # the user's log
-    assert 7.0 <= integer["time_limit"] <= 7.0 + model.getRunTime()
+    assert integer["time_limit"] == 100.0
     assert not integer["output_flag"]
     assert integer["mip_rel_gap"] == 0.25
     assert unlimited["time_limit"] == INFINITY and unlimited["threads"] == 0
 
     assert model.getOptionValue("time_limit")[1] == 100.0
     assert not model.getOptionValue("output_flag")[1]
-    assert model.getOptionValue("mip_rel_gap")[1] == 1e-4
+    assert model.getOptionValue("mip_rel_gap")[1] == 0.25
 
 
 def test_a_negative_time_limit_is_zero() -> None:

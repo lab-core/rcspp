@@ -22,8 +22,6 @@ sys.path.insert(
 
 from rcspp.column_generation import (  # noqa: E402
     ColumnArrays,
-    ColumnType,
-    IntegerParams,
     MasterSolver,
     Pricer,
     PricingRequest,
@@ -101,14 +99,15 @@ class ScriptedMasterSolver(MasterSolver):
         self.columns: list[ReceivedColumn] = []
         self.add_columns_calls = 0
         self.solve_calls: list[float] = []  # the time limit of each LP solve
-        self.integer_calls: list[IntegerParams] = []
-        self.restore_calls = 0
+        self.integer_calls = 0
 
         # The script: called by every LP solve, it sets the answers below.
         self.on_solve: Callable[[ScriptedMasterSolver], SolverStatus] | None = None
         self.objective_value = 0.0
         self.dual_values: list[float] = []
         self.dual_tolerance_value = 0.0
+        self.integer_status = SolverStatus.Optimal
+        self.integer_objective = 0.0
 
     def make_rows(self, count: int, lower: float, upper: float = math.inf) -> int:
         """Appends ``count`` rows ``lower <= a*x <= upper`` to the model; returns the
@@ -156,12 +155,11 @@ class ScriptedMasterSolver(MasterSolver):
         ]
         return np.array(duals, dtype=np.float64)
 
-    def solve_integer(self, params: IntegerParams = IntegerParams()) -> SolverStatus:
-        self.integer_calls.append(params)
-        return SolverStatus.Optimal
-
-    def restore_user_model(self) -> None:
-        self.restore_calls += 1
+    def solve_integer(self) -> SolverStatus:
+        # The objective then reads the integer solve.
+        self.integer_calls += 1
+        self.objective_value = self.integer_objective
+        return self.integer_status
 
     def dual_tolerance(self) -> float:
         return self.dual_tolerance_value
@@ -205,8 +203,8 @@ def master_solver_script(solver: MasterSolver) -> None:
     """Checks a master solver on an LP whose answers are known. Its model holds three
     empty rows, ``= 2``, ``>= 1`` and ``<= 1.5``, and no variable.
 
-    The indices of the columns added, a column added after a solve, the integer solve
-    with integer, binary, then integer columns.
+    The indices of the columns added, a column added after a solve, the integer solve,
+    then an LP solve again.
     """
     first = add_columns(solver, [(1.0, [(0, 1.0), (2, 1.0)]), (3.0, [(0, 1.0), (1, 1.0)])])
     assert first == 0
@@ -225,15 +223,12 @@ def master_solver_script(solver: MasterSolver) -> None:
 
     # The relaxation gives 0.55; the integer optimum stays 1.0.
     assert add_columns(solver, [(0.2, [(0, 4.0)])]) == 4
-    assert solver.solve_integer(IntegerParams()) == SolverStatus.Optimal
+    assert solver.solve_integer() == SolverStatus.Optimal
     assert solver.objective() == pytest.approx(1.0)
 
-    # Binary columns: x4 can no longer be 2. Then integer ones again, without that bound.
-    binary = IntegerParams(column_type=ColumnType.Binary)
-    assert solver.solve_integer(binary) == SolverStatus.Optimal
-    assert solver.objective() == pytest.approx(1.5)
-    assert solver.solve_integer(IntegerParams()) == SolverStatus.Optimal
-    assert solver.objective() == pytest.approx(1.0)
+    # The next LP solve makes the columns continuous again.
+    assert solver.solve() == SolverStatus.Optimal
+    assert solver.objective() == pytest.approx(0.55)
 
 
 def add_columns(solver: MasterSolver, columns: list[tuple[float, list[tuple[int, float]]]]) -> int:

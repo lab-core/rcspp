@@ -300,8 +300,9 @@ def test_the_user_options_come_back_after_each_solve() -> None:
     assert model.Params.Method == GRB.METHOD_AUTO
     assert model.Params.OutputFlag == 0
 
-    integer = layer.IntegerParams(timeout_s=100.0, threads=1)
-    assert solver.solve_integer(integer) == layer.SolverStatus.Optimal
+    # The integer solve sets nothing.
+    assert solver.solve_integer() == layer.SolverStatus.Optimal
+    assert model.Params.TimeLimit == 50.0
     assert model.Params.MIPGap == 0.2
     assert model.Params.Threads == 3
 
@@ -333,18 +334,14 @@ def test_resolves_from_the_last_basis_after_adding_a_column() -> None:
     assert model.IterCount <= 3.0
 
 
-def test_the_integer_solve_gives_the_columns_its_type_until_the_next_lp_solve() -> None:
+def test_the_integer_solve_makes_the_columns_integer_until_the_next_lp_solve() -> None:
     model = new_model()
     solver = lp_solver(model)
 
     # MIP: the columns are integer; x1 = x2 = 1 costs 4.
     assert solver.solve_integer() == layer.SolverStatus.Optimal
     assert solver.objective() == pytest.approx(4.0, abs=1e-6)
-    assert variable(solver, 0).VType == GRB.INTEGER
-
-    binary_params = layer.IntegerParams(column_type=layer.ColumnType.Binary)
-    assert solver.solve_integer(binary_params) == layer.SolverStatus.Optimal
-    assert variable(solver, 2).VType == GRB.BINARY
+    assert {variable(solver, index).VType for index in range(3)} == {GRB.INTEGER}
 
     # The next LP solve makes them continuous again.
     assert solver.solve() == layer.SolverStatus.Optimal

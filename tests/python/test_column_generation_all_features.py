@@ -43,7 +43,6 @@ from rcspp.column_generation import (  # noqa: E402
     ColumnGenerationParams,
     ColumnGenerationStatus,
     GraphPricer,
-    IntegerParams,
     IterationInfo,
     PricingStage,
     SolverStatus,
@@ -277,7 +276,7 @@ def test_every_feature_together_gives_the_lp_and_a_plan(
     loop = ColumnGeneration(model.solver(), params)
     loop.add_pricer(large, large_row)
     loop.add_pricer(small, small_row)
-    result = loop.run()
+    result = loop.run(solve_integer=True)
 
     # The LP of every route, reached by pricing from the user's start alone.
     assert result.status == ColumnGenerationStatus.Optimal
@@ -288,8 +287,9 @@ def test_every_feature_together_gives_the_lp_and_a_plan(
     assert seen[-1].objective == pytest.approx(lp, rel=TOLERANCE)
 
     # The plan over the columns found costs at least the best plan, and at least the LP.
-    assert loop.solve_restricted_master_integer(IntegerParams()) == SolverStatus.Optimal
-    plan = model.solver().objective()
+    assert result.integer_status == SolverStatus.Optimal
+    plan = result.integer_objective
+    assert plan is not None
     assert plan >= best_plan() - TOLERANCE
     assert plan >= lp - TOLERANCE
 

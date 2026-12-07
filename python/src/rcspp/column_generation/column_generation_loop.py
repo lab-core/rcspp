@@ -6,7 +6,7 @@
 import logging
 import operator
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum, auto
 from typing import TYPE_CHECKING, Any, cast
 
@@ -23,7 +23,7 @@ from .master_solvers import GurobipyMasterSolver, HighspyMasterSolver
 from .params import ColumnGenerationParams
 from .pricer import Pricer, PricingRequest, PricingResult
 from .statistics import IterationInfo, PricerInfo, Statistics
-from .types import FloatArray, IntArray, IntegerParams, SolverStatus
+from .types import FloatArray, IntArray, SolverStatus
 
 #: Where the progress log goes (``ColumnGenerationParams.log_frequency``).
 logger = logging.getLogger("rcspp.column_generation")
@@ -65,6 +65,12 @@ class ColumnGenerationResult:
     iterations: int
     #: Counters and times.
     statistics: Statistics
+    #: The integer solve's status, ``None`` when it was not asked for
+    #: (``run(solve_integer=True)``).
+    integer_status: SolverStatus | None = None
+    #: The integer solve's objective, ``None`` unless it ended ``SolverStatus.Optimal``; the
+    #: model holds its solution.
+    integer_objective: float | None = None
 
 
 @dataclass(frozen=True, eq=False)
@@ -92,11 +98,13 @@ _STATUS_AFTER_FAILED_SOLVE = {
 }
 
 
-def _checked(status: object) -> SolverStatus:
-    """The status of an LP solve, checked: a master solver written in Python may answer
+def _checked(status: object, method: str) -> SolverStatus:
+    """The status of a solve, checked: a master solver written in Python may answer
     anything, which would fail far from its cause."""
     if not isinstance(status, SolverStatus):
-        raise TypeError(f"MasterSolver.solve: expected a SolverStatus, got {type(status).__name__}")
+        raise TypeError(
+            f"MasterSolver.{method}: expected a SolverStatus, got {type(status).__name__}"
+        )
 
     return status
 
@@ -196,35 +204,62 @@ class ColumnGeneration:
 
         return columns
 
-    def run(self) -> ColumnGenerationResult:
-        """Runs column generation until convergence or a limit, then has the master
-        solver restore the user's model (:meth:`MasterSolver.restore_user_model`), also
-        when the run ends with an exception, Ctrl-C included.
-
-        Raises:
-            ValueError: When the master solver's duals are not one value per row.
-            IndexError: When a pricer's convexity row is not a row of the master.
-            TypeError: When an LP solve of the master solver answers anything but a
-                :class:`SolverStatus`.
-        """
-        try:
-            return self._iterate()
-        finally:
-            self._solver.restore_user_model()
-
-    def solve_restricted_master_integer(
-        self, params: IntegerParams = IntegerParams()
-    ) -> SolverStatus:
-        """Solves the master as a MIP over the columns it holds (a heuristic: the best
-        plan may need columns that column generation never produced).
+    def run(self, solve_integer: bool = False) -> ColumnGenerationResult:
+        """Runs column generation until convergence or a limit.
 
         Args:
-            params: Time limit, gap and column type.
+            solve_integer: Then solves the model once more, however the loop ended, with the
+                generated columns integer (:meth:`MasterSolver.solve_integer`): a heuristic,
+                since the best plan may need columns the loop never generated. Only the
+                loop's columns become integer; the user's own variables (starting columns,
+                slacks) stay as they are. The solve runs under the model's own settings: set
+                a time limit on the model first. The model then holds its solution, and the
+                generated columns stay integer until the next run's first LP solve.
 
-        Returns:
-            The master solver's status.
+        Raises:
+            NotImplementedError: When ``solve_integer`` is true and the master solver has no
+                integer solve, before the loop starts.
+            ValueError: When the master solver's duals are not one value per row.
+            IndexError: When a pricer's convexity row is not a row of the master.
+            TypeError: When a solve of the master solver answers anything but a
+                :class:`SolverStatus`.
         """
-        return self._solver.solve_integer(params)
+        # Checked first: an error after a long loop would waste it.
+        if solve_integer and type(self._solver).solve_integer is MasterSolver.solve_integer:
+            raise NotImplementedError(
+                f"ColumnGeneration.run: solve_integer=True needs an integer solve, and "
+                f"{type(self._solver).__name__} does not override MasterSolver.solve_integer"
+            )
+
+        start = time.perf_counter()
+        result = self._iterate(start)
+
+        if not solve_integer:
+            return result
+
+        integer_start = time.perf_counter()
+        integer_status = _checked(self._solver.solve_integer(), "solve_integer")
+        integer_seconds = time.perf_counter() - integer_start
+        integer_objective = (
+            self._solver.objective() if integer_status == SolverStatus.Optimal else None
+        )
+
+        statistics = replace(
+            result.statistics,
+            total_seconds=time.perf_counter() - start,
+            integer_seconds=integer_seconds,
+        )
+        result = replace(
+            result,
+            statistics=statistics,
+            integer_status=integer_status,
+            integer_objective=integer_objective,
+        )
+
+        if self._params.log_frequency > 0:
+            _log_integer(integer_status, integer_seconds, integer_objective)
+
+        return result
 
     @property
     def params(self) -> ColumnGenerationParams:
@@ -233,10 +268,9 @@ class ColumnGeneration:
 
     # MARK: Inside
 
-    def _iterate(self) -> ColumnGenerationResult:
+    def _iterate(self, start: float) -> ColumnGenerationResult:
         """The loop itself: solve, price, add columns, until convergence or a limit."""
         params, solver = self._params, self._solver
-        start = time.perf_counter()
         master_seconds = pricing_seconds = 0.0
 
         # Never below the LP solver's own tolerance, or a column it leaves out would come back
@@ -263,7 +297,7 @@ class ColumnGeneration:
 
             # Solve the master LP, within the time left.
             solve_start = time.perf_counter()
-            solver_status = _checked(solver.solve(remaining))
+            solver_status = _checked(solver.solve(remaining), "solve")
             solve_seconds = time.perf_counter() - solve_start
             master_seconds += solve_seconds
 
@@ -507,4 +541,14 @@ def _log_end(result: ColumnGenerationResult) -> None:
         statistics.pricing_seconds,
         statistics.generated_columns,
         "-" if result.objective is None else f"{result.objective:.6g}",
+    )
+
+
+def _log_integer(status: SolverStatus, seconds: float, objective: float | None) -> None:
+    """The line of the progress log after the integer solve."""
+    logger.info(
+        "integer solve %s, %.2f s, value %s",
+        status.name,
+        seconds,
+        "-" if objective is None else f"{objective:.6g}",
     )

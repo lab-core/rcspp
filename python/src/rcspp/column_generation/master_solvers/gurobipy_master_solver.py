@@ -14,13 +14,7 @@ import numpy as np
 
 from ..master_solver import MasterSolver
 from ..master_solver_support import check_columns
-from ..types import (
-    ColumnType,
-    FloatArray,
-    IntArray,
-    IntegerParams,
-    SolverStatus,
-)
+from ..types import FloatArray, IntArray, SolverStatus
 
 # gurobipy is imported where it is used, so that importing rcspp does not load it.
 if TYPE_CHECKING:
@@ -61,18 +55,17 @@ class GurobipyMasterSolver(MasterSolver):
     The user builds the master in Gurobi (its rows, and any variables of their own, such as
     slacks or starting columns). The master solver adds the generated columns to that model
     and reads its duals: when the run ends, the model holds the generated columns,
-    continuous, or of the integer solve's type when that solve came last. During a run the
-    model is the master solver's: what it holds between two solves must not be relied on.
-    Needs gurobipy (``pip install rcspp[gurobipy]``).
+    continuous, or integer when the integer solve came last. Needs gurobipy
+    (``pip install rcspp[gurobipy]``).
 
     - **Sense:** a maximizing model works too: the master solver negates the costs it adds,
       the objective and the duals, so that the master is seen as a minimization.
     - **An LP:** the model has no integer, semi-continuous or semi-integer variable, SOS or
-      general constraint. The integer solve gives the generated columns the requested type;
-      the next LP solve makes them continuous again.
+      general constraint. The integer solve makes the generated columns integer, and only
+      them; the next LP solve makes them continuous again.
     - **Solver options:** an LP solve sets ``TimeLimit`` only, and uses primal simplex while
-      ``Method`` is automatic; the integer solve also sets ``Threads``, ``OutputFlag`` and
-      ``MIPGap`` from its parameters. Each puts the user's values back after it.
+      ``Method`` is automatic; it puts the user's values back after it. The integer solve sets
+      nothing: it runs under the user's parameters.
     - **Ctrl-C:** Gurobi catches it during a solve and stops with the status ``INTERRUPTED``;
       the solve then raises ``KeyboardInterrupt``, so that a run ends as it does under any
       other solver.
@@ -108,7 +101,7 @@ class GurobipyMasterSolver(MasterSolver):
         # The generated columns, in the order they were added.
         self._columns: list[gp.Var] = []
 
-        # The last integer solve gave the generated columns its type.
+        # The last integer solve left the generated columns integer.
         self._generated_integer = False
 
     @property
@@ -155,7 +148,7 @@ class GurobipyMasterSolver(MasterSolver):
 
         self._make_generated_continuous()
 
-        with self._solve_options(timeout_s):
+        with _temporary_parameters(self._model, TimeLimit=max(0.0, timeout_s)):
             # After columns are added the last basis stays primal feasible, so primal simplex
             # resumes from it; a method the user chose is kept.
             if self._model.Params.Method == GRB.METHOD_AUTO:
@@ -164,20 +157,14 @@ class GurobipyMasterSolver(MasterSolver):
 
             return self._optimize()
 
-    def solve_integer(self, params: IntegerParams = IntegerParams()) -> SolverStatus:
+    def solve_integer(self) -> SolverStatus:
         from gurobipy import GRB
 
-        kind = GRB.BINARY if params.column_type == ColumnType.Binary else GRB.INTEGER
-
         if self._columns:
-            self._model.setAttr(GRB.Attr.VType, self._columns, [kind] * len(self._columns))
+            self._model.setAttr(GRB.Attr.VType, self._columns, [GRB.INTEGER] * len(self._columns))
             self._generated_integer = True
 
-        with (
-            self._solve_options(params.timeout_s, params.threads, params.verbose),
-            _temporary_parameters(self._model, MIPGap=params.relative_gap),
-        ):
-            return self._optimize()
+        return self._optimize()
 
     def objective(self) -> float:
         objective: float = self._model.ObjVal
@@ -209,26 +196,6 @@ class GurobipyMasterSolver(MasterSolver):
         from gurobipy import GRB
 
         return -1.0 if self._model.ModelSense == GRB.MAXIMIZE else 1.0
-
-    @contextmanager
-    def _solve_options(
-        self, timeout_s: float, threads: int | None = None, verbose: bool | None = None
-    ) -> Generator[None, None, None]:
-        """The options a solve sets, for the duration of the solve: the user's values
-        come back after it.
-
-        Threads and the log stay the user's when not given.
-        """
-        parameters: dict[str, Any] = {"TimeLimit": max(0.0, timeout_s)}
-
-        if threads is not None:
-            parameters["Threads"] = threads
-
-        if verbose is not None:
-            parameters["OutputFlag"] = verbose
-
-        with _temporary_parameters(self._model, **parameters):
-            yield
 
     def _make_generated_continuous(self) -> None:
         """Makes the generated columns continuous again, after an integer solve."""

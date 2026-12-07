@@ -40,7 +40,6 @@ def test_enum_values() -> None:
         "TimeLimit",
         "Other",
     ]
-    assert list(layer.ColumnType.__members__) == ["Integer", "Binary"]
     assert list(layer.PricingStatus.__members__) == [
         "Optimal",
         "SolverLimit",
@@ -52,34 +51,18 @@ def test_enum_values() -> None:
 
 
 def test_option_defaults_and_attributes() -> None:
-    assert layer.DEFAULT_RELATIVE_GAP == 1e-4
-
-    integer = layer.IntegerParams()
-    assert integer.timeout_s == math.inf and integer.relative_gap == layer.DEFAULT_RELATIVE_GAP
-    assert integer.column_type == layer.ColumnType.Integer
-    assert integer.threads == 0 and not integer.verbose
-    assert layer.IntegerParams(column_type=layer.ColumnType.Binary).column_type == (
-        layer.ColumnType.Binary
-    )
-
     request = layer.PricingRequest()
     assert request.reduced_cost_threshold == 0.0 and request.timeout_s == math.inf
 
 
-def test_the_option_records_are_frozen() -> None:
-    # A default instance is shared by every call that takes it, so none may change.
-    records: list[Any] = [
-        layer.IntegerParams(),
-        layer.PricingRequest(),
-    ]
+def test_the_request_is_frozen() -> None:
+    # A default instance is shared by every call that takes it, so it may not change.
+    request: Any = layer.PricingRequest()
 
-    for record in records:
-        with pytest.raises(FrozenInstanceError):
-            record.verbose = True
+    with pytest.raises(FrozenInstanceError):
+        request.timeout_s = 1.0
 
-    integer = replace(layer.IntegerParams(), threads=4)
-    assert integer.threads == 4 and layer.IntegerParams().threads == 0
-    assert layer.IntegerParams(threads=2) == layer.IntegerParams(threads=2)
+    assert replace(request, timeout_s=4.0).timeout_s == 4.0 and request.timeout_s == math.inf
 
 
 def test_a_pricing_result() -> None:
@@ -144,7 +127,6 @@ def test_a_class_missing_a_required_method_cannot_be_built() -> None:
 def test_the_optional_methods_have_defaults() -> None:
     solver = Doubler()
     assert solver.dual_tolerance() == 0.0
-    solver.restore_user_model()
 
     with pytest.raises(NotImplementedError, match="^Doubler has no integer solve"):
         solver.solve_integer()
