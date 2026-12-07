@@ -129,7 +129,10 @@ if(SKBUILD)
     ARCH_INDEPENDENT
   )
 
+  # The library's headers, and the headers an extension adds (rcspp/extension.hpp), which need
+  # pybind11 and so are not part of the umbrella header.
   install(DIRECTORY cpp/rcspp DESTINATION rcspp/include FILES_MATCHING PATTERN "*.hpp")
+  install(DIRECTORY python/include/rcspp DESTINATION rcspp/include FILES_MATCHING PATTERN "*.hpp")
   install(FILES
       "${_rcspp_cmake_dir}/rcsppConfig.cmake"
       "${_rcspp_cmake_dir}/rcsppConfigVersion.cmake"
