@@ -138,3 +138,4 @@ user force-pushes).
 | commit | findings | departure from the fix proposed |
 |---|---|---|
 | `9d41d11db` | `F-274` | none; the docs' "Stabilization" says it too (the context's arrays never change, keep one without a copy) |
+| `b8809000f` | `F-287` | the test also runs without a stabilization (the contract changes for every Python pricer), and the changelog's pricers bullet says it |

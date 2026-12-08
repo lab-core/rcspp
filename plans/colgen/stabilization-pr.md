@@ -40,6 +40,7 @@ The function gets a `StabilizationContext`: the iteration, the LP's duals and va
 
 - `PricerInfo.proved`: whether the pricer's call proved that no column below its threshold is missing. It is useful on its own, for example to see why a run ends `NotProven`.
 - `IterationInfo.mispricings` and `Statistics.mispricings`. The log shows them when there are some.
+- A pricer gets its duals read-only, as the function does: one that wrote into them would change what the next round sees. A Python pricer that needs to change them copies them.
 - `PricerInfo.new_columns` now counts the columns added, after the check, so the pricers' sum is still `IterationInfo.new_columns`.
 
 ## Commits
@@ -50,6 +51,7 @@ The function gets a `StabilizationContext`: the iteration, the LP's duals and va
 4. `7f8bf6944` Neame's smoothing in the docs, and why Wentges' needs the user's own numbers; an end-to-end test; the all-features test runs with it
 5. `5133ac20e` the changelog
 6. `9d41d11db` the duals a stabilization sees are the loop's own, whatever the master solver does with its array
+7. `b8809000f` the pricers get the duals read-only, so that what they price is what the next stabilization sees
 
 ## Tests
 
@@ -63,6 +65,7 @@ The function gets a `StabilizationContext`: the iteration, the LP's duals and va
   - the fallback at 10 and its single warning;
   - the read-only context and the returned duals copied;
   - the context's duals kept when the master solver fills one array at each solve;
+  - a pricer unable to write into its duals, with and without a stabilization;
   - the three error messages;
   - a second run starting the context afresh;
   - the time limit during mispricings;
