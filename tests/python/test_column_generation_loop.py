@@ -641,9 +641,12 @@ def test_the_hook_sees_each_lp_solve_once_with_its_mispricings() -> None:
     assert [info.mispricings for info in toy.seen] == [0, 1]
     assert result.statistics.mispricings == sum(info.mispricings for info in toy.seen)
 
-    # The LP's duals, not those priced; the pricers of the last round, at the LP's duals.
+    # The LP's duals, not those priced; the pricers of the last round, at the LP's duals,
+    # which returned nothing (the first round returned the cheap path, of reduced cost -5).
     assert [info.duals.tolist() for info in toy.seen] == [[10.0], [5.0]]
-    assert toy.seen[1].pricers[0].proved and toy.seen[1].pricers[0].new_columns == 0
+    (last,) = toy.seen[1].pricers
+    assert last.proved and last.new_columns == 0
+    assert last.min_reduced_cost is None
 
 
 def test_the_log_shows_the_mispricings(caplog: pytest.LogCaptureFixture) -> None:
@@ -762,9 +765,9 @@ def test_after_ten_mispricings_the_loop_prices_the_lp_duals_and_warns_once(
     )
 
 
-def test_a_proof_at_stabilized_duals_is_not_optimal(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_time_limit_during_mispricings(monkeypatch: pytest.MonkeyPatch) -> None:
     # A clock that each pricing call moves 10 seconds on: the time is up after the third
-    # round, each a mispricing that the pricer proved.
+    # round, each a mispricing that the pricer proved, which is no proof about the LP.
     clock = [0.0]
     toy = CoverWithTwoPaths()
 
@@ -781,6 +784,52 @@ def test_a_proof_at_stabilized_duals_is_not_optimal(monkeypatch: pytest.MonkeyPa
     assert result.iterations == 1 and len(toy.pricer.seen_duals) == 3
     assert [info.mispricings for info in toy.seen] == [3]
     assert result.statistics.mispricings == 3
+
+    # The pricing time is every round's.
+    assert toy.seen[0].pricing_seconds == 30.0
+    assert result.statistics.pricing_seconds == 30.0
+
+
+def test_the_hook_stopping_a_round_at_stabilized_duals_is_not_optimal(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The time is up after the third mispricing, each proved: the iteration ends on a round
+    # at stabilized duals, which the hook stops. Its proof is not about the LP.
+    clock = [0.0]
+    toy = CoverWithTwoPaths()
+
+    def slow(duals: FloatArray, request: PricingRequest) -> PricingResult:
+        clock[0] += 10.0
+        return CoverWithTwoPaths.respond(duals, request)
+
+    module = sys.modules[ColumnGeneration.__module__]
+    monkeypatch.setattr(module, "time", SimpleNamespace(perf_counter=lambda: clock[0]))
+    toy.pricer.respond = slow
+    params = ColumnGenerationParams(
+        stabilization=lambda context: np.zeros(1), on_iteration=lambda info: True, timeout_s=25.0
+    )
+    loop = ColumnGeneration(toy.solver, params)
+    loop.add_pricer(toy.pricer)
+    result = loop.run()
+
+    assert result.status == ColumnGenerationStatus.Stopped
+    assert result.iterations == 1 and result.statistics.mispricings == 3
+
+
+def test_a_pricer_that_never_proves_ends_not_proven_after_the_fallback() -> None:
+    toy = CoverWithTwoPaths()
+
+    def unproven(duals: FloatArray, request: PricingRequest) -> PricingResult:
+        result = CoverWithTwoPaths.respond(duals, request)
+        result.proved = False
+        return result
+
+    toy.pricer.respond = unproven
+    result = toy.loop(lambda context: np.zeros(1)).run()
+
+    # Each iteration falls back to the LP's duals; the second adds nothing, unproven.
+    assert result.status == ColumnGenerationStatus.NotProven
+    assert result.iterations == 2 and result.statistics.mispricings == 20
 
 
 def test_the_context_is_read_only() -> None:
