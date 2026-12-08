@@ -37,6 +37,8 @@
 #include <type_traits>
 #include <vector>
 
+#include "rcspp/python/graph_bindings.hpp"
+#include "rcspp/python/resource_bindings.hpp"
 #include "rcspp/rcspp.hpp"
 
 namespace rcspp::extension {
@@ -57,6 +59,35 @@ inline bool add_registration(Registration registration) {
     registrations().push_back(registration);
     return true;
 }
+
+/// @brief The registrations of resource types, bound before the functions: a function of a new
+///        type derives from the type's function bases.
+inline std::vector<Registration>& type_registrations() {
+    static std::vector<Registration> list;
+    return list;
+}
+
+/// @brief The Python names of the resource types this extension adds, in registration order.
+inline std::vector<std::string>& resource_type_names() {
+    static std::vector<std::string> names;
+    return names;
+}
+
+/// @brief Adds a resource type; returns true so that it can initialize a static variable.
+inline bool add_resource_type(const char* name, Registration registration) {
+    resource_type_names().emplace_back(name);
+    type_registrations().push_back(registration);
+    return true;
+}
+
+/// @brief The value type of a numerical resource type (`NumericalResource<T>` -> `T`).
+template <typename ResourceType>
+struct NumericalValue;
+
+template <typename T>
+struct NumericalValue<NumericalResource<T>> {
+        using type = T;
+};
 
 // MARK: Function base
 
@@ -106,3 +137,26 @@ inline std::string python_name(const std::string& cpp_name) {
             ::rcspp::extension::python_name(#Class).c_str())                                      \
             .def(pybind11::init<__VA_ARGS__>());                                                  \
     })
+
+/// @brief Registers a numerical resource type under a Python name: the extension module binds its
+///        function bases, its built-in functions (addition, value cost, value dominance, min-max
+///        feasibility, time windows, trivial ones) and a graph class with a `real` cost, and adds
+///        the type to rcspp's ResourceGraph (`add_<name>_resource`) when it is imported.
+///
+/// Use at global namespace scope: `RCSPP_REGISTER_RESOURCE_TYPE(MyFloatResource, "my_float");`.
+#define RCSPP_REGISTER_RESOURCE_TYPE(Type, name)                                                  \
+    template <>                                                                                   \
+    inline constexpr const char* py_type_name<Type>() {                                           \
+        return name;                                                                              \
+    }                                                                                             \
+    template <>                                                                                   \
+    inline constexpr const char* add_resource_method_name<Type>() {                               \
+        return "add_" name "_resource";                                                           \
+    }                                                                                             \
+    [[maybe_unused]] static const bool RCSPP_EXTENSION_CONCAT(rcspp_registered_type_, __LINE__) = \
+        ::rcspp::extension::add_resource_type(name, [](pybind11::module_& m) {                    \
+            using Value = ::rcspp::extension::NumericalValue<Type>::type;                         \
+            ::rcspp::python::bind_function_bases<Type>(m, name);                                  \
+            ::rcspp::python::bind_numerical_functions<Type, Value>(m, name);                      \
+            bind_auto_rg<::rcspp::RealResource, Type>(m);                                         \
+        })

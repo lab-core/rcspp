@@ -27,9 +27,9 @@ unset(_rcspp_prefix)
 # rcspp_add_extension(<name> SOURCES <source>...)
 #
 # Builds the Python module <name> from C++ sources that register classes with
-# RCSPP_REGISTER_FUNCTION (rcspp/extension.hpp), and installs it at the root of the wheel, so that
-# `import <name>` works without any Python file. The module imports rcspp._core first, then binds
-# every registered class.
+# RCSPP_REGISTER_FUNCTION or RCSPP_REGISTER_RESOURCE_TYPE (rcspp/extension.hpp), and installs it
+# at the root of the wheel, so that `import <name>` works without any Python file. The module
+# imports rcspp._core first, then binds every registered type and class.
 function(rcspp_add_extension module_name)
   cmake_parse_arguments(PARSE_ARGV 1 ARG "" "" "SOURCES")
   if(NOT ARG_SOURCES)
@@ -63,8 +63,19 @@ PYBIND11_MODULE(${module_name}, m) {
     // The function bases the registered classes derive from are bound in rcspp._core.
     pybind11::module_::import("rcspp._core");
 
+    // Resource types first: a function of a new type derives from the type's function bases.
+    for (const auto registration : rcspp::extension::type_registrations()) {
+        registration(m);
+    }
+
     for (const auto registration : rcspp::extension::registrations()) {
         registration(m);
+    }
+
+    // rcspp's ResourceGraph learns the new types and finds their graph classes in this module.
+    if (!rcspp::extension::resource_type_names().empty()) {
+        pybind11::module_::import("rcspp.graph")
+            .attr("_register_extension")(m, rcspp::extension::resource_type_names());
     }
 }
 ]=])

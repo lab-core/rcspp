@@ -15,7 +15,8 @@ import math
 import networkx as nx
 
 from . import _core as _ext
-from ._resource_types import ALL, canonical
+from . import resource
+from ._resource_types import ALL, add_type, canonical
 from .resource import _GenericFunctionDescriptor
 
 # String → Algorithm enum mapping (populated lazily after _ext is imported)
@@ -92,13 +93,21 @@ def _parse_rg_class(attr: str) -> tuple[str, ...] | None:
     return canonical(*py_types) if py_types else None
 
 
-_RG_CLASS: dict[tuple[str, ...], str] = {}
+# The graph class of each combination: rcspp._core.graph's, then those of the extensions that add
+# resource types (_register_extension).
+_RG_CLASS: dict[tuple[str, ...], type] = {}
 
-_py_type_set = set(ALL)
-for _attr in dir(_ext.graph):
-    _types = _parse_rg_class(_attr)
-    if _types is not None and all(t in _py_type_set for t in _types):
-        _RG_CLASS[_types] = _attr
+
+def _add_graph_classes(module) -> None:
+    """Add the ``_*_resource_graph`` classes of *module* to the class lookup."""
+    known = set(ALL)
+    for attr in dir(module):
+        types = _parse_rg_class(attr)
+        if types is not None and all(t in known for t in types) and types not in _RG_CLASS:
+            _RG_CLASS[types] = getattr(module, attr)
+
+
+_add_graph_classes(_ext.graph)
 
 
 class ResourceGraph:
@@ -175,10 +184,10 @@ class ResourceGraph:
         requested = frozenset(reg_order)
         types = canonical(*requested)
 
-        cls_name = _RG_CLASS.get(types)
+        cls = _RG_CLASS.get(types)
         selected_combo = types
 
-        if cls_name is None:
+        if cls is None:
             # Find the smallest C++ class that is a superset of the requested types.
             candidates = sorted(
                 ((combo, cls) for combo, cls in _RG_CLASS.items() if requested <= frozenset(combo)),
@@ -189,13 +198,13 @@ class ResourceGraph:
                     f"No C++ ResourceGraph is bound for resource combination {types!r}. "
                     f"Available combinations: {sorted(_RG_CLASS)}"
                 )
-            selected_combo, cls_name = candidates[0]
+            selected_combo, cls = candidates[0]
 
         self._graph_canonical = selected_combo
         self._registered_order = tuple(reg_order)
         self._full_registration_order = full_reg_order
 
-        self._graph = getattr(_ext.graph, cls_name)()
+        self._graph = cls()
         for r_type, ext, feas, cost, dom in self._pending:
             getattr(self._graph, f"add_{r_type}_resource")(ext, feas, cost, dom)
             self._refs.extend([ext, feas, cost, dom])
@@ -888,6 +897,27 @@ def _make_add_resource_method(canonical_type: str):
 
 for _rt in _ALL_RESOURCE_TYPES:
     setattr(ResourceGraph, f"add_{_rt}_resource", _make_add_resource_method(_rt))
+
+
+def _register_extension(module, type_names) -> None:
+    """Add the resource types of a C++ extension module, and its graph classes.
+
+    The module that ``rcspp_add_extension()`` generates calls it when it is imported, with the
+    names given to ``RCSPP_REGISTER_RESOURCE_TYPE``. ResourceGraph gains ``add_<name>_resource``,
+    and the generic functions (``AdditionExtensionFunction()``, ...) find the module's classes.
+
+    Raises:
+        ValueError: If a name is already a resource type.
+    """
+    global _TYPE_NAMES
+
+    for name in type_names:
+        add_type(name)
+        setattr(ResourceGraph, f"add_{name}_resource", _make_add_resource_method(name))
+
+    _TYPE_NAMES = sorted(ALL, key=len, reverse=True)
+    _add_graph_classes(module)
+    resource._FUNCTION_MODULES.append(module)
 
 
 # Re-export all public graph submodule symbols (Row, AlgorithmParams, Solution, …)
