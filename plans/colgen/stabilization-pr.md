@@ -25,7 +25,7 @@ def neame(alpha):
 cg = ColumnGeneration(model, ColumnGenerationParams(stabilization=neame(0.5)))
 ```
 
-The function gets a `StabilizationContext`: the iteration, the LP's duals and value, the mispricings so far at this iteration, the duals of the last round priced, and what each pricer did in that round. Its arrays are read-only and never change afterwards, so a function may keep one from round to round. With a stabilization, the loop copies the LP's duals once per LP solve, since a master solver may fill the same array at each solve; without one, nothing is copied. The function returns one dual per row (any array of floats, which the loop copies and checks), or `None` for the LP's own duals.
+The function gets a `StabilizationContext`: the iteration, the LP's duals and value, the mispricings so far at this iteration, the duals of the last round priced, and what each pricer did in that round. Its arrays are read-only and never change afterwards, so a function may keep one from round to round. With a stabilization, the loop copies the LP's duals once per LP solve, since a master solver may fill the same array at each solve; without one, nothing is copied. The function returns one dual per row (any array of integers or floats, which the loop copies and checks), or `None` for the LP's own duals.
 
 ## What the loop guarantees
 
@@ -45,18 +45,19 @@ The function gets a `StabilizationContext`: the iteration, the LP's duals and va
 
 ## Commits
 
-1. `c84b45a61` a pricer's proof in `PricerInfo`
-2. `a4e86403a` stabilization: `ColumnGenerationParams.stabilization`, `StabilizationContext` (its own module, exported), the rounds, the check, the fallback, the counts, the log, the loop's tests and the docs' "Stabilization" section
-3. `34014bf73` the duals' checks out of the loop (`_check_duals`), to shorten `_iterate`
-4. `7f8bf6944` Neame's smoothing in the docs, and why Wentges' needs the user's own numbers; an end-to-end test; the all-features test runs with it
-5. `5133ac20e` the changelog
-6. `9d41d11db` the duals a stabilization sees are the loop's own, whatever the master solver does with its array
-7. `b8809000f` the pricers get the duals read-only, so that what they price is what the next stabilization sees
-8. `aecda06ca` tests: a partial drop keeps each column whole
-9. `72543e9b4` a column on its convexity row is refused before any drop, so a broken pricer is caught whatever the duals
-10. `78d5956a0` tests: the statuses of a stabilized run and its last round
-11. `539427027` docs: a proof at stabilized duals in `PricingResult.proved`, the stabilization's time in `total_seconds`, the docs' example's import
-12. `0b232b380` the stabilized check, plainer and lighter: a batch dropped whole costs no new arrays
+1. `75732c1e9` a pricer's proof in `PricerInfo`
+2. `982bb50ea` stabilization: `ColumnGenerationParams.stabilization`, `StabilizationContext` (its own module, exported), the rounds, the check, the fallback, the counts, the log, the loop's tests and the docs' "Stabilization" section
+3. `74cc67e6a` the duals' checks out of the loop (`_check_duals`), to shorten `_iterate`
+4. `139171a9e` Neame's smoothing in the docs, and why Wentges' needs the user's own numbers; an end-to-end test; the all-features test runs with it
+5. `718923c43` the changelog
+6. `f2e04620b` the duals a stabilization sees are the loop's own, whatever the master solver does with its array
+7. `5d7033d32` the pricers get the duals read-only, so that what they price is what the next stabilization sees
+8. `cdd8198be` tests: a partial drop keeps each column whole
+9. `af3140c75` a column on its convexity row is refused before any drop, so a broken pricer is caught whatever the duals
+10. `458af4f4a` tests: the statuses of a stabilized run and its last round
+11. `7ab9d0aa8` docs: a proof at stabilized duals in `PricingResult.proved`, the stabilization's time in `total_seconds`, the docs' example's import
+12. `d9ad05b09` the stabilized check, plainer and lighter: a batch dropped whole costs no new arrays
+13. `0552f58ef` the function's answer must be numbers: strings, booleans and complex numbers are refused
 
 ## Tests
 
@@ -74,7 +75,7 @@ The function gets a `StabilizationContext`: the iteration, the LP's duals and va
   - the read-only context and the returned duals copied;
   - the context's duals kept when the master solver fills one array at each solve;
   - a pricer unable to write into its duals, with and without a stabilization;
-  - the three error messages;
+  - the error messages, answers that are not numbers included, and integer duals accepted;
   - a second run starting the context afresh;
   - the time limit during mispricings;
   - the hook and the log once per LP solve, with the last round's pricers and every round's pricing time.

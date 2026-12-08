@@ -90,16 +90,12 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   their ownership and empty results tested, numpy declared, an ASCII header). L1 and L2 are PR #144 (`D-575`),
   rebased onto them (`8f9988d66`); its second review's fixes are 6 commits to `026e175b4` (`D-578`, `D-579`),
   force-pushed 2026-12-08, both PRs' descriptions updated. **Next:** the PRs' next review.
-- **Stabilization (`refactor.md` L3.2, `T-2.4`, 2026-12-08): code done, PR #150 (draft, into #144's branch).**
-  Designed in `stabilization.md` (`D-580`-`D-588`, `F-270`-`F-273`); branch
-  `feature/column-generation-v2-stabilization` from #144's `026e175b4` in `../rcspp-dev`, head `5133ac20e`
-  (4 commits and a refactor, as built in `stabilization.md` §10), pushed; PR text `stabilization-pr.md`.
-  **Reviewed 2026-12-08** in `stabilization-review.md` (`F-274`-`F-285`, nothing fixed): should-fix the duals kept
-  as a view of the master's array (`F-274`), the arcs and nodes of a partial drop untested (`F-275`), the
-  `PricingResult.proved` docstring (`F-279`); the rest nits. **Second opinion 2026-12-08** (same file, `F-286`-`F-288`):
-  all confirmed, `F-278`'s failing case wrong, `F-283` another fix; new: the last round's pricers and the summed
-  pricing time untested (`F-286`), pricers writing into the duals (`F-287`), two helpers for one step (`F-288`).
-  **Next:** the user's answer on each finding, then the fixes in `../rcspp-dev`, uncommitted for review.
+- **Stabilization (`refactor.md` L3.2, `T-2.4`, 2026-12-08): code done, reviewed twice, fixed, PR #150 (draft,
+  into #144's branch).** Designed in `stabilization.md` (`D-580`-`D-588`); reviews and fixes in
+  `stabilization-review.md` (`F-274`-`F-288`, all validated and fixed in 8 commits); rebased onto #144's `d48135a33`
+  and force-pushed: head `0552f58ef` (13 commits) in `../rcspp-dev`, bindings rebuilt there; PR text
+  `stabilization-pr.md`, posted. **Next:** answer Copilot's comment (`F-274`, fixed by `f2e04620b`) if the user
+  wants; the PR's next review.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);

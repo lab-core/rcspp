@@ -144,3 +144,32 @@ user force-pushes).
 | `78d5956a0` | `F-284`, `F-286` | `F-284`'s `Stopped` test is a hook stopping a round at stabilized duals cut by the time limit, not after the fallback: after the fallback the last round is at `π`, so a `converged` ignoring `stabilized` would still pass; mutants for the first round's pricers, the last round's time and that `converged` each fail their test |
 | `539427027` | `F-279`, `F-280`, `F-282` | `F-279` worded "never makes the run optimal" (a time limit may still end the run after such a round); `F-282` in the docs' paragraph on the run's times too |
 | `0b232b380` | `F-283`, `F-285`, `F-288` | `F-283` returns one shared empty `ColumnArrays` (not a new one: 11 of the 42 µs), no test of its own (the mispricing tests drop whole batches, the branch covered) |
+| `9e13d490d` | `F-281` | the message names the dtype (`got list (dtype <U3)`); a ragged list keeps `got list`; integers accepted, tested |
+
+**Rebased and pushed 2026-12-08** (the user's go): onto #144's new head `d48135a33` (#144 rewritten from #143 up),
+`git rebase --onto origin/feature/column-generation-v2-package 026e175b4`, no conflict; old head kept as
+`backup/stabilization-before-rebase-2026-12-08` in `C:\devcspp-dev`. `git range-diff`: 12 commits identical, the
+second differing only in the import block's context (#144's `from __future__ import annotations`). Bindings rebuilt
+(#143 changed `graph.cpp`) and `_core*.pyd` copied; 665 passed, 1 skipped (`test_vrp.py:215`), both master solvers;
+pre-commit, pyright, `D-55` clean. Python 3.12 (scratch venv, `_core` stubbed): the package imports, the new modules'
+annotations resolve; #144's old head fails there with `NameError: highspy`, so the probe tells them apart.
+Force-pushed with a lease on `5133ac20e`: head `0552f58ef`; the PR description posted from `stabilization-pr.md`.
+
+| old | new | commit |
+|---|---|---|
+| `c84b45a61` | `75732c1e9` | a pricer's proof in `PricerInfo` |
+| `a4e86403a` | `982bb50ea` | stabilization |
+| `34014bf73` | `74cc67e6a` | the duals' checks out of the loop |
+| `7f8bf6944` | `139171a9e` | Neame in the docs |
+| `5133ac20e` | `718923c43` | the changelog |
+| `9d41d11db` | `f2e04620b` | `F-274` |
+| `b8809000f` | `5d7033d32` | `F-287` |
+| `aecda06ca` | `cdd8198be` | `F-275`-`F-277` |
+| `72543e9b4` | `af3140c75` | `F-278` |
+| `78d5956a0` | `458af4f4a` | `F-284`, `F-286` |
+| `539427027` | `7ab9d0aa8` | `F-279`, `F-280`, `F-282` |
+| `0b232b380` | `d9ad05b09` | `F-283`, `F-285`, `F-288` |
+| `9e13d490d` | `0552f58ef` | `F-281` |
+
+Copilot's one comment on #150 (`discussion_r4846313977`, on `5133ac20e`) is `F-274`, fixed by `f2e04620b` as it
+proposes; not answered yet (the user's call).
