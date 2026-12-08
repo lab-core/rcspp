@@ -132,8 +132,7 @@ plus one, so `_cut`'s shapes always hold), the docs' guarantees against the code
 
 ## Fixes (all findings validated by the user, 2026-12-08, `F-287` included)
 
-On `5133ac20e` in `C:\dev
-cspp-dev`, one commit each, every one reviewed before it was committed; not pushed (the
+On `5133ac20e` in `C:\dev\rcspp-dev`, one commit each, every one reviewed before it was committed; not pushed (the
 user force-pushes).
 
 | commit | findings | departure from the fix proposed |
