@@ -19,7 +19,7 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   build `build-python/`, `implementation.md`), `../rcspp-options` on #137
   (`feature/column-generation-replay`; its own `.venv` and build `build-python/`), `../rcspp-rebase` detached on
   `595a75a3` (for rebases; Release build `build/` with tests, HiGHS and the C++ example). All builds up to date.
-  `git stash` is shared (empty).
+  `git stash` is shared (one old entry, `WIP on main: dc946fe1`, not this plan's).
 - **Machines:** the home server is the timing reference (`D-267`, `server-setup.md`); the large all-features file runs
   there: on `f0a81cc7` for `T-2.7`, passed 2026-11-27 (9 tests, 1 h 33). The laptop's clones are in `C:\dev\` since 2026-11-24.
 - **Next, main line:** the new stack's remaining tasks, `refactor.md` §5 (L3.2, L4, L5, L6), reviewed one by one
@@ -103,8 +103,9 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   `examples-pr.md`. Then L4.2 and the docs test, each its own PR on top (`D-612`). **L4.2** (`D-613`,
   `implementation.md` §7) on `feature/column-generation-v2-vehicle-types` from #152's head, in `../rcspp-dev`.
   #152 got a log fix (`b377d7a1e`, pushed); this branch rebased onto it: `2320319cc` (helpers), `8a03f3fb1` (the
-  example); the LP's slacks (`D-614`, unstaged) and commit 3 (the README, the changelog; staged) for review.
-  **Next:** the user's review, the two commits, the push and the PR.
+  example), `613b05adb` (the LP's slacks, `D-614`), `0234c560a` (the README); pushed, **PR #153** (draft, into
+  #152's branch, the user assigned), text `vehicle-types-pr.md`. **Next:** the docs PR (`D-612`: the docs test,
+  "Your own loop", the `PricingPool` sentence) on `feature/column-generation-v2-docs` from #153's head.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);
@@ -242,6 +243,7 @@ Colleague-facing summaries (2026-10-21): French <https://claude.ai/artifact/CZfD
 | `stabilization.md` | `T-2.4` / L3.2: the stabilization callable's math, exact round, context, counts, fallback, interactions, Neame example, commits | before coding or changing stabilization |
 | `stabilization-pr.md` | PR #150's description, as posted | before editing #150's description |
 | `examples-pr.md` | PR #152's description (L4.1, the Python VRP example), as posted | before editing #152's description |
+| `vehicle-types-pr.md` | PR #153's description (L4.2, several vehicle types), as posted | before editing #153's description |
 | `stabilization-review.md` | PR #150's review: checks run, findings `F-274`-`F-285` with fixes, what is sound | before fixing #150 |
 
 ## Project conventions that apply here

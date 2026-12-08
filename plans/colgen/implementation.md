@@ -262,8 +262,8 @@ Branch `feature/column-generation-v2-vehicle-types` from #152's head `3bf8f0474`
 |---|---|---|---|
 | 1 | `refactor(examples): the VRP example's model helpers` | `add_row`, `add_variable`, `solution_values` in `column_generation.py` (highspy and gurobipy); `master_model` and `integer_routes` on them; tests | `2320319cc` (was `6a4fd2aa3`) |
 | 2 | `feat(examples): a Python VRP example with several vehicle types` | `VehicleType` (`capacity_share`), `FLEETS` (`three-sizes` with at most 2 trucks), the model (rows, `<= max_vehicles` rows, starting routes on the cheapest unlimited type, slacks), one pricer per type with `convexity_row` when limited, the plan by type; `solve_vehicle_types.py` (`--fleet`, `--master`, `--max-solutions`, `--timeout`, `--no-integer`, `--ng`); the tests but the parser's | `8a03f3fb1` (was `25f8c32bc`) |
-| 2b | `feat(examples): the LP's slacks in the vehicle types example` | `customers_on_slacks`, `column_generation(..., on_iteration)`, the line after the run, the plan's message softened; tests: the LP's slack on the three customers (both masters), the command line on `toy` with and without a slack (`D-614`) | for review |
-| 3 | `docs(examples): several vehicle types in the VRP example's README` | the README section, `examples/README.md`'s line, the changelog | staged, for review |
+| 2b | `feat(examples): the LP's slacks in the vehicle types example` | `customers_on_slacks`, `column_generation(..., on_iteration)`, the line after the run, the plan's message softened; tests: the LP's slack on the three customers (both masters), the command line on `toy` with and without a slack (`D-614`) | `613b05adb` |
+| 3 | `docs(examples): several vehicle types in the VRP example's README` | the README section, `examples/README.md`'s line, the changelog | `0234c560a` |
 
 As built, commit 1:
 
@@ -302,3 +302,6 @@ vans, 1 bike (2.4 s); `toy --fleet three-sizes` leaves customer 2 unserved (its 
 truck on customers 4, 5, 6), LP and plan 1913.0642, both masters. The van serves any one customer of every Solomon
 instance here (demands at most 20 % of the capacity), so only `toy` (60 %) leaves one unserved with the named fleets.
 R202_25 hits 60 s without ng-routes on both fleets. Whole suite 716 passed.
+
+Pushed 2026-12-08: PR #153 (draft, into `feature/column-generation-v2-examples`, the user assigned), text
+`vehicle-types-pr.md`. Whole suite 716 passed at the head.
