@@ -189,3 +189,10 @@ tests and docs; the changelog in the last one.
 |---|---|---|
 | R-1 | "termination otherwise the callable's job" | the loop always ends (§1): the docs say the callable decides how fast, not whether |
 | R-2 | "each pricer's best reduced cost and proof" | through `PricerInfo` with a new `proved` (§4), not new fields: one type to learn |
+
+## 10. As built (`feature/column-generation-v2-stabilization`, from `026e175b4`)
+
+| commit | head | departures from the design |
+|---|---|---|
+| 1 | `c84b45a61` | none: `PricerInfo.proved` required, after `status` |
+| 2 | uncommitted | a column row out of the master's range skips the check, so the master solver's own message refuses it; `PricerInfo` built whenever a stabilization is set (the context needs it), not only for the hook and log; the iteration line ends `mispricings N`, the last line `, mispricings N`; the `ColumnArrays` type check uses `cast(object, ...)` (black split the pyright comment) |

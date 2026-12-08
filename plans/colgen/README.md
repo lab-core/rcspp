@@ -91,8 +91,9 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   a prototype loop in a scratch script found the numpy check exact to 1e-12 and a mispricing on the docs'
   3-customer example (`F-270`-`F-273`); the 4 commits in `implementation.md` §5. **Code (2026-12-08):** branch
   `feature/column-generation-v2-stabilization` from #144's `026e175b4` in `../rcspp-dev` (the loop re-read: the
-  sketches still fit); commit 1 (`PricerInfo.proved`) written, uncommitted, for the user's review.
-  **Next:** commit 2 after the user's review of 1.
+  sketches still fit); commit 1 `c84b45a61` (`PricerInfo.proved`); commit 2 (the callable, the rounds, the
+  check, the fallback, the counts, the docs' section; 20 loop tests) written, uncommitted, for the user's review.
+  Departures in `stabilization.md` §10. **Next:** commit 3 (Neame) after the user's review of 2.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);
