@@ -12,6 +12,7 @@ routes, so it also chooses the fleet: how many vehicles of each type are worth u
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -24,6 +25,7 @@ from rcspp.column_generation import (
     ColumnGeneration,
     ColumnGenerationParams,
     GraphPricer,
+    IterationInfo,
     PricingStage,
 )
 
@@ -117,6 +119,7 @@ def column_generation(
     timeout_s: float = math.inf,
     log_frequency: int = 0,
     ng_size: int = 0,
+    on_iteration: Callable[[IterationInfo], None] | None = None,
 ) -> tuple[Any, ColumnGeneration]:
     """The master model and the loop that prices the routes of every vehicle type for it.
 
@@ -136,6 +139,7 @@ def column_generation(
         log_frequency: Log a line every this many iterations; 0 logs nothing.
         ng_size: With ng-routes, the size of each customer's neighbourhood (see
             :func:`vrp.graph.pricing_graph`); 0 allows every cycle.
+        on_iteration: Called after each iteration, e.g. to read :func:`customers_on_slacks`.
     """
     if not vehicle_types:
         raise ValueError("column_generation: no vehicle type")
@@ -163,7 +167,9 @@ def column_generation(
             cost = vehicle_types[index].route_cost(2 * distance(depot, customer))
             add_variable(model, cost, [row])
 
-    params = ColumnGenerationParams(timeout_s=timeout_s, log_frequency=log_frequency)
+    params = ColumnGenerationParams(
+        timeout_s=timeout_s, log_frequency=log_frequency, on_iteration=on_iteration
+    )
     cg = ColumnGeneration(model, params)
     search = AlgorithmParams()
 
@@ -191,6 +197,25 @@ def column_generation(
 
 
 # MARK: The plan
+
+
+def customers_on_slacks(
+    model: Any, instance: Instance, vehicle_types: list[VehicleType]
+) -> list[int]:
+    """The customers whose slack the model's last solution uses, even a little.
+
+    In the LP's optimum, a slack means that the fleet may be too small for the customer: no
+    combination of the routes, within the vehicle limits, serves it at less than its slack's
+    cost. It is not a proof: the slack's cost is finite, and serving the customer might cost
+    even more.
+    """
+    values = solution_values(model)
+    starting = starting_types(instance, vehicle_types)
+    return [
+        customer.number
+        for customer, index, value in zip(instance.customers[1:], starting, values)
+        if index is None and value > 1e-6
+    ]
 
 
 @dataclass(frozen=True)

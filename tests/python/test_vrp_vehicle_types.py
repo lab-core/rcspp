@@ -25,6 +25,7 @@ from vrp.vehicle_types import (  # noqa: E402
     FLEETS,
     VehicleType,
     column_generation,
+    customers_on_slacks,
     integer_plan,
     route_distance,
 )
@@ -190,9 +191,13 @@ def test_one_truck_cannot_serve_every_customer(master: str) -> None:
     instance = three_customers()
     vehicle_types = [replace(TRUCK, max_vehicles=1)]
     model, cg = column_generation(instance, vehicle_types, master)
+
+    # The LP needs 1.5 trucks to cover every pair of customers by halves: it takes a slack.
+    assert cg.run().status == ColumnGenerationStatus.Optimal
+    assert customers_on_slacks(model, instance, vehicle_types)
+
     result = cg.run(solve_integer=True)
 
-    assert result.status == ColumnGenerationStatus.Optimal
     assert result.integer_status == SolverStatus.Optimal
     routes, not_served = integer_plan(model, cg, instance, vehicle_types)
 
@@ -300,6 +305,26 @@ def test_command_line_default_fleet(capsys: pytest.CaptureFixture[str]) -> None:
     assert "van: capacity 60, fixed cost 20, 1 per distance" in output
     assert "Integer solve: Optimal, cost 485.7166" in output
     assert "Fleet: 2 truck, 2 van" in output
+
+
+def test_command_line_customer_not_served(capsys: pytest.CaptureFixture[str]) -> None:
+    """On the toy instance, customer 2 is too heavy for a van or a bike, and the one
+    truck is better used for three others."""
+    pytest.importorskip("highspy")
+    solve_vehicle_types.main(["toy", "--fleet", "three-sizes"])
+    output = capsys.readouterr().out
+
+    assert "The LP needs a slack for the customers [2]" in output
+    assert "No vehicle serves the customers [2] in this plan" in output
+
+
+def test_command_line_without_slacks(capsys: pytest.CaptureFixture[str]) -> None:
+    pytest.importorskip("highspy")
+    solve_vehicle_types.main(["toy", "--fleet", "truck-and-van"])
+    output = capsys.readouterr().out
+
+    assert "slack" not in output
+    assert "No vehicle serves" not in output
 
 
 def test_command_line_three_sizes(capsys: pytest.CaptureFixture[str]) -> None:
