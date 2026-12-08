@@ -140,3 +140,4 @@ user force-pushes).
 | `9d41d11db` | `F-274` | none; the docs' "Stabilization" says it too (the context's arrays never change, keep one without a copy) |
 | `b8809000f` | `F-287` | the test also runs without a stabilization (the contract changes for every Python pricer), and the changelog's pricers bullet says it |
 | `aecda06ca` | `F-275`, `F-276`, `F-277` | `F-276` folded into `F-275`'s test (a kept column's reduced cost off by +100), no test of its own; the arcs as many as the entries in all, so that arcs cut by the entries' starts are wrong, not an error; every mutant of the second opinion now fails |
+| `72543e9b4` | `F-278` | none; the test is the probe's case (a pricer honouring its threshold, the column returned at `π̃` only): `ValueError` where it ended `Optimal` |

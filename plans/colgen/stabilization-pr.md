@@ -53,6 +53,7 @@ The function gets a `StabilizationContext`: the iteration, the LP's duals and va
 6. `9d41d11db` the duals a stabilization sees are the loop's own, whatever the master solver does with its array
 7. `b8809000f` the pricers get the duals read-only, so that what they price is what the next stabilization sees
 8. `aecda06ca` tests: a partial drop keeps each column whole
+9. `72543e9b4` a column on its convexity row is refused before any drop, so a broken pricer is caught whatever the duals
 
 ## Tests
 
@@ -60,6 +61,7 @@ The function gets a `StabilizationContext`: the iteration, the LP's duals and va
   - the threshold at the priced duals, with the convexity dual;
   - some columns dropped, and only the kept ones reaching `add_columns`, each with its own entries, arcs and nodes, whichever is dropped, judged by its cost;
   - a row out of range at a stabilized round refused by the master solver;
+  - a column on its convexity row refused at a stabilized round, though it would be dropped;
   - columns without paths or without rows going through the check;
   - a mispricing without an LP solve, and the context counting up;
   - a proof at other duals not ending the run `Optimal`;
