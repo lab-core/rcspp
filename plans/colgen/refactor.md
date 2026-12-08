@@ -143,7 +143,7 @@ The L1.x ids above keep their old numbers, now in L2.
 | # | task | size | status |
 |---|---|---|---|
 | L5.1 | The C++ example and its bindings ported, minus the dropped features (bound, initialization, big-M, debug checks), low review. **Not done (`D-607`): stays on the old stack, the benchmark's reference** | L | x |
-| L5.2 | The speed gate, the one speed check (`D-600`, folds L0.8, L1.8, L2.5): the rule `D-572`; how it runs to discuss (a script or the benchmark, `D-602`); when met, the C++ example leaves the stack for a side branch | S | - |
+| L5.2 | The speed gate, the one speed check (`D-600`, folds L0.8, L1.8, L2.5): the rule `D-572`; **the new package against the old one, by the runner of `D-608`** (its own repository, after L4.1); when met, the C++ example leaves the stack for a side branch | S | - |
 
 ### L6. Merge
 
