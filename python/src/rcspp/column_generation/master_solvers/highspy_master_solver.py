@@ -209,8 +209,9 @@ class HighspyMasterSolver(MasterSolver):
         solve; the user's own columns are left untouched. The solve sets ``time_limit``
         only, and puts the user's value back after it: HiGHS counts that limit over all the
         model's solves, and highspy cannot zero that clock, so the limit is the time already
-        run plus this solve's. The simplex method is left to HiGHS, which takes primal
-        simplex after added columns.
+        run plus this solve's. The simplex method is left to HiGHS (its ``simplex_strategy``):
+        by default it solves again from the last basis with dual simplex, without presolve,
+        also after added columns.
 
         Args:
             timeout_s: The time limit of the solve, in seconds.

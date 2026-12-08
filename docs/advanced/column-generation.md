@@ -118,13 +118,21 @@ through `HighspyMasterSolver` or `GurobipyMasterSolver` (`pip install rcspp[high
   first LP must be feasible: add starting columns or slacks, as above.
 - **An LP**: integer, semi-continuous and semi-integer variables are refused (and, for Gurobi, SOS
   and general constraints), and the model must stay an LP during a run (see the integer solve
-  below).  A maximizing model works too.
+  below).  A maximizing model works too (below).
 - **The options are yours**: an LP solve sets only its time limit, and puts yours back after it.
   Gurobi's LP solves use primal simplex while `Method` is automatic.
 - **After the run**, the model holds the generated columns: continuous, or integer when the
   integer solve came last.
 - **Ctrl-C** ends the run with `KeyboardInterrupt`.  Under HiGHS it waits for the end of the
   current solve.
+
+### A maximizing model
+
+The package sees every model as a minimization: the master solver negates the costs of the
+columns it adds, the objective and the duals.  So the graph's arc costs are the negated profits, and `result.objective`,
+`result.integer_objective` and the column costs (`MasterColumn.cost`, the pricers' `ColumnArrays`)
+are the negated values of the model: a maximizing model whose own value is -4 gives
+`result.objective == 4.0`.  The results are not converted back.
 
 ### Pricers and stages
 
@@ -219,8 +227,9 @@ in place of the model.
 A pricer of your own subclasses `Pricer`: `price(duals, request)` returns a `PricingResult` with
 its columns as a `ColumnArrays` (built from numpy arrays: `ColumnArrays(costs, reduced_costs,
 starts, row_indices, values)`) and `proved=True` when it proves that no column below
-`request.reduced_cost_threshold` exists beyond those returned.  The reduced costs leave out the
-convexity dual, which the threshold already holds.  It can still search a graph with the engine,
+`request.reduced_cost_threshold` exists beyond those returned.  Only `PricingResult.proved`
+counts: `ColumnArrays(proven=...)` is information, which the loop never reads.  The reduced costs
+leave out the convexity dual, which the threshold already holds.  It can still search a graph with the engine,
 and give the proof its own rule:
 
 ```python
