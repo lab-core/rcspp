@@ -38,7 +38,8 @@ dependencies = ["rcspp=={rcspp}"]
 
 [tool.scikit-build]
 cmake.version = ">=3.26"
-build-dir = "build/{{wheel_tag}}"
+# No build-dir: scikit-build-core then builds in a short temporary folder, which keeps paths under
+# Windows' 260-character limit when pip installs from a deep folder (a git URL, for example).
 # No Python package: the module is installed at the root of the wheel.
 wheel.packages = []
 """
