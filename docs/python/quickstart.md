@@ -92,6 +92,11 @@ rg.add_arc((8.0, 4), 1, 2, cost=8.0)
 result = rg.solve()
 ```
 
+`rcspp.presets` registers each of these kinds in one call, after `presets.add_cost_resource(rg)`:
+`presets.add_window_resource(rg, "real", tw)` and `presets.add_capacity_resource(rg, "int", 10)`.
+A preset's window or capacity costs nothing, so a time that is the objective, as here, keeps the
+four-object form.
+
 ---
 
 ## From a NetworkX graph
@@ -208,6 +213,7 @@ endpoints and work in every direction:
 ```python
 from rcspp import presets
 
+rg = ResourceGraph()  # a new graph: the presets register the cost resource too
 presets.add_cost_resource(rg)
 presets.add_ng_path_resource(rg, "bitset", {1: {1, 2}, 2: {1, 2}, 3: {3}})
 # or: presets.add_elementary_resource(rg, "bitset", [0, 1, 2, 3])

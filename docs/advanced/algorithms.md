@@ -107,6 +107,19 @@ result = rg.solve()                        # algorithm="simple" by default
 result = rg.solve(algorithm="simple")
 ```
 
+## `Pushing`
+
+Labels are taken node by node (`parts::SweepSchedule`): all of one node's waiting labels, then the
+next node's, in the graph's node order (`Node::pos()`, as `sort_nodes_by_connectivity` or
+`sort_nodes` sets it), ascending forward and descending backward, sweep after sweep until no label
+waits. Each label taken is *pushed* along every arc of its direction; admission and retention are
+`Simple`'s. The per-node quota applies at each visit of a node rather than per phase. It searches
+forward, backward and bidirectionally.
+
+```python
+result = rg.solve(algorithm="pushing")
+```
+
 ## `Pulling`
 
 Like `Pushing`, node by node in sweep order (ascending positions forward, descending backward).
@@ -114,6 +127,19 @@ But each visit *pulls* into the node the labels of its predecessors (forward) or
 (backward), instead of each label being *pushed* along its out-arcs. It searches forward, backward
 and bidirectionally; bidirectionally, a label past the half-way point is stored but never pulled
 from.
+
+## `AStar`
+
+Labels are taken lowest cost plus completion bound first (`parts::BestFirstSchedule` with
+`CostPlusBoundKey`). The completion bound is a lower bound on the cost still to pay from a node to
+an end node: the shortest distance with the resource constraints dropped, computed at the start of
+each solve by one Bellman–Ford run from the end nodes. Admission and retention are `Simple`'s, so
+the order changes the work, not the answer. With a negative-cost cycle the bound is −∞, and the
+order is by cost alone. It searches forward, backward and bidirectionally.
+
+```python
+result = rg.solve(algorithm="astar")
+```
 
 (bidirectional)=
 
@@ -298,8 +324,9 @@ So the trait is an **early warning on a subset**, not a replacement: every backw
 bidirectional solve runs the model checks first, from C++ and from Python alike, with the same
 messages and component numbering.
 
-The full inventory — all six checks, which fires where, and why no one of them subsumes
-another — is in `cpp/rcspp/resource/functions/directional_resource_kind.hpp`.
+Where each declaration is checked — the trait and the two model checks — is summarized in
+`cpp/rcspp/resource/functions/directional_resource_kind.hpp`; the class comments of
+`BackwardExtensionCheck` and `JoinCheck` list every problem they refuse.
 
 ### One rule the join imposes, and what it requires of a container resource
 
@@ -468,8 +495,8 @@ constructed for you, so they cannot disagree:
 | cost | unbounded accumulation; the objective | `presets::add_cost_resource<R>` | `presets.add_cost_resource` |
 | window | per-node `[earliest, latest]`; a threshold | `presets::add_window_resource<R>` | `presets.add_window_resource` |
 | capacity | bounded accumulation — capacity, duration | `presets::add_capacity_resource<R>` | `presets.add_capacity_resource` |
-| ng-path | memory read from the arc's endpoints + forbidden sets | `presets::add_ng_path_resource<R>` | *not available* |
-| elementary | ng-path with nothing ever forgotten | `presets::add_elementary_resource<R>` | *not available* |
+| ng-path | memory read from the arc's endpoints + forbidden sets | `presets::add_ng_path_resource<R>` | `presets.add_ng_path_resource` |
+| elementary | ng-path with nothing ever forgotten | `presets::add_elementary_resource<R>` | `presets.add_elementary_resource` |
 
 <!-- docs-check: given using TimeResource = RealResource; using DemandResource = IntResource;
      ResourceGraph<RealResource, IntResource>* graph = nullptr;
@@ -508,13 +535,11 @@ function, the model's one statement of them; the extension takes its backward cl
 There is no floor, because a backward label on a threshold carries only a ceiling and a minimum
 would never be checked on the backward side.
 
-Three asymmetries worth knowing. Python presets take the resource type as an argument
-(`"real"`, `"int"`) because there is no template parameter to carry it. The Python capacity
+Two asymmetries worth knowing. Python presets take the resource type as an argument
+(`"real"`, `"int"`; a container type, `"bitset"`, `"int_set"` or `"real_set"`, for ng-path and
+elementary) because there is no template parameter to carry it. The Python capacity
 preset takes a uniform capacity only, because `MinMaxFeasibilityFunction` takes a single window
-from Python. And Python has **no**
-ng-path preset — neither `NgPathExtensionFunction` nor `IntersectionFeasibilityFunction` is
-exposed to Python, so an ng-path model cannot be assembled from Python at all today, with or
-without a preset.
+from Python.
 
 ### When it pays, and when it does not
 
@@ -834,9 +859,11 @@ does, whichever composition dominance function the model was built with. With bu
 containers, leaving out the bucket or sort resource weakens the relaxation, since the buckets'
 early exits assume those resources order dominance.
 
-Every labelling search reads the rule (`simple`, `pushing`, `pulling`, `astar`), in every
-direction, and so do both halves of a bidirectional search; Greedy and the tabu searches keep
-every label and ignore it, though a rule that cannot be honoured raises for them too. In a
+The exact labelling searches read the rule (`simple`, `pushing`, `pulling`, `astar`), in every
+direction, and so do both halves of a bidirectional search and the dives with dominance
+(`dominance_dive`, `dominance_tabu`, `dominance_improving_tabu`); Greedy, BoundGuidedGreedy and the
+tabu searches keep every label and ignore it, though a rule that cannot be honoured raises for them
+too. In a
 bidirectional solve, leaving the clock out of dominance turns the
 half-way point off, as a clock outside the dominance order does, and
 `result.bidirectional.half_way_off_reason` says so. The k-best rule keeps the half-way point: a
@@ -956,9 +983,9 @@ refuses: a backward search is refused for sixteen of them, a bidirectional searc
 | `its feasibility function declares no join_rule()` | Return a `JoinRule` from `join_rule()` — `AlwaysTrue` if the resource genuinely cannot block a join, and say why. | bidirectional |
 | `its feasibility function's test cannot be read backward` | The component is not a threshold, and its feasibility function declares no `join_rule()`: in the library that means a test of what the path has collected *up to* a node (the table below), which a backward label, holding what the rest of the path collects, cannot answer.  A backward search would lose feasible paths or return infeasible ones.  The fixes are the ones in the table below. | both |
 | `its feasibility function declares JoinRule::ValueOrder … on a resource that has none` | `ValueOrder` is `forward <= backward` on two scalar values.  A container resource has no such order: declare `JoinRule::Custom` and write the test. | bidirectional |
-| `the model's composition dominance function cannot be read backward` | A composition dominance function you passed to `ResourceGraph`'s constructor overrides `check_dominance` only, which is all a forward solve needs.  Override `check_back_dominance` too, or keep the default `CompositionDominanceFunction`. | both |
-| `the model's composition extension function cannot be read backward`, `… has no backward start`, `… feasibility function cannot be read backward` | The same for a composition extension or feasibility function: one that overrides only `extend` or `is_feasible` compiles and solves forward, but has no `extend_back`, `start_back` or `is_back_feasible`.  Override those too, or keep the defaults `CompositionExtensionFunction` and `CompositionFeasibilityFunction`. | both |
-| `the model's composition feasibility function has no join test` | The same for `can_be_joined`.  A `can_be_joined` of your own must be exact, like a component's: no check can tell one that refuses too much. | bidirectional |
+| `the composition dominance function … cannot be read backward` | A composition dominance function you passed to `ResourceGraph`'s constructor overrides `check_dominance` only, which is all a forward solve needs.  Override `check_back_dominance` too, or keep the default `CompositionDominanceFunction`. | both |
+| `the composition extension function … cannot be read backward`, `… has no backward start`, `the composition feasibility function … cannot be read backward` | The same for a composition extension or feasibility function: one that overrides only `extend` or `is_feasible` compiles and solves forward, but has no `extend_back`, `start_back` or `is_back_feasible`.  Override those too, or keep the defaults `CompositionExtensionFunction` and `CompositionFeasibilityFunction`. | both |
+| `the composition feasibility function … has no join test` | The same for `can_be_joined`.  A `can_be_joined` of your own must be exact, like a component's: no check can tell one that refuses too much. | bidirectional |
 | `the model's cost function is not additive` | A backward label that reaches a source is a complete path, and the join prices a path as the forward half's cost plus the backward half's.  That is exact only when every component the cost reads has a zero cost (`TrivialCostFunction`) or a value cost (`ValueCostFunction`) under an accumulating extension that does not clamp.  A threshold's backward value is a deadline or a remaining capacity, not a cost, so a `CompositionCostFunction` over a time window with a `ValueCostFunction` is refused.  Give that component a `TrivialCostFunction`, or keep the default cost function, which reads component 0 only.  A clamped sum is not a sum either: a floor (`AdditionExtensionFunction`'s `min_value`, which `is_clamped()` declares) is met at the start of a forward label and at the end of a backward one.  Search forward, or price only extensions that add. | both |
 | `the model's cost is not the same read backward` | The cost is declared additive, but the extension, run on the model's arcs, totals a path differently from its two ends: a floor or a ceiling on an addition that the extension does not declare (`is_clamped()`) is met at the start of a forward label and at the end of a backward one.  A backward search would return a path at the wrong cost, or lose it.  Search forward, or price only extensions that add.  A maximum (a bottleneck) reads the same in either order and passes. | both |
 
@@ -1056,10 +1083,11 @@ checking by partitioning labels on one resource dimension.
 ```python
 from rcspp.graph import BucketAlgorithmParams
 
-bp = BucketAlgorithmParams()
-bp.bucket_width          = 200    # each bucket spans 200 units of time
-bp.bucket_resource_index = 0      # resource 0 is time
-bp.sort_resource_index   = 1      # sort within bucket by resource 1
+bp = BucketAlgorithmParams(
+    bucket_width=200,         # each bucket spans 200 units of time
+    bucket_resource_pos=1,    # the second resource registered: time
+    sort_resource_pos=0,      # sort within a bucket by the first: the cost
+)
 
 result = rg.solve(algorithm="simple", params=bp)
 ```
@@ -1070,10 +1098,10 @@ In C++:
 
 ```cpp
 using Resources = ResourceTypeComposition<RealResource>;  // the graph's resource types
-// bucket on real component 0 (time), sort within a bucket on real component 1
+// bucket on real component 1 (time), sort within a bucket on real component 0 (the cost)
 using Buckets = LabelBuckets<RealResource, RealResource, Resources>;
-AlgorithmParams<Buckets> params(Buckets(/*bucket_width=*/200, /*bucket_resource_index=*/0,
-                                        /*sort_resource_index=*/1));
+AlgorithmParams<Buckets> params(Buckets(/*bucket_width=*/200, /*bucket_resource_index=*/1,
+                                        /*sort_resource_index=*/0));
 auto result = graph.solve<strategy::Simple, Buckets>(ub, params);
 ```
 
@@ -1141,11 +1169,11 @@ are public, in `rcspp::parts`; the code that runs them is internal (`rcspp::deta
   searches'. A driven strategy never searches bidirectionally.
 - **The proof record** says whether a result is a proof (`SolveResult::proven`) and, if not, the
   first thing that lost it (`proof_lost_by`): a status other than `Complete`, otherwise the first
-  loss recorded. That is an arc mask that is not all open (`ArcsMasked`; a soft-only mask too), an
-  admission rule that is not exact (`RelaxedAdmission`) or the incumbent prune with no valid
-  completion bound (`IncumbentPrune`), all recorded at the start of the solve; then a driver that
-  changed the search (`HeuristicDriver`, when a tabu search first makes an arc tabu); then memory
-  pressure (`MemoryPressure`, recorded when the solve ends, if it fired).
+  loss recorded. That is an arc mask that is not all open (`ArcsMasked`; a soft-only mask too), the
+  incumbent prune with no valid completion bound (`IncumbentPrune`) or an admission rule that is
+  not exact (`RelaxedAdmission`), recorded in that order at the start of the solve; then a driver
+  that changed the search (`HeuristicDriver`, when a tabu search first makes an arc tabu); then
+  memory pressure (`MemoryPressure`, recorded when the solve ends, if it fired).
 - **Three classes run the searches.** `LabellingAlgorithm` runs a single search, forward or
   backward: the loop, the memory checks and the phases. `Driven<LabellingAlgorithm, Driver>` runs
   it under a driver, run by run. `BidirectionalLabellingAlgorithm` runs two, one per direction,

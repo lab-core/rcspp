@@ -36,7 +36,8 @@ cpp/rcspp/
 │   ├── solve_result.hpp        # SolveResult, AlgorithmStatus
 │   ├── limits.hpp              # kNoLimit
 │   ├── strategies.hpp          # rcspp::strategy: Simple, AStar, Pushing, Pulling, Greedy,
-│   │                           # Tabu, ImprovingTabu, Diversification
+│   │                           # BoundGuidedGreedy, Tabu, ImprovingTabu, DominanceDive,
+│   │                           # DominanceTabu, DominanceImprovingTabu, Diversification
 │   ├── make_algorithm.hpp      # builds the class a strategy needs in a direction
 │   ├── labelling/              # the labelling kernel: the search, the take rule, the step,
 │   │   │                       # the bidirectional search and its join (rcspp::detail)
@@ -47,7 +48,7 @@ cpp/rcspp/
 │   ├── proof_record.hpp        # ProofLoss: what a finished solve can still have lost
 │   ├── diversification_search.hpp
 │   ├── path_evaluator.hpp      # PathEvaluator: replays a path, finds its first fault
-│   ├── search_direction.hpp    # SearchDirection
+│   ├── search_direction.hpp    # SearchDirection: Forward, Backward, Bidirectional
 │   ├── direction.hpp, container_direction.hpp  # the direction policies
 │   ├── solution.hpp
 │   └── solution_pool.hpp
@@ -60,6 +61,7 @@ cpp/rcspp/
 │   ├── feasibility_preprocessor.hpp
 │   └── connectivity_matrix.hpp
 ├── validation/                 # model checks run before backward and bidirectional searches
+│                               # (ModelReport, ModelRefused)
 ├── utils/                      # logger, memory, timer
 └── general/                    # Clonable
 ```

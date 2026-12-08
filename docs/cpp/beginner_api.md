@@ -79,6 +79,20 @@ labels carry a composition of resource types.
 ```{doxygenenum} rcspp::ProofLoss
 ```
 
+```{doxygenenum} rcspp::SearchDirection
+```
+
+A backward or bidirectional solve checks the model first, and throws `ModelRefused` when the
+checks find a problem; `ResourceGraph::check_model` runs them without solving.
+
+```{doxygenclass} rcspp::ModelRefused
+:members:
+```
+
+```{doxygenstruct} rcspp::ModelReport
+:members:
+```
+
 ## Strategies
 
 A solve names its algorithm by a strategy, a struct of `rcspp::strategy`:
@@ -123,6 +137,16 @@ for (const Solution& solution : result.solutions) {
 
 ---
 
+## Presets
+
+One call per common resource kind, registering four functions that agree in every direction.
+
+```{doxygennamespace} rcspp::presets
+:members:
+```
+
+---
+
 ## Label containers
 
 ```{doxygenclass} rcspp::LabelList
@@ -150,6 +174,11 @@ for (const Solution& solution : result.solutions) {
 ```
 
 ```{doxygenclass} rcspp::TimeWindowExtensionFunction
+:members:
+:undoc-members:
+```
+
+```{doxygenclass} rcspp::CapacityExtensionFunction
 :members:
 :undoc-members:
 ```
@@ -194,6 +223,11 @@ for (const Solution& solution : result.solutions) {
 ```
 
 ```{doxygenclass} rcspp::IntersectionFeasibilityFunction
+:members:
+:undoc-members:
+```
+
+```{doxygenclass} rcspp::ReachableFeasibilityFunction
 :members:
 :undoc-members:
 ```

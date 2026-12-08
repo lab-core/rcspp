@@ -8,7 +8,9 @@ title: Concepts
 
 RCSPP is solved by a *label-setting* algorithm.  A **label** represents a
 partial path from a source node to some intermediate node, together with the
-accumulated resource state along that path.
+accumulated resource state along that path. (A backward search grows labels from the sinks
+instead, and a bidirectional one grows both and joins them; the direction is
+`AlgorithmParams::direction`.)
 
 At each node the algorithm maintains a set of non-dominated labels.  A label
 `L₁` *dominates* `L₂` when `L₁` can reach the sink at least as cheaply as
@@ -117,7 +119,7 @@ Built-in implementations:
 | `MinMaxFeasibilityFunction<T>(min, max)` | `min ≤ value ≤ max` |
 | `TimeWindowFeasibilityFunction<T>(tw)` | `value ≤ due_time[node]` |
 | `SizeFeasibilityFunction<T>(min, max)` | `min ≤ container.size() ≤ max` |
-| `IntersectionFeasibilityFunction<T>` | `current ∩ arc_value ≠ ∅` |
+| `IntersectionFeasibilityFunction<T>(sets, forbidden=true)` | `value ∩ sets[node] = ∅` (forbidden, the default); `value ∩ sets[node] ≠ ∅` when `forbidden` is false |
 | `ReachableFeasibilityFunction<T>` | A node in its `checked_nodes` is entered only if the label's set already holds it |
 
 ### Dominance function
@@ -131,9 +133,9 @@ template<typename ResourceType>
 class DominanceFunction {
     virtual bool check_dominance(
         const ResourceType& lhs, const ResourceType& rhs) = 0;
-    virtual bool fast_check_dominance(      // the same test, within a tolerance;
-        const ResourceType& lhs,            // LabelBuckets uses it to find a
-        const ResourceType& rhs, double delta) = 0;   // label's bucket
+    virtual bool fast_check_dominance(      // a quick, possibly partial test shifted
+        const ResourceType& lhs,            // by delta; LabelBuckets uses it to find
+        const ResourceType& rhs, double delta) = 0;   // a label's bucket
 };
 ```
 
@@ -141,7 +143,7 @@ Built-in implementations:
 
 | Class | Condition |
 |---|---|
-| `TrivialDominanceFunction<T>` | Never dominates (keep all labels) |
+| `TrivialDominanceFunction<T>` | Always `true`: this resource never blocks dominance, the others decide |
 | `ValueDominanceFunction<T>` | `lhs.value ≤ rhs.value` |
 | `SubsetDominanceFunction<T>` | `lhs ⊆ rhs` |
 | `SupersetDominanceFunction<T>` | `lhs ⊇ rhs` |
@@ -196,23 +198,29 @@ Two built-in containers are provided:
 | Type | Complexity | Best for |
 |---|---|---|
 | `LabelList<R>` (default) | O(N) dominance check | Few labels per node |
-| `LabelBuckets<R>` | O(log B) dominance check | Many labels; partitioned by one resource |
+| `LabelBuckets<B, S, R>` | O(log B) dominance check | Many labels; partitioned by one resource |
 
-`LabelBuckets` requires a `BucketAlgorithmParams` specifying the bucket
-resource index and sort resource index.
+`LabelBuckets<BucketResource, SortResource, R>` is built with a bucket width, the index of the
+bucket resource and the index of the sort resource, and passed to the solve through its params:
+`AlgorithmParams<Buckets>(Buckets(width, bucket_index, sort_index))` (Python's
+`BucketAlgorithmParams` wraps the same three settings).
 
 ---
 
 ## Preprocessing
 
-Before the main label loop, the solver (when `preprocess=true`) runs:
+Before the main label loop, a backward or bidirectional solve runs the model checks (with or
+without preprocessing) and throws `ModelRefused` if they fail. Then the solver (when
+`preprocess=true`) runs:
 
-1. **Feasibility preprocessor** — removes arcs whose resource consumption
-   makes them immediately infeasible.
-2. **Shortest-path preprocessor** — uses a Bellman-Ford variant to remove
-   arcs that cannot appear in any optimal path.
-3. **Connectivity check** — ensures source and sink are connected; marks
-   reachable subsets.
+1. **Feasibility preprocessor** — when the graph changed since the last solve, removes arcs along
+   which no feasible resource extension exists, then recomputes the connectivity matrix (which
+   node can reach which).
+2. **Shortest-path preprocessor** — with a finite upper bound, runs Bellman-Ford on the cost slot
+   from the sources and to the sinks, and removes each arc `(u, v)` with
+   `dist_from_source[u] + cost + dist_to_sink[v] > upper_bound`. It is skipped when the upper
+   bound is infinite or Bellman-Ford finds a negative cycle.
 
-Removed arcs are restored automatically after `solve()` returns so the graph
-can be reused in a column-generation loop.
+The arcs the shortest-path preprocessor removed are restored after `solve()` returns, so the graph
+can be reused in a column-generation loop. The feasibility preprocessor's removals are kept: an
+arc no feasible extension uses never becomes usable.

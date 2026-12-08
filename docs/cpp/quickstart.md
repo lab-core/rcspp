@@ -27,7 +27,7 @@ graph.add_arc<RealResource>({10.0}, 0, 1, /*cost=*/10.0);
 graph.add_arc<RealResource>({15.0}, 1, 3, /*cost=*/15.0);
 graph.add_arc<RealResource>({20.0}, 0, 2, /*cost=*/20.0);
 graph.add_arc<RealResource>({10.0}, 2, 3, /*cost=*/10.0);
-// path 0→2→3 has lower cost (30) but identical resource usage to 0→1→3 (25)
+// path 0→1→3 costs 25, path 0→2→3 costs 30: the solve returns 0→1→3
 
 SolveResult result = graph.solve();
 std::cout << "Cost: " << result.solutions[0].cost << "\n"; // 25.0
@@ -73,6 +73,53 @@ graph.add_arc<RealResource, IntResource>({5.0, 3}, 0, 1, 5.0);
 graph.add_arc<RealResource, IntResource>({8.0, 4}, 1, 2, 8.0);
 
 auto result = graph.solve();
+```
+
+---
+
+## Presets and search direction
+
+`rcspp::presets` registers the four functions of a common resource in one call, built so that
+they agree in every direction: `add_cost_resource`, `add_window_resource`,
+`add_capacity_resource`, `add_ng_path_resource` and `add_elementary_resource` (see
+[Presets](../advanced/algorithms.md#presets-declaring-a-resource-in-one-call)).
+
+The search direction is `params.direction`: `SearchDirection::Forward` (the default), `Backward`
+or `Bidirectional`. A backward or bidirectional solve first checks the model and throws
+`ModelRefused` if it fails; `graph.check_model(direction)` runs the same checks without solving.
+
+```cpp
+#include "rcspp/rcspp.hpp"
+using namespace rcspp;
+
+std::map<size_t, std::pair<double, double>> tw = {
+    {0, {0.0, 0.0}},
+    {1, {5.0, 20.0}},
+    {2, {0.0, 100.0}},
+};
+
+ResourceGraph<RealResource, IntResource> graph;
+presets::add_cost_resource<RealResource>(graph);         // real 0: the cost
+presets::add_window_resource<RealResource>(graph, tw);   // real 1: time
+presets::add_capacity_resource<IntResource>(graph, 10);  // int 0: demand ≤ 10
+
+graph.add_node(0, true);
+graph.add_node(1);
+graph.add_node(2, false, true);
+
+// arc: {cost, travel_time, demand}
+graph.add_arc<RealResource, RealResource, IntResource>({5.0, 5.0, 3}, 0, 1, 5.0);
+graph.add_arc<RealResource, RealResource, IntResource>({8.0, 8.0, 4}, 1, 2, 8.0);
+
+AlgorithmParams<LabelList<ResourceTypeComposition<RealResource, IntResource>>> params;
+params.direction = SearchDirection::Bidirectional;
+try {
+    auto result = graph.solve(params);
+} catch (const ModelRefused& refused) {
+    for (const std::string& problem : refused.problems()) {
+        std::cout << problem << "\n";
+    }
+}
 ```
 
 ---
@@ -147,8 +194,8 @@ AlgorithmParams<LabelList<Resources>> params;
 params.limit_to_available_ram         = true;   // auto-limit to system free RAM
 params.memory_limit_fraction          = 0.8;    // use at most 80% of available RAM
 params.memory_pressure_fraction       = 0.6;    // start pruning at 60%
-params.memory_pressure_max_labels_per_node = 50; // prune to 50 labels/node under pressure
-params.memory_check_interval          = 10000;  // check every 10k label extensions
+params.memory_pressure_max_labels_per_node = 50; // trim waiting labels to 50/node under pressure
+params.memory_check_interval          = 10000;  // check every 10k iterations (labels taken)
 
 auto result = graph.solve(ub, params);
 if (result.status == AlgorithmStatus::MemoryLimit) {

@@ -54,7 +54,7 @@ rg.add_real_resource(
 )
 
 # Graph: 0 → 1 → 3  (cost 25, distance 25)
-#        0 → 2 → 3  (cost 25, distance 30)
+#        0 → 2 → 3  (cost 30, distance 30)
 rg.add_node(0, source=True)
 rg.add_node(1)
 rg.add_node(2)
@@ -62,7 +62,7 @@ rg.add_node(3, sink=True)
 rg.add_arc((10.0,), 0, 1, cost=10.0)
 rg.add_arc((15.0,), 1, 3, cost=15.0)
 rg.add_arc((20.0,), 0, 2, cost=20.0)
-rg.add_arc((10.0,), 2, 3, cost=10.0)   # cheaper but farther
+rg.add_arc((10.0,), 2, 3, cost=10.0)
 
 result = rg.solve()
 print(result.solutions[0].cost)          # 25.0
@@ -101,7 +101,8 @@ std::cout << result.solutions[0].cost << "\n"; // 25.0
 ## Key Features
 
 - **Multiple resource types** — `real`, `int`, `uint`, `real_set`, `int_set`, `bitset` and more
-- **Multiple algorithms** — Simple Dominance, Pushing/Pulling Dominance, Greedy, Tabu Search, A★, Diversification
+- **Multiple algorithms** — Simple Dominance, Pushing/Pulling Dominance, Greedy, Bound-guided Greedy,
+  Tabu Search, Dominance Dive/Tabu, A★, Diversification; forward, backward or bidirectional
 - **Column generation support** — `PricingPool` with deduplication, activity tracking, and cross-process shared memory
 - **Preprocessing** — automatic arc removal via Bellman-Ford + connectivity analysis
 - **Memory management** — configurable RSS limits, label pool recycling
