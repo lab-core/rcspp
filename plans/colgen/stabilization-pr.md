@@ -54,6 +54,7 @@ The function gets a `StabilizationContext`: the iteration, the LP's duals and va
 7. `b8809000f` the pricers get the duals read-only, so that what they price is what the next stabilization sees
 8. `aecda06ca` tests: a partial drop keeps each column whole
 9. `72543e9b4` a column on its convexity row is refused before any drop, so a broken pricer is caught whatever the duals
+10. `78d5956a0` tests: the statuses of a stabilized run and its last round
 
 ## Tests
 
@@ -64,7 +65,8 @@ The function gets a `StabilizationContext`: the iteration, the LP's duals and va
   - a column on its convexity row refused at a stabilized round, though it would be dropped;
   - columns without paths or without rows going through the check;
   - a mispricing without an LP solve, and the context counting up;
-  - a proof at other duals not ending the run `Optimal`;
+  - a proof at other duals not ending the run `Optimal`, a hook stopping such a round included (`Stopped`);
+  - a pricer that never proves ending `NotProven` after the fallback;
   - the LP's duals returned by value making an exact round;
   - the fallback at 10 and its single warning;
   - the read-only context and the returned duals copied;
@@ -73,7 +75,7 @@ The function gets a `StabilizationContext`: the iteration, the LP's duals and va
   - the three error messages;
   - a second run starting the context afresh;
   - the time limit during mispricings;
-  - the hook and the log once per LP solve.
+  - the hook and the log once per LP solve, with the last round's pricers and every round's pricing time.
 - **End to end**, on both master solvers: the docs' 3-customer example, one column per pricing call, gives `Optimal` and 37.5 with and without Neame's smoothing. The smoothed run counts its mispricings, and they match the hook's.
 - **The all-features test** runs with `neame(0.5)`, so its two pricers share one vector of duals. The LP still matches every route enumerated.
 - The whole Python suite passes locally on both master solvers. pre-commit and pyright are clean, and the loop module has 100% line coverage.
