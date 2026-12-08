@@ -35,6 +35,7 @@ from .pricer import (
     PricingStageInfo,
     PricingStatus,
 )
+from .stabilization import StabilizationContext
 from .statistics import IterationInfo, PricerInfo, Statistics
 
 __all__ = [
@@ -58,6 +59,7 @@ __all__ = [
     "PricingStageInfo",
     "PricingStatus",
     "SolverStatus",
+    "StabilizationContext",
     "StageFunction",
     "StageRequest",
     "Stages",
