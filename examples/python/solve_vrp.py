@@ -8,6 +8,7 @@ Run from the repository's root, after installing rcspp (see ``examples/python/vr
 
     python examples/python/solve_vrp.py instances/C101_25.txt
     python examples/python/solve_vrp.py C101_25 --master gurobipy --no-integer
+    python examples/python/solve_vrp.py R101_25 --ng 8
     python examples/python/solve_vrp.py C101_25 --subproblem-only
 """
 
@@ -50,6 +51,14 @@ def parse_arguments(arguments: list[str] | None = None) -> argparse.Namespace:
         help="column generation's time limit",
     )
     parser.add_argument(
+        "--ng",
+        type=int,
+        default=0,
+        metavar="N",
+        help="ng-routes: no cycle within each customer's N nearest customers (default: 0, "
+        "cycles allowed; 8 is a good start, the search slows down quickly as N grows)",
+    )
+    parser.add_argument(
         "--integer",
         action=argparse.BooleanOptionalAction,
         default=True,
@@ -66,7 +75,7 @@ def parse_arguments(arguments: list[str] | None = None) -> argparse.Namespace:
 def main(arguments: list[str] | None = None) -> None:
     options = parse_arguments(arguments)
     instance = read_solomon(find_instance(options.instance))
-    graph = pricing_graph(instance)
+    graph = pricing_graph(instance, ng_size=options.ng)
     print(
         f"{instance.name}: {len(instance.customers) - 1} customers, "
         f"capacity {instance.capacity:g}, "
