@@ -103,8 +103,8 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   `examples-pr.md`. Then L4.2 and the docs test, each its own PR on top (`D-612`). **L4.2** (`D-613`,
   `implementation.md` §7) on `feature/column-generation-v2-vehicle-types` from #152's head, in `../rcspp-dev`.
   #152 got a log fix (`b377d7a1e`, pushed); this branch rebased onto it: `2320319cc` (helpers), `8a03f3fb1` (the
-  example); commit 3 (the README, the changelog) staged, not committed. **Next:** the user's review of commit 3,
-  `Q-161` (proving a fleet too small), the push and the PR.
+  example); the LP's slacks (`D-614`, unstaged) and commit 3 (the README, the changelog; staged) for review.
+  **Next:** the user's review, the two commits, the push and the PR.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);
