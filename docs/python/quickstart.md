@@ -139,29 +139,14 @@ for sol in result.solutions:
 
 ---
 
-## Column generation loop
+## Column generation
 
-```python
-import math
-
-rg = ResourceGraph()
-# … build graph, add rows to arcs …
-# rg.add_arc((10.0,), 0, 1, cost=10.0, rows=[(constraint_idx, coefficient)])
-
-duals = [0.0] * n_constraints
-
-while True:
-    rg.update_reduced_costs(duals, cost_index=0)
-    result = rg.solve(upper_bound=-1e-9)
-
-    if not result.solutions:
-        break  # no negative reduced-cost column
-
-    for sol in result.solutions:
-        master.add_column(sol.column)
-
-    duals = master.get_duals()
-```
+A resource graph prices the columns of a master problem: each arc carries the master rows it
+covers, `rg.add_arc((10.0,), 0, 1, cost=10.0, rows=[(row, coefficient)])`;
+`rg.update_reduced_costs(duals)` turns the master's duals into reduced costs on the arcs; and a
+solve returns the paths, with their rows, as columns.  `rcspp.column_generation` runs the whole
+loop over your own highspy or gurobipy model: see
+[Column generation](../advanced/column-generation.md).
 
 ---
 
