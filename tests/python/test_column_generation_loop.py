@@ -204,6 +204,29 @@ def test_the_iteration_hook_can_stop_the_run() -> None:
     assert len(loop.columns) == 1
 
 
+@pytest.mark.parametrize(
+    ("proved", "status"),
+    [(True, ColumnGenerationStatus.Optimal), (False, ColumnGenerationStatus.Stopped)],
+)
+def test_the_hook_stopping_the_iteration_without_columns_keeps_its_proof(
+    proved: bool, status: ColumnGenerationStatus
+) -> None:
+    # The second iteration finds no column, and proves it or not; the hook stops it.
+    toy = CoverOneRow()
+
+    def respond(duals: FloatArray, request: PricingRequest) -> PricingResult:
+        result = toy.pricer.respond_with_path(duals, request)
+        result.proved = result.proved and proved
+        return result
+
+    toy.pricer.respond = respond
+    loop = toy.loop(ColumnGenerationParams(on_iteration=lambda info: info.new_columns == 0))
+    result = loop.run()
+
+    assert result.status == status
+    assert result.iterations == 2 and result.objective == PATH_COST
+
+
 @pytest.mark.parametrize("answer", [None, False, 1, "yes"])
 def test_only_true_stops_the_run(answer: Any) -> None:
     toy = CoverOneRow()
