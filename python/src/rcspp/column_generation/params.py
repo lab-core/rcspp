@@ -7,6 +7,9 @@ import math
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from numpy.typing import ArrayLike
+
+from .stabilization import StabilizationContext
 from .statistics import IterationInfo
 
 
@@ -34,6 +37,14 @@ class ColumnGenerationParams:
             change it, and :meth:`ColumnGeneration.run` again. An exception in it ends the
             run and is raised from :meth:`ColumnGeneration.run`. Its time counts in
             :attr:`Statistics.total_seconds` only.
+        stabilization: Chooses the duals to price, called before each round of pricing with a
+            :class:`StabilizationContext`: returns one dual per row (any array of floats,
+            copied), or ``None`` for the LP's own duals. The loop adds only the columns that
+            improve at the LP's duals; a round that adds none is a mispricing, after which the
+            stabilization is called again with the same LP, and the run is optimal only after a
+            round at the LP's duals. After 10 mispricings in a row the loop prices the LP's
+            duals itself, with a warning. An exception in it ends the run and is raised from
+            :meth:`ColumnGeneration.run`. ``None`` (the default) prices the LP's duals.
 
     Raises:
         ValueError: When ``log_frequency`` is negative.
@@ -45,6 +56,7 @@ class ColumnGenerationParams:
     reduced_cost_tolerance: float = 1e-9
     log_frequency: int = 0
     on_iteration: Callable[[IterationInfo], bool | None] | None = None
+    stabilization: Callable[[StabilizationContext], ArrayLike | None] | None = None
 
     def __post_init__(self) -> None:
         # A float would never divide the iteration count evenly.

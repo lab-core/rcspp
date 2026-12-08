@@ -12,6 +12,7 @@ import os
 import re
 import sys
 import time
+from collections.abc import Callable
 from dataclasses import FrozenInstanceError, replace
 from types import SimpleNamespace
 from typing import Any, cast
@@ -44,6 +45,7 @@ from rcspp.column_generation import (  # noqa: E402
     PricingResult,
     PricingStatus,
     SolverStatus,
+    StabilizationContext,
     Statistics,
 )
 from rcspp.column_generation.types import FloatArray  # noqa: E402
@@ -519,6 +521,390 @@ def test_the_columns_found_go_to_the_pricer_that_found_them() -> None:
         (4.0, [(1, 1.0)]),
     ]
     assert [(column.pricer, column.id) for column in cg.columns] == [(0, 0), (1, 1)]
+
+
+# MARK: Stabilization
+
+CHEAP = 5.0
+DEAR = 15.0
+
+# The LP's dual before the cheap path is in; once it is, the dual is its cost.
+FIRST_DUAL = 10.0
+
+Stabilization = Callable[[StabilizationContext], Any]
+
+
+class CoverWithTwoPaths:
+    """One row "cover >= 1", and a pricer that offers two paths covering it, of cost 5
+    and 15, whenever their reduced cost at the duals it receives is below the threshold.
+
+    The LP's dual is 10 until the cheap path is in, 5 after: the cheap path improves at
+    the first LP's duals, the dear one never does, but both do at duals doubled.
+    """
+
+    def __init__(self) -> None:
+        self.solver = ScriptedMasterSolver()
+        self.solver.make_rows(1, 1.0)
+        self.solver.on_solve = self.solve
+        self.pricer = ScriptedPricer(self.respond)
+        self.contexts: list[StabilizationContext] = []
+        self.seen: list[IterationInfo] = []
+
+    def loop(self, stabilization: Stabilization, **options: Any) -> ColumnGeneration:
+        """A loop over the toy with `stabilization`, which records each context it
+        sees."""
+
+        def recorded(context: StabilizationContext) -> Any:
+            self.contexts.append(context)
+            return stabilization(context)
+
+        params = ColumnGenerationParams(
+            stabilization=recorded, on_iteration=self.seen.append, **options
+        )
+        loop = ColumnGeneration(self.solver, params)
+        loop.add_pricer(self.pricer)
+        return loop
+
+    @staticmethod
+    def solve(lp: ScriptedMasterSolver) -> SolverStatus:
+        has_cheap = any(column.cost == CHEAP for column in lp.columns)
+        lp.dual_values = [CHEAP if has_cheap else FIRST_DUAL]
+        lp.objective_value = lp.dual_values[0]
+        return SolverStatus.Optimal
+
+    @staticmethod
+    def respond(duals: FloatArray, request: PricingRequest) -> PricingResult:
+        paths = [make_path(cost, [(0, 1.0)], cost - float(duals[0])) for cost in (CHEAP, DEAR)]
+        result = proven_none()
+        result.columns = make_columns(
+            [path for path in paths if path.reduced_cost < request.reduced_cost_threshold]
+        )
+        return result
+
+
+def doubled_until_a_mispricing(context: StabilizationContext) -> FloatArray | None:
+    """Twice the LP's duals, then the LP's own after a mispricing."""
+    return None if context.mispricings > 0 else 2.0 * context.lp_duals
+
+
+def test_a_stabilized_round_adds_only_the_columns_improving_at_the_lp_duals() -> None:
+    toy = CoverWithTwoPaths()
+    loop = toy.loop(doubled_until_a_mispricing)
+    result = loop.run()
+
+    # Priced at 20: both paths returned, the dear one dropped, since 15 - 10 > 0.
+    assert toy.pricer.seen_duals[0].tolist() == [2 * FIRST_DUAL]
+    assert toy.solver.columns == [(0, CHEAP, [(0, 1.0)])]
+    assert toy.solver.add_columns_calls == 1
+
+    # The column's path came along with it.
+    assert loop.columns[0].path_node_ids == [0, 1] and loop.columns[0].path_arc_ids == [0]
+
+    # What the pricer did: one column added, its best reduced cost at the duals priced.
+    (first,) = toy.seen[0].pricers
+    assert first.new_columns == 1
+    assert first.min_reduced_cost == CHEAP - 2 * FIRST_DUAL
+    assert result.statistics.generated_columns == 1
+
+
+def test_a_round_that_adds_nothing_is_a_mispricing_without_an_lp_solve() -> None:
+    toy = CoverWithTwoPaths()
+    result = toy.loop(doubled_until_a_mispricing).run()
+
+    # Iteration 2 prices at 10: the cheap path is returned, but at the LP's 5 its reduced
+    # cost is 0. The same LP is priced again, at its own duals, which proves it optimal.
+    assert result.status == ColumnGenerationStatus.Optimal
+    assert result.iterations == 2 and len(toy.solver.solve_calls) == 2
+    assert [duals.tolist() for duals in toy.pricer.seen_duals] == [[20.0], [10.0], [5.0]]
+    assert result.statistics.mispricings == 1
+
+    # The stabilization saw the same LP twice, the mispricings counted up.
+    contexts = toy.contexts
+    assert [context.iteration for context in contexts] == [1, 2, 2]
+    assert [context.mispricings for context in contexts] == [0, 0, 1]
+    assert [context.lp_duals.tolist() for context in contexts] == [[10.0], [5.0], [5.0]]
+    assert [context.lp_objective for context in contexts] == [10.0, 5.0, 5.0]
+
+    # Each saw the last round priced, the iteration before's at first.
+    assert contexts[0].priced_duals is None and contexts[0].pricers == ()
+    assert contexts[1].priced_duals is not None and contexts[1].priced_duals.tolist() == [20.0]
+    assert contexts[1].pricers[0].new_columns == 1
+    assert contexts[2].priced_duals is not None and contexts[2].priced_duals.tolist() == [10.0]
+    assert contexts[2].pricers[0].new_columns == 0
+
+
+def test_the_hook_sees_each_lp_solve_once_with_its_mispricings() -> None:
+    toy = CoverWithTwoPaths()
+    result = toy.loop(doubled_until_a_mispricing).run()
+
+    assert [info.iteration for info in toy.seen] == [1, 2]
+    assert [info.mispricings for info in toy.seen] == [0, 1]
+    assert result.statistics.mispricings == sum(info.mispricings for info in toy.seen)
+
+    # The LP's duals, not those priced; the pricers of the last round, at the LP's duals.
+    assert [info.duals.tolist() for info in toy.seen] == [[10.0], [5.0]]
+    assert toy.seen[1].pricers[0].proved and toy.seen[1].pricers[0].new_columns == 0
+
+
+def test_the_log_shows_the_mispricings(caplog: pytest.LogCaptureFixture) -> None:
+    toy = CoverWithTwoPaths()
+
+    with caplog.at_level(logging.INFO, logger="rcspp.column_generation"):
+        toy.loop(doubled_until_a_mispricing, log_frequency=1).run()
+
+    _, first, second, end = (record.getMessage() for record in caplog.records)
+    assert "mispricings" not in first
+    assert second.endswith("  mispricings 1")
+    assert end.endswith(", mispricings 1")
+
+
+def test_the_threshold_is_at_the_duals_priced_with_their_convexity_dual() -> None:
+    solver = ScriptedMasterSolver()
+    solver.make_rows(1, 1.0)
+    pricer = ScriptedPricer()
+    params = ColumnGenerationParams(
+        stabilization=lambda context: None if context.mispricings else [5.0, 1.0]
+    )
+    cg = ColumnGeneration(solver, params)
+    cg.add_pricer(pricer, solver.convexity_row(4.0))
+
+    def solve(lp: ScriptedMasterSolver) -> SolverStatus:
+        lp.dual_values = [12.0, 3.0]
+        return SolverStatus.Optimal
+
+    solver.on_solve = solve
+    result = cg.run()
+
+    assert pricer.seen_duals[0].tolist() == [5.0, 1.0]
+    assert pricer.requests[0].reduced_cost_threshold == pytest.approx(1.0 - 1e-9)
+    assert pricer.requests[1].reduced_cost_threshold == pytest.approx(3.0 - 1e-9)
+    assert result.status == ColumnGenerationStatus.Optimal
+
+
+def test_the_check_counts_the_convexity_dual_at_the_lp_duals() -> None:
+    # LP duals 10 on the row, -4 on the convexity row: a path of cost 8 improves by 2 without
+    # the convexity dual, and not with it. Priced at 20 and 0, it is returned and dropped.
+    solver = ScriptedMasterSolver()
+    solver.make_rows(1, 1.0)
+    convexity_row = solver.convexity_row(1.0)
+
+    def solve(lp: ScriptedMasterSolver) -> SolverStatus:
+        lp.dual_values = [FIRST_DUAL, -4.0]
+        return SolverStatus.Optimal
+
+    def respond(duals: FloatArray, request: PricingRequest) -> PricingResult:
+        result = proven_none()
+        reduced_cost = 8.0 - float(duals[0])
+
+        if reduced_cost < request.reduced_cost_threshold:
+            result.columns = make_columns([make_path(8.0, [(0, 1.0)], reduced_cost)])
+
+        return result
+
+    solver.on_solve = solve
+    params = ColumnGenerationParams(
+        stabilization=lambda context: None if context.mispricings else [20.0, 0.0]
+    )
+    cg = ColumnGeneration(solver, params)
+    cg.add_pricer(ScriptedPricer(respond), convexity_row)
+    result = cg.run()
+
+    assert solver.columns == []
+    assert result.status == ColumnGenerationStatus.Optimal
+    assert result.statistics.mispricings == 1
+
+
+def test_the_lp_duals_returned_by_value_make_an_exact_round() -> None:
+    # A round at the LP's duals is not checked: the engine's answer is added as it is, even a
+    # column whose own reduced cost is not negative at the LP's duals.
+    toy = CoverWithTwoPaths()
+
+    def respond(duals: FloatArray, request: PricingRequest) -> PricingResult:
+        result = CoverWithTwoPaths.respond(duals, request)
+
+        if len(toy.pricer.requests) == 1:
+            result.columns = make_columns([make_path(DEAR, [(0, 1.0)], -1.0)])
+
+        return result
+
+    toy.pricer.respond = respond
+    result = toy.loop(lambda context: 0.0 * context.lp_duals + 1.0 * context.lp_duals).run()
+
+    # The dear column first, then the cheap one, which the dear one did not price out.
+    assert [column.cost for column in toy.solver.columns] == [DEAR, CHEAP]
+    assert result.status == ColumnGenerationStatus.Optimal
+    assert result.statistics.mispricings == 0 and len(toy.contexts) == 3
+
+
+def test_after_ten_mispricings_the_loop_prices_the_lp_duals_and_warns_once(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # Zero duals never find a column; each iteration falls back to the LP's duals.
+    toy = CoverWithTwoPaths()
+
+    with caplog.at_level(logging.WARNING, logger="rcspp.column_generation"):
+        result = toy.loop(lambda context: np.zeros(1)).run()
+
+    assert result.status == ColumnGenerationStatus.Optimal
+    assert result.iterations == 2 and result.statistics.mispricings == 20
+    assert [info.mispricings for info in toy.seen] == [10, 10]
+
+    # Eleven rounds per iteration, the last one at the LP's duals, found without asking.
+    assert len(toy.pricer.seen_duals) == 22 and len(toy.contexts) == 20
+    assert toy.pricer.seen_duals[10].tolist() == [FIRST_DUAL]
+    assert toy.pricer.seen_duals[21].tolist() == [CHEAP]
+
+    (warning,) = caplog.records
+    assert warning.levelno == logging.WARNING
+    assert warning.getMessage() == (
+        "iteration 1: 10 mispricings in a row, pricing at the LP's duals; the stabilization "
+        "should return None sooner"
+    )
+
+
+def test_a_proof_at_stabilized_duals_is_not_optimal(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A clock that each pricing call moves 10 seconds on: the time is up after the third
+    # round, each a mispricing that the pricer proved.
+    clock = [0.0]
+    toy = CoverWithTwoPaths()
+
+    def slow(duals: FloatArray, request: PricingRequest) -> PricingResult:
+        clock[0] += 10.0
+        return CoverWithTwoPaths.respond(duals, request)
+
+    module = sys.modules[ColumnGeneration.__module__]
+    monkeypatch.setattr(module, "time", SimpleNamespace(perf_counter=lambda: clock[0]))
+    toy.pricer.respond = slow
+    result = toy.loop(lambda context: np.zeros(1), timeout_s=25.0).run()
+
+    assert result.status == ColumnGenerationStatus.TimeLimit
+    assert result.iterations == 1 and len(toy.pricer.seen_duals) == 3
+    assert [info.mispricings for info in toy.seen] == [3]
+    assert result.statistics.mispricings == 3
+
+
+def test_the_context_is_read_only() -> None:
+    toy = CoverWithTwoPaths()
+    toy.loop(doubled_until_a_mispricing).run()
+    context = toy.contexts[1]
+
+    with pytest.raises(ValueError, match="read-only"):
+        context.lp_duals[0] = 1.0
+
+    assert context.priced_duals is not None
+
+    with pytest.raises(ValueError, match="read-only"):
+        context.priced_duals[0] = 1.0
+
+    with pytest.raises(FrozenInstanceError):
+        context.iteration = 5  # type: ignore[misc]
+
+
+def test_the_duals_returned_are_copied() -> None:
+    # The stabilization changes its array once returned: the loop priced its own copy.
+    toy = CoverWithTwoPaths()
+    kept: list[FloatArray] = []
+
+    def stabilization(context: StabilizationContext) -> FloatArray | None:
+        if kept:
+            kept[0][0] = -1.0
+            return None
+
+        kept.append(2.0 * context.lp_duals)
+        return kept[0]
+
+    toy.loop(stabilization).run()
+    assert toy.pricer.seen_duals[0].tolist() == [2 * FIRST_DUAL]
+    priced = toy.contexts[1].priced_duals
+    assert priced is not None and priced.tolist() == [2 * FIRST_DUAL]
+
+
+@pytest.mark.parametrize(
+    ("answer", "error", "message"),
+    [
+        (object(), TypeError, "expected None or an array of floats, got object"),
+        ([1.0, 2.0], ValueError, re.escape("expected one dual per row (1), got shape (2,)")),
+        ([[1.0]], ValueError, re.escape("expected one dual per row (1), got shape (1, 1)")),
+        ([math.nan], ValueError, "the duals must be finite"),
+        ([math.inf], ValueError, "the duals must be finite"),
+    ],
+)
+def test_bad_duals_from_the_stabilization_are_refused(
+    answer: object, error: type[Exception], message: str
+) -> None:
+    toy = CoverWithTwoPaths()
+
+    with pytest.raises(error, match=f"ColumnGenerationParams.stabilization: {message}"):
+        toy.loop(lambda context: answer).run()
+
+    assert toy.pricer.seen_duals == []
+
+
+def test_a_stabilization_exception_leaves_run() -> None:
+    def broken(context: StabilizationContext) -> None:
+        raise RuntimeError("broken")
+
+    with pytest.raises(RuntimeError, match="broken"):
+        CoverWithTwoPaths().loop(broken).run()
+
+
+def test_a_second_run_starts_the_context_afresh() -> None:
+    toy = CoverWithTwoPaths()
+    loop = toy.loop(doubled_until_a_mispricing)
+    loop.run()
+    first_of_second = len(toy.contexts)
+    loop.run()
+
+    context = toy.contexts[first_of_second]
+    assert context.iteration == 1
+    assert context.priced_duals is None and context.pricers == ()
+
+
+def test_columns_without_paths_go_through_the_check() -> None:
+    # A pricer of the user's builds its columns from numpy arrays, without paths: at duals
+    # doubled it returns both, and the dear one is dropped.
+    toy = CoverWithTwoPaths()
+
+    def respond(duals: FloatArray, request: PricingRequest) -> PricingResult:
+        costs = np.array([CHEAP, DEAR])
+        reduced_costs = costs - float(duals[0])
+        kept = reduced_costs < request.reduced_cost_threshold
+        count = int(kept.sum())
+        columns = ColumnArrays(
+            costs[kept],
+            reduced_costs[kept],
+            np.arange(count + 1),
+            np.zeros(count, dtype=np.int64),
+            np.ones(count),
+        )
+        return PricingResult(columns=columns, proved=True)
+
+    toy.pricer.respond = respond
+    loop = toy.loop(doubled_until_a_mispricing)
+    result = loop.run()
+
+    assert result.status == ColumnGenerationStatus.Optimal
+    assert [column.cost for column in loop.columns] == [CHEAP]
+    assert loop.columns[0].path_arc_ids == [] and loop.columns[0].path_node_ids == []
+
+
+def test_a_column_without_rows_goes_through_the_check() -> None:
+    # A path that covers no row, of cost -1: it improves at any duals.
+    toy = CoverWithTwoPaths()
+
+    def respond(duals: FloatArray, request: PricingRequest) -> PricingResult:
+        result = CoverWithTwoPaths.respond(duals, request)
+
+        if len(toy.pricer.requests) == 1:
+            path = make_path(-1.0, [], -1.0)
+            result.columns = make_columns([path, make_path(DEAR, [(0, 1.0)], DEAR - 20.0)])
+
+        return result
+
+    toy.pricer.respond = respond
+    toy.loop(doubled_until_a_mispricing).run()
+    assert toy.solver.columns[0] == (0, -1.0, [])
+    assert DEAR not in [column.cost for column in toy.solver.columns]
 
 
 # MARK: The integer solve
