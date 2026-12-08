@@ -3,6 +3,10 @@
 For the colleagues' review; generated with the page (`simplification.md` §5).
 Statuses: Keep, Keep, simplified, Planned, To decide, Remove, Parked, Idea or direction.
 
+**As of 2026-12-03; superseded since by `refactor.md`** (`D-532`-`D-588`): e.g. the bound and its stops
+dropped (`D-534`), the pool parked (`D-539`), the benchmark off the new stack (`D-532`). Read `refactor.md` §5 for
+what is current.
+
 ## The loop
 
 | feature | what it does | where | status | note |

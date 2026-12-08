@@ -22,10 +22,10 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   `git stash` is shared (empty).
 - **Machines:** the home server is the timing reference (`D-267`, `server-setup.md`); the large all-features file runs
   there: on `f0a81cc7` for `T-2.7`, passed 2026-11-27 (9 tests, 1 h 33). The laptop's clones are in `C:\dev\` since 2026-11-24.
-- **Next, main line (`D-307`):** phase 2: design chats for `T-2.1`, `T-2.2`, `T-2.4` (`phase-2-design.md` §3), then
-  their code.
-- **Next, parallel chats:** `T-1.26` and `T-1.37` first (the user, 2026-11-27), then `T-1.30`, `T-1.35`, `T-1.36`.
-  Waiting: `T-1.8` (a merge), `T-1.22` (the colleagues).
+- **Next, main line:** the new stack's remaining tasks, `refactor.md` §5 (L2.5, L1.8, L3.2, L4, L5, L6); being
+  reviewed one by one with the user (2026-12-08). `T-2.1`, `T-2.2` parked (`D-516`, `D-539`); `T-2.4` is L3.2.
+- **Benchmark tasks (`T-1.22`, `T-1.30`, `T-1.35`-`T-1.37`, `T-1.41`):** blocked with the benchmark, off the new
+  stack on #137 (`D-532`); `T-1.8` waits for the merge.
 - **Each chat adds its own short paragraph below** (task, branch, head, next) and moves the details to its task's file
   when the task is done.
 

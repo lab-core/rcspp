@@ -106,16 +106,16 @@ built (files, commits, tests): `implementation.md`, one layer at a time.
 | # | task | size | status |
 |---|---|---|---|
 | L2.1 | Review the open layer-2 proposals (IDs here `D-550`+, `Q-130`+): tolerances `D-550`, statuses `D-551`, `on_iteration` `D-552`, the result `D-553`, `cg.columns` `D-554`, the master's handling `D-556`, starting columns `D-558`, the integer solve `D-559`, `D-560`; statistics `D-561` | - | x |
-| L1.1 | `MasterSolver`: 3 required, the rest optional (`D-527`); `row_bounds` out with the bound (`D-534`) | M | - |
-| L1.2 | `HighspyMasterSolver`, `GurobipyMasterSolver` cut to it; one `addCols` call per batch, int64 cast once; ids in a numpy array, no dict; gurobipy's `addVar` loop the documented exception (F-234) | M | - |
-| L1.3 | The model taken as is (`D-531`) | S | - |
-| L1.4 | `Pricer`, `PricingResult` (`D-528`, `D-562`): `proved`, `columns` a `ColumnArrays` for every pricer (a constructor from numpy arrays for Python pricers) | S | - |
-| L1.5 | `GraphPricer`, `PricingStage`, callable stages (`D-529`), on L0.5's call; `.solutions` never read (F-233) | M | - |
-| L1.6 | The column store, numpy arrays (`D-523`); `cg.columns` built when read, node ids from the arrays (`D-566`) | M | - |
-| L1.9 | The convexity row: kept, optional, its dual as the threshold and the 1 added in numpy by the loop (`D-538`) | S | - |
-| L2.2 | `ColumnGeneration(model, params)`, `add_pricer`, `run()` and `run()` again; starting columns are the user's own variables (`D-558`) | M | - |
-| L2.3 | `on_iteration(info) -> bool` (`D-552`), statistics without switches (`D-525`, `D-561`), the log (`log_frequency`) | M | - |
-| L2.4 | The result: status, `objective` (when the master has it), iterations, statistics (`D-553`); `cg.columns` (`D-554`); `run(solve_integer=True)` when the master has it, `integer_status`, `integer_objective` (`D-559`, `D-560`) | S | - |
+| L1.1 | `MasterSolver`: 3 required, the rest optional (`D-527`); `row_bounds` out with the bound (`D-534`) | M | x (PR #144, L2 commit 1) |
+| L1.2 | `HighspyMasterSolver`, `GurobipyMasterSolver` cut to it; one `addCols` call per batch, int64 cast once; ids in a numpy array, no dict; gurobipy's `addVar` loop the documented exception (F-234) | M | x (PR #144, L2 commit 2, 3) |
+| L1.3 | The model taken as is (`D-531`) | S | x (PR #144, L2 commit 8) |
+| L1.4 | `Pricer`, `PricingResult` (`D-528`, `D-562`): `proved`, `columns` a `ColumnArrays` for every pricer (a constructor from numpy arrays for Python pricers) | S | x (PR #144, L2 commit 4, 5) |
+| L1.5 | `GraphPricer`, `PricingStage`, callable stages (`D-529`), on L0.5's call; `.solutions` never read (F-233) | M | x (PR #144, L2 commit 4, 6) |
+| L1.6 | The column store, numpy arrays (`D-523`); `cg.columns` built when read, node ids from the arrays (`D-566`) | M | x (PR #144, L2 commit 4, 7) |
+| L1.9 | The convexity row: kept, optional, its dual as the threshold and the 1 added in numpy by the loop (`D-538`) | S | x (PR #144, L2 commit 4, 7) |
+| L2.2 | `ColumnGeneration(model, params)`, `add_pricer`, `run()` and `run()` again; starting columns are the user's own variables (`D-558`) | M | x (PR #144, L2 commit 7) |
+| L2.3 | `on_iteration(info) -> bool` (`D-552`), statistics without switches (`D-525`, `D-561`), the log (`log_frequency`) | M | x (PR #144, L2 commit 9, 10) |
+| L2.4 | The result: status, `objective` (when the master has it), iterations, statistics (`D-553`); `cg.columns` (`D-554`); `run(solve_integer=True)` when the master has it, `integer_status`, `integer_objective` (`D-559`, `D-560`) | S | x (PR #144, L2 commit 11) |
 | L2.5 | The package's per-iteration Python cost measured (statistics off and on), C201_50 | S | - |
 | L2.6 | The master's handling (`Q-130`): decided, `D-556` | - | x |
 | L1.8 | L0.8 again: the package's pricing within the rule of `Q-106` on the replay | S | - |
