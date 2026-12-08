@@ -479,8 +479,16 @@ New features are summarised, with a pointer to where they are documented.
     the time of the loop, of the master solver's LP solves and of its adding the columns, of the pricers
     and of their searches, and of the integer solve, which the loop's time leaves out); `cg.columns`, each
     generated column's index in the model, its pricer, cost and path; `on_iteration` and a log
-    (`log_frequency`) that see each iteration's times, columns, duals and what each pricer and
-    stage did.
+    (`log_frequency`) that see each iteration's times, columns, duals and mispricings, and what
+    each pricer and stage did, a pricer's proof included (`PricerInfo.proved`).
+  - **Stabilization:** `ColumnGenerationParams.stabilization`, a function of the user's, chooses
+    the duals to price before each round of pricing, from a `StabilizationContext` (the LP's
+    duals and value, the duals priced last, what each pricer did); none is provided, and Neame's
+    smoothing takes a few lines (the docs' example). The loop adds only the columns that improve
+    at the LP's duals; a round that adds none is a mispricing, priced again without a new LP
+    solve (`IterationInfo.mispricings`, `Statistics.mispricings`). Only a round at the LP's duals
+    proves the LP optimal, and after 10 mispricings in a row the loop prices them itself, so a
+    run always ends.
   - **The master solvers** keep the model an LP (integer variables are refused, and an LP solve
     raises `ValueError` on a variable marked integer since: mark them after the last run), set
     only the time limit of each LP solve and put the user's back, take maximizing models, and
