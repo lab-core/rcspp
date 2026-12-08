@@ -30,6 +30,8 @@ classifiers = [
 ]
 dependencies = [
   "networkx>=3,<4",
+  # rcspp.pricing_pool imports numpy, and the bindings' column arrays are numpy arrays.
+  "numpy>=1.24",
 ]
 
 [project.urls]
