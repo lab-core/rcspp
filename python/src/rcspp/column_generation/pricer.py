@@ -71,8 +71,9 @@ class PricingResult:
     #: Whether no column below the request's threshold exists beyond those returned. The
     #: loop adds the columns and solves the master again; when no pricer returns a column,
     #: the run is optimal only if every pricer proved it, and ends ``NotProven`` otherwise
-    #: (``TimeLimit`` when its time is up). A heuristic search, which may miss a column,
-    #: never proves.
+    #: (``TimeLimit`` when its time is up). A :class:`~rcspp.column_generation.GraphPricer`
+    #: stage proves when its search's ``SolveResult.proven`` does. Only this field counts:
+    #: the ``proven`` of a :class:`ColumnArrays` is information, which the loop never reads.
     proved: bool = False
     #: How the call ended, for the statistics.
     status: PricingStatus = PricingStatus.Unknown
@@ -98,5 +99,6 @@ class Pricer(ABC):
             request: The threshold and the time limit.
 
         Returns:
-            The columns found, the status and a bound.
+            The columns found, whether no other column below the threshold exists
+            (:attr:`PricingResult.proved`), the status and the stages run.
         """

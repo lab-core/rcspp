@@ -61,9 +61,11 @@ class ColumnGenerationResult:
 
     #: How the run ended.
     status: ColumnGenerationStatus
-    #: Value of the last master LP solved (``None`` when none was).
+    #: Value of the last master LP solved (``None`` when none was), as a minimization: for a
+    #: maximizing model, the negated value of the model (its own -4 gives 4.0), and so is
+    #: :attr:`integer_objective`.
     objective: float | None
-    #: Number of iterations (LP solves).
+    #: Number of iterations: the completed LP solves (a failed last solve is not counted).
     iterations: int
     #: Counters and times.
     statistics: Statistics
@@ -85,7 +87,8 @@ class MasterColumn:
     id: int
     #: The index of its pricer, as :meth:`ColumnGeneration.add_pricer` returned it.
     pricer: int
-    #: Its cost.
+    #: Its cost, as a minimization: for a maximizing model, the negated cost the column
+    #: has in the model (the graph's arc costs are then the negated profits).
     cost: float
     #: The nodes of its path; empty when the pricer gave none.
     path_node_ids: list[int]
