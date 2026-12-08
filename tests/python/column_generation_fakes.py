@@ -125,7 +125,7 @@ class ScriptedMasterSolver(MasterSolver):
     def add_columns(
         self, costs: FloatArray, starts: IntArray, row_indices: IntArray, values: FloatArray
     ) -> int:
-        check_columns(costs, row_indices, values, len(self.lower))
+        check_columns(costs, starts, row_indices, values, len(self.lower))
         self.add_columns_calls += 1
         first = self.user_variables + len(self.columns)
 
@@ -242,4 +242,28 @@ def add_columns(solver: MasterSolver, columns: list[tuple[float, list[tuple[int,
         starts,
         np.array([row for row, _ in entries], dtype=np.int64),
         np.array([value for _, value in entries], dtype=np.float64),
+    )
+
+
+# Batches of two columns of cost 1 on row 0 whose arrays do not fit together: the starts, row
+# indices and values of each, and the start of the error it raises.
+MALFORMED_BATCHES = [
+    pytest.param([0, 1], [0, 0], [1.0, 1.0], "starts must hold one entry", id="starts-too-short"),
+    pytest.param([0, 1, 2], [0, 0], [1.0], "values must hold one entry", id="values-too-short"),
+    pytest.param([1, 1, 2], [0, 0], [1.0, 1.0], "starts must start at 0", id="starts-not-at-0"),
+    pytest.param([0, 2, 1], [0, 0], [1.0, 1.0], "starts must start at 0", id="starts-falling"),
+    pytest.param([0, 1, 3], [0, 0], [1.0, 1.0], "starts must start at 0", id="starts-past-end"),
+]
+
+
+def add_malformed_batch(
+    solver: MasterSolver, starts: list[int], row_indices: list[int], values: list[float]
+) -> int:
+    """Adds two columns of cost 1 with the arrays given as they are; returns what the
+    master solver returned."""
+    return solver.add_columns(
+        np.ones(2),
+        np.array(starts, dtype=np.int64),
+        np.array(row_indices, dtype=np.int64),
+        np.array(values, dtype=np.float64),
     )

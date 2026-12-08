@@ -120,7 +120,7 @@ class GurobipyMasterSolver(MasterSolver):
         self._model.update()
         first: int = self._model.NumVars
         rows = self._model.getConstrs()
-        check_columns(costs, row_indices, values, len(rows))
+        check_columns(costs, starts, row_indices, values, len(rows))
 
         # One variable each: gurobipy has no batch call for columns with their coefficients
         # (addVars refuses column=, addMVar takes no coefficients), and addMVar followed by

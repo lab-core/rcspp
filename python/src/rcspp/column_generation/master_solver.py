@@ -52,7 +52,8 @@ class MasterSolver(ABC):
             The index of the first new column in the model; the others follow it.
 
         Raises:
-            ValueError: For a number the solver refuses.
+            ValueError: For arrays that do not fit together, or a number the solver
+                refuses.
             IndexError: For a column entering a row that does not exist.
         """
 

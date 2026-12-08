@@ -25,8 +25,10 @@ sys.path.insert(
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from column_generation_fakes import (  # noqa: E402
+    MALFORMED_BATCHES,
     ScriptedPricer,
     add_columns,
+    add_malformed_batch,
     make_columns,
     make_path,
     master_solver_script,
@@ -166,6 +168,20 @@ def test_a_master_with_no_row() -> None:
     solver = layer.GurobipyMasterSolver(new_model())
     assert solver.solve() == layer.SolverStatus.Optimal
     assert solver.duals().tolist() == []
+
+
+@pytest.mark.parametrize(("starts", "row_indices", "values", "message"), MALFORMED_BATCHES)
+def test_a_batch_whose_arrays_do_not_fit_adds_nothing(
+    starts: list[int], row_indices: list[int], values: list[float], message: str
+) -> None:
+    solver = lp_solver()
+
+    with pytest.raises(ValueError, match=message):
+        add_malformed_batch(solver, starts, row_indices, values)
+
+    solver.model.update()
+    assert solver.model.NumVars == 3
+    assert add_columns(solver, one_entry_columns([1])) == 3
 
 
 def test_passes_the_master_solver_script() -> None:
