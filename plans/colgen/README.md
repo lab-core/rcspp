@@ -90,7 +90,9 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   Designed in `stabilization.md` (`D-580`-`D-588`, `F-270`-`F-273`); branch
   `feature/column-generation-v2-stabilization` from #144's `026e175b4` in `../rcspp-dev`, head `5133ac20e`
   (4 commits and a refactor, as built in `stabilization.md` §10), pushed; PR text `stabilization-pr.md`.
-  **Next:** the user's review of #150.
+  **Reviewed 2026-12-08** in `stabilization-review.md` (`F-274`-`F-285`, nothing fixed): should-fix the duals kept
+  as a view of the master's array (`F-274`), the arcs and nodes of a partial drop untested (`F-275`), the
+  `PricingResult.proved` docstring (`F-279`); the rest nits. **Next:** the user's read, then the fixes.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);
@@ -227,6 +229,7 @@ Colleague-facing summaries (2026-10-21): French <https://claude.ai/artifact/CZfD
 | `home-server-runs.md` | the home server's benchmarks and their analysis (`layers-50`), findings for the benchmark | before reading or running a benchmark there |
 | `stabilization.md` | `T-2.4` / L3.2: the stabilization callable's math, exact round, context, counts, fallback, interactions, Neame example, commits | before coding or changing stabilization |
 | `stabilization-pr.md` | PR #150's description, as posted | before editing #150's description |
+| `stabilization-review.md` | PR #150's review: checks run, findings `F-274`-`F-285` with fixes, what is sound | before fixing #150 |
 
 ## Project conventions that apply here
 
