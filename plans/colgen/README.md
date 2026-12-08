@@ -99,8 +99,8 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
 - **The Python VRP example (`refactor.md` L4.1, 2026-12-08):** branch `feature/column-generation-v2-examples` from
   #150's `0552f58ef` in `../rcspp-dev` (`D-611`); plan in `implementation.md` §6 (3 commits; the docs test after
   L4.2). Commits `0810e603d` (the example on the package), `d5a4c2d90` (ng-routes), `3bf8f0474` (the READMEs,
-  the changelog), checked by hand by the user; not pushed. Then L4.2 and the docs test, each its own PR on top
-  (`D-612`). **Next:** the push (the user), the PR into #150's branch, then L4.2.
+  the changelog), checked by hand by the user; pushed, **PR #152** (draft, into #150's branch), text
+  `examples-pr.md`. Then L4.2 and the docs test, each its own PR on top (`D-612`). **Next:** L4.2.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);
@@ -237,6 +237,7 @@ Colleague-facing summaries (2026-10-21): French <https://claude.ai/artifact/CZfD
 | `home-server-runs.md` | the home server's benchmarks and their analysis (`layers-50`), findings for the benchmark | before reading or running a benchmark there |
 | `stabilization.md` | `T-2.4` / L3.2: the stabilization callable's math, exact round, context, counts, fallback, interactions, Neame example, commits | before coding or changing stabilization |
 | `stabilization-pr.md` | PR #150's description, as posted | before editing #150's description |
+| `examples-pr.md` | PR #152's description (L4.1, the Python VRP example), as posted | before editing #152's description |
 | `stabilization-review.md` | PR #150's review: checks run, findings `F-274`-`F-285` with fixes, what is sound | before fixing #150 |
 
 ## Project conventions that apply here
