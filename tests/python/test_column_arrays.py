@@ -111,12 +111,39 @@ def test_the_best_reduced_cost_is_the_threshold_when_no_path_is_below() -> None:
     assert arrays.best_reduced_cost == 1.0
 
 
+def _assert_no_columns(arrays: ColumnArrays) -> None:
+    """Arrays of no column: empty, a single 0 in each starts, each array of its dtype."""
+    for name in _FLOAT_ARRAYS:
+        assert getattr(arrays, name).dtype == np.float64, name
+
+    for name in _INTEGER_ARRAYS:
+        assert getattr(arrays, name).dtype == np.int64, name
+
+    for name in ("costs", "reduced_costs", "row_indices", "values", "arc_ids", "node_ids"):
+        assert getattr(arrays, name).shape == (0,), name
+
+    for name in ("starts", "path_starts", "node_starts"):
+        np.testing.assert_array_equal(getattr(arrays, name), [0])
+
+
 def test_an_empty_solve_gives_empty_arrays() -> None:
     arrays = SolveResult().column_arrays(0.0)
 
     assert len(arrays) == 0
-    assert arrays.row_indices.size == 0
+    _assert_no_columns(arrays)
     assert arrays.best_reduced_cost == 0.0
+
+
+def test_a_threshold_no_path_beats_gives_arrays_of_no_column() -> None:
+    graph = _two_path_graph()
+    result = graph.solve()
+    best = min(solution.cost for solution in result)
+
+    # Only a path strictly below the threshold is kept.
+    arrays = result.column_arrays(best)
+
+    _assert_no_columns(arrays)
+    assert arrays.best_reduced_cost == best
 
 
 def test_rows_are_sorted_and_a_repeated_row_merged() -> None:
@@ -156,6 +183,24 @@ def test_an_array_outlives_its_column_arrays() -> None:
 
     np.testing.assert_array_equal(row_indices, [0, 2])
     np.testing.assert_array_equal(node_ids, [0, 1, 3, 9])
+
+
+def test_the_arrays_outlive_their_solve_and_graph() -> None:
+    graph = _two_path_graph()
+    result = graph.solve()
+    expected = [solution.column.cost for solution in result]
+    arrays = result.column_arrays(math.inf)
+    costs = arrays.costs
+    node_ids = arrays.node_ids
+    del graph, result
+    gc.collect()
+
+    np.testing.assert_array_equal(arrays.costs, expected)
+    del arrays
+    gc.collect()
+
+    np.testing.assert_array_equal(costs, expected)
+    assert node_ids[0] == 0
 
 
 def _built(**changes: Any) -> ColumnArrays:
