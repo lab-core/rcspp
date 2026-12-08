@@ -531,6 +531,28 @@ class WithoutIntegerSolve(ScriptedMasterSolver):
     solve_integer = MasterSolver.solve_integer
 
 
+class SlowIntegerSolve(ScriptedMasterSolver):
+    """A scripted master solver whose integer solve takes :attr:`SECONDS`."""
+
+    SECONDS = 0.05
+
+    def solve_integer(self) -> SolverStatus:
+        time.sleep(self.SECONDS)
+        return super().solve_integer()
+
+
+def test_the_time_of_the_integer_solve_is_counted() -> None:
+    toy = CoverOneRow(SlowIntegerSolve())
+    result = toy.loop().run(solve_integer=True)
+    statistics = result.statistics
+
+    # In its own time and in the total, beside the loop's.
+    assert statistics.integer_seconds >= SlowIntegerSolve.SECONDS
+    loop_seconds = statistics.master_seconds + statistics.pricing_seconds
+    assert statistics.total_seconds >= loop_seconds + statistics.integer_seconds
+    assert statistics.master_seconds < SlowIntegerSolve.SECONDS
+
+
 def test_without_the_flag_there_is_no_integer_solve() -> None:
     toy = CoverOneRow()
     result = toy.loop().run()
