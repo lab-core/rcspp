@@ -260,8 +260,8 @@ Branch `feature/column-generation-v2-vehicle-types` from #152's head `3bf8f0474`
 
 | # | commit | content | status |
 |---|---|---|---|
-| 1 | `refactor(examples): the VRP example's model helpers` | `add_row`, `add_variable`, `solution_values` in `column_generation.py` (highspy and gurobipy); `master_model` and `integer_routes` on them; tests | staged, for review |
-| 2 | `feat(examples): a Python VRP example with several vehicle types` | `VehicleType` (`capacity_share`), `FLEETS` (`three-sizes` with at most 2 trucks), the model (rows, `<= max_vehicles` rows, starting routes on the cheapest unlimited type, slacks), one pricer per type with `convexity_row` when limited, the plan by type; `solve_vehicle_types.py` (`--fleet`, `--master`, `--max-solutions`, `--timeout`, `--no-integer`, `--ng`); the tests but the parser's | - |
+| 1 | `refactor(examples): the VRP example's model helpers` | `add_row`, `add_variable`, `solution_values` in `column_generation.py` (highspy and gurobipy); `master_model` and `integer_routes` on them; tests | `6a4fd2aa3` |
+| 2 | `feat(examples): a Python VRP example with several vehicle types` | `VehicleType` (`capacity_share`), `FLEETS` (`three-sizes` with at most 2 trucks), the model (rows, `<= max_vehicles` rows, starting routes on the cheapest unlimited type, slacks), one pricer per type with `convexity_row` when limited, the plan by type; `solve_vehicle_types.py` (`--fleet`, `--master`, `--max-solutions`, `--timeout`, `--no-integer`, `--ng`); the tests but the parser's | staged, for review |
 | 3 | `docs(examples): several vehicle types in the VRP example's README` | the README section, `examples/README.md`'s line, the changelog | - |
 
 As built, commit 1:
@@ -272,3 +272,21 @@ As built, commit 1:
 - `add_row` and `add_variable` return the index; under gurobipy each call runs `model.update()` (cheap at these
   sizes). Tests: the helpers under both masters (each sense, a variable on several rows, the values of a solve), an
   unknown sense, an unknown master. Whole suite 685 passed; pre-commit and pyright clean; C101_25 unchanged.
+
+As built, commit 2:
+
+- **`three-sizes` allows 1 truck, not 2 (`D-613` asked for a binding limit):** on C101_25 a limit of 2 does not
+  bind (LP 475.0388 with or without it, 2 trucks used); 1 does (LP 476.8609, plan 498.5925: 1 truck, 5 vans).
+  On R101_25 and R201_25 no limit binds (no truck used).
+- Every customer has one own variable, columns `0` to `n - 1`: its starting route or its slack.
+  `starting_types(instance, vehicle_types)` says which, and the plan reader calls it again instead of keeping a
+  list: `column_generation` returns `(model, cg)` as in L4.1. `integer_plan` returns `(routes, not_served)`.
+- The old "one truck cannot serve every customer" ended `Infeasible`; now `Optimal`, one customer on its slack,
+  reported by `integer_plan` and by the command line ("No vehicle serves the customers ...").
+- truck-and-van on C101_25 as on #137: LP 475.0388, plan 485.7166, 2 trucks and 2 vans.
+- The log: `basicConfig` without a level, INFO on `rcspp.column_generation` only; with the root at INFO, gurobipy's
+  logger echoed Gurobi's licence lines a second time. **`solve_vrp.py` in #152 has that bug**: its fix waits for
+  the user (a commit on #152's branch, then this branch rebased, or a commit here).
+- Tests (29, both masters): the three-customer fleets (8 cases), the unserved customer, the capacities, the plain
+  VRP, every route fitting its type on two fleets, a limited type from slacks, the binding truck limit, a capacity
+  share, no type, the command line on two fleets. Whole suite 714 passed; pre-commit and pyright clean.
