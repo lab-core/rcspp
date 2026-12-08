@@ -54,7 +54,12 @@ if(APPLE)
 endif()
 
 # Add include directories for project sources
-target_include_directories(${PYTHON_EXTENSION_NAME} PRIVATE ${CMAKE_SOURCE_DIR}/cpp)
+# python/include holds the binding headers installed for extensions (rcspp/extension.hpp,
+# rcspp/python/...).
+target_include_directories(${PYTHON_EXTENSION_NAME} PRIVATE
+  ${CMAKE_SOURCE_DIR}/cpp
+  ${CMAKE_SOURCE_DIR}/python/include
+)
 
 # Link the core C++ library
 target_link_libraries(${PYTHON_EXTENSION_NAME} PRIVATE rcspp)
