@@ -506,6 +506,11 @@ New features are summarised, with a pointer to where they are documented.
   `DEFAULT_PRICE_THRESHOLD`. The docs no longer import from the private `rcspp._core`.
 - **`AlgorithmParams.prune_by_incumbent` in Python.** The C++ field was not bound, so Python
   users could not turn pruning by the incumbent on.
+- **A Python VRP example with several vehicle types** (`examples/python/solve_vehicle_types.py`):
+  one pricing graph and one pricer per type, each type with its capacity, fixed cost per route,
+  cost per distance, and optionally a longest route and a vehicle limit (a row of the model, the
+  pricer's convexity row); the integer plan says how many vehicles of each type to use, and which
+  customers no vehicle serves. See `examples/python/vrp/README.md`.
 
 ### Fixed
 
