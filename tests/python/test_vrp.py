@@ -20,9 +20,13 @@ sys.path.insert(0, os.path.join(_HERE, "..", "..", "examples", "python"))
 
 import solve_vrp  # noqa: E402
 from vrp.column_generation import (  # noqa: E402
+    add_row,
+    add_variable,
     column_generation,
     integer_routes,
     master_model,
+    new_model,
+    solution_values,
 )
 from vrp.graph import ng_neighborhoods, pricing_graph, sink  # noqa: E402
 from vrp.instance import Customer, Instance, find_instance, read_solomon  # noqa: E402
@@ -208,6 +212,37 @@ def test_ng_routes_forbid_cycles() -> None:
 
     assert revisits(0)
     assert not revisits(3)
+
+
+# MARK: The model
+
+
+@pytest.mark.parametrize("master", MASTERS)
+def test_model_helpers(master: str) -> None:
+    """Each kind of row, variables over several rows, and the values of a solve: x1 at
+    1, forced by its row, x0 at 0."""
+    model = new_model(master)
+
+    assert add_row(model, "=", 1.0) == 0  # x0 + x1 = 1
+    assert add_row(model, "<=", 2.0) == 1  # x0 <= 2
+    assert add_row(model, ">=", 1.0) == 2  # x1 >= 1
+    assert add_variable(model, 1.0, [0, 1]) == 0
+    assert add_variable(model, 2.0, [0, 2]) == 1
+
+    with pytest.raises(ValueError, match="unknown sense"):
+        add_row(model, "<", 1.0)
+
+    if master == "highspy":
+        model.run()
+    else:
+        model.optimize()
+
+    assert solution_values(model) == pytest.approx([0.0, 1.0])
+
+
+def test_unknown_master_for_a_new_model() -> None:
+    with pytest.raises(ValueError, match="unknown master"):
+        new_model("cplex")
 
 
 # MARK: Column generation
