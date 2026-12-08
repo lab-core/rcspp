@@ -214,8 +214,8 @@ test is not here (`D-611`).
 | # | commit | content | status |
 |---|---|---|---|
 | 1 | `feat(examples): the Python VRP example on the column generation package` | `main`'s `vrp.py`, `cg/`, `instance_reader.py`, `__main__.py` removed; `instance.py`, `graph.py`, `__init__.py` from #137 as they are; `column_generation.py` new: `master_model` (the rows and the starting routes as the model's own variables, highspy or gurobipy), `column_generation` (one `"simple"` stage, `max_solutions`, `timeout_s`, `log_frequency`), `integer_routes` (the model's values: the starting variables, then `cg.columns`); `solve_vrp.py`: `--master` highspy by default, the log at `log_frequency=1` on stdout, `run(solve_integer=...)`; `test_vrp.py` from #137, ported (20 tests, both masters); `mip` out of the requirements and its filters out of `conftest.py` (as on #137) | `0810e603d` |
-| 2 | `feat(examples): ng-routes in the Python VRP example` | `pricing_graph(..., ng_size=0)`: each customer's `ng_size` nearest (itself first, as the benchmark's `ng_neighborhoods`), a `"bitset"` resource last; `--ng N`; tests | staged, for review |
-| 3 | `docs(examples): the Python VRP example's README` | `vrp/README.md` shorter, one vehicle type; `examples/README.md`'s Python part; the root `README.md` and `docs/index.md`, Python side (`D-606`); `CHANGELOG.md` | - |
+| 2 | `feat(examples): ng-routes in the Python VRP example` | `pricing_graph(..., ng_size=0)`: each customer's `ng_size` nearest (itself first, as the benchmark's `ng_neighborhoods`), a `"bitset"` resource last; `--ng N`; tests | `d5a4c2d90` |
+| 3 | `docs(examples): the Python VRP example's README` | `vrp/README.md` shorter, one vehicle type; `examples/README.md`'s Python part; the root `README.md` and `docs/index.md`, Python side (`D-606`); `CHANGELOG.md` | staged, for review |
 
 As built, commit 1:
 
@@ -235,3 +235,14 @@ As built, commit 2:
 - R201_25: LP 449.6598 without, 461.3023 with ng 8 (as `F-153`); C101_25 and R101_25 the same LP either way.
 - Tests (23): the neighbourhoods on the tiny instance; cycles with large duals without ng, none with ng 3; the
   command line on R201_25 with and without `--ng 8`. Whole suite 682 passed; pre-commit and pyright clean.
+
+As built, commit 3:
+
+- `vrp/README.md` from #137's, cut to one vehicle type: `--master` highspy by default, `--ng`, no
+  `--integer-timeout`, the package's log as output (real C101_25 lines), a "Route relaxations" section (the R201_25
+  values, the size advice of `F-153`), "Going further" on the new API (a `greedy` stage first, a fleet row as
+  `convexity_row` with the starting routes in it).
+- `examples/README.md`: the intro and the Python part only (its C++ part is `main`'s, `D-607`). Root `README.md`:
+  the intro, "VRP examples" prerequisites (highspy or gurobipy for Python), "Building the C++ VRP example", a line
+  for the Python one. `docs/index.md` unchanged: its one line ("C++ benchmark and Python VRP examples") still holds.
+- `CHANGELOG.md`: one "Behaviour changes" entry, as #137's, with highspy by default and `--ng`.
