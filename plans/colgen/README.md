@@ -105,7 +105,8 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   #152 got a log fix (`b377d7a1e`, pushed); this branch rebased onto it: `2320319cc` (helpers), `8a03f3fb1` (the
   example), `613b05adb` (the LP's slacks, `D-614`), `0234c560a` (the README); pushed, **PR #153** (draft, into
   #152's branch, the user assigned), text `vehicle-types-pr.md`. **The docs PR** (`D-612`, `D-615`,
-  `implementation.md` §8) on `feature/column-generation-v2-docs` from #153's head, in `../rcspp-dev`.
+  `implementation.md` §8) on `feature/column-generation-v2-docs` from #153's head, in `../rcspp-dev`: commit 1
+  (the docs test) staged, not committed. **Next:** the user's review of commit 1, then commit 2.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);

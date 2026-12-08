@@ -313,5 +313,17 @@ Branch `feature/column-generation-v2-docs` from #153's head `0234c560a`, in `../
 
 | # | commit | content | status |
 |---|---|---|---|
-| 1 | `test(column_generation): the docs page's example runs as shown` | `tests/python/test_column_generation_docs.py` from #137, ported; the page: comments as printed, a gurobipy master block, the `MyPricer` block a fragment | - |
+| 1 | `test(column_generation): the docs page's example runs as shown` | `tests/python/test_column_generation_docs.py` from #137, ported; the page: comments as printed, a gurobipy master block, the `MyPricer` block a fragment | staged, for review |
 | 2 | `docs(column_generation): the hand-written loop out of the column generation page` | "Minimal Python CG loop" removed; the `PricingPool` sentence; the examples' line; the quickstart's loop pointing to the page | - |
+
+As built, commit 1:
+
+- **The Neame block failed after the first example** (found by the test): `run(solve_integer=True)` leaves the
+  model's generated columns integer, and `ColumnGeneration(model, ...)` on it refuses a model that is not an LP. A
+  reader pasting the page in order hits it. Fixed with a comment on the block's last line ("on a new model, built as
+  in the first example") and the block marked a fragment; `neame` itself is tested by its copy in
+  `test_column_generation_end_to_end.py` and the all-features test.
+- `EXPECTED`: the two status lines and `" 24.0 [0, 1, 2, 4]"` (any id), checked under both masters; the gurobipy
+  block replaces the first block from `# The master, your own LP:` to its `time_limit` line.
+- Tests: 4 (marks known, the page shows what is checked, the example under highspy and gurobipy). Whole suite 720
+  passed; pre-commit and pyright clean.
