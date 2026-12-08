@@ -152,7 +152,15 @@ The L1.x ids above keep their old numbers, now in L2.
 | L6.1 | Each layer a PR (or a few), on the previous one, review and merge order the user's | - | - |
 | L6.2 | The old PRs closed (`D-576`, 2026-12-07): #61-#80, #88, #97-#99, #114, #124, #125, #127, #128, #131, #132, #137, branches kept; the benchmark ported later only if still needed after the speed gate | S | x |
 
-## 6. Open questions
+## 6. After the merge: candidates (the user, 2026-12-08)
+
+To review one by one once v2 is on `main`; nothing here is decided.
+
+| candidate | state today | note |
+|---|---|---|
+| The column pool | parked (`D-539`); `main` has the C++ `SolutionPool` and `pricing_pool.py` (`PricingPool`, filtered, shared), used by no loop (`F-04`) | they take `Solution` objects (only `add_from_lp_arrays` takes arrays); removal adds a 4th master method (`D-527`); an example with the pool closes `F-04` |
+
+## 7. Open questions
 
 | ID | question | proposal |
 |---|---|---|
