@@ -313,8 +313,8 @@ Branch `feature/column-generation-v2-docs` from #153's head `0234c560a`, in `../
 
 | # | commit | content | status |
 |---|---|---|---|
-| 1 | `test(column_generation): the docs page's example runs as shown` | `tests/python/test_column_generation_docs.py` from #137, ported; the page: comments as printed, a gurobipy master block, the `MyPricer` block a fragment | staged, for review |
-| 2 | `docs(column_generation): the hand-written loop out of the column generation page` | "Minimal Python CG loop" removed; the `PricingPool` sentence; the examples' line; the quickstart's loop pointing to the page | - |
+| 1 | `test(column_generation): the docs page's example runs as shown` | `tests/python/test_column_generation_docs.py` from #137, ported; the page: comments as printed, a gurobipy master block, the `MyPricer` block a fragment | `2482b688f` |
+| 2 | `docs(column_generation): the hand-written loop out of the column generation page` | "Minimal Python CG loop" removed; the `PricingPool` sentence; the examples' line; the quickstart's loop pointing to the page | staged, for review |
 
 As built, commit 1:
 
@@ -327,3 +327,11 @@ As built, commit 1:
   block replaces the first block from `# The master, your own LP:` to its `time_limit` line.
 - Tests: 4 (marks known, the page shows what is checked, the example under highspy and gurobipy). Whole suite 720
   passed; pre-commit and pyright clean.
+
+As built, commit 2 (+14 / -76): "Minimal Python CG loop" removed; "Your own loop" keeps its heading, its intro
+now says the parts are for a loop of one's own (a graph `rg` with rows, a master of yours) and that the package does
+not use `PricingPool` yet; `PricingPool`, parallel pricing and arc rows unchanged. The package section's intro: the
+sentence on the hand-written loop replaced by the examples' line (plain path, outside the Sphinx tree). The
+quickstart's "Column generation loop" became "Column generation": rows on arcs, `update_reduced_costs`, a link to
+the page. No link pointed to the removed headings. The Sphinx build needs Doxygen's XML (not on this machine):
+not run; markdownlint clean, docs test 4 passed.
