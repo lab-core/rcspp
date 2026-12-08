@@ -143,3 +143,4 @@ user force-pushes).
 | `72543e9b4` | `F-278` | none; the test is the probe's case (a pricer honouring its threshold, the column returned at `π̃` only): `ValueError` where it ended `Optimal` |
 | `78d5956a0` | `F-284`, `F-286` | `F-284`'s `Stopped` test is a hook stopping a round at stabilized duals cut by the time limit, not after the fallback: after the fallback the last round is at `π`, so a `converged` ignoring `stabilized` would still pass; mutants for the first round's pricers, the last round's time and that `converged` each fail their test |
 | `539427027` | `F-279`, `F-280`, `F-282` | `F-279` worded "never makes the run optimal" (a time limit may still end the run after such a round); `F-282` in the docs' paragraph on the run's times too |
+| `0b232b380` | `F-283`, `F-285`, `F-288` | `F-283` returns one shared empty `ColumnArrays` (not a new one: 11 of the 42 µs), no test of its own (the mispricing tests drop whole batches, the branch covered) |

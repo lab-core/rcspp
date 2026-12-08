@@ -56,6 +56,7 @@ The function gets a `StabilizationContext`: the iteration, the LP's duals and va
 9. `72543e9b4` a column on its convexity row is refused before any drop, so a broken pricer is caught whatever the duals
 10. `78d5956a0` tests: the statuses of a stabilized run and its last round
 11. `539427027` docs: a proof at stabilized duals in `PricingResult.proved`, the stabilization's time in `total_seconds`, the docs' example's import
+12. `0b232b380` the stabilized check, plainer and lighter: a batch dropped whole costs no new arrays
 
 ## Tests
 
