@@ -183,7 +183,7 @@ its adding the columns (`column_add_seconds`), of the pricers' calls (`pricing_s
 searches in them (`search_seconds`: the sum of their stages' time, 0 from a pricer without
 stages) and of the integer solve (`integer_seconds`, beside the total).  What the total leaves
 after the master, the column adds and the search is the loop's own work, the pricers' work
-around their searches, the `on_iteration` hook and the log.
+around their searches, the `on_iteration` hook, the stabilization and the log.
 `cg.columns` lists the generated columns: each one's index in the model (`id`), its pricer, its
 cost and its path.
 
@@ -252,7 +252,7 @@ run, or reset it when `context.priced_duals is None`.
 Neame's smoothing, for example, prices a mix of the duals priced last and the LP's:
 
 ```python
-from rcspp.column_generation import ColumnGenerationParams
+from rcspp.column_generation import ColumnGeneration, ColumnGenerationParams
 
 
 def neame(alpha):

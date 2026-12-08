@@ -70,10 +70,12 @@ class PricingResult:
     #: :class:`ColumnArrays` built from numpy arrays.
     columns: ColumnArrays = field(default_factory=_no_columns)
     #: Whether no column below the request's threshold exists beyond those returned. The
-    #: loop adds the columns and solves the master again; when no pricer returns a column,
-    #: the run is optimal only if every pricer proved it, and ends ``NotProven`` otherwise
-    #: (``TimeLimit`` when its time is up). A :class:`~rcspp.column_generation.GraphPricer`
-    #: stage proves when its search's ``SolveResult.proven`` does. Only this field counts:
+    #: loop adds the columns and solves the master again; when no column is added at the
+    #: LP's duals, the run is optimal only if every pricer proved it, and ends ``NotProven``
+    #: otherwise (``TimeLimit`` when its time is up). A proof at stabilized duals
+    #: (:attr:`ColumnGenerationParams.stabilization`) is about those duals, not the LP's: it
+    #: never makes the run optimal. A :class:`~rcspp.column_generation.GraphPricer` stage
+    #: proves when its search's ``SolveResult.proven`` does. Only this field counts:
     #: the ``proven`` of a :class:`ColumnArrays` is information, which the loop never reads.
     proved: bool = False
     #: How the call ended, for the statistics.

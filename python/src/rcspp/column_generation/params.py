@@ -44,7 +44,8 @@ class ColumnGenerationParams:
             stabilization is called again with the same LP, and the run is optimal only after a
             round at the LP's duals. After 10 mispricings in a row the loop prices the LP's
             duals itself, with a warning. An exception in it ends the run and is raised from
-            :meth:`ColumnGeneration.run`. ``None`` (the default) prices the LP's duals.
+            :meth:`ColumnGeneration.run`. Its time counts in :attr:`Statistics.total_seconds`
+            only. ``None`` (the default) prices the LP's duals.
 
     Raises:
         ValueError: When ``log_frequency`` is negative.

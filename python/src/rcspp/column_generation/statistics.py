@@ -20,8 +20,8 @@ class Statistics:
     mispricings: int = 0
     #: Wall-clock time of the loop, in seconds, without the integer solve
     #: (:attr:`integer_seconds`). What the master, the column adds and the search leave is the
-    #: loop's own work, the pricers' own work around their searches, the ``on_iteration`` hook
-    #: and the log.
+    #: loop's own work, the pricers' own work around their searches, the ``on_iteration`` hook,
+    #: the stabilization and the log.
     total_seconds: float
     #: Time in the master solver's LP solves during the loop, in seconds: the solves, and the
     #: objective and the duals read after each. Not the columns added
