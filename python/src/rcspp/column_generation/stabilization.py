@@ -14,7 +14,8 @@ class StabilizationContext:
     """What the stabilization (:attr:`ColumnGenerationParams.stabilization`) sees before
     each round of pricing.
 
-    Its arrays are read-only: copy one to change it.
+    Its arrays are read-only: copy one to change it. They never change afterwards: keep one
+    from round to round without a copy.
     """
 
     #: Iteration number (the LP solve), from 1 in this run.
