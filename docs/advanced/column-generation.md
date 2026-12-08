@@ -248,6 +248,35 @@ ends the run and is raised from `run()`.  `run()` again starts the context afres
 `priced_duals`), but the stabilization keeps any state it holds itself: build a new one for each
 run, or reset it when `context.priced_duals is None`.
 
+Neame's smoothing, for example, prices a mix of the duals priced last and the LP's:
+
+```python
+from rcspp.column_generation import ColumnGenerationParams
+
+
+def neame(alpha):
+    """Neame's smoothing: price at alpha * the duals priced last + (1 - alpha) * the LP's."""
+
+    def stabilization(context):
+        # The run's first round, and after a few mispricings: the LP's own duals.
+        if context.priced_duals is None or context.mispricings >= 3:
+            return None
+
+        return alpha * context.priced_duals + (1.0 - alpha) * context.lp_duals
+
+    return stabilization
+
+
+cg = ColumnGeneration(model, ColumnGenerationParams(stabilization=neame(0.5)))
+```
+
+After a mispricing, the duals priced last are already a mix, so smoothing them again moves
+toward the LP's duals: each mispricing brings the next round closer, and the method needs no
+state of its own.  Wentges' smoothing is not Neame's with another `alpha`: it mixes the LP's
+duals with those of the best Lagrangian bound so far, and that bound needs the right-hand sides
+of your rows and the bounds of your own variables, which the loop does not know.  Write it with
+your model's numbers in your stabilization.
+
 ### The integer solve
 
 `cg.run(solve_integer=True)` solves the model once more after the loop, however it ended, with

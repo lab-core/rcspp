@@ -35,12 +35,14 @@ from rcspp.column_generation import (  # noqa: E402
     GraphPricer,
     GurobipyMasterSolver,
     HighspyMasterSolver,
+    IterationInfo,
     MasterSolver,
     Pricer,
     PricingRequest,
     PricingResult,
     PricingStage,
     SolverStatus,
+    StabilizationContext,
 )
 from rcspp.column_generation.types import FloatArray  # noqa: E402
 from rcspp.graph import ResourceGraph  # noqa: E402
@@ -453,6 +455,51 @@ def test_routes_that_visit_each_customer_once(make_model: Callable[[], UserModel
 
     assert result.status == ColumnGenerationStatus.Optimal
     assert result.objective == pytest.approx(FourCustomers.lp, abs=TOLERANCE)
+
+
+# MARK: Stabilization
+
+
+def neame(alpha: float) -> Callable[[StabilizationContext], FloatArray | None]:
+    """Neame's smoothing, as the docs write it: price at alpha * the duals priced last +
+    (1 - alpha) * the LP's."""
+
+    def stabilization(context: StabilizationContext) -> FloatArray | None:
+        # The run's first round, and after a few mispricings: the LP's own duals.
+        if context.priced_duals is None or context.mispricings >= 3:
+            return None
+
+        return alpha * context.priced_duals + (1.0 - alpha) * context.lp_duals
+
+    return stabilization
+
+
+def test_neame_smoothing_gives_the_same_lp(make_model: Callable[[], UserModel]) -> None:
+    # The docs' run, one column per pricing call so that it takes a few iterations.
+    def run(
+        stabilization: Callable[[StabilizationContext], FloatArray | None] | None,
+    ) -> tuple[ColumnGenerationResult, list[IterationInfo]]:
+        graph = routing_graph(Toy.capacity, Toy.demands, Toy.distances)
+        one = AlgorithmParams()
+        one.max_solutions = 1
+        seen: list[IterationInfo] = []
+        params = ColumnGenerationParams(on_iteration=seen.append, stabilization=stabilization)
+        loop, _ = loop_from_scratch(
+            make_model(), graph, Toy.customers, 3.0, [PricingStage("simple", one)], params
+        )
+        return loop.run(), seen
+
+    plain, _ = run(None)
+    smoothed, seen = run(neame(0.5))
+
+    for result in (plain, smoothed):
+        assert result.status == ColumnGenerationStatus.Optimal
+        assert result.objective == pytest.approx(Toy.lp, abs=TOLERANCE)
+
+    # Not an exact count: it would change with the order the engine finds paths in.
+    assert plain.statistics.mispricings == 0
+    assert smoothed.statistics.mispricings >= 1
+    assert smoothed.statistics.mispricings == sum(info.mispricings for info in seen)
 
 
 # MARK: Ctrl-C during an LP solve
