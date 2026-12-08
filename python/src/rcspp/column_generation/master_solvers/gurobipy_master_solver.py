@@ -207,6 +207,11 @@ class GurobipyMasterSolver(MasterSolver):
         return self._optimize()
 
     def objective(self) -> float:
+        """The value of the last solve; after an integer solve, that of the best
+        solution found, or ``math.inf`` when Gurobi has none (``SolCount`` is 0)."""
+        if self._model.SolCount == 0:
+            return math.inf
+
         objective: float = self._model.ObjVal
         return self._sense_sign() * objective
 

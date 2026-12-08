@@ -69,8 +69,10 @@ class ColumnGenerationResult:
     #: The integer solve's status, ``None`` when it was not asked for
     #: (``run(solve_integer=True)``).
     integer_status: SolverStatus | None = None
-    #: The integer solve's objective, ``None`` unless it ended ``SolverStatus.Optimal``; the
-    #: model holds its solution.
+    #: The value of the best solution the integer solve found, whatever its status (a time
+    #: limit reached with a solution, say): optimal only when ``integer_status`` is
+    #: ``SolverStatus.Optimal``. ``None`` when it found none, or was not asked for; the model
+    #: holds the solution.
     integer_objective: float | None = None
 
 
@@ -254,9 +256,10 @@ class ColumnGeneration:
 
         integer_start = time.perf_counter()
         integer_status = _checked(self._solver.solve_integer(), "solve_integer")
-        integer_objective = (
-            self._solver.objective() if integer_status == SolverStatus.Optimal else None
-        )
+
+        # A solve stopped by its time limit usually has a solution too; +inf means none.
+        value = self._solver.objective()
+        integer_objective = value if math.isfinite(value) else None
         integer_seconds = time.perf_counter() - integer_start
 
         statistics = replace(

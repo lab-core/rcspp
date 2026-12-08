@@ -373,6 +373,36 @@ def test_the_integer_solve_makes_the_columns_integer_until_the_next_lp_solve() -
     assert set(model.getAttr(GRB.Attr.VType, model.getVars())) == {GRB.CONTINUOUS}
 
 
+def test_an_integer_solve_stopped_by_its_time_limit_gives_its_best_solution() -> None:
+    # A random cover MIP, its columns generated ones, every row covered at least once:
+    # stopped at once, it has no solution, +inf, the minimum over nothing; after 0.2 s, a
+    # solution.
+    rows, columns, rows_per_column = 300, 6000, 8
+    rng = np.random.default_rng(1)
+    model = new_model()
+
+    for _ in range(rows):
+        model.addLConstr(gp.LinExpr(), GRB.GREATER_EQUAL, 1.0)
+
+    solver = layer.GurobipyMasterSolver(model)
+    solver.add_columns(
+        1.0 + 100.0 * rng.random(columns),
+        np.arange(0, columns * rows_per_column + 1, rows_per_column, dtype=np.int64),
+        np.concatenate(
+            [rng.choice(rows, rows_per_column, replace=False) for _ in range(columns)]
+        ).astype(np.int64),
+        np.ones(columns * rows_per_column),
+    )
+
+    model.Params.TimeLimit = 0.0
+    assert solver.solve_integer() == layer.SolverStatus.TimeLimit
+    assert solver.objective() == math.inf
+
+    model.Params.TimeLimit = 0.2
+    assert solver.solve_integer() == layer.SolverStatus.TimeLimit
+    assert solver.objective() == pytest.approx(model.ObjVal)
+
+
 def test_the_tolerance_comes_from_the_model() -> None:
     model = new_model()
     model.Params.OptimalityTol = 1e-7

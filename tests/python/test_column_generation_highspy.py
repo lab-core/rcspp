@@ -501,6 +501,20 @@ def test_the_integer_solve_keeps_the_users_time_limit_after_lp_solves() -> None:
     assert time.perf_counter() - start < 3.0
 
 
+def test_an_integer_solve_stopped_by_its_time_limit_gives_its_best_solution() -> None:
+    # A cover MIP that takes seconds: stopped at once, it has no solution, +inf, the minimum
+    # over nothing; after 0.2 s, a solution.
+    model, solver = cover_mip(rows=300, columns=6000, rows_per_column=8)
+    model.setOptionValue("time_limit", 0.0)
+    assert solver.solve_integer() == SolverStatus.TimeLimit
+    assert solver.objective() == math.inf
+
+    model.setOptionValue("time_limit", 0.2)
+    assert solver.solve_integer() == SolverStatus.TimeLimit
+    assert math.isfinite(solver.objective())
+    assert solver.objective() == pytest.approx(model.getInfo().objective_function_value)
+
+
 def test_ctrl_c_during_an_lp_solve_waits_for_its_end_and_leaves_the_model_working() -> None:
     model, solver = cover_mip(rows=20, columns=60, rows_per_column=3)
     handler = signal.getsignal(signal.SIGINT)

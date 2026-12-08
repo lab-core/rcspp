@@ -278,7 +278,17 @@ class HighspyMasterSolver(MasterSolver):
             return self._run(integer=True)
 
     def objective(self) -> float:
-        objective: float = self._model.getInfo().objective_function_value
+        """The value of the last solve; after an integer solve, that of the best
+        solution found, or ``math.inf`` when HiGHS has none (its primal solution
+        status)."""
+        import highspy
+
+        info = self._model.getInfo()
+
+        if info.primal_solution_status != highspy.SolutionStatus.kSolutionStatusFeasible.value:
+            return math.inf
+
+        objective: float = info.objective_function_value
         return self._sense_sign() * objective
 
     def duals(self) -> FloatArray:

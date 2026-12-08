@@ -72,13 +72,19 @@ class MasterSolver(ABC):
     def duals(self) -> FloatArray:
         """The duals of the last solve, normalized as described above: one per row.
 
-        This and :meth:`objective` read the last solve, which must have returned
-        ``SolverStatus.Optimal``; after another status a master solver may raise.
+        Read only after an LP solve that returned ``SolverStatus.Optimal``; after another
+        status a master solver may raise.
         """
 
     @abstractmethod
     def objective(self) -> float:
-        """The objective value of the last solve (minimization)."""
+        """The objective value of the last solve (minimization).
+
+        After an LP solve, read only when it returned ``SolverStatus.Optimal``; after
+        another status a master solver may raise. After :meth:`solve_integer`, whatever its
+        status: the value of the best solution found, or ``math.inf`` when none was (the
+        minimum over nothing).
+        """
 
     def dual_tolerance(self) -> float:
         """The LP solver's own tolerance on reduced costs.
@@ -94,7 +100,9 @@ class MasterSolver(ABC):
         continuous again. Optional: ``ColumnGeneration.run(solve_integer=True)`` needs
         it.
 
-        :meth:`objective` then reads this solve, when it returned ``SolverStatus.Optimal``.
+        :meth:`objective` then gives the value of the best solution the solve found, or
+        ``math.inf`` when it found none, whatever its status (a time limit reached with a
+        solution, say).
 
         Returns:
             The solver's status.
