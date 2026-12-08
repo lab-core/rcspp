@@ -129,3 +129,12 @@ plus one, so `_cut`'s shapes always hold), the docs' guarantees against the code
 6. `docs`: `F-279`, `F-280`, `F-282`
 7. `refactor`: `F-283`, `F-285`, `F-288`
 8. `fix`: `F-281`
+
+## Fixes (all findings validated by the user, 2026-12-08, `F-287` included)
+
+On `5133ac20e` in `C:\devcspp-dev`, one commit each, every one reviewed before it was committed; not pushed (the
+user force-pushes).
+
+| commit | findings | departure from the fix proposed |
+|---|---|---|
+| `9d41d11db` | `F-274` | none; the docs' "Stabilization" says it too (the context's arrays never change, keep one without a copy) |

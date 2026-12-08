@@ -25,7 +25,7 @@ def neame(alpha):
 cg = ColumnGeneration(model, ColumnGenerationParams(stabilization=neame(0.5)))
 ```
 
-The function gets a `StabilizationContext`: the iteration, the LP's duals and value, the mispricings so far at this iteration, the duals of the last round priced, and what each pricer did in that round. Its arrays are read-only views, so building it copies nothing. The function returns one dual per row (any array of floats, which the loop copies and checks), or `None` for the LP's own duals.
+The function gets a `StabilizationContext`: the iteration, the LP's duals and value, the mispricings so far at this iteration, the duals of the last round priced, and what each pricer did in that round. Its arrays are read-only and never change afterwards, so a function may keep one from round to round. With a stabilization, the loop copies the LP's duals once per LP solve, since a master solver may fill the same array at each solve; without one, nothing is copied. The function returns one dual per row (any array of floats, which the loop copies and checks), or `None` for the LP's own duals.
 
 ## What the loop guarantees
 
@@ -49,6 +49,7 @@ The function gets a `StabilizationContext`: the iteration, the LP's duals and va
 3. `34014bf73` the duals' checks out of the loop (`_check_duals`), to shorten `_iterate`
 4. `7f8bf6944` Neame's smoothing in the docs, and why Wentges' needs the user's own numbers; an end-to-end test; the all-features test runs with it
 5. `5133ac20e` the changelog
+6. `9d41d11db` the duals a stabilization sees are the loop's own, whatever the master solver does with its array
 
 ## Tests
 
@@ -61,6 +62,7 @@ The function gets a `StabilizationContext`: the iteration, the LP's duals and va
   - the LP's duals returned by value making an exact round;
   - the fallback at 10 and its single warning;
   - the read-only context and the returned duals copied;
+  - the context's duals kept when the master solver fills one array at each solve;
   - the three error messages;
   - a second run starting the context afresh;
   - the time limit during mispricings;
