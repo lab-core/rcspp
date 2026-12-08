@@ -92,9 +92,9 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   3-customer example (`F-270`-`F-273`); the 4 commits in `implementation.md` §5. **Code (2026-12-08):** branch
   `feature/column-generation-v2-stabilization` from #144's `026e175b4` in `../rcspp-dev` (the loop re-read: the
   sketches still fit); commit 1 `c84b45a61` (`PricerInfo.proved`), 2 `a4e86403a` (the callable, the rounds,
-  the check, the fallback, the counts, the docs' section; 20 loop tests); a refactor commit (`_check_duals` out
-  of `_iterate`) written, uncommitted. Departures in `stabilization.md` §10. **Next:** commit 3 (Neame) after
-  the user's review of the refactor.
+  the check, the fallback, the counts, the docs' section; 20 loop tests), the refactor `34014bf73`
+  (`_check_duals`); commit 3 (Neame in the docs, the end-to-end test, the all-features run) written, uncommitted.
+  Departures in `stabilization.md` §10. **Next:** commit 4 (the changelog) after the user's review of 3.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);
