@@ -178,7 +178,7 @@ class HighspyMasterSolver(MasterSolver):
         if count == 0:
             return first
 
-        check_columns(costs, row_indices, values, self._model.getNumRow())
+        check_columns(costs, starts, row_indices, values, self._model.getNumRow())
 
         # HiGHS refuses some batches the shared checks let through; it then adds none of the
         # columns, and none is recorded.

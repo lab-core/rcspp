@@ -20,8 +20,10 @@ sys.path.insert(
 )
 
 from column_generation_fakes import (  # noqa: E402
+    MALFORMED_BATCHES,
     ScriptedPricer,
     add_columns,
+    add_malformed_batch,
     make_columns,
     make_path,
     master_solver_script,
@@ -217,6 +219,20 @@ def test_batches_are_checked_and_a_refused_batch_adds_nothing() -> None:
 
     assert model.getNumCol() == 4
     assert add_columns(solver, column(1.0, [(1, 1.0)])) == 4
+
+
+@pytest.mark.parametrize(("starts", "row_indices", "values", "message"), MALFORMED_BATCHES)
+def test_a_batch_whose_arrays_do_not_fit_adds_nothing(
+    starts: list[int], row_indices: list[int], values: list[float], message: str
+) -> None:
+    model = script_lp_by_rows()
+    solver = HighspyMasterSolver(model)
+
+    with pytest.raises(ValueError, match=message):
+        add_malformed_batch(solver, starts, row_indices, values)
+
+    assert model.getNumCol() == 3
+    assert add_columns(solver, column(1.0, [(1, 1.0)])) == 3
 
 
 # MARK: The solves
