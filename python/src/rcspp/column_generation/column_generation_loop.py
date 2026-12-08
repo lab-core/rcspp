@@ -39,6 +39,9 @@ logger = logging.getLogger("rcspp.column_generation")
 # stabilization that never returns None.
 _MAX_MISPRICINGS = 10
 
+# The columns of a batch the stabilized check drops whole: read-only, so one serves all.
+_NO_COLUMNS = ColumnArrays([], [], [0], [], [])
+
 
 class ColumnGenerationStatus(Enum):
     """How a run ended."""
@@ -657,23 +660,17 @@ def _read_only(array: FloatArray) -> FloatArray:
 
 
 def _stabilized_duals(answer: object, lp_duals: FloatArray) -> FloatArray | None:
-    """The duals the stabilization answered, checked and copied: ``None`` for the LP's
-    own, when it answered ``None`` or the LP's duals by value."""
+    """The duals the stabilization answered, checked and copied (the user may change
+    their array later): ``None`` for the LP's own, when it answered ``None`` or the LP's
+    duals by value.
+
+    Raises:
+        TypeError: When ``answer`` is not ``None`` or an array of floats.
+        ValueError: When it does not have one value per row, or a value is not finite.
+    """
     if answer is None:
         return None
 
-    duals = _checked_duals(answer, len(lp_duals))
-    return None if np.array_equal(duals, lp_duals) else duals
-
-
-def _checked_duals(answer: object, rows: int) -> FloatArray:
-    """The stabilization's ``answer`` as a copy, one finite float per row; copied
-    because the user may change their array later.
-
-    Raises:
-        TypeError: When ``answer`` is not an array of floats.
-        ValueError: When it does not have one value per row, or a value is not finite.
-    """
     try:
         duals = np.array(answer, dtype=np.float64, copy=True)
     except (TypeError, ValueError):
@@ -681,6 +678,8 @@ def _checked_duals(answer: object, rows: int) -> FloatArray:
             "ColumnGenerationParams.stabilization: expected None or an array of floats, got "
             f"{type(answer).__name__}"
         ) from None
+
+    rows = len(lp_duals)
 
     if duals.shape != (rows,):
         raise ValueError(
@@ -691,7 +690,7 @@ def _checked_duals(answer: object, rows: int) -> FloatArray:
     if not np.isfinite(duals).all():
         raise ValueError("ColumnGenerationParams.stabilization: the duals must be finite")
 
-    return duals
+    return None if np.array_equal(duals, lp_duals) else duals
 
 
 def _improving(
@@ -709,14 +708,22 @@ def _improving(
     # From the costs the master pays, not from the pricer's reduced costs: summed per
     # column by bincount, which an empty column (a path without rows) does not trouble.
     owners = np.repeat(np.arange(count), np.diff(columns.starts))
-    priced = np.bincount(owners, weights=columns.values * lp_duals[row_indices], minlength=count)
-    reduced_costs = columns.costs - priced
+    dual_sums = np.bincount(owners, weights=columns.values * lp_duals[row_indices], minlength=count)
+    reduced_costs = columns.costs - dual_sums
 
     if convexity_row is not None:
         reduced_costs -= lp_duals[convexity_row]
 
     kept = reduced_costs < -tolerance
-    return columns if kept.all() else _kept(columns, kept)
+
+    if kept.all():
+        return columns
+
+    # All dropped, as at a mispricing: no new arrays.
+    if not kept.any():
+        return _NO_COLUMNS
+
+    return _kept(columns, kept)
 
 
 def _kept(columns: ColumnArrays, kept: npt.NDArray[np.bool_]) -> ColumnArrays:
