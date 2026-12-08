@@ -260,9 +260,9 @@ Branch `feature/column-generation-v2-vehicle-types` from #152's head `3bf8f0474`
 
 | # | commit | content | status |
 |---|---|---|---|
-| 1 | `refactor(examples): the VRP example's model helpers` | `add_row`, `add_variable`, `solution_values` in `column_generation.py` (highspy and gurobipy); `master_model` and `integer_routes` on them; tests | `6a4fd2aa3` |
-| 2 | `feat(examples): a Python VRP example with several vehicle types` | `VehicleType` (`capacity_share`), `FLEETS` (`three-sizes` with at most 2 trucks), the model (rows, `<= max_vehicles` rows, starting routes on the cheapest unlimited type, slacks), one pricer per type with `convexity_row` when limited, the plan by type; `solve_vehicle_types.py` (`--fleet`, `--master`, `--max-solutions`, `--timeout`, `--no-integer`, `--ng`); the tests but the parser's | staged, for review |
-| 3 | `docs(examples): several vehicle types in the VRP example's README` | the README section, `examples/README.md`'s line, the changelog | - |
+| 1 | `refactor(examples): the VRP example's model helpers` | `add_row`, `add_variable`, `solution_values` in `column_generation.py` (highspy and gurobipy); `master_model` and `integer_routes` on them; tests | `2320319cc` (was `6a4fd2aa3`) |
+| 2 | `feat(examples): a Python VRP example with several vehicle types` | `VehicleType` (`capacity_share`), `FLEETS` (`three-sizes` with at most 2 trucks), the model (rows, `<= max_vehicles` rows, starting routes on the cheapest unlimited type, slacks), one pricer per type with `convexity_row` when limited, the plan by type; `solve_vehicle_types.py` (`--fleet`, `--master`, `--max-solutions`, `--timeout`, `--no-integer`, `--ng`); the tests but the parser's | `8a03f3fb1` (was `25f8c32bc`) |
+| 3 | `docs(examples): several vehicle types in the VRP example's README` | the README section, `examples/README.md`'s line, the changelog | staged, for review |
 
 As built, commit 1:
 
@@ -285,8 +285,12 @@ As built, commit 2:
   reported by `integer_plan` and by the command line ("No vehicle serves the customers ...").
 - truck-and-van on C101_25 as on #137: LP 475.0388, plan 485.7166, 2 trucks and 2 vans.
 - The log: `basicConfig` without a level, INFO on `rcspp.column_generation` only; with the root at INFO, gurobipy's
-  logger echoed Gurobi's licence lines a second time. **`solve_vrp.py` in #152 has that bug**: its fix waits for
-  the user (a commit on #152's branch, then this branch rebased, or a commit here).
+  logger echoed Gurobi's licence lines a second time. `solve_vrp.py` in #152 had that bug: fixed on #152's branch
+  (`b377d7a1e`, pushed, #152's text updated), this branch rebased onto it (the user, 2026-12-08).
 - Tests (29, both masters): the three-customer fleets (8 cases), the unserved customer, the capacities, the plain
   VRP, every route fitting its type on two fleets, a limited type from slacks, the binding truck limit, a capacity
   share, no type, the command line on two fleets. Whole suite 714 passed; pre-commit and pyright clean.
+
+As built, commit 3: the README's "Several vehicle types" section (the fleets, real C101_25 output, the truck limit,
+the starting routes and slacks), the files table, "Going further"'s fleet limit; `examples/README.md`'s line; the
+changelog under "Added". Open: `Q-161` (proving a fleet too small).

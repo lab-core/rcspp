@@ -47,6 +47,7 @@ On R201_25, whose wide windows let routes cycle, 7 of the 11 routes in the LP's 
 1. `0810e603d` the example on the package: `main`'s `vrp.py`, `cg/`, `instance_reader.py` and `__main__.py` removed; `instance.py`, `graph.py` and the new `column_generation.py`; `solve_vrp.py`; `tests/python/test_vrp.py` rewritten (20 tests, both masters); `mip` out of the test requirements, and its warning filters out of `conftest.py`
 2. `d5a4c2d90` ng-routes: `ng_neighborhoods` and `pricing_graph(..., ng_size)`, `--ng N`; tests: the neighbourhoods, cycles forbidden, the higher LP on R201_25
 3. `3bf8f0474` docs: `examples/python/vrp/README.md` (install, options, output, route relaxations, going further), the Python part of `examples/README.md`, the root `README.md`, the changelog
+4. `b377d7a1e` the log: INFO on the column generation's logger only; with the root logger at INFO, Gurobi's licence lines came twice
 
 ## Tests
 
