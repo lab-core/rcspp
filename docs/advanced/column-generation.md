@@ -98,8 +98,8 @@ pricer = GraphPricer(graph, [PricingStage("greedy"), PricingStage("simple")])
 cg.add_pricer(pricer, convexity_row=3)
 result = cg.run(solve_integer=True)
 
-print(result.status, result.objective)                  # Optimal 37.5
-print(result.integer_status, result.integer_objective)  # Optimal 44.0
+print(result.status, result.objective)                  # ColumnGenerationStatus.Optimal 37.5
+print(result.integer_status, result.integer_objective)  # SolverStatus.Optimal 44.0
 
 for column in cg.columns:
     print(column.id, column.cost, column.path_node_ids)  # 3 24.0 [0, 1, 2, 4] ...
@@ -109,7 +109,24 @@ for column in cg.columns:
 
 `ColumnGeneration(model)` takes a `highspy.Highs` or a `gurobipy.Model` as it is, and works on it
 through `HighspyMasterSolver` or `GurobipyMasterSolver` (`pip install rcspp[highspy]` or
-`rcspp[gurobipy]`).
+`rcspp[gurobipy]`).  The example's master, in gurobipy:
+
+<!-- docs test: gurobipy master -->
+```python
+import gurobipy as gp
+
+# The master, your own LP: each customer served once (rows 0 to 2), at most 3 vehicles
+# (row 3), and a dear slack per customer, so that the first LP is feasible.
+model = gp.Model()
+model.Params.OutputFlag = 0
+rows = [model.addLConstr(gp.LinExpr(), gp.GRB.EQUAL, 1.0) for _ in range(customers)]
+model.addLConstr(gp.LinExpr(), gp.GRB.LESS_EQUAL, 3.0)
+
+for row in rows:
+    model.addVar(obj=1000.0, column=gp.Column([1.0], [row]))
+
+model.Params.TimeLimit = 60.0  # for the integer solve
+```
 
 - **The rows are yours**, numbered from 0 in the model's order; a graph's arc rows refer to them.
   Do not delete rows during a run.
@@ -251,6 +268,7 @@ run, or reset it when `context.priced_duals is None`.
 
 Neame's smoothing, for example, prices a mix of the duals priced last and the LP's:
 
+<!-- docs test: fragment -->
 ```python
 from rcspp.column_generation import ColumnGeneration, ColumnGenerationParams
 
@@ -268,6 +286,8 @@ def neame(alpha):
     return stabilization
 
 
+# On a new model, built as in the first example: after its integer solve, that one is no
+# longer an LP.
 cg = ColumnGeneration(model, ColumnGenerationParams(stabilization=neame(0.5)))
 ```
 
@@ -312,6 +332,7 @@ read-only: copy it to change it.  The reduced costs
 leave out the convexity dual, which the threshold already holds.  It can still search a graph with the engine,
 and give the proof its own rule:
 
+<!-- docs test: fragment -->
 ```python
 from rcspp.column_generation import Pricer, PricingRequest, PricingResult
 
