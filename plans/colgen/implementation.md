@@ -189,3 +189,18 @@ on `speed.toml`), results in `speed-measurement.md`.
 | `proved` next to `status` | as `D-528`: `proved` decides | one field to read; `status` free to describe what happened |
 | commit order | the provided master solvers first, the API last | each commit stays small and the tests keep running; the API changes the tests most, so it comes once |
 | the branch's name | `feature/column-generation-v2-contracts` | `D-563`'s `-<layer>` |
+
+## 5. L3.2. Stabilization (`D-580`-`D-588`, `stabilization.md`)
+
+Branch `feature/column-generation-v2-stabilization`, from #144's head **once its review fixes are in** (not before:
+the user, 2026-12-08); its PR into `feature/column-generation-v2-package`. Each commit left uncommitted for the
+user's review, with its tests and docs; the package's tests at every commit, both master solvers. Before coding,
+re-read the loop as the fixes leave it (`_iterate`, `_price`, `_add_columns`, `_pricer_info`): the sketches were
+written on `6d16f489b`.
+
+| # | commit | content | decisions |
+|---|---|---|---|
+| 1 | `feat(column_generation): a pricer's proof in PricerInfo` | `PricerInfo.proved` from `PricingResult.proved` in `_pricer_info`; the statistics test (a pricer that proves, one that does not); "Following a run" names it | `D-583` |
+| 2 | `feat(column_generation): stabilization, the duals to price chosen by a callable` | `ColumnGenerationParams.stabilization`; `StabilizationContext` in `statistics.py`, exported; in `_iterate` the rounds (read-only view of the duals, the callable or the fallback, at the LP's duals by `np.array_equal`, mispricings counted, the time checked after each, `TimeLimit` when it ran out mid-rounds); `_price(priced_duals, lp_duals or None, ...)`: the threshold at the priced duals, the `ColumnArrays` type check moved before `_improving`; `_improving` (bincount, the same object when all kept) and `_kept` (the CSR slices, used for rows, arcs, nodes; check a Python pricer's columns without paths go through); `_checked_duals` (copy, shape, finite, three messages); `_MAX_MISPRICINGS = 10` and the warning once per run; `PricerInfo.new_columns` as added; `IterationInfo.mispricings`, `Statistics.mispricings`, the log; the loop's tests (`stabilization.md` §8); the docs' "Stabilization" section (contract, guarantees, the loop always ends, state across runs) | `D-580`-`D-586` |
+| 3 | `docs(column_generation): Neame's smoothing as an example of stabilization` | `neame(alpha)` and the Wentges sentence in the docs; the end-to-end test on the docs' 3 customers, `max_solutions = 1` (the file's `Toy` if it is that instance, else built in the test); the all-features run with `neame(0.5)` | `D-587` |
+| 4 | `docs: the changelog for stabilization` | `CHANGELOG.md`: the callable, the context, the counts | `D-588` |

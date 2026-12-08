@@ -3,7 +3,8 @@
 From `D-564` (a plug, none provided), on #144 as the review fixes leave it (`D-577`: a stage proves when its
 search's `SolveResult.proven` does). Code read at #144's head `6d16f489b` (`column_generation_loop.py`,
 `pricer.py`, `graph_pricer.py`, `statistics.py`, `params.py`, `docs/advanced/column-generation.md`). IDs for this
-chat: `D-580`+, `Q-150`+, `F-270`+. Status: **proposed, waiting for the user** (`Q-150`).
+chat: `D-580`+, `Q-150`+, `F-270`+. Status: **decided as recommended on every point** (the user, 2026-12-08:
+`D-580`-`D-588`); the commits in `implementation.md` §5; code waits for #144's review fixes.
 
 The prototype (scratch, outside the repo): a hand-written stabilized loop over `HighspyMasterSolver` and
 `GraphPricer`, the check and the filter as in §1, Neame smoothing (§8).

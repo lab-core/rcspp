@@ -87,10 +87,11 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   before rewrites (`D-567`). L2's plan written (`implementation.md` §4, 12 commits).
   **Next:** the user's review of #144 and of L2's plan, then L2's code, commit by commit.
 - **Stabilization's design (`refactor.md` L3.2, `T-2.4`, 2026-12-08; IDs `D-580`+, `Q-150`+, `F-270`+):**
-  `stabilization.md`, on #144 as its review fixes leave it; every point recommended, `Q-150` open; a prototype
-  loop in a scratch script found the numpy check exact to 1e-12 and a mispricing on the docs' 3-customer example
-  (`F-270`-`F-273`). **Next:** the user's decisions (`D-580`+), then the commits into `implementation.md`; code
-  only when the user says so, branch `feature/column-generation-v2-stabilization` from #144's head.
+  `stabilization.md`, read on #144's head `6d16f489b`; decided as recommended on every point (`D-580`-`D-588`);
+  a prototype loop in a scratch script found the numpy check exact to 1e-12 and a mispricing on the docs'
+  3-customer example (`F-270`-`F-273`); the 4 commits in `implementation.md` §5. **Next:** code once #144's
+  review fixes are in and the user says so, branch `feature/column-generation-v2-stabilization` from #144's head
+  (the sketches of the user's walk-through, 2026-12-08, re-read against the fixed code first).
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);
