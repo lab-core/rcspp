@@ -260,6 +260,15 @@ Branch `feature/column-generation-v2-vehicle-types` from #152's head `3bf8f0474`
 
 | # | commit | content | status |
 |---|---|---|---|
-| 1 | `refactor(examples): the VRP example's model helpers` | `add_row`, `add_variable`, `solution_values` in `column_generation.py` (highspy and gurobipy); `master_model` and `integer_routes` on them; tests | - |
+| 1 | `refactor(examples): the VRP example's model helpers` | `add_row`, `add_variable`, `solution_values` in `column_generation.py` (highspy and gurobipy); `master_model` and `integer_routes` on them; tests | staged, for review |
 | 2 | `feat(examples): a Python VRP example with several vehicle types` | `VehicleType` (`capacity_share`), `FLEETS` (`three-sizes` with at most 2 trucks), the model (rows, `<= max_vehicles` rows, starting routes on the cheapest unlimited type, slacks), one pricer per type with `convexity_row` when limited, the plan by type; `solve_vehicle_types.py` (`--fleet`, `--master`, `--max-solutions`, `--timeout`, `--no-integer`, `--ng`); the tests but the parser's | - |
 | 3 | `docs(examples): several vehicle types in the VRP example's README` | the README section, `examples/README.md`'s line, the changelog | - |
+
+As built, commit 1:
+
+- `new_model(master)` too (the empty model without its output), and `add_row(model, sense, rhs)` with `"="`,
+  `"<="`, `">="` instead of `D-613`'s `(lower, upper)`: Gurobi's ranged row (`addRange`) adds a variable of its
+  own, which shifted the variables' indices (the helpers' test caught it); the example needs no ranged row.
+- `add_row` and `add_variable` return the index; under gurobipy each call runs `model.update()` (cheap at these
+  sizes). Tests: the helpers under both masters (each sense, a variable on several rows, the values of a solve), an
+  unknown sense, an unknown master. Whole suite 685 passed; pre-commit and pyright clean; C101_25 unchanged.
