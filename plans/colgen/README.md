@@ -105,9 +105,9 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   #152 got a log fix (`b377d7a1e`, pushed); this branch rebased onto it: `2320319cc` (helpers), `8a03f3fb1` (the
   example), `613b05adb` (the LP's slacks, `D-614`), `0234c560a` (the README); pushed, **PR #153** (draft, into
   #152's branch, the user assigned), text `vehicle-types-pr.md`. **The docs PR** (`D-612`, `D-615`,
-  `implementation.md` §8) on `feature/column-generation-v2-docs` from #153's head, in `../rcspp-dev`: commit 1
-  (the docs test) `2482b688f`; commit 2 (the hand-written loop out) staged, not committed. **Next:** the user's
-  review of commit 2, the push and the PR.
+  `implementation.md` §8): `2482b688f` (the docs test), `5db4dfaf4` (the hand-written loop out); pushed, **PR
+  #154** (draft, into #153's branch, the user assigned), text `docs-pr.md`. **L4 done:** #152, #153, #154 stacked
+  on #150. **Next (`D-610`):** the reviews of the stack, then the runner (`D-608`).
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);
@@ -246,6 +246,7 @@ Colleague-facing summaries (2026-10-21): French <https://claude.ai/artifact/CZfD
 | `stabilization-pr.md` | PR #150's description, as posted | before editing #150's description |
 | `examples-pr.md` | PR #152's description (L4.1, the Python VRP example), as posted | before editing #152's description |
 | `vehicle-types-pr.md` | PR #153's description (L4.2, several vehicle types), as posted | before editing #153's description |
+| `docs-pr.md` | PR #154's description (L4.3, the docs test, the hand-written loop out), as posted | before editing #154's description |
 | `stabilization-review.md` | PR #150's review: checks run, findings `F-274`-`F-285` with fixes, what is sound | before fixing #150 |
 
 ## Project conventions that apply here

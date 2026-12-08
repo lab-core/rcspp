@@ -314,7 +314,7 @@ Branch `feature/column-generation-v2-docs` from #153's head `0234c560a`, in `../
 | # | commit | content | status |
 |---|---|---|---|
 | 1 | `test(column_generation): the docs page's example runs as shown` | `tests/python/test_column_generation_docs.py` from #137, ported; the page: comments as printed, a gurobipy master block, the `MyPricer` block a fragment | `2482b688f` |
-| 2 | `docs(column_generation): the hand-written loop out of the column generation page` | "Minimal Python CG loop" removed; the `PricingPool` sentence; the examples' line; the quickstart's loop pointing to the page | staged, for review |
+| 2 | `docs(column_generation): the hand-written loop out of the column generation page` | "Minimal Python CG loop" removed; the `PricingPool` sentence; the examples' line; the quickstart's loop pointing to the page | `5db4dfaf4` |
 
 As built, commit 1:
 
@@ -335,3 +335,6 @@ sentence on the hand-written loop replaced by the examples' line (plain path, ou
 quickstart's "Column generation loop" became "Column generation": rows on arcs, `update_reduced_costs`, a link to
 the page. No link pointed to the removed headings. The Sphinx build needs Doxygen's XML (not on this machine):
 not run; markdownlint clean, docs test 4 passed.
+
+Pushed 2026-12-08: PR #154 (draft, into `feature/column-generation-v2-vehicle-types`, the user assigned), text
+`docs-pr.md`. Whole suite 720 passed at the head.
