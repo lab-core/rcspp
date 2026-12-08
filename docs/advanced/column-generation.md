@@ -32,7 +32,9 @@ find only negative-RC columns.
 `rcspp.column_generation` runs the whole loop: it solves the master LP, prices its duals on
 resource graphs, adds the columns found, and stops when no column improves.  The master is your
 own LP model, built in highspy or gurobipy; the package adds its columns and reads its duals.
-The sections after this one show the loop written by hand, with the library's parts.
+Two complete examples, the vehicle routing problem with time windows with one vehicle type or
+several, are in the repository's `examples/python/` (see `examples/python/vrp/README.md`).  The
+sections after this one show the library's other pricing parts.
 
 ### A run
 
@@ -352,58 +354,9 @@ class MyPricer(Pricer):
 
 ## Your own loop
 
-The package is built on the parts below; use them directly for a loop of your own.
-
-### Minimal Python CG loop
-
-```python
-import math
-from rcspp.graph import ResourceGraph
-from rcspp.resource import (
-    AdditionExtensionFunction, MinMaxFeasibilityFunction,
-    ValueCostFunction, ValueDominanceFunction,
-)
-
-# Build graph
-rg = ResourceGraph()
-rg.add_real_resource(
-    AdditionExtensionFunction(),
-    MinMaxFeasibilityFunction(0.0, math.inf),
-    ValueCostFunction(),
-    ValueDominanceFunction(),
-)
-
-n_customers = 5
-for i in range(n_customers + 2):
-    rg.add_node(i, source=(i == 0), sink=(i == n_customers + 1))
-
-for i in range(n_customers + 1):
-    for j in range(1, n_customers + 2):
-        if i != j:
-            dist = distance_matrix[i][j]
-            # Row: this arc "visits" customer j → constraint index j-1
-            rg.add_arc(
-                (dist,), i, j, cost=dist,
-                rows=[(j - 1, 1.0)] if 1 <= j <= n_customers else [],
-            )
-
-# CG loop
-duals = [0.0] * n_customers
-
-while True:
-    rg.update_reduced_costs(duals, cost_index=0)
-    result = rg.solve(upper_bound=-1e-9)
-
-    if not result.solutions:
-        break   # LP optimal
-
-    for sol in result.solutions:
-        master.add_column(sol.column)
-
-    duals = master.solve_and_get_duals()
-```
-
----
+The parts below are for a loop of your own, with a graph `rg` whose arcs carry the master's rows
+and a master of yours.  The package does not use `PricingPool` yet: it keeps every column it
+generates in the model.
 
 ### `PricingPool` — column pool with activity tracking
 
