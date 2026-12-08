@@ -800,6 +800,33 @@ def test_the_context_is_read_only() -> None:
         context.iteration = 5  # type: ignore[misc]
 
 
+@pytest.mark.parametrize("stabilization", ["none", "lp duals", "doubled"])
+def test_a_pricer_cannot_change_the_duals_it_prices(stabilization: str) -> None:
+    # Without a stabilization, at the LP's duals and at stabilized ones: the next
+    # stabilization sees what was priced.
+    toy = CoverWithTwoPaths()
+
+    def writing(duals: FloatArray, request: PricingRequest) -> PricingResult:
+        duals[0] = -1.0
+        return proven_none()
+
+    toy.pricer.respond = writing
+
+    if stabilization == "none":
+        loop = ColumnGeneration(toy.solver)
+        loop.add_pricer(toy.pricer)
+    elif stabilization == "lp duals":
+        loop = toy.loop(lambda context: None)
+    else:
+        loop = toy.loop(doubled_until_a_mispricing)
+
+    with pytest.raises(ValueError, match="read-only"):
+        loop.run()
+
+    priced = 2 * FIRST_DUAL if stabilization == "doubled" else FIRST_DUAL
+    assert toy.pricer.seen_duals[0].tolist() == [priced]
+
+
 def test_the_duals_returned_are_copied() -> None:
     # The stabilization changes its array once returned: the loop priced its own copy.
     toy = CoverWithTwoPaths()

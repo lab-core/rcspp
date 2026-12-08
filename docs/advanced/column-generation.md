@@ -307,7 +307,8 @@ A pricer of your own subclasses `Pricer`: `price(duals, request)` returns a `Pri
 its columns as a `ColumnArrays` (built from numpy arrays: `ColumnArrays(costs, reduced_costs,
 starts, row_indices, values)`) and `proved=True` when it proves that no column below
 `request.reduced_cost_threshold` exists beyond those returned.  Only `PricingResult.proved`
-counts: `ColumnArrays(proven=...)` is information, which the loop never reads.  The reduced costs
+counts: `ColumnArrays(proven=...)` is information, which the loop never reads.  `duals` is
+read-only: copy it to change it.  The reduced costs
 leave out the convexity dual, which the threshold already holds.  It can still search a graph with the engine,
 and give the proof its own rule:
 

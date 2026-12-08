@@ -96,7 +96,7 @@ class Pricer(ABC):
         :class:`~rcspp.column_generation.MasterSolver` gives them.
 
         Args:
-            duals: The duals.
+            duals: The duals, read-only: copy them to change them.
             request: The threshold and the time limit.
 
         Returns:

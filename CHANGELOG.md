@@ -466,8 +466,9 @@ New features are summarised, with a pointer to where they are documented.
     exists. A stage is a `PricingStage` (an algorithm, its params, a direction) or a function
     of the user's; a stage proves when its search's result does (`SolveResult.proven`), which
     a heuristic does only when it tried every path. A pricer written in Python subclasses
-    `Pricer`, returns a `ColumnArrays` and decides its own proof. A pricer's convexity row (a
-    fleet size, say) gets a 1 in each of its columns, and its dual is the pricer's threshold.
+    `Pricer`, gets the duals read-only, returns a `ColumnArrays` and decides its own proof.
+    A pricer's convexity row (a fleet size, say) gets a 1 in each of its columns, and its dual
+    is the pricer's threshold.
   - **The run** ends `Optimal` only when every pricer proved that no improving column exists;
     otherwise `NotProven`, or on a limit (`timeout_s`, `max_iterations`), an infeasible or
     unbounded master, or `on_iteration` returning `True` (`Stopped`, unless that iteration

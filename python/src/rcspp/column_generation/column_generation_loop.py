@@ -385,9 +385,12 @@ class ColumnGeneration:
                         )
                         warned = True
 
+                # The pricers get read-only duals: what they price is what the next
+                # stabilization sees.
+                priced_duals = lp_duals if stabilized is None else _read_only(stabilized)
                 new_columns, proven, pricers, seconds, searched, added = self._price(
-                    duals if stabilized is None else stabilized,
-                    None if stabilized is None else duals,
+                    priced_duals,
+                    None if stabilized is None else lp_duals,
                     start,
                     reduced_cost_tolerance,
                     wants_info or params.stabilization is not None,
@@ -395,7 +398,6 @@ class ColumnGeneration:
                 adding_seconds += added
                 iteration_pricing_seconds += seconds
                 iteration_search_seconds += searched
-                priced_duals = lp_duals if stabilized is None else _read_only(stabilized)
                 priced_pricers = pricers
 
                 # A round at the LP's duals, or one that added columns, ends the iteration.
