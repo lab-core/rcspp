@@ -213,8 +213,8 @@ test is not here (`D-611`).
 
 | # | commit | content | status |
 |---|---|---|---|
-| 1 | `feat(examples): the Python VRP example on the column generation package` | `main`'s `vrp.py`, `cg/`, `instance_reader.py`, `__main__.py` removed; `instance.py`, `graph.py`, `__init__.py` from #137 as they are; `column_generation.py` new: `master_model` (the rows and the starting routes as the model's own variables, highspy or gurobipy), `column_generation` (one `"simple"` stage, `max_solutions`, `timeout_s`, `log_frequency`), `integer_routes` (the model's values: the starting variables, then `cg.columns`); `solve_vrp.py`: `--master` highspy by default, the log at `log_frequency=1` on stdout, `run(solve_integer=...)`; `test_vrp.py` from #137, ported (20 tests, both masters); `mip` out of the requirements and its filters out of `conftest.py` (as on #137) | staged, for review |
-| 2 | `feat(examples): ng-routes in the Python VRP example` | `pricing_graph(..., ng_size=0)`: each customer's `ng_size` nearest (itself first, as the benchmark's `ng_neighborhoods`), a `"bitset"` resource last; `--ng N`; tests | - |
+| 1 | `feat(examples): the Python VRP example on the column generation package` | `main`'s `vrp.py`, `cg/`, `instance_reader.py`, `__main__.py` removed; `instance.py`, `graph.py`, `__init__.py` from #137 as they are; `column_generation.py` new: `master_model` (the rows and the starting routes as the model's own variables, highspy or gurobipy), `column_generation` (one `"simple"` stage, `max_solutions`, `timeout_s`, `log_frequency`), `integer_routes` (the model's values: the starting variables, then `cg.columns`); `solve_vrp.py`: `--master` highspy by default, the log at `log_frequency=1` on stdout, `run(solve_integer=...)`; `test_vrp.py` from #137, ported (20 tests, both masters); `mip` out of the requirements and its filters out of `conftest.py` (as on #137) | `0810e603d` |
+| 2 | `feat(examples): ng-routes in the Python VRP example` | `pricing_graph(..., ng_size=0)`: each customer's `ng_size` nearest (itself first, as the benchmark's `ng_neighborhoods`), a `"bitset"` resource last; `--ng N`; tests | staged, for review |
 | 3 | `docs(examples): the Python VRP example's README` | `vrp/README.md` shorter, one vehicle type; `examples/README.md`'s Python part; the root `README.md` and `docs/index.md`, Python side (`D-606`); `CHANGELOG.md` | - |
 
 As built, commit 1:
@@ -226,3 +226,12 @@ As built, commit 1:
 - No time limit on the integer solve (`--integer-timeout` out, `D-560`); `column_generation.py` is ~130 lines with
   its docstrings, not ~60.
 - `test_command_line_needs_a_master` became `..._highspy_by_default`; the iteration lines checked through `caplog`.
+
+As built, commit 2:
+
+- `ng_neighborhoods(instance, ng_size)` public in `graph.py`; the arcs' ng value an empty set; the docstring and
+  `--ng`'s help say large sizes are slow (`F-153`: 8 a good start, about 16 the most on 25 customers, elementary
+  on about 10). `C101_25 --ng 25` ran over 10 min, as `F-153` says.
+- R201_25: LP 449.6598 without, 461.3023 with ng 8 (as `F-153`); C101_25 and R101_25 the same LP either way.
+- Tests (23): the neighbourhoods on the tiny instance; cycles with large duals without ng, none with ng 3; the
+  command line on R201_25 with and without `--ng 8`. Whole suite 682 passed; pre-commit and pyright clean.

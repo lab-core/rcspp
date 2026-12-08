@@ -134,7 +134,7 @@ The L1.x ids above keep their old numbers, now in L2.
 
 | # | task | size | status |
 |---|---|---|---|
-| L4.1 | The Python VRP example, simplest: a highspy model with its rows and slacks, a graph, `ColumnGeneration(model)`, `add_pricer`, `run()`, print (`examples/python/vrp/column_generation.py`, 180 lines today). **Shaped 2026-12-08: `D-603`, layout `D-604`.** Code from 2026-12-08 on `feature/column-generation-v2-examples` (from #150's `0552f58ef`, `D-611`), `implementation.md` §6: commit 1 staged for review | S | in progress |
+| L4.1 | The Python VRP example, simplest: a highspy model with its rows and slacks, a graph, `ColumnGeneration(model)`, `add_pricer`, `run()`, print (`examples/python/vrp/column_generation.py`, 180 lines today). **Shaped 2026-12-08: `D-603`, layout `D-604`.** Code from 2026-12-08 on `feature/column-generation-v2-examples` (from #150's `0552f58ef`, `D-611`), `implementation.md` §6: commit 1 `0810e603d`, commit 2 (ng-routes) staged for review | S | in progress |
 | L4.2 | Vehicle types as the several-pricers example. **Shaped 2026-12-08: `D-605`** (after L4.1, before L5) | S | - |
 | L4.3 | The docs (`D-576`): the package's section of `docs/advanced/column-generation.md` and its API entry in #144, the hand-written loop kept as "Your own loop"; each later feature PR brings its own docs; the docs test and the rest in L4 (`D-606`) | M | in #144, for review |
 
