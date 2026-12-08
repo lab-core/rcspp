@@ -343,7 +343,7 @@ lower reduced cost than the best one returned or, when none is returned, that no
 the search's own. The loop reads it only when no pricer returns a column, to end the run `Optimal`
 or `NotProven`. `PricingResult(proven=...)` overrides the columns' flag, without building them
 again; left at `None`, the columns' flag counts. The reduced costs leave out the convexity dual,
-which the threshold already holds.
+which the threshold already holds. `duals` is read-only: copy it to change it.
 
 The columns are in compressed sparse column form: column `j`'s rows are
 `row_indices[column_starts[j]:column_starts[j + 1]]`, with the matching `row_coefficients`, so
