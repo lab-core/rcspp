@@ -19,20 +19,43 @@ def sink(instance: Instance) -> int:
     return len(instance.customers)
 
 
+def ng_neighborhoods(instance: Instance, ng_size: int) -> dict[int, set[int]]:
+    """Each customer's ``ng_size`` nearest customers: itself, then the ``ng_size - 1``
+    nearest others (ties by number); the depot and the sink none.
+
+    The customer comes first even when others share its spot: the engine adds it to its
+    neighbourhood anyway, which would then hold one customer too many.
+    """
+    depot = instance.depot
+    neighborhoods: dict[int, set[int]] = {depot.number: set(), sink(instance): set()}
+
+    for customer in instance.customers[1:]:
+        others = sorted(
+            (distance(customer, other), other.number)
+            for other in instance.customers[1:]
+            if other is not customer
+        )
+        nearest = {number for _, number in others[: ng_size - 1]}
+        neighborhoods[customer.number] = {customer.number, *nearest}
+
+    return neighborhoods
+
+
 def pricing_graph(
     instance: Instance,
     capacity: float | None = None,
     fixed_cost: float = 0.0,
     cost_per_distance: float = 1.0,
     max_distance: float = math.inf,
+    ng_size: int = 0,
 ) -> ResourceGraph:
     """A route is a path from the depot (node 0) to the sink, through customers 1 to n.
 
     Resources: the cost; the time, within each customer's window (travel plus the service at
     the customer left); the load, within the capacity; and, with ``max_distance``, the
-    distance driven. Nothing keeps a route from visiting a customer twice: column generation
-    over these routes gives a weaker bound than over elementary ones, and a faster search
-    (see ``presets`` for the elementary and ng-path resources).
+    distance driven. Without ``ng_size``, nothing keeps a route from visiting a customer twice:
+    column generation over these routes gives a weaker bound than over elementary ones, and a
+    faster search.
 
     The master has one row per customer, row ``i - 1`` for customer ``i``: an arc out of a
     customer covers its row.
@@ -45,6 +68,12 @@ def pricing_graph(
         cost_per_distance: The cost of each unit of distance driven.
         max_distance: The longest route allowed; none by default, and then the graph has no
             distance resource.
+        ng_size: With ng-routes, the size of each customer's neighbourhood: a route may not
+            visit a customer again while it remembers it, and it forgets it on reaching a
+            customer outside its neighbourhood. 0 (the default) allows every cycle. The
+            search slows down quickly as it grows: 8 is a good start, 16 about the most on 25
+            customers. The number of customers forbids every cycle, as elementary routes,
+            which finish only on about 10 customers.
     """
     depot = instance.depot
     end = sink(instance)
@@ -66,6 +95,9 @@ def pricing_graph(
 
     if limits_distance:
         presets.add_capacity_resource(graph, "real", max_distance)
+
+    if ng_size > 0:
+        presets.add_ng_path_resource(graph, "bitset", ng_neighborhoods(instance, ng_size))
 
     # The nodes.
     graph.add_node(depot.number, source=True)
@@ -94,10 +126,14 @@ def pricing_graph(
             if origin is depot:
                 cost += fixed_cost
 
-            consumption = [cost, origin.service_time + length, destination.demand]
+            consumption: list[float | set[int]] = [cost, origin.service_time + length, destination.demand]
 
             if limits_distance:
                 consumption.append(length)
+
+            # The ng memory is read from the arc's ends: its value on the arc is empty.
+            if ng_size > 0:
+                consumption.append(set())
 
             graph.add_arc(tuple(consumption), origin.number, node, cost, rows)
 

@@ -24,7 +24,7 @@ from vrp.column_generation import (  # noqa: E402
     integer_routes,
     master_model,
 )
-from vrp.graph import pricing_graph, sink  # noqa: E402
+from vrp.graph import ng_neighborhoods, pricing_graph, sink  # noqa: E402
 from vrp.instance import Customer, Instance, find_instance, read_solomon  # noqa: E402
 
 from rcspp._core.graph import Solution  # noqa: E402
@@ -183,6 +183,33 @@ def test_subproblem_on_c101_5() -> None:
         assert route.path_node_ids[-1] == sink(instance)
 
 
+def test_ng_neighborhoods() -> None:
+    """Each customer itself, then its nearest, ties by number; the depot and the sink
+    none."""
+    neighborhoods = ng_neighborhoods(tiny_instance(), 2)
+
+    assert neighborhoods == {0: set(), 4: set(), 1: {1, 3}, 2: {2, 3}, 3: {3, 1}}
+
+
+def test_ng_routes_forbid_cycles() -> None:
+    """With large duals, the cheapest routes revisit customers; with every customer in
+    every neighbourhood, none does."""
+    instance = tiny_instance()
+
+    def revisits(ng_size: int) -> bool:
+        graph = pricing_graph(instance, ng_size=ng_size)
+        graph.update_reduced_costs({row: 100.0 for row in range(3)})
+        routes = graph.solve().solutions
+        assert routes
+        return any(
+            len(set(customers_of(route, instance))) < len(customers_of(route, instance))
+            for route in routes
+        )
+
+    assert revisits(0)
+    assert not revisits(3)
+
+
 # MARK: Column generation
 
 
@@ -280,6 +307,17 @@ def test_command_line_without_integer_solve(capsys: pytest.CaptureFixture[str]) 
 
     assert "Optimal: LP" in output
     assert "Integer solve" not in output
+
+
+def test_command_line_ng_routes_raise_the_bound(capsys: pytest.CaptureFixture[str]) -> None:
+    """On R201_25, whose wide windows let routes cycle, ng-routes give a higher LP."""
+    pytest.importorskip("highspy")
+    solve_vrp.main(["R201_25", "--no-integer"])
+    solve_vrp.main(["R201_25", "--no-integer", "--ng", "8"])
+    output = capsys.readouterr().out
+
+    assert "Optimal: LP 449.6598" in output
+    assert "Optimal: LP 461.3023" in output
 
 
 def test_command_line_highspy_by_default() -> None:
