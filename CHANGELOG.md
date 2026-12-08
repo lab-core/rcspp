@@ -517,6 +517,11 @@ New features are summarised, with a pointer to where they are documented.
   (the C++ `should_stop` callback), and a bucket copy stays a `BucketAlgorithmParams`. A copy of
   `rcspp.graph.BucketAlgorithmParams` has C++ parameters of its own, where Python's default copy
   shared them.
+- **A Python VRP example with several vehicle types** (`examples/python/solve_vehicle_types.py`):
+  one pricing graph and one pricer per type, each type with its capacity, fixed cost per route,
+  cost per distance, and optionally a longest route and a vehicle limit (a row of the model, the
+  pricer's convexity row); the integer plan says how many vehicles of each type to use, and which
+  customers no vehicle serves. See `examples/python/vrp/README.md`.
 
 ### Fixed
 
