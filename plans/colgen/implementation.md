@@ -251,3 +251,15 @@ Checked by the user by hand (2026-12-08). Why ng 8 raises R201_25's LP: without 
 generated routes have a cycle, and 7 of the 11 routes in the LP's solution do (e.g. `[0, 11, 19, 11, 19, 11, 19, 7,
 18, 7, 8, 6, 8, 6, 26]` at 0.2): a route visiting a customer twice covers its row twice, at no extra demand on
 the others. With ng 8, 630 of 1,379 still have a cycle (outside the neighbourhoods), none in the LP's solution.
+
+## 7. L4.2. Several vehicle types (`D-605`, `D-612`, `D-613`)
+
+Branch `feature/column-generation-v2-vehicle-types` from #152's head `3bf8f0474`, in `../rcspp-dev`; its PR into
+`feature/column-generation-v2-examples`. Each commit left uncommitted for the user's review. Ported from #137's
+`vehicle_types.py`, `solve_vehicle_types.py`, `test_vrp_vehicle_types.py`.
+
+| # | commit | content | status |
+|---|---|---|---|
+| 1 | `refactor(examples): the VRP example's model helpers` | `add_row`, `add_variable`, `solution_values` in `column_generation.py` (highspy and gurobipy); `master_model` and `integer_routes` on them; tests | - |
+| 2 | `feat(examples): a Python VRP example with several vehicle types` | `VehicleType` (`capacity_share`), `FLEETS` (`three-sizes` with at most 2 trucks), the model (rows, `<= max_vehicles` rows, starting routes on the cheapest unlimited type, slacks), one pricer per type with `convexity_row` when limited, the plan by type; `solve_vehicle_types.py` (`--fleet`, `--master`, `--max-solutions`, `--timeout`, `--no-integer`, `--ng`); the tests but the parser's | - |
+| 3 | `docs(examples): several vehicle types in the VRP example's README` | the README section, `examples/README.md`'s line, the changelog | - |

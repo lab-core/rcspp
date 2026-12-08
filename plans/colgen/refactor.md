@@ -135,7 +135,7 @@ The L1.x ids above keep their old numbers, now in L2.
 | # | task | size | status |
 |---|---|---|---|
 | L4.1 | The Python VRP example, simplest: a highspy model with its rows and slacks, a graph, `ColumnGeneration(model)`, `add_pricer`, `run()`, print (`examples/python/vrp/column_generation.py`, 180 lines today). **Shaped 2026-12-08: `D-603`, layout `D-604`.** Code from 2026-12-08 on `feature/column-generation-v2-examples` (from #150's `0552f58ef`, `D-611`), `implementation.md` §6: commits `0810e603d`, `d5a4c2d90`, `3bf8f0474`; checked by hand by the user; pushed, PR #152 (draft, into #150's branch; text `examples-pr.md`) | S | x (PR #152) |
-| L4.2 | Vehicle types as the several-pricers example. **Shaped 2026-12-08: `D-605`** (after L4.1, before L5); its own branch and PR on L4.1's (`D-612`) | S | - |
+| L4.2 | Vehicle types as the several-pricers example. **Shaped 2026-12-08: `D-605`** (after L4.1, before L5); its own branch and PR on L4.1's (`D-612`); shaped `D-613`, `implementation.md` §7; code from 2026-12-08 | S | in progress |
 | L4.3 | The docs (`D-576`): the package's section of `docs/advanced/column-generation.md` and its API entry in #144, the hand-written loop kept as "Your own loop"; each later feature PR brings its own docs; the docs test and the rest in L4 (`D-606`), their own PR after L4.2 (`D-612`) | M | in #144, for review |
 
 ### L5. The C++ example and the speed gate (`D-533`)
