@@ -637,6 +637,7 @@ class ColumnGeneration:
         Raises:
             TypeError: When a pricer's answer is not a :class:`PricingResult`, or its columns
                 not a :class:`ColumnArrays`.
+            ValueError: When a column already has an entry in its pricer's convexity row.
         """
         pricers: list[PricerInfo] = []
         number_of_new_columns = 0
@@ -672,6 +673,13 @@ class ColumnGeneration:
                     f"PricingResult.columns: expected a ColumnArrays, got {type(columns).__name__}"
                 )
 
+            # The loop puts the convexity entry in: checked before any column is dropped, so
+            # that a broken pricer is caught whatever the duals.
+            if convexity_row is not None and (columns.row_indices == convexity_row).any():
+                raise ValueError(
+                    "ColumnGeneration: a column already has an entry in its pricer's convexity row"
+                )
+
             # Stabilized duals: a column that does not improve at the LP's would not move the
             # LP now.
             if lp_duals is not None:
@@ -702,7 +710,6 @@ class ColumnGeneration:
 
         Raises:
             TypeError: When the master solver does not return an index.
-            ValueError: When a column already has an entry in the convexity row.
         """
         if len(columns) == 0:
             return 0.0
@@ -713,11 +720,6 @@ class ColumnGeneration:
         convexity_row = self._pricers[pricer][1]
 
         if convexity_row is not None:
-            if (row_indices == convexity_row).any():
-                raise ValueError(
-                    "ColumnGeneration: a column already has an entry in its pricer's convexity row"
-                )
-
             column_starts, row_indices, row_coefficients = _with_convexity_entries(
                 column_starts, row_indices, row_coefficients, convexity_row
             )
