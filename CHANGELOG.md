@@ -479,9 +479,10 @@ New features are summarised, with a pointer to where they are documented.
     generated column's index in the model, its pricer, cost and path; `on_iteration` and a log
     (`log_frequency`) that see each iteration's times, columns, duals and what each pricer and
     stage did.
-  - **The master solvers** keep the model an LP (integer variables are refused), set only the
-    time limit of each LP solve and put the user's back, take maximizing models, and handle
-    Ctrl-C. Install them with `pip install rcspp[highspy]` or `rcspp[gurobipy]`.
+  - **The master solvers** keep the model an LP (integer variables are refused, and an LP solve
+    raises `ValueError` on a variable marked integer since: mark them after the last run), set
+    only the time limit of each LP solve and put the user's back, take maximizing models, and
+    handle Ctrl-C. Install them with `pip install rcspp[highspy]` or `rcspp[gurobipy]`.
 
   The classes' docstrings document it.
 - **The C++ pool classes have a public Python home**: `SolutionPool`, `FilteredSolutionPool`,

@@ -208,6 +208,10 @@ class ColumnGeneration:
     def run(self, solve_integer: bool = False) -> ColumnGenerationResult:
         """Runs column generation until convergence or a limit.
 
+        The model must stay an LP during a run: mark variables integer (the user's own, or
+        generated columns through :attr:`columns`) after the last run, and back to continuous
+        before running again.
+
         Args:
             solve_integer: Then solves the model once more, however the loop ended, with the
                 generated columns integer (:meth:`MasterSolver.solve_integer`): a heuristic,
@@ -220,7 +224,8 @@ class ColumnGeneration:
         Raises:
             NotImplementedError: When ``solve_integer`` is true and the master solver has no
                 integer solve, before the loop starts.
-            ValueError: When the master solver's duals are not one value per row.
+            ValueError: When the master solver's duals are not one value per row; from the
+                provided master solvers, when the model is no longer an LP.
             IndexError: When a pricer's convexity row is not a row of the master.
             TypeError: When a solve of the master solver answers anything but a
                 :class:`SolverStatus`.
