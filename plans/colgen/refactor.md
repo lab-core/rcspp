@@ -54,7 +54,7 @@ the replay says otherwise. A cap on the columns kept (best N, in the same call) 
 | what | where |
 |---|---|
 | the old stack, everything dropped | its 19 branches, untouched, plus `simplification.md` §5.1's backups (the user's go) |
-| the benchmark line (`D-532`) | `feature/column-generation-replay` (#137) as is; moved onto the new stack later, if wanted |
+| the benchmark line (`D-532`, `D-602`) | `feature/column-generation-replay` (#137) as is; never on `main`: rethought on a branch or repository of our own |
 | the new stack | from `main`, one PR per layer (`D-526`); each layer **ports** from the old stack what it keeps: nothing is "removed", it is not brought over |
 | the plan | `feature/column-generation`, the plan block on the new stack's head once it exists (`D-370`) |
 
@@ -90,8 +90,8 @@ built (files, commits, tests): `implementation.md`, one layer at a time.
 | L0.5 | One binding call, `SolveResult.column_arrays(threshold) -> ColumnArrays` (`D-536`, `D-562`), node ids kept (`D-566`), a constructor from numpy arrays, no copy into numpy: PR #143 | M | x |
 | L0.6 | Any other binding the profile asks for: none (`update_reduced_costs` 0.001 s per 14 calls) | - | x |
 | L0.7 | The core and binding changes the package needs, ported (`solution.hpp`, `solve_result.hpp`, `graph.py`; `active_call.hpp` with L5): PR #143 | M | x |
-| L0.8 | A small timing script that outlives the benchmark (`Q-106`'s check): **moved to L5.2** (`implementation.md` L0: neither the package nor the C++ example's bindings exist on the new stack before L2, L5) | S | - |
-| L0.9 | **The precise measurement (the user, 2026-12-06):** on the prototype (`test/column-generation-column-arrays`), the home server; per run master (LP solves), search (the engine's `graph.solve`), column add and **overhead** (total minus master minus search), in total, per iteration and per 1,000 columns, package against C++ bindings (native as reference); C101, R201, RC201 at 25, 50, 100; (a) forward exact ng 8, (b) a heuristic stage then buckets without half-way; 5 rounds, median and spread, 30 min limit. Decides `Q-106`'s rule, stated on the overhead; repeated at L1.8 and L5.2 by L0.8's script. IDs for its chat: `D-570`+, `Q-140`+, `F-250`+. **2026-12-06:** timers in every layer (`99bf42d50` on the prototype, local), plan, analysis and trial done (`speed-measurement.md`); the first server run ran out of memory (buckets without half-way on the full graph, `F-254`): both pricings on ng 8, the buckets with a half-way point (`D-570`), the exact stages capped at 1,000 columns per round and forward without R201 and RC201 at 100 (`D-571`, proposed); **2026-12-07:** the server run done, 240 rounds (`speed-measurement.md` §7): the package's extra time 0.64-1.16 ms per iteration (`F-258`-`F-262`); `Q-106`'s threshold proposed (`D-572`); the same on the code before the column arrays, and both at 10,000 columns per call (`speed-many.toml`, §9): the per-column cost gone, the fixed per-iteration cost unchanged (`F-264`-`F-267`) | M | ~ |
+| L0.8 | A small timing script that outlives the benchmark (`Q-106`'s check): **moved to L5.2** (`implementation.md` L0: neither the package nor the C++ example's bindings exist on the new stack before L2, L5). **Merged into L5.2 (`D-600`)** | S | x |
+| L0.9 | **The precise measurement (the user, 2026-12-06):** on the prototype (`test/column-generation-column-arrays`), the home server; per run master (LP solves), search (the engine's `graph.solve`), column add and **overhead** (total minus master minus search), in total, per iteration and per 1,000 columns, package against C++ bindings (native as reference); C101, R201, RC201 at 25, 50, 100; (a) forward exact ng 8, (b) a heuristic stage then buckets without half-way; 5 rounds, median and spread, 30 min limit. Decides `Q-106`'s rule, stated on the overhead; repeated at L1.8 and L5.2 by L0.8's script. IDs for its chat: `D-570`+, `Q-140`+, `F-250`+. **2026-12-06:** timers in every layer (`99bf42d50` on the prototype, local), plan, analysis and trial done (`speed-measurement.md`); the first server run ran out of memory (buckets without half-way on the full graph, `F-254`): both pricings on ng 8, the buckets with a half-way point (`D-570`), the exact stages capped at 1,000 columns per round and forward without R201 and RC201 at 100 (`D-571`, proposed); **2026-12-07:** the server run done, 240 rounds (`speed-measurement.md` §7): the package's extra time 0.64-1.16 ms per iteration (`F-258`-`F-262`); `Q-106`'s threshold proposed (`D-572`); the same on the code before the column arrays, and both at 10,000 columns per call (`speed-many.toml`, §9): the per-column cost gone, the fixed per-iteration cost unchanged (`F-264`-`F-267`) ; the rule accepted 2026-12-08 (`D-572`) | M | x |
 
 ### L1. The package, moved and cut (`D-567`; commits in `implementation.md` §3)
 
@@ -116,9 +116,9 @@ built (files, commits, tests): `implementation.md`, one layer at a time.
 | L2.2 | `ColumnGeneration(model, params)`, `add_pricer`, `run()` and `run()` again; starting columns are the user's own variables (`D-558`) | M | x (PR #144, L2 commit 7) |
 | L2.3 | `on_iteration(info) -> bool` (`D-552`), statistics without switches (`D-525`, `D-561`), the log (`log_frequency`) | M | x (PR #144, L2 commit 9, 10) |
 | L2.4 | The result: status, `objective` (when the master has it), iterations, statistics (`D-553`); `cg.columns` (`D-554`); `run(solve_integer=True)` when the master has it, `integer_status`, `integer_objective` (`D-559`, `D-560`) | S | x (PR #144, L2 commit 11) |
-| L2.5 | The package's per-iteration Python cost measured (statistics off and on), C201_50 | S | - |
+| L2.5 | The package's per-iteration Python cost measured (statistics off and on), C201_50. **Merged into L5.2 (`D-600`); no switch to toggle (`D-601`)** | S | x |
 | L2.6 | The master's handling (`Q-130`): decided, `D-556` | - | x |
-| L1.8 | L0.8 again: the package's pricing within the rule of `Q-106` on the replay | S | - |
+| L1.8 | L0.8 again: the package's pricing within the rule of `Q-106` on the replay. **Merged into L5.2 (`D-600`)** | S | x |
 
 The L1.x ids above keep their old numbers, now in L2.
 
@@ -143,7 +143,7 @@ The L1.x ids above keep their old numbers, now in L2.
 | # | task | size | status |
 |---|---|---|---|
 | L5.1 | The C++ example and its bindings ported, minus the dropped features (bound, initialization, big-M, debug checks), low review | L | - |
-| L5.2 | The speed gate: L0.8 and the VRP example on both, `Q-106`'s rule; when met, the C++ example leaves the stack for a side branch | S | - |
+| L5.2 | The speed gate, the one speed check (`D-600`, folds L0.8, L1.8, L2.5): the rule `D-572`; how it runs to discuss (a script or the benchmark, `D-602`); when met, the C++ example leaves the stack for a side branch | S | - |
 
 ### L6. Merge
 
@@ -156,7 +156,7 @@ The L1.x ids above keep their old numbers, now in L2.
 
 | ID | question | proposal |
 |---|---|---|
-| Q-106 | "Clearly as fast": the rule to drop the C++ example | the overhead (total minus LP solves minus search) per iteration, package against C++ bindings, plus whole runs; proposed by L0.9: at most 2 ms per iteration and 5 ms per 1,000 columns of extra time (`D-572`, `speed-measurement.md` §8); the threshold set from L0.9's numbers (the user, 2026-12-06: a small share of a long run can still hide a large overhead gap) |
+| Q-106 | "Clearly as fast": the rule to drop the C++ example | → `D-572`, accepted 2026-12-08. Was: the overhead (total minus LP solves minus search) per iteration, package against C++ bindings, plus whole runs; proposed by L0.9: at most 2 ms per iteration and 5 ms per 1,000 columns of extra time (`D-572`, `speed-measurement.md` §8); the threshold set from L0.9's numbers (the user, 2026-12-06: a small share of a long run can still hide a large overhead gap) |
 | Q-107 | The row mapping | → `D-537`: identity only for now |
 | Q-108 | The new branch's name (`D-12`) | → `D-563` |
 | Q-130 | The master's handling | → `D-556` (and `D-555`, the minimal integer solve) |
