@@ -148,7 +148,7 @@ user force-pushes).
 
 **Rebased and pushed 2026-12-08** (the user's go): onto #144's new head `d48135a33` (#144 rewritten from #143 up),
 `git rebase --onto origin/feature/column-generation-v2-package 026e175b4`, no conflict; old head kept as
-`backup/stabilization-before-rebase-2026-12-08` in `C:\devcspp-dev`. `git range-diff`: 12 commits identical, the
+`backup/stabilization-before-rebase-2026-12-08` in `C:/dev/rcspp-dev`. `git range-diff`: 12 commits identical, the
 second differing only in the import block's context (#144's `from __future__ import annotations`). Bindings rebuilt
 (#143 changed `graph.cpp`) and `_core*.pyd` copied; 665 passed, 1 skipped (`test_vrp.py:215`), both master solvers;
 pre-commit, pyright, `D-55` clean. Python 3.12 (scratch venv, `_core` stubbed): the package imports, the new modules'
