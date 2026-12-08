@@ -228,9 +228,11 @@ class GraphPricer(Pricer):
                 "GraphPricer.price: the cost index is not a cost component of the graph"
             )
 
+        # The call's time starts before the update, which goes over the whole graph: the stages
+        # get only what it leaves.
+        start = time.perf_counter()
         graph.update_reduced_costs(duals, self._cost_index)
 
-        start = time.perf_counter()
         last = len(self._searches) - 1
         stage_infos: list[PricingStageInfo] = []
         index = 0

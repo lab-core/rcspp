@@ -34,6 +34,7 @@ class PricingRequest:
 
     #: Return only columns whose reduced cost (without the convexity dual) is below this value.
     reduced_cost_threshold: float = 0.0
+    #: Wall-clock limit in seconds of the whole call, its own preparation included.
     timeout_s: float = math.inf
 
 
