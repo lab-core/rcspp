@@ -450,22 +450,7 @@ class ColumnGeneration:
             objective = solver.objective()
             duals = np.asarray(solver.duals(), dtype=np.float64)
             iteration_master_seconds = time.perf_counter() - master_start
-
-            if duals.ndim != 1:
-                raise ValueError("MasterSolver.duals: expected one value per row")
-
-            # A NaN dual makes every reduced cost that uses it NaN: the search keeps no path but
-            # still proves, and the run would end Optimal with no column.
-            if not np.isfinite(duals).all():
-                raise ValueError("MasterSolver.duals: the duals must be finite")
-
-            # The duals give the number of rows, which a convexity row must be one of.
-            for _, row in self._pricers:
-                if row is not None and not 0 <= row < len(duals):
-                    raise IndexError(
-                        f"ColumnGeneration: the convexity row {row} is not a row of the master "
-                        f"({len(duals)} rows)"
-                    )
+            self._check_duals(duals)
 
             # Price and add the columns found, in rounds while the stabilization's duals add
             # none: the pricers' time and their searches', and the master's in adding the
@@ -600,6 +585,30 @@ class ColumnGeneration:
             _log_end(result)
 
         return result
+
+    def _check_duals(self, duals: FloatArray) -> None:
+        """Checks the master solver's duals: one finite value per row, and every pricer's
+        convexity row among those rows.
+
+        Raises:
+            ValueError: When the duals are not one finite value per row.
+            IndexError: When a convexity row is not a row of the master.
+        """
+        if duals.ndim != 1:
+            raise ValueError("MasterSolver.duals: expected one value per row")
+
+        # A NaN dual makes every reduced cost that uses it NaN: the search keeps no path but
+        # still proves, and the run would end Optimal with no column.
+        if not np.isfinite(duals).all():
+            raise ValueError("MasterSolver.duals: the duals must be finite")
+
+        # The duals give the number of rows, which a convexity row must be one of.
+        for _, row in self._pricers:
+            if row is not None and not 0 <= row < len(duals):
+                raise IndexError(
+                    f"ColumnGeneration: the convexity row {row} is not a row of the master "
+                    f"({len(duals)} rows)"
+                )
 
     def _price(
         self,
