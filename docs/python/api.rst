@@ -29,6 +29,15 @@ All built-in extension, feasibility, dominance, and cost function descriptors.
    :undoc-members:
    :show-inheritance:
 
+rcspp.presets
+-------------
+
+One call per resource kind (cost, window, capacity, ng-path, elementary), each registering a
+coherent set of the four function objects.
+
+.. automodule:: rcspp.presets
+   :members:
+
 rcspp.pricing\_pool
 -------------------
 

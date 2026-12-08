@@ -65,7 +65,10 @@ contribution.
 
 ## Algorithm base class
 
-Subclass `Algorithm` to implement a custom label-management strategy.
+`Algorithm` is the base class of every search. To change how a labelling search takes, keeps or
+stores labels, you do not subclass it: you write a strategy, a struct that names the kernel's
+parts (see [Building a strategy from the kernel's parts](../advanced/custom-strategies.md)). Only
+an algorithm with a loop of its own, as `strategy::Diversification` names, derives from it.
 
 ```{doxygenclass} rcspp::Algorithm
 :members:

@@ -10,7 +10,8 @@ title: Installation
 pip install rcspp
 ```
 
-This installs pre-built wheels for Linux, macOS, and Windows (Python 3.11+).
+This installs pre-built wheels for Linux (x86_64), macOS, and Windows (AMD64), for CPython 3.11
+and 3.12. The package requires Python 3.11+; other versions build from the source distribution.
 
 ## C++ library
 
@@ -28,12 +29,18 @@ cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ```
 
-To also build the Python bindings:
+To also build the Python bindings in the build tree (`import rcspp` from `python/src` finds the
+extension under `build/python/rcspp`):
 
 ```bash
-cmake -B build -DCMAKE_BUILD_TYPE=Release -DRCSPP_BUILD_PYTHON=ON
+cmake -B build -DCMAKE_BUILD_TYPE=Release -DUSE_PYTHON=ON
 cmake --build build
-pip install python/
+```
+
+To install the Python package from the source tree instead (scikit-build-core runs CMake itself):
+
+```bash
+pip install .
 ```
 
 ### Include in your CMake project
@@ -53,5 +60,5 @@ FetchContent_Declare(
     GIT_TAG        main
 )
 FetchContent_MakeAvailable(rcspp)
-target_link_libraries(my_target PRIVATE rcspp::rcspp)
+target_link_libraries(my_target PRIVATE rcspp)
 ```

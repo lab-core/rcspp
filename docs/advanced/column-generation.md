@@ -20,9 +20,13 @@ reduced_cost = arc_cost_sum - Σ π[i] * coefficient[i]
 If no such column exists, the LP is optimal.
 
 Each arc carries a list of `Row` objects `(index, coefficient)` describing its
-contribution to each LP constraint.  The solver recomputes arc costs from duals
-via `update_reduced_costs(duals)`, then calls `solve(upper_bound=-1e-9)` to
-find only negative-RC columns.
+contribution to each LP constraint.  `update_reduced_costs(duals)` computes each
+arc's reduced cost from its `cost` and its rows, and writes it into the arc's
+consumption of the cost resource (the real component `cost_index`, 0 by default);
+the arc's `cost` itself is left unchanged, so each call starts from the original
+costs.  A row index past the end of `duals` throws `std::out_of_range`
+(`IndexError` in Python).  Then `solve(upper_bound=-1e-9)` finds only
+negative-RC columns.
 
 ---
 
