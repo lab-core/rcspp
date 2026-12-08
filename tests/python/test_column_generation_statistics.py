@@ -196,6 +196,7 @@ def test_each_pricer_says_what_it_did() -> None:
     first, second = (info.pricers for info in seen)
 
     assert first[0].status == PricingStatus.Optimal
+    assert first[0].proved
     assert first[0].new_columns == 1
     # The path's reduced cost 10 - 100, minus the convexity dual.
     assert first[0].min_reduced_cost == PATH_COST - START_COST - CONVEXITY_DUAL
@@ -204,6 +205,22 @@ def test_each_pricer_says_what_it_did() -> None:
     assert first[0].stages == ()
     assert second[0].new_columns == 0
     assert second[0].min_reduced_cost is None
+
+
+def test_each_pricer_says_whether_it_proved() -> None:
+    # A second pricer that finds nothing and proves nothing: the run cannot end Optimal.
+    toy = Toy()
+    seen: list[IterationInfo] = []
+    loop = toy.loop(ColumnGenerationParams(on_iteration=seen.append))
+    loop.add_pricer(ScriptedPricer(lambda duals, request: PricingResult()))
+    result = loop.run()
+
+    assert result.status == ColumnGenerationStatus.NotProven
+
+    for info in seen:
+        proving, unproving = info.pricers
+        assert proving.proved and not unproving.proved
+        assert unproving.status == PricingStatus.Unknown
 
 
 def test_the_duals_are_the_ones_priced_and_a_copy() -> None:

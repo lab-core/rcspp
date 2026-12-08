@@ -43,6 +43,9 @@ class PricerInfo:
 
     #: How its call ended.
     status: PricingStatus
+    #: Whether its call proved that no column below its threshold exists beyond those it
+    #: returned (:attr:`PricingResult.proved`).
+    proved: bool
     #: Columns it returned.
     new_columns: int
     #: The most negative reduced cost of the columns it returned, its convexity dual included;

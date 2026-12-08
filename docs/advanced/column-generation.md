@@ -193,8 +193,9 @@ cost and its path.
 
 `ColumnGenerationParams(on_iteration=hook)` calls `hook(info)` after each iteration (an LP solve,
 then pricing and the columns added).  `info`, an `IterationInfo`, gives the LP value, the columns
-added and the total, the times, the duals, and what each pricer did (`PricerInfo`: its status, its
-columns, its best reduced cost, its time and its stages).  Returning `True` stops the run with the
+added and the total, the times, the duals, and what each pricer did (`PricerInfo`: its status,
+whether it proved that no column below its threshold is missing, its columns, its best reduced cost,
+its time and its stages).  Returning `True` stops the run with the
 status `Stopped`, or `Optimal` when that iteration proved the LP optimal; change the model if you
 need to, then `run()` again.
 
