@@ -48,7 +48,7 @@ from rcspp.column_generation import (  # noqa: E402
     StabilizationContext,
     Statistics,
 )
-from rcspp.column_generation.types import FloatArray  # noqa: E402
+from rcspp.column_generation.types import FloatArray, IntArray  # noqa: E402
 from rcspp.graph import ResourceGraph  # noqa: E402
 from rcspp.resource import (  # noqa: E402
     AdditionExtensionFunction,
@@ -993,6 +993,91 @@ def test_a_column_without_rows_goes_through_the_check() -> None:
     toy.loop(doubled_until_a_mispricing).run()
     assert toy.solver.columns[0] == (0, -1.0, [])
     assert DEAR not in [column.cost for column in toy.solver.columns]
+
+
+# Three columns over four rows, each with its own entries, arcs and nodes, of different
+# lengths (as many arcs as entries in all, cut otherwise): at the LP's duals, 1 on every
+# row, each improves by 1.
+THREE_COSTS = [2.0, 2.0, 1.0]
+THREE_ENTRIES = [[(0, 1.0), (1, 2.0)], [(1, 1.0), (2, 1.0), (3, 1.0)], [(3, 2.0)]]
+THREE_ARCS = [[10, 11, 12], [20], [30, 31]]
+THREE_NODES = [[1, 2, 3], [4, 5, 6, 7, 8], [9, 10]]
+
+
+def three_columns(costs: list[float], reduced_costs: list[float]) -> ColumnArrays:
+    """The three columns, with `costs` and `reduced_costs`."""
+
+    def starts(lists: list[list[Any]]) -> IntArray:
+        return np.cumsum([0] + [len(items) for items in lists])
+
+    entries = [entry for column in THREE_ENTRIES for entry in column]
+    return ColumnArrays(
+        costs,
+        reduced_costs,
+        starts(THREE_ENTRIES),
+        np.array([row for row, _ in entries], dtype=np.int64),
+        np.array([value for _, value in entries]),
+        path_starts=starts(THREE_ARCS),
+        arc_ids=np.concatenate(THREE_ARCS),
+        node_starts=starts(THREE_NODES),
+        node_ids=np.concatenate(THREE_NODES),
+    )
+
+
+def run_three_columns(columns: ColumnArrays) -> tuple[ColumnGeneration, ScriptedMasterSolver]:
+    """A run over four rows whose duals are always 1, stabilized at twice them, whose
+    pricer returns `columns` at its first call."""
+    solver = ScriptedMasterSolver()
+    solver.make_rows(4, 1.0)
+
+    def solve(lp: ScriptedMasterSolver) -> SolverStatus:
+        lp.dual_values = [1.0] * 4
+        return SolverStatus.Optimal
+
+    def respond(duals: FloatArray, request: PricingRequest) -> PricingResult:
+        result = proven_none()
+
+        if len(pricer.requests) == 1:
+            result.columns = columns
+
+        return result
+
+    pricer = ScriptedPricer(respond)
+    solver.on_solve = solve
+    cg = ColumnGeneration(solver, ColumnGenerationParams(stabilization=doubled_until_a_mispricing))
+    cg.add_pricer(pricer)
+    return cg, solver
+
+
+@pytest.mark.parametrize("dropped", [0, 1, 2])
+def test_a_partial_drop_keeps_each_column_whole(dropped: int) -> None:
+    # The dropped column costs 3 more: it no longer improves at the LP's duals. The last
+    # column's reduced cost from the pricer is off by 100, which the check must not read.
+    costs = list(THREE_COSTS)
+    costs[dropped] += 3.0
+    cg, solver = run_three_columns(three_columns(costs, [-6.0, -6.0, 100.0]))
+    cg.run()
+    kept = [column for column in range(3) if column != dropped]
+
+    # Only the kept columns, in their order, each with its own entries, arcs and nodes.
+    assert solver.add_columns_calls == 1
+    assert [column.cost for column in solver.columns] == [costs[column] for column in kept]
+    assert [column.entries for column in solver.columns] == [
+        THREE_ENTRIES[column] for column in kept
+    ]
+    assert [column.path_arc_ids for column in cg.columns] == [THREE_ARCS[column] for column in kept]
+    assert [column.path_node_ids for column in cg.columns] == [
+        THREE_NODES[column] for column in kept
+    ]
+
+
+def test_a_row_out_of_range_at_a_stabilized_round_is_the_master_solvers_to_refuse() -> None:
+    # Row 4 of a four-row master: the check leaves it to the master solver's own message.
+    columns = ColumnArrays([1.0], [-1.0], [0, 2], np.array([0, 4]), [1.0, 1.0])
+    cg, _ = run_three_columns(columns)
+
+    with pytest.raises(IndexError, match="add_columns: a column enters a row that does not exist"):
+        cg.run()
 
 
 # MARK: The integer solve
