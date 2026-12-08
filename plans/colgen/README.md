@@ -85,7 +85,7 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   `feature/column-generation-v2`); its second review's fixes pushed at `52d207462` (read-only column arrays,
   their ownership and empty results tested, numpy declared, an ASCII header). L1 and L2 are PR #144 (`D-575`),
   rebased onto them (`8f9988d66`); its second review's fixes are 6 commits to `026e175b4` (`D-578`, `D-579`),
-  not pushed. **Next:** the user's review of those commits, then #144's branch force-pushed and its description.
+  force-pushed 2026-12-08, both PRs' descriptions updated. **Next:** the PRs' next review.
 - **Stabilization's design (`refactor.md` L3.2, `T-2.4`, 2026-12-08; IDs `D-580`+, `Q-150`+, `F-270`+):**
   `stabilization.md`, read on #144's head `6d16f489b`; decided as recommended on every point (`D-580`-`D-588`);
   a prototype loop in a scratch script found the numpy check exact to 1e-12 and a mispricing on the docs'
