@@ -193,8 +193,9 @@ and at the end, and one before and after the integer solve, to the logger
 ### The integer solve
 
 `cg.run(solve_integer=True)` solves the model once more after the loop, however it ended, with
-the generated columns integer, and gives `integer_status` and `integer_objective` (the latter only
-after an optimal solve; the model holds the solution).  It is a heuristic: the best plan may need
+the generated columns integer, and gives `integer_status` and `integer_objective`: the value of
+the best solution found, whatever the status (a solve stopped by its time limit usually has one),
+`None` when it found none; the model holds the solution.  It is a heuristic: the best plan may need
 columns the loop never generated.  The solve runs under the model's own settings, so set a time
 limit on the model first.  Only the generated columns become integer: mark your own variables
 yourself if they must be, after the last `run()`, since the model must stay an LP during a run.
@@ -209,8 +210,10 @@ continuous again.
 Another LP solver plugs in as a `MasterSolver` subclass: `add_columns(costs, starts, row_indices,
 values)` (columns in compressed sparse column form, returning the first new column's index),
 `solve(timeout_s)`, `duals()` and `objective()`; `dual_tolerance()` and `solve_integer()` are
-optional.  The master is seen as a minimization, with the duals as `d(objective)/d(rhs)`: `>= 0`
-on a `>=` row, `<= 0` on a `<=` row.  Pass it to `ColumnGeneration` in place of the model.
+optional.  After `solve_integer()`, `objective()` gives the best solution's value whatever the
+status, or `math.inf` when there is none.  The master is seen as a minimization, with the duals as
+`d(objective)/d(rhs)`: `>= 0` on a `>=` row, `<= 0` on a `<=` row.  Pass it to `ColumnGeneration`
+in place of the model.
 
 A pricer of your own subclasses `Pricer`: `price(duals, request)` returns a `PricingResult` with
 its columns as a `ColumnArrays` (built from numpy arrays: `ColumnArrays(costs, reduced_costs,

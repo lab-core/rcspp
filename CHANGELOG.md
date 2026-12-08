@@ -473,7 +473,8 @@ New features are summarised, with a pointer to where they are documented.
     `max_iterations`), an infeasible or unbounded master, or `on_iteration` returning `True`
     (`Stopped`). `run()` again goes on from the columns it has. `run(solve_integer=True)` then
     solves the model once more with the generated columns integer, under the model's own
-    settings, and gives `integer_status` and `integer_objective`.
+    settings, and gives `integer_status` and `integer_objective`, the best solution's value
+    (after a time limit too).
   - **What it gives:** the result's status, LP value, iterations and `Statistics` (columns, and
     the time in the master solver, the pricers and the integer solve); `cg.columns`, each
     generated column's index in the model, its pricer, cost and path; `on_iteration` and a log

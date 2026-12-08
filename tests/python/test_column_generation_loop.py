@@ -539,12 +539,24 @@ def test_the_integer_solve_runs_however_the_loop_ended() -> None:
     assert result.integer_status == SolverStatus.Optimal and toy.solver.integer_calls == 1
 
 
-def test_an_integer_solve_without_its_optimum_gives_no_objective() -> None:
+def test_an_integer_solve_stopped_by_its_time_limit_gives_its_best_solution() -> None:
     toy = CoverOneRow()
     toy.solver.integer_status = SolverStatus.TimeLimit
+    toy.solver.integer_objective = 12.0
     result = toy.loop().run(solve_integer=True)
 
-    assert result.integer_status == SolverStatus.TimeLimit and result.integer_objective is None
+    assert result.integer_status == SolverStatus.TimeLimit and result.integer_objective == 12.0
+
+
+@pytest.mark.parametrize("status", [SolverStatus.TimeLimit, SolverStatus.Infeasible])
+def test_an_integer_solve_without_a_solution_gives_no_objective(status: SolverStatus) -> None:
+    # The master solver's objective is +inf without a solution, the minimum over nothing.
+    toy = CoverOneRow()
+    toy.solver.integer_status = status
+    toy.solver.integer_objective = math.inf
+    result = toy.loop().run(solve_integer=True)
+
+    assert result.integer_status == status and result.integer_objective is None
 
 
 def test_the_flag_without_an_integer_solve_fails_before_the_loop() -> None:
