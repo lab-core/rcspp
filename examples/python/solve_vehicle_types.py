@@ -32,9 +32,12 @@ from vrp.vehicle_types import (  # noqa: E402
     DEFAULT_FLEET,
     FLEETS,
     column_generation,
+    customers_on_slacks,
     describe,
     integer_plan,
 )
+
+from rcspp.column_generation import IterationInfo  # noqa: E402
 
 
 def parse_arguments(arguments: list[str] | None = None) -> argparse.Namespace:
@@ -90,6 +93,15 @@ def main(arguments: list[str] | None = None) -> None:
     # Column generation, its log one line per iteration; then the integer plan, if asked.
     logging.basicConfig(format="  %(message)s", stream=sys.stdout)
     logging.getLogger("rcspp.column_generation").setLevel(logging.INFO)
+    lp_slacks: list[int] = []
+
+    # The LP's slacks, read at an iteration that added no column: the last one, when the run
+    # ends Optimal. The model then still holds the LP's solution, which the integer solve
+    # replaces (and Gurobi drops once a column is added).
+    def read_slacks(info: IterationInfo) -> None:
+        if info.new_columns == 0:
+            lp_slacks[:] = customers_on_slacks(model, instance, vehicle_types)
+
     model, cg = column_generation(
         instance,
         vehicle_types,
@@ -98,9 +110,13 @@ def main(arguments: list[str] | None = None) -> None:
         options.timeout,
         log_frequency=1,
         ng_size=options.ng,
+        on_iteration=read_slacks,
     )
     result = cg.run(solve_integer=options.integer)
     print(f"{result.status.name}: LP {result.objective:.4f}")
+
+    if lp_slacks:
+        print(f"The LP needs a slack for the customers {lp_slacks}: the fleet may be too small")
     status = result.integer_status
 
     if status is None:  # --no-integer
@@ -114,7 +130,7 @@ def main(arguments: list[str] | None = None) -> None:
     print(f"Integer solve: {status.name}, cost {result.integer_objective:.4f}")
 
     if not_served:
-        print(f"No vehicle serves the customers {not_served}: the fleet is too small")
+        print(f"No vehicle serves the customers {not_served} in this plan")
 
     used = Counter(route.vehicle_type.name for route in routes)
     print("Fleet: " + ", ".join(f"{used[kind.name]} {kind.name}" for kind in vehicle_types))
