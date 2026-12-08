@@ -210,6 +210,10 @@ def test_a_bucket_stage_and_its_params() -> None:
     result = pricer.price(np.array([0.0, 10.0]), threshold(0.0))
     assert result.columns.costs.tolist() == [COST_B]
 
+    # The params converted for the engine serve every call.
+    result = pricer.price(np.array([10.0, 0.0]), threshold(0.0))
+    assert result.columns.costs.tolist() == [COST_A]
+
 
 def test_a_search_that_is_not_a_proof_proves_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
     for status, lost_by in [
