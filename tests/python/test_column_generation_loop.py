@@ -819,6 +819,67 @@ def test_the_duals_returned_are_copied() -> None:
     assert priced is not None and priced.tolist() == [2 * FIRST_DUAL]
 
 
+class OneBufferMasterSolver(ScriptedMasterSolver):
+    """A master solver whose duals are always the same array, filled again at each
+    read."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.buffer = np.zeros(0)
+
+    def duals(self) -> FloatArray:
+        duals = super().duals()
+
+        if len(self.buffer) != len(duals):
+            self.buffer = np.zeros(len(duals))
+
+        self.buffer[:] = duals
+        return self.buffer
+
+
+def test_the_context_keeps_its_duals_when_the_master_solver_reuses_its_array() -> None:
+    # The LP's dual falls by one per column, from 10; the pricer returns one path at a time.
+    solver = OneBufferMasterSolver()
+    solver.make_rows(1, 1.0)
+
+    def solve(lp: ScriptedMasterSolver) -> SolverStatus:
+        lp.dual_values = [max(1.0, FIRST_DUAL - len(lp.columns))]
+        return SolverStatus.Optimal
+
+    def respond(duals: FloatArray, request: PricingRequest) -> PricingResult:
+        paths = [make_path(cost, [(0, 1.0)], cost - float(duals[0])) for cost in range(1, 11)]
+        result = proven_none()
+        improving = [path for path in paths if path.reduced_cost < request.reduced_cost_threshold]
+        result.columns = make_columns(improving[:1])
+        return result
+
+    contexts: list[StabilizationContext] = []
+
+    def smoothed(context: StabilizationContext) -> FloatArray | None:
+        contexts.append(context)
+
+        if context.priced_duals is None or context.mispricings >= 3:
+            return None
+
+        return 0.5 * context.priced_duals + 0.5 * context.lp_duals
+
+    solver.on_solve = solve
+    cg = ColumnGeneration(solver, ColumnGenerationParams(stabilization=smoothed))
+    cg.add_pricer(ScriptedPricer(respond))
+    result = cg.run()
+
+    # Iteration 2 sees the duals priced at iteration 1, not those of its own LP.
+    assert contexts[1].iteration == 2
+    assert contexts[1].priced_duals is not None
+    assert contexts[1].priced_duals.tolist() == [FIRST_DUAL]
+    assert contexts[1].lp_duals.tolist() == [FIRST_DUAL - 1.0]
+    assert contexts[0].lp_duals.tolist() == [FIRST_DUAL]
+
+    # So the duals were smoothed, which a mispricing shows.
+    assert result.status == ColumnGenerationStatus.Optimal
+    assert result.statistics.mispricings > 0
+
+
 @pytest.mark.parametrize(
     ("answer", "error", "message"),
     [

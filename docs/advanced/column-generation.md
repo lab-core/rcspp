@@ -214,7 +214,8 @@ or `None` for the LP's own.  None is provided: you write the method.
 `context`, a `StabilizationContext`, gives the iteration, the LP's duals (`lp_duals`) and value,
 the mispricings so far at this iteration, the duals of the last round priced (`priced_duals`,
 `None` before the run's first round) and what each pricer did in that round (`pricers`, as
-`PricerInfo`s).  Its arrays are read-only: copy one to change it.
+`PricerInfo`s).  Its arrays are read-only: copy one to change it.  They never change afterwards,
+whatever the master solver does with its own: keep one from round to round without a copy.
 
 What the loop guarantees, whatever the stabilization returns:
 

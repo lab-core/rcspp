@@ -340,10 +340,16 @@ class ColumnGeneration:
                 status = _STATUS_AFTER_FAILED_SOLVE[solver_status]
                 break
 
-            # Read its value and duals.
+            # Read its value and duals. A stabilization sees them again after the next solve: a
+            # copy then, since a master solver may fill the same array at each solve.
             iterations += 1
             objective = solver.objective()
-            duals = np.asarray(solver.duals(), dtype=np.float64)
+
+            if params.stabilization is None:
+                duals = np.asarray(solver.duals(), dtype=np.float64)
+            else:
+                duals = np.array(solver.duals(), dtype=np.float64)
+
             iteration_master_seconds = time.perf_counter() - master_start
             self._check_duals(duals)
 
