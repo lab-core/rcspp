@@ -104,22 +104,6 @@ def _algorithm_search(algorithm: Algorithm, params: Any, direction: SearchDirect
     return search
 
 
-def _checked_search(search: _Search) -> _Search:
-    """The user's stage, its result checked: anything else would fail deep inside."""
-
-    def checked(graph: ResourceGraph, request: StageRequest) -> SolveResult:
-        searched: object = search(graph, request)
-
-        if not isinstance(searched, SolveResult):  # pyright: ignore[reportUnnecessaryIsInstance]
-            raise TypeError(
-                f"GraphPricer: a stage returned {type(searched).__name__}, not a SolveResult"
-            )
-
-        return searched
-
-    return checked
-
-
 class GraphPricer(Pricer):
     """A pricer over a :class:`~rcspp.graph.ResourceGraph` whose arcs carry master rows.
 
@@ -247,23 +231,22 @@ class GraphPricer(Pricer):
         graph.update_reduced_costs(duals, self._cost_index)
 
         start = time.perf_counter()
-        *first, last = self._searches
+        last = len(self._searches) - 1
         stage_infos: list[PricingStageInfo] = []
+        index = 0
 
-        for index, search in enumerate(first):
+        # From the cheapest stage: the last one ends the call, as do columns, a proof or no
+        # time left.
+        while True:
             self._last_stage_index = index
-            result = self._search(index, search, request, start, stage_infos)
-
+            result = self._search(index, self._searches[index], request, start, stage_infos)
             out_of_time = time.perf_counter() - start >= request.timeout_s
 
-            if len(result.columns) > 0 or result.proved or out_of_time:
+            if index == last or len(result.columns) > 0 or result.proved or out_of_time:
                 result.stages = tuple(stage_infos)
                 return result
 
-        self._last_stage_index = len(first)
-        result = self._search(len(first), last, request, start, stage_infos)
-        result.stages = tuple(stage_infos)
-        return result
+            index += 1
 
     def _search(
         self,
@@ -283,6 +266,14 @@ class GraphPricer(Pricer):
             cost_index=self._cost_index,
         )
         searched = search(self._graph, stage_request)
+        is_function = not isinstance(self._stages[index], PricingStage)
+
+        # A function stage may return anything, which would fail deep inside.
+        if is_function and not isinstance(cast(object, searched), SolveResult):
+            raise TypeError(
+                f"GraphPricer: a stage returned {type(searched).__name__}, not a SolveResult"
+            )
+
         result = _to_pricing_result(searched, request.reduced_cost_threshold)
 
         stage_infos.append(
@@ -300,9 +291,9 @@ class GraphPricer(Pricer):
     def _resolved(self, stage: PricingStage | _Search) -> _Search:
         """The stage as a search: the user's function, or its algorithm's (as
         ``ResourceGraph.solve`` resolves it)."""
-        # The user's function, its answer checked.
+        # The user's function, its answer checked by _search.
         if not isinstance(stage, PricingStage):
-            return _checked_search(stage)
+            return stage
 
         algorithm = _algorithm(stage.algorithm)
         params = stage.params if stage.params is not None else AlgorithmParams()
