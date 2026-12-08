@@ -117,7 +117,8 @@ through `HighspyMasterSolver` or `GurobipyMasterSolver` (`pip install rcspp[high
   ignores them: they are not in `cg.columns`, and the integer solve leaves them continuous.  The
   first LP must be feasible: add starting columns or slacks, as above.
 - **An LP**: integer, semi-continuous and semi-integer variables are refused (and, for Gurobi, SOS
-  and general constraints).  A maximizing model works too.
+  and general constraints), and the model must stay an LP during a run (see the integer solve
+  below).  A maximizing model works too.
 - **The options are yours**: an LP solve sets only its time limit, and puts yours back after it.
   Gurobi's LP solves use primal simplex while `Method` is automatic.
 - **After the run**, the model holds the generated columns: continuous, or integer when the
@@ -196,7 +197,12 @@ the generated columns integer, and gives `integer_status` and `integer_objective
 after an optimal solve; the model holds the solution).  It is a heuristic: the best plan may need
 columns the loop never generated.  The solve runs under the model's own settings, so set a time
 limit on the model first.  Only the generated columns become integer: mark your own variables
-yourself if they must be.  The next LP solve makes the columns continuous again.
+yourself if they must be, after the last `run()`, since the model must stay an LP during a run.
+Mark them continuous again before running again: an LP solve that finds a variable integer (yours,
+or a generated column you marked through `cg.columns`) raises a `ValueError`.  Under HiGHS that
+solve first runs as a MIP, within the run's time limit, however long that takes: checking before
+each LP solve would copy the model every time.  The next LP solve makes the generated columns
+continuous again.
 
 ### Your own master solver or pricer
 

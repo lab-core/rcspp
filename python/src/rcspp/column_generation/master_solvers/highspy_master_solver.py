@@ -102,7 +102,9 @@ class HighspyMasterSolver(MasterSolver):
 
     - **Sense:** a maximizing model works too: the master solver negates the costs it adds,
       the objective and the duals, so that the master is seen as a minimization.
-    - **An LP:** integer, semi-continuous and semi-integer columns are refused.
+    - **An LP:** integer, semi-continuous and semi-integer columns are refused, and the model
+      must stay an LP during a run: mark variables integer after the last ``run()``, and back
+      to continuous before running again.
     - **The solves:** what an LP solve and the integer solve do to the model (the generated
       columns' types, the options), :meth:`solve` and :meth:`solve_integer` say.
     - **Status:** "infeasible or unbounded" is solved again once without presolve to tell the
@@ -125,7 +127,7 @@ class HighspyMasterSolver(MasterSolver):
 
     def __init__(self, model: highspy.Highs) -> None:
         try:
-            import highspy
+            import highspy  # noqa: F401  # pyright: ignore[reportUnusedImport]
         except ImportError as error:
             raise ImportError(
                 "HighspyMasterSolver needs highspy: pip install rcspp[highspy]"
@@ -133,13 +135,13 @@ class HighspyMasterSolver(MasterSolver):
 
         super().__init__()
 
-        if any(kind != highspy.HighsVarType.kContinuous for kind in model.getLp().integrality_):
+        self._model = model
+
+        if self._has_integer_columns():
             raise ValueError(
                 "HighspyMasterSolver: the model must be an LP, without integer, "
                 "semi-continuous or semi-integer columns"
             )
-
-        self._model = model
 
         # The model indices of the generated columns, in the order they were added, and
         # whether the last integer solve left them integer.
@@ -215,14 +217,41 @@ class HighspyMasterSolver(MasterSolver):
 
         Returns:
             The solver's status.
+
+        Raises:
+            ValueError: When a variable was marked integer, semi-continuous or semi-integer
+                since the master solver was built: the model must stay an LP during a run.
+                Checked only when an optimal solve gave no duals, since reading the column
+                types copies the model: the solve first runs as a MIP, within its time limit,
+                however long that takes.
         """
+        import highspy
+
         self._make_generated_continuous()
 
         # HiGHS compares the LP's time limit with a clock that counts all the model's solves.
         time_limit = self._model.getRunTime() + max(0.0, timeout_s)
 
         with _ctrl_c_held_back(), _temporary_options(self._model, time_limit=time_limit):
-            return self._run(integer=False)
+            status = self._run(integer=False)
+
+        # A variable marked integer since makes the solve a MIP, which gives no duals. Its
+        # types are read only then: getLp copies the whole model.
+        feasible = highspy.SolutionStatus.kSolutionStatusFeasible.value
+
+        if (
+            status == SolverStatus.Optimal
+            and self._model.getInfo().dual_solution_status != feasible
+            and self._has_integer_columns()
+        ):
+            raise ValueError(
+                "HighspyMasterSolver.solve: the model is no longer an LP (an integer, "
+                "semi-continuous or semi-integer column). It must stay one during a run: mark "
+                "variables integer after the last run(), and back to continuous before running "
+                "again"
+            )
+
+        return status
 
     def solve_integer(self) -> SolverStatus:
         """Solves the master with the generated columns integer.
@@ -282,6 +311,13 @@ class HighspyMasterSolver(MasterSolver):
 
         sense = self._model.getObjectiveSense()[1]
         return -1.0 if sense == highspy.ObjSense.kMaximize else 1.0
+
+    def _has_integer_columns(self) -> bool:
+        """Whether a column of the model is integer, semi-continuous or semi-integer."""
+        import highspy
+
+        integrality = self._model.getLp().integrality_
+        return any(kind != highspy.HighsVarType.kContinuous for kind in integrality)
 
     def _make_generated_continuous(self) -> None:
         """Makes the generated columns continuous again, after an integer solve made

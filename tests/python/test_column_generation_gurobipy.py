@@ -138,6 +138,30 @@ def test_a_model_that_is_not_an_lp_is_refused() -> None:
     layer.GurobipyMasterSolver(model)
 
 
+@pytest.mark.parametrize("marked", ["the user's", "a generated one"])
+def test_a_variable_marked_integer_between_runs_is_refused_until_continuous(marked: str) -> None:
+    # The LP, its three columns the user's, and a column the pricer offers.
+    model = new_model()
+    rows = lp_rows(model)
+    model.addVar(obj=1.0, column=gp.Column([1.0, 1.0], [rows[0], rows[2]]))
+    model.addVar(obj=3.0, column=gp.Column([1.0, 1.0], [rows[0], rows[1]]))
+    model.addVar(obj=1.0, column=gp.Column([1.0, 1.0], [rows[1], rows[2]]))
+    loop = layer.ColumnGeneration(model)
+    loop.add_pricer(offering_once(make_columns([make_path(0.5, [(0, 1.0), (1, 1.0)], 0.0)])))
+    assert loop.run().status == layer.ColumnGenerationStatus.Optimal
+
+    # Marked integer, without an update, the variable would make the LP solve a MIP, without
+    # duals.
+    index = 1 if marked == "the user's" else loop.columns[0].id
+    model.getVars()[index].VType = GRB.INTEGER
+
+    with pytest.raises(ValueError, match="mark variables integer after the last run"):
+        loop.run()
+
+    model.getVars()[index].VType = GRB.CONTINUOUS
+    assert loop.run().status == layer.ColumnGenerationStatus.Optimal
+
+
 def test_a_master_with_no_row() -> None:
     solver = layer.GurobipyMasterSolver(new_model())
     assert solver.solve() == layer.SolverStatus.Optimal

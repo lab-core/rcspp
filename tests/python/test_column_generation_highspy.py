@@ -242,6 +242,25 @@ def test_a_model_that_is_not_an_lp_is_refused() -> None:
     HighspyMasterSolver(model)
 
 
+@pytest.mark.parametrize("marked", ["the user's", "a generated one"])
+def test_a_variable_marked_integer_between_runs_is_refused_until_continuous(marked: str) -> None:
+    # The script's LP, its own three columns the user's, and a column the pricer offers.
+    model = script_lp_by_rows()
+    loop = layer.ColumnGeneration(model)
+    loop.add_pricer(offering_once(make_columns([make_path(0.5, [(0, 1.0), (1, 1.0)], 0.0)])))
+    assert loop.run().status == layer.ColumnGenerationStatus.Optimal
+
+    # Marked integer, the column would make the LP solve a MIP, without duals.
+    index = 1 if marked == "the user's" else loop.columns[0].id
+    model.changeColIntegrality(index, highspy.HighsVarType.kInteger)
+
+    with pytest.raises(ValueError, match="mark variables integer after the last run"):
+        loop.run()
+
+    model.changeColIntegrality(index, highspy.HighsVarType.kContinuous)
+    assert loop.run().status == layer.ColumnGenerationStatus.Optimal
+
+
 def test_the_generated_columns_of_an_integer_solve_are_integer() -> None:
     model = model_with_rows([2.0], [2.0])
     solver = HighspyMasterSolver(model)

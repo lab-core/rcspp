@@ -61,7 +61,8 @@ class GurobipyMasterSolver(MasterSolver):
     - **Sense:** a maximizing model works too: the master solver negates the costs it adds,
       the objective and the duals, so that the master is seen as a minimization.
     - **An LP:** the model has no integer, semi-continuous or semi-integer variable, SOS or
-      general constraint.
+      general constraint, and must stay an LP during a run: mark variables integer after the
+      last ``run()``, and back to continuous before running again.
     - **The solves:** what an LP solve and the integer solve do to the model (the generated
       columns' types, the parameters), :meth:`solve` and :meth:`solve_integer` say.
     - **Ctrl-C:** Gurobi catches it during a solve and stops with the status ``INTERRUPTED``;
@@ -156,10 +157,26 @@ class GurobipyMasterSolver(MasterSolver):
 
         Returns:
             The solver's status.
+
+        Raises:
+            ValueError: When the model stopped being an LP since the master solver was built
+                (a variable marked integer, say): it must stay one during a run.
         """
         from gurobipy import GRB
 
         self._make_generated_continuous()
+
+        # A variable marked integer since would make the solve a MIP, which gives no duals.
+        # IsMIP sees the changes not yet updated only after an update.
+        self._model.update()
+
+        if self._model.IsMIP:
+            raise ValueError(
+                "GurobipyMasterSolver.solve: the model is no longer an LP (an integer, "
+                "semi-continuous or semi-integer variable, an SOS or a general constraint). It "
+                "must stay one during a run: mark variables integer after the last run(), and "
+                "back to continuous before running again"
+            )
 
         with _temporary_parameters(self._model, TimeLimit=max(0.0, timeout_s)):
             # After columns are added the last basis stays primal feasible, so primal simplex
