@@ -215,7 +215,7 @@ test is not here (`D-611`).
 |---|---|---|---|
 | 1 | `feat(examples): the Python VRP example on the column generation package` | `main`'s `vrp.py`, `cg/`, `instance_reader.py`, `__main__.py` removed; `instance.py`, `graph.py`, `__init__.py` from #137 as they are; `column_generation.py` new: `master_model` (the rows and the starting routes as the model's own variables, highspy or gurobipy), `column_generation` (one `"simple"` stage, `max_solutions`, `timeout_s`, `log_frequency`), `integer_routes` (the model's values: the starting variables, then `cg.columns`); `solve_vrp.py`: `--master` highspy by default, the log at `log_frequency=1` on stdout, `run(solve_integer=...)`; `test_vrp.py` from #137, ported (20 tests, both masters); `mip` out of the requirements and its filters out of `conftest.py` (as on #137) | `0810e603d` |
 | 2 | `feat(examples): ng-routes in the Python VRP example` | `pricing_graph(..., ng_size=0)`: each customer's `ng_size` nearest (itself first, as the benchmark's `ng_neighborhoods`), a `"bitset"` resource last; `--ng N`; tests | `d5a4c2d90` |
-| 3 | `docs(examples): the Python VRP example's README` | `vrp/README.md` shorter, one vehicle type; `examples/README.md`'s Python part; the root `README.md` and `docs/index.md`, Python side (`D-606`); `CHANGELOG.md` | staged, for review |
+| 3 | `docs(examples): the Python VRP example's README` | `vrp/README.md` shorter, one vehicle type; `examples/README.md`'s Python part; the root `README.md` and `docs/index.md`, Python side (`D-606`); `CHANGELOG.md` | `3bf8f0474` |
 
 As built, commit 1:
 
@@ -246,3 +246,8 @@ As built, commit 3:
   the intro, "VRP examples" prerequisites (highspy or gurobipy for Python), "Building the C++ VRP example", a line
   for the Python one. `docs/index.md` unchanged: its one line ("C++ benchmark and Python VRP examples") still holds.
 - `CHANGELOG.md`: one "Behaviour changes" entry, as #137's, with highspy by default and `--ng`.
+
+Checked by the user by hand (2026-12-08). Why ng 8 raises R201_25's LP: without a memory, 2,817 of the 3,035
+generated routes have a cycle, and 7 of the 11 routes in the LP's solution do (e.g. `[0, 11, 19, 11, 19, 11, 19, 7,
+18, 7, 8, 6, 8, 6, 26]` at 0.2): a route visiting a customer twice covers its row twice, at no extra demand on
+the others. With ng 8, 630 of 1,379 still have a cycle (outside the neighbourhoods), none in the LP's solution.
