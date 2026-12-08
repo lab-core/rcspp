@@ -149,7 +149,7 @@ The L1.x ids above keep their old numbers, now in L2.
 
 | # | task | size | status |
 |---|---|---|---|
-| L6.1 | Each layer a PR (or a few), on the previous one, review and merge order the user's | - | - |
+| L6.1 | Each layer a PR (or a few), on the previous one, review and merge order the user's; the stack merged into v2, v2 into `main` (`D-609`) | - | - |
 | L6.2 | The old PRs closed (`D-576`, 2026-12-07): #61-#80, #88, #97-#99, #114, #124, #125, #127, #128, #131, #132, #137, branches kept; the benchmark ported later only if still needed after the speed gate | S | x |
 
 ## 6. After the merge: candidates (the user, 2026-12-08)
@@ -159,6 +159,15 @@ To review one by one once v2 is on `main`; nothing here is decided.
 | candidate | state today | note |
 |---|---|---|
 | The column pool | parked (`D-539`); `main` has the C++ `SolutionPool` and `pricing_pool.py` (`PricingPool`, filtered, shared), used by no loop (`F-04`) | they take `Solution` objects (only `add_from_lp_arrays` takes arrays); removal adds a 4th master method (`D-527`); an example with the pool closes `F-04` |
+| Debug checks (`T-2.7`) | dropped "for now" (`D-530`), on the old stack | reduced costs recomputed, dual signs |
+| The pricing schedule, budget, parallel (`T-2.1`, `T-2.9`-`T-2.15`) | parked (`D-516`), branch kept | doable with a stage of one's own |
+| The Lagrangian bound and its stops | dropped (`D-534`) | maybe a docs recipe on `on_iteration` and `PricerInfo` |
+| The horizon-limited stage (`T-2.8`) | an idea | |
+| The theory pages (#60, `T-1.8`) | out of date with the package | |
+| The header install and `rcspp::rcspp` | on the old stack (`c1f68d0cc`) | a small PR to `main` of its own (`D-607`) |
+| `main`'s `examples/cpp` | left alone (`D-607`) | its old CG and benchmark mains; cleaned or replaced later |
+| A C++ layer from the Python package | `D-607` | written fast, maybe first on a branch for speed |
+| Callbacks overriding master methods (`Q-141`) | waiting for the colleagues' case | |
 
 ## 7. Open questions
 

@@ -25,8 +25,9 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
 - **Next, main line:** the new stack's remaining tasks, `refactor.md` §5 (L3.2, L4, L5, L6), reviewed one by one
   with the user (2026-12-08; IDs `D-600`+, `Q-160`+): the speed rule and one check (`D-572`, `D-600`, `D-601`),
   the benchmark off `main` (`D-602`), L4.1 (`D-603`), the layout (`D-604`), L4.2 (`D-605`), the docs (`D-606`),
-  no C++ port (`D-607`), one YAML runner in its own repo instead of a benchmark (`D-608`); next L6, then the
-  after-merge candidates (`refactor.md` §6). `T-2.1`, `T-2.2` parked (`D-516`, `D-539`); `T-2.4` is L3.2.
+  no C++ port (`D-607`), one YAML runner in its own repo instead of a benchmark (`D-608`), the merge (`D-609`).
+  **Order (`D-610`):** the reviews of #143, #144, #150; the examples; the runner; then `refactor.md` §6 with the
+  colleagues. `T-2.1`, `T-2.2` parked (`D-516`, `D-539`); `T-2.4` is L3.2.
 - **Benchmark tasks (`T-1.22`, `T-1.30`, `T-1.35`-`T-1.37`, `T-1.41`):** blocked with the benchmark, off the new
   stack on #137 (`D-532`); `T-1.8` waits for the merge.
 - **Each chat adds its own short paragraph below** (task, branch, head, next) and moves the details to its task's file
