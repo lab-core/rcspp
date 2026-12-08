@@ -81,11 +81,11 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   from +8-10 to about 0 microseconds, the fixed ~0.7 ms per iteration unchanged (`F-264`); at 10,000 columns per call
   19-40 ms per iteration became 2.2-2.8 ms (`F-265`); whole runs barely moved (`F-266`). **Next:** the user's answer
   on `Q-106`'s threshold (`D-572`, proposed: at most 2 ms per iteration and 5 ms per 1,000 columns).
-- **The new stack (`T-1.40`, 2026-12-06 to 2026-12-07, `implementation.md`):** L0 is PR #143 (draft, into
-  `feature/column-generation-v2`). L1 is PR #144 (draft, on #143's branch, no description yet): the package moved
-  (`b9086e610`), then 11 deletion commits, one per dropped feature, to `5f12228d4`; the layers regrouped, deletions
-  before rewrites (`D-567`). L2's plan written (`implementation.md` §4, 12 commits).
-  **Next:** the user's review of #144 and of L2's plan, then L2's code, commit by commit.
+- **The new stack (`T-1.40`, 2026-12-06 to 2026-12-08, `implementation.md`):** L0 is PR #143 (draft, into
+  `feature/column-generation-v2`); its second review's fixes pushed at `52d207462` (read-only column arrays,
+  their ownership and empty results tested, numpy declared, an ASCII header). L1 and L2 are PR #144 (`D-575`),
+  rebased onto them (`8f9988d66`); its second review's fixes are 6 commits to `a524e93a9` (`D-578`, `D-579`),
+  not pushed. **Next:** the user's review of those commits, then #144's branch force-pushed and its description.
 - **Stabilization's design (`refactor.md` L3.2, `T-2.4`, 2026-12-08; IDs `D-580`+, `Q-150`+, `F-270`+):**
   `stabilization.md`, read on #144's head `6d16f489b`; decided as recommended on every point (`D-580`-`D-588`);
   a prototype loop in a scratch script found the numpy check exact to 1e-12 and a mispricing on the docs'
