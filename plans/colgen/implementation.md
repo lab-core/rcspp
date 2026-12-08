@@ -204,3 +204,25 @@ written on `6d16f489b`.
 | 2 | `feat(column_generation): stabilization, the duals to price chosen by a callable` | `ColumnGenerationParams.stabilization`; `StabilizationContext` in `statistics.py`, exported; in `_iterate` the rounds (read-only view of the duals, the callable or the fallback, at the LP's duals by `np.array_equal`, mispricings counted, the time checked after each, `TimeLimit` when it ran out mid-rounds); `_price(priced_duals, lp_duals or None, ...)`: the threshold at the priced duals, the `ColumnArrays` type check moved before `_improving`; `_improving` (bincount, the same object when all kept) and `_kept` (the CSR slices, used for rows, arcs, nodes; check a Python pricer's columns without paths go through); `_checked_duals` (copy, shape, finite, three messages); `_MAX_MISPRICINGS = 10` and the warning once per run; `PricerInfo.new_columns` as added; `IterationInfo.mispricings`, `Statistics.mispricings`, the log; the loop's tests (`stabilization.md` §8); the docs' "Stabilization" section (contract, guarantees, the loop always ends, state across runs) | `D-580`-`D-586` |
 | 3 | `docs(column_generation): Neame's smoothing as an example of stabilization` | `neame(alpha)` and the Wentges sentence in the docs; the end-to-end test on the docs' 3 customers, `max_solutions = 1` (the file's `Toy` if it is that instance, else built in the test); the all-features run with `neame(0.5)` | `D-587` |
 | 4 | `docs: the changelog for stabilization` | `CHANGELOG.md`: the callable, the context, the counts | `D-588` |
+
+## 6. L4.1. The Python VRP example (`D-603`, `D-604`, `D-611`)
+
+Branch `feature/column-generation-v2-examples` from #150's head `0552f58ef` (`D-611`), in `../rcspp-dev`; its PR
+into `feature/column-generation-v2-stabilization`. Each commit left uncommitted for the user's review. The docs
+test is not here (`D-611`).
+
+| # | commit | content | status |
+|---|---|---|---|
+| 1 | `feat(examples): the Python VRP example on the column generation package` | `main`'s `vrp.py`, `cg/`, `instance_reader.py`, `__main__.py` removed; `instance.py`, `graph.py`, `__init__.py` from #137 as they are; `column_generation.py` new: `master_model` (the rows and the starting routes as the model's own variables, highspy or gurobipy), `column_generation` (one `"simple"` stage, `max_solutions`, `timeout_s`, `log_frequency`), `integer_routes` (the model's values: the starting variables, then `cg.columns`); `solve_vrp.py`: `--master` highspy by default, the log at `log_frequency=1` on stdout, `run(solve_integer=...)`; `test_vrp.py` from #137, ported (20 tests, both masters); `mip` out of the requirements and its filters out of `conftest.py` (as on #137) | staged, for review |
+| 2 | `feat(examples): ng-routes in the Python VRP example` | `pricing_graph(..., ng_size=0)`: each customer's `ng_size` nearest (itself first, as the benchmark's `ng_neighborhoods`), a `"bitset"` resource last; `--ng N`; tests | - |
+| 3 | `docs(examples): the Python VRP example's README` | `vrp/README.md` shorter, one vehicle type; `examples/README.md`'s Python part; the root `README.md` and `docs/index.md`, Python side (`D-606`); `CHANGELOG.md` | - |
+
+As built, commit 1:
+
+- C101_25 as on #137: 22 iterations, 620 routes, LP 191.8136, the same 3 routes (highspy); 29 iterations under
+  gurobipy. Whole suite 679 passed; pre-commit and pyright clean.
+- The starting routes stay continuous in the integer solve (`D-558`), and are still 0 or 1: each covers one `= 1`
+  row alone, the other columns there are binary. Said in `integer_routes`' docstring.
+- No time limit on the integer solve (`--integer-timeout` out, `D-560`); `column_generation.py` is ~130 lines with
+  its docstrings, not ~60.
+- `test_command_line_needs_a_master` became `..._highspy_by_default`; the iteration lines checked through `caplog`.

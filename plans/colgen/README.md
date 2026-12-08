@@ -15,7 +15,7 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   (`D-516`). All drafts; review and merge order are the user's. `main` takes squash merges only: after each, the next
   PR is rebased with `--onto origin/main <parent's old head>`.
 - **This branch:** the plan, on #137's head (`D-565`). #60 (theory docs) conflicts with `main`.
-- **Worktrees:** `../rcspp-dev` on `feature/column-generation-v2-stabilization` (L3.2, from #144, 2026-12-08;
+- **Worktrees:** `../rcspp-dev` on `feature/column-generation-v2-examples` (L4.1, from #150, 2026-12-08;
   build `build-python/`, `implementation.md`), `../rcspp-options` on #137
   (`feature/column-generation-replay`; its own `.venv` and build `build-python/`), `../rcspp-rebase` detached on
   `595a75a3` (for rebases; Release build `build/` with tests, HiGHS and the C++ example). All builds up to date.
@@ -96,6 +96,10 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   and force-pushed: head `0552f58ef` (13 commits) in `../rcspp-dev`, bindings rebuilt there; PR text
   `stabilization-pr.md`, posted. **Next:** answer Copilot's comment (`F-274`, fixed by `f2e04620b`) if the user
   wants; the PR's next review.
+- **The Python VRP example (`refactor.md` L4.1, 2026-12-08):** branch `feature/column-generation-v2-examples` from
+  #150's `0552f58ef` in `../rcspp-dev` (`D-611`); plan in `implementation.md` §6 (3 commits; the docs test after
+  L4.2). Commit 1 (the example on the package, its tests ported, `mip` out) staged, not committed. **Next:** the
+  user's review of commit 1, then ng-routes, then the READMEs.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);
