@@ -3,6 +3,8 @@
 #  SPDX-License-Identifier: MIT
 """The column generation loop: solve the master LP, price its duals, add columns."""
 
+from __future__ import annotations
+
 import logging
 import math
 import operator
@@ -13,7 +15,9 @@ from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
-# The LP solvers' packages are imported only to type the model a user passes.
+# The LP solvers' packages are imported only to type the model a user passes. The annotations
+# naming them are never evaluated (the __future__ import above), or Python before 3.14 would
+# fail to import this module.
 if TYPE_CHECKING:
     import gurobipy
     import highspy
