@@ -86,16 +86,11 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   their ownership and empty results tested, numpy declared, an ASCII header). L1 and L2 are PR #144 (`D-575`),
   rebased onto them (`8f9988d66`); its second review's fixes are 6 commits to `026e175b4` (`D-578`, `D-579`),
   force-pushed 2026-12-08, both PRs' descriptions updated. **Next:** the PRs' next review.
-- **Stabilization's design (`refactor.md` L3.2, `T-2.4`, 2026-12-08; IDs `D-580`+, `Q-150`+, `F-270`+):**
-  `stabilization.md`, read on #144's head `6d16f489b`; decided as recommended on every point (`D-580`-`D-588`);
-  a prototype loop in a scratch script found the numpy check exact to 1e-12 and a mispricing on the docs'
-  3-customer example (`F-270`-`F-273`); the 4 commits in `implementation.md` §5. **Code (2026-12-08):** branch
-  `feature/column-generation-v2-stabilization` from #144's `026e175b4` in `../rcspp-dev` (the loop re-read: the
-  sketches still fit); commit 1 `c84b45a61` (`PricerInfo.proved`), 2 `a4e86403a` (the callable, the rounds,
-  the check, the fallback, the counts, the docs' section; 20 loop tests), the refactor `34014bf73`
-  (`_check_duals`), 3 `7f8bf6944` (Neame in the docs, the end-to-end test, the all-features run); commit 4 (the
-  changelog) written, uncommitted. Departures in `stabilization.md` §10. **Next:** commit 4 after the user's
-  review, then the push and the PR into `feature/column-generation-v2-package` (the user's go).
+- **Stabilization (`refactor.md` L3.2, `T-2.4`, 2026-12-08): code done, PR #150 (draft, into #144's branch).**
+  Designed in `stabilization.md` (`D-580`-`D-588`, `F-270`-`F-273`); branch
+  `feature/column-generation-v2-stabilization` from #144's `026e175b4` in `../rcspp-dev`, head `5133ac20e`
+  (4 commits and a refactor, as built in `stabilization.md` §10), pushed; PR text `stabilization-pr.md`.
+  **Next:** the user's review of #150.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);
@@ -231,6 +226,7 @@ Colleague-facing summaries (2026-10-21): French <https://claude.ai/artifact/CZfD
 | `speed-measurement.md` | `refactor.md` L0.9: the timers of each layer (search, column add, overhead), the plan, the trial, the server's commands and cut rule, the results | before timing the layers or deciding `Q-106` |
 | `home-server-runs.md` | the home server's benchmarks and their analysis (`layers-50`), findings for the benchmark | before reading or running a benchmark there |
 | `stabilization.md` | `T-2.4` / L3.2: the stabilization callable's math, exact round, context, counts, fallback, interactions, Neame example, commits | before coding or changing stabilization |
+| `stabilization-pr.md` | PR #150's description, as posted | before editing #150's description |
 
 ## Project conventions that apply here
 

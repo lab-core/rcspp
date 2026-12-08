@@ -1,0 +1,72 @@
+<!-- markdownlint-disable -->
+<!-- The PR description, as posted on #150: the first line is the title, the rest the body. -->
+
+feat(column_generation): dual stabilization, the duals to price chosen by a callable
+
+Dual stabilization for the column generation package, on top of #144. The loop accepts a function of the user's that chooses the duals to price before each round of pricing. No method is provided: Neame's smoothing takes a few lines, and the docs show it. Read it commit by commit: each one passes the tests on its own.
+
+## What a user writes
+
+```python
+from rcspp.column_generation import ColumnGeneration, ColumnGenerationParams
+
+
+def neame(alpha):
+    def stabilization(context):
+        # The run's first round, and after a few mispricings: the LP's own duals.
+        if context.priced_duals is None or context.mispricings >= 3:
+            return None
+
+        return alpha * context.priced_duals + (1.0 - alpha) * context.lp_duals
+
+    return stabilization
+
+
+cg = ColumnGeneration(model, ColumnGenerationParams(stabilization=neame(0.5)))
+```
+
+The function gets a `StabilizationContext`: the iteration, the LP's duals and value, the mispricings so far at this iteration, the duals of the last round priced, and what each pricer did in that round. Its arrays are read-only views, so building it copies nothing. The function returns one dual per row (any array of floats, which the loop copies and checks), or `None` for the LP's own duals.
+
+## What the loop guarantees
+
+- **Each pricer prices the duals returned**, with its threshold's convexity dual taken from them, since its reduced costs are computed there.
+- **Only the columns that improve at the LP's duals are added.** The check is computed in numpy over the CSR arrays, from the costs the master pays, not from the pricer's reduced costs. When every column passes, the pricer's `ColumnArrays` goes to the master as it is.
+- **A round that adds no column is a mispricing.** The LP is not solved again; the function is called again with the same LP and `mispricings` one higher.
+- **Only a round at the LP's duals proves the LP optimal.** Those duals can come from `None`, from the same values, or from the fallback below. A proof at other duals is a proof about those, not about the LP's. A round at the LP's duals is not checked, so an unstabilized run behaves exactly as before.
+- **The run always ends.** After 10 mispricings in a row, the loop prices the LP's duals itself and warns once per run on the package's logger. This limit is a constant, not an option: the function already decides when to return `None`, and a method needing more than 10 rounds should move toward the LP's duals faster.
+- **An iteration is still an LP solve.** `max_iterations`, `on_iteration` and the log count LP solves. The hook sees each LP once, after its last round, with that round's pricers. A time limit reached during mispricings ends the run `TimeLimit`.
+
+## New in the results
+
+- `PricerInfo.proved`: whether the pricer's call proved that no column below its threshold is missing. It is useful on its own, for example to see why a run ends `NotProven`.
+- `IterationInfo.mispricings` and `Statistics.mispricings`. The log shows them when there are some.
+- `PricerInfo.new_columns` now counts the columns added, after the check, so the pricers' sum is still `IterationInfo.new_columns`.
+
+## Commits
+
+1. `c84b45a61` a pricer's proof in `PricerInfo`
+2. `a4e86403a` stabilization: `ColumnGenerationParams.stabilization`, `StabilizationContext` (its own module, exported), the rounds, the check, the fallback, the counts, the log, the loop's tests and the docs' "Stabilization" section
+3. `34014bf73` the duals' checks out of the loop (`_check_duals`), to shorten `_iterate`
+4. `7f8bf6944` Neame's smoothing in the docs, and why Wentges' needs the user's own numbers; an end-to-end test; the all-features test runs with it
+5. `5133ac20e` the changelog
+
+## Tests
+
+- **The loop's tests** (scripted master solver and pricers) cover:
+  - the threshold at the priced duals, with the convexity dual;
+  - some columns dropped, and only the kept ones reaching `add_columns`, paths included;
+  - columns without paths or without rows going through the check;
+  - a mispricing without an LP solve, and the context counting up;
+  - a proof at other duals not ending the run `Optimal`;
+  - the LP's duals returned by value making an exact round;
+  - the fallback at 10 and its single warning;
+  - the read-only context and the returned duals copied;
+  - the three error messages;
+  - a second run starting the context afresh;
+  - the time limit during mispricings;
+  - the hook and the log once per LP solve.
+- **End to end**, on both master solvers: the docs' 3-customer example, one column per pricing call, gives `Optimal` and 37.5 with and without Neame's smoothing. The smoothed run counts its mispricings, and they match the hook's.
+- **The all-features test** runs with `neame(0.5)`, so its two pricers share one vector of duals. The LP still matches every route enumerated.
+- The whole Python suite passes locally on both master solvers. pre-commit and pyright are clean, and the loop module has 100% line coverage.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
