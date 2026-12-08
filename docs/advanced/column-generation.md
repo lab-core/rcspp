@@ -97,8 +97,8 @@ cg = ColumnGeneration(model)
 cg.add_graph_pricer(graph, ["greedy", "simple"], convexity_row=3)
 result = cg.run(end_with_mip=True)
 
-print(result.status, result.objective)                  # Optimal 37.5
-print(result.final_mip_status, result.final_mip_objective)  # Optimal 44.0
+print(result.status, result.objective)                      # ColumnGenerationStatus.Optimal 37.5
+print(result.final_mip_status, result.final_mip_objective)  # SolverStatus.Optimal 44.0
 
 for column in cg.columns:
     print(column.column_id, column.cost, column.path_node_ids)  # 3 24.0 (0, 1, 2, 4) ...
@@ -108,7 +108,24 @@ for column in cg.columns:
 
 `ColumnGeneration(model)` takes a `highspy.Highs` or a `gurobipy.Model` as it is, and works on it
 through `HighspyMasterSolver` or `GurobipyMasterSolver` (`pip install rcspp[highspy]` or
-`rcspp[gurobipy]`).
+`rcspp[gurobipy]`).  The example's master, in gurobipy:
+
+<!-- docs test: gurobipy master -->
+```python
+import gurobipy as gp
+
+# The master, your own LP: each customer served once (rows 0 to 2), at most 3 vehicles
+# (row 3), and a dear slack per customer, so that the first LP is feasible.
+model = gp.Model()
+model.Params.OutputFlag = 0
+rows = [model.addLConstr(gp.LinExpr(), gp.GRB.EQUAL, 1.0) for _ in range(customers)]
+model.addLConstr(gp.LinExpr(), gp.GRB.LESS_EQUAL, 3.0)
+
+for row in rows:
+    model.addVar(obj=1000.0, column=gp.Column([1.0], [row]))
+
+model.Params.TimeLimit = 60.0  # for the integer solve
+```
 
 - **The rows are yours**, numbered from 0 in the model's order; a graph's arc rows refer to them.
   Do not delete rows during a run.
@@ -288,6 +305,7 @@ Neame's smoothing, for example, prices a mix of the duals priced last and the LP
 anew for it: the first example's final MIP left its model integer (see "The final MIP" below). Then
 add the pricers to `cg` and run it, as in that example.
 
+<!-- docs test: fragment -->
 ```python
 from rcspp.column_generation import ColumnGeneration, ColumnGenerationParams
 
@@ -305,6 +323,8 @@ def neame(alpha):
     return stabilization
 
 
+# On a new model, built as in the first example: after its integer solve, that one is no
+# longer an LP.
 cg = ColumnGeneration(model, ColumnGenerationParams(stabilization=neame(0.5)))
 ```
 
@@ -358,6 +378,7 @@ The columns are in compressed sparse column form: column `j`'s rows are
 `column_starts` has one value more than there are columns, from 0 to the number of entries. From
 one list of rows per column, say:
 
+<!-- docs test: fragment -->
 ```python
 rows = [[0, 3, 7], [1, 3]]
 column_starts = np.concatenate(([0], np.cumsum([len(r) for r in rows])))  # [0, 3, 5]
@@ -368,6 +389,7 @@ columns = ColumnArrays(
 
 A pricer can still search a graph with the engine, and give the proof its own rule:
 
+<!-- docs test: fragment -->
 ```python
 from rcspp.column_generation import Pricer, PricingRequest, PricingResult
 
