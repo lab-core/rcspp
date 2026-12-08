@@ -84,7 +84,7 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
 - **The new stack (`T-1.40`, 2026-12-06 to 2026-12-08, `implementation.md`):** L0 is PR #143 (draft, into
   `feature/column-generation-v2`); its second review's fixes pushed at `52d207462` (read-only column arrays,
   their ownership and empty results tested, numpy declared, an ASCII header). L1 and L2 are PR #144 (`D-575`),
-  rebased onto them (`8f9988d66`); its second review's fixes are 6 commits to `a524e93a9` (`D-578`, `D-579`),
+  rebased onto them (`8f9988d66`); its second review's fixes are 6 commits to `026e175b4` (`D-578`, `D-579`),
   not pushed. **Next:** the user's review of those commits, then #144's branch force-pushed and its description.
 - **Stabilization's design (`refactor.md` L3.2, `T-2.4`, 2026-12-08; IDs `D-580`+, `Q-150`+, `F-270`+):**
   `stabilization.md`, read on #144's head `6d16f489b`; decided as recommended on every point (`D-580`-`D-588`);
