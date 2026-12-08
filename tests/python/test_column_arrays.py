@@ -295,6 +295,36 @@ def test_the_arrays_are_read_only(make: Callable[[], ColumnArrays], name: str) -
         array.setflags(write=True)
 
 
+def _built_without_paths() -> ColumnArrays:
+    """Two columns built in Python without their paths: their arc and node arrays empty."""
+    return ColumnArrays(
+        np.array([10.0, 12.0]),
+        np.array([-3.0, -1.0]),
+        np.array([0, 2, 3]),
+        np.array([0, 2, 1]),
+        np.array([1.0, 1.0, 1.0]),
+    )
+
+
+@pytest.mark.parametrize(
+    "make",
+    [
+        lambda: SolveResult().column_arrays(0.0),
+        lambda: ColumnArrays([], [], [0], [], []),
+        _built_without_paths,
+    ],
+    ids=["empty-solve", "empty-built", "built-without-paths"],
+)
+@pytest.mark.parametrize("name", _FLOAT_ARRAYS + _INTEGER_ARRAYS)
+def test_empty_arrays_stay_read_only(make: Callable[[], ColumnArrays], name: str) -> None:
+    array = getattr(make(), name)
+
+    assert not array.flags.writeable
+
+    with pytest.raises(ValueError):
+        array.setflags(write=True)
+
+
 @pytest.mark.parametrize(
     ("changes", "message"),
     [

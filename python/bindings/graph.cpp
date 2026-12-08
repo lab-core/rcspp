@@ -100,6 +100,10 @@ struct ColumnArrays {
 template <typename T>
 static py::array_t<T> to_numpy(std::vector<T>&& values) {
     auto owned = std::make_unique<std::vector<T>>(std::move(values));
+
+    // An empty vector may have no memory, and pybind11 then copies into an array numpy owns and
+    // lets anyone make writable: one value's room keeps the memory the capsule's.
+    owned->reserve(1);
     const auto size = static_cast<py::ssize_t>(owned->size());
     const T* data = owned->data();
     py::capsule owner(owned.get(),
