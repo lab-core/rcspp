@@ -69,3 +69,63 @@ Severity: **should-fix** (wrong behaviour or a test that cannot catch a plausibl
 - **The PR text's claims:** all hold but the test list's double count (`F-284`).
 - **Style:** `# MARK: Stabilization` short; blank lines after blocks; ASCII; `D-55` clean. `cast(object, ...)` before
   `isinstance` repeats `:150`'s existing pattern.
+
+## Second opinion (2026-12-08)
+
+The diff read first (`git log -p 026e175b4..5133ac20e`, then the five modules), the review after. Probes in the
+session's scratch folder (gone with it), run on `5133ac20e` with `PYTHONPATH=C:/dev/rcspp-dev/python/src`. Suite at
+the head: 610 passed, 1 skipped. New IDs `F-286`+.
+
+### Checks run
+
+| check | result |
+|---|---|
+| `F-274`: a scripted master whose `duals()` refills one buffer, `neame(0.5)`, a 10-step dual ladder | fresh arrays: 10 iterations, 3 mispricings, iteration 2's context `priced_duals [10.0]`, `lp_duals [9.0]`; one buffer: 10 iterations, **0** mispricings, every context's `priced_duals` equal to its `lp_duals` (`[9.0]`/`[9.0]`, `[8.0]`/`[8.0]`...), no warning: stabilization silently off |
+| `F-278`: a column with an entry in its convexity row, at `π̃ = [20, 0]`, `π = [10, 0]` | a pricer honouring its threshold: `Optimal`, 0 columns, **with and without** stabilization (it counts the stray entry as the check does, so it never returns the column at `π`); a pricer returning it at any duals: `ValueError` in both (the LP round after the mispricing returns it unchecked) |
+| `F-277`: a column on row 5 of a 1-row HiGHS model, stabilized | `IndexError: add_columns: a column enters a row that does not exist` with and without; without the skip it would be numpy's `IndexError` (same type, worse message) |
+| `F-284`: the three status paths | hook `True` after a mispricing, last round at `π` and proved: `Optimal` (right); hook `True`, fallback, pricer unproven: `Stopped`; never proving, always stabilized: `NotProven`, 20 mispricings |
+| `F-283`: 20 columns x 10 entries, all dropped | `_kept` 42 µs; an empty `ColumnArrays` (the review's fix) 11 µs, still the C++ constructor; `kept.any()` and a shared empty one 0.6 µs |
+| mutants, whole suite, a pytest plugin swapping one function | all **610 pass** with: `_kept` keeping the first `k` columns (`F-275`); arcs cut by the entries' starts (`F-275`); the check from the engine's reduced costs, `rc(π̃) - a·(π - π̃)` (`F-276`); `IterationInfo.pricers` from the iteration's first round, `IterationInfo.pricing_seconds` from its last round only (`F-286`); every pricer given read-only duals (`F-287`: nothing breaks, GraphPricer included) |
+| a pricer writing into its `duals` argument | the next context's `priced_duals` reads `-99.0`; `IterationInfo.duals` too, and that one already before this PR (copied after pricing) |
+| cost to an unstabilized run | not re-timed; read: one read-only view per LP solve, an `is not None` per round and per pricer, `PricerInfo.proved`, `IterationInfo.mispricings`. The review's +0.8 µs per iteration is consistent. The fixes below add nothing to it (`F-274`'s copy only with a stabilization; `F-287` passes the view that exists already) |
+| `D-55`, ASCII, the commit messages | clean (as the review) |
+
+### Verdicts on `F-274`-`F-285`
+
+| id | verdict | the fix, in a few lines |
+|---|---|---|
+| `F-274` | **confirmed, should-fix** (reproduced above; the provided master solvers return fresh arrays, a user's need not) | `_iterate` `:346`: with a stabilization, `np.array(solver.duals(), dtype=np.float64)` (a copy, the loop's own); without, `np.asarray` as now. `StabilizationContext`'s docstring: its arrays stay as they are, keep one without a copy. Test: `ScriptedMasterSolver` subclass refilling one buffer, `neame(0.5)` on a dual ladder; assert iteration 2's `context.priced_duals` is iteration 1's LP duals and `mispricings > 0` (assert through the contexts: `ScriptedPricer.seen_duals` keeps references, which alias too). The PR text's "building it copies nothing" changes |
+| `F-275` | **confirmed, should-fix** (two mutants pass) | as proposed: a loop test, three columns with 1, 3, 2 entries, 2, 4, 1 arcs, 3, 5, 2 nodes, all distinct; at `π̃` all three returned; at `π` first the middle one, then (second iteration) the first one does not improve. Assert per kept column `cg.columns`' arcs and nodes and the master's entries |
+| `F-276` | **confirmed, nit** (its mutant passes) | in `F-275`'s test, one kept column's `reduced_costs` entry off by +100: assert it is still added (judged by its cost) |
+| `F-277` | **confirmed, nit**; the error type is the same either way, only the message differs | keep the skip; test with `ScriptedMasterSolver`: a stabilized round with a column on row `m`, assert the fake's own message, not numpy's "out of bounds" |
+| `F-278` | **confirmed in the code, the failing case wrong**: no run found that ends `Optimal` where the unstabilized one raises (table above). What stays: whether a returned column is checked depends on the drop | as proposed, the check moved into `_price` before `_improving`. Test: a column with an entry in its convexity row returned at `π̃`, not improving at `π`: `ValueError` at that round (now: a mispricing, then `Optimal`) |
+| `F-279` | **confirmed, should-fix** (the pricer author's contract) | as proposed, in `pricer.py:72-76` |
+| `F-280` | **confirmed, nit** | as proposed |
+| `F-281` | **confirmed, nit**, lowest value | as proposed: `np.asarray(answer)` in the `try`, kind outside `"iuf"` → the `TypeError`; one more parametrized case each for `["1.5"]` and `[None]` |
+| `F-282` | **confirmed, nit** | as proposed |
+| `F-283` | **confirmed, nit, another fix**: the proposed empty `ColumnArrays` still costs 11 of the 42 µs | in `_improving`: `if not kept.any(): return _NO_COLUMNS`, one module-level empty `ColumnArrays` (read-only, never recorded: `_add_columns` skips empty batches). Test: a whole batch dropped reaches no `add_columns` (already true) |
+| `F-284` | **confirmed, nit** (both paths probed) | as proposed: the rename, and two tests: hook `True` after the fallback with an unproven pricer → `Stopped`; never proving, always stabilized → `NotProven`, 20 mispricings |
+| `F-285` | **confirmed, nit, another reason**: "priced" is a full word (`D-12` holds); the clash with `_price` is the point | `dual_sums` |
+
+### New findings
+
+| id | severity | where | finding | failing case | proposed fix |
+|---|---|---|---|---|---|
+| `F-286` | should-fix (tests) | loop tests, `test_the_hook_sees_each_lp_solve_once_with_its_mispricings`, `test_a_proof_at_stabilized_duals_is_not_optimal` | two documented promises untested: `IterationInfo.pricers` is the **last** round's (in the test both rounds give `new_columns 0` and `proved`), and `IterationInfo.pricing_seconds` sums **every** round | both mutants above pass the suite | in the hook test assert `toy.seen[1].pricers[0].min_reduced_cost is None` (the first round's is -5); in the time-limit test (clock +10 s per call) assert `toy.seen[0].pricing_seconds == 30.0` and the same in `Statistics` |
+| `F-287` | nit | `column_generation_loop.py:381-390`, `pricer.py:93` | the pricers get writable arrays that `lp_duals` and `priced_duals` are views of: a pricer that writes into its `duals` changes what the next stabilization sees (and `IterationInfo.duals`, already before this PR). The context's arrays are read-only for the same reason | the probe above: `priced_duals` `-99.0` | pass the read-only views to the pricers (`lp_duals`, or the stabilized array's view already kept as `priced_duals`): no copy, nothing in the suite breaks. `Pricer.price`: "``duals`` is read-only: copy it to change it". Test: a pricer writing into `duals` raises `ValueError` "read-only". A contract change for Python pricers: the user's call |
+| `F-288` | nit (style, plain code) | `column_generation_loop.py:642-677` | `_stabilized_duals` only wraps `_checked_duals`, its one caller: two helpers for one step | | one function, `_stabilized_duals`, the check inline |
+
+Everything else in "Checked and sound" I agree with: the reduced cost at `π`, the threshold, `converged` on both
+paths, the fallback, the counters, the CSR cut (the constructor makes `path_starts` and `node_starts` one per column
+plus one, so `_cut`'s shapes always hold), the docs' guarantees against the code.
+
+### Proposed commits (each with its tests), for the user's choice
+
+1. `fix`: `F-274`, the context's docstring with it
+2. `fix`: `F-287`, if taken
+3. `test`: `F-275`, `F-276`, `F-277`
+4. `fix`: `F-278`
+5. `test`: `F-284`, `F-286`
+6. `docs`: `F-279`, `F-280`, `F-282`
+7. `refactor`: `F-283`, `F-285`, `F-288`
+8. `fix`: `F-281`
