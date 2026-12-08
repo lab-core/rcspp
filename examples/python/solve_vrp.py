@@ -93,7 +93,8 @@ def main(arguments: list[str] | None = None) -> None:
         return
 
     # Column generation, its log one line per iteration; then the integer plan, if asked.
-    logging.basicConfig(level=logging.INFO, format="  %(message)s", stream=sys.stdout)
+    logging.basicConfig(format="  %(message)s", stream=sys.stdout)
+    logging.getLogger("rcspp.column_generation").setLevel(logging.INFO)
     model, cg = column_generation(
         instance, graph, options.master, options.max_solutions, options.timeout, log_frequency=1
     )
