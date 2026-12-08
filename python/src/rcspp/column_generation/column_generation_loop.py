@@ -744,6 +744,7 @@ def _pricer_info(priced: PricingResult, convexity_dual: float, seconds: float) -
     columns = priced.columns
     return PricerInfo(
         status=priced.status,
+        proven=priced.proven if priced.proven is not None else columns.proven,
         number_of_new_columns=len(columns),
         min_reduced_cost=(
             float(columns.reduced_costs.min()) - convexity_dual if len(columns) > 0 else None
