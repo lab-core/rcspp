@@ -15,7 +15,7 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   (`D-516`). All drafts; review and merge order are the user's. `main` takes squash merges only: after each, the next
   PR is rebased with `--onto origin/main <parent's old head>`.
 - **This branch:** the plan, on #137's head (`D-565`). #60 (theory docs) conflicts with `main`.
-- **Worktrees:** `../rcspp-dev` on `feature/column-generation-v2-package` (the new stack's L1, 2026-12-07;
+- **Worktrees:** `../rcspp-dev` on `feature/column-generation-v2-stabilization` (L3.2, from #144, 2026-12-08;
   build `build-python/`, `implementation.md`), `../rcspp-options` on #137
   (`feature/column-generation-replay`; its own `.venv` and build `build-python/`), `../rcspp-rebase` detached on
   `595a75a3` (for rebases; Release build `build/` with tests, HiGHS and the C++ example). All builds up to date.
@@ -89,9 +89,10 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
 - **Stabilization's design (`refactor.md` L3.2, `T-2.4`, 2026-12-08; IDs `D-580`+, `Q-150`+, `F-270`+):**
   `stabilization.md`, read on #144's head `6d16f489b`; decided as recommended on every point (`D-580`-`D-588`);
   a prototype loop in a scratch script found the numpy check exact to 1e-12 and a mispricing on the docs'
-  3-customer example (`F-270`-`F-273`); the 4 commits in `implementation.md` §5. **Next:** code once #144's
-  review fixes are in and the user says so, branch `feature/column-generation-v2-stabilization` from #144's head
-  (the sketches of the user's walk-through, 2026-12-08, re-read against the fixed code first).
+  3-customer example (`F-270`-`F-273`); the 4 commits in `implementation.md` §5. **Code (2026-12-08):** branch
+  `feature/column-generation-v2-stabilization` from #144's `026e175b4` in `../rcspp-dev` (the loop re-read: the
+  sketches still fit); commit 1 (`PricerInfo.proved`) written, uncommitted, for the user's review.
+  **Next:** commit 2 after the user's review of 1.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);

@@ -127,7 +127,7 @@ The L1.x ids above keep their old numbers, now in L2.
 | # | task | size | status |
 |---|---|---|---|
 | L3.1 | Several pricers: dropped (`D-576`): `add_pricer` once per pricer already, tested; an example of it comes with the examples | - | x |
-| L3.2 | Stabilization as a plug, none provided (`T-2.4`, `D-564`): the `stabilization` callable, `StabilizationContext`, the mispricing retry, the proof at the LP's duals, the 10-mispricing fallback, the docs' Neame example and its test. **2026-12-08:** designed in `stabilization.md`, decided as recommended (`D-580`-`D-588`), commits in `implementation.md` §5; code waits for #144's review fixes | S | ~ |
+| L3.2 | Stabilization as a plug, none provided (`T-2.4`, `D-564`): the `stabilization` callable, `StabilizationContext`, the mispricing retry, the proof at the LP's duals, the 10-mispricing fallback, the docs' Neame example and its test. **2026-12-08:** designed in `stabilization.md`, decided as recommended (`D-580`-`D-588`), commits in `implementation.md` §5. **Code from 2026-12-08** on `feature/column-generation-v2-stabilization` (from `026e175b4`): commit 1 written | S | ~ |
 | L3.3 | The column pool (`T-2.2`): parked, with column removal (`D-539`) | - | x |
 
 ### L4. Docs and the example
