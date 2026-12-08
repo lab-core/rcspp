@@ -94,7 +94,9 @@ struct ColumnArrays {
         bool proven = false;
 };
 
-// A vector handed to numpy without a copy: the array owns it, and frees it with itself.
+// A vector handed to numpy without a copy: the array owns it, and frees it with itself. The array
+// is read-only, so that no one undoes the checks it passed; numpy will not make it writable again,
+// its memory being held by a capsule, not by an array.
 template <typename T>
 static py::array_t<T> to_numpy(std::vector<T>&& values) {
     auto owned = std::make_unique<std::vector<T>>(std::move(values));
@@ -103,7 +105,9 @@ static py::array_t<T> to_numpy(std::vector<T>&& values) {
     py::capsule owner(owned.get(),
                       [](void* vector) { delete static_cast<std::vector<T>*>(vector); });
     owned.release();  // the capsule frees it from now on
-    return py::array_t<T>(size, data, owner);
+    py::array_t<T> array(size, data, owner);
+    array.attr("setflags")(py::arg("write") = false);
+    return array;
 }
 
 // Appends one column's entries in row order, a row listed twice given the sum of its entries.

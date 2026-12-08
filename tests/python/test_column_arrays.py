@@ -8,6 +8,7 @@ import gc
 import math
 import os
 import sys
+from collections.abc import Callable
 from typing import Any
 
 import numpy as np
@@ -29,6 +30,9 @@ from rcspp.resource import (  # noqa: E402
     ValueCostFunction,
     ValueDominanceFunction,
 )
+
+_FLOAT_ARRAYS = ("costs", "reduced_costs", "values")
+_INTEGER_ARRAYS = ("starts", "row_indices", "path_starts", "arc_ids", "node_starts", "node_ids")
 
 
 def _solution(
@@ -222,6 +226,28 @@ def test_columns_built_in_python_are_copied() -> None:
 
     assert arrays.costs[0] == 10.0
     assert arrays.row_indices.dtype == np.int64
+
+
+def _solved() -> ColumnArrays:
+    """Two columns from a solve, every array of them holding entries."""
+    return _result(
+        _solution(-3.0, 10.0, [(0, 1.0), (2, 1.0)], [4, 5, 6], [0, 1, 3, 9]),
+        _solution(-1.0, 12.0, [(1, 1.0)], [8, 9], [0, 2, 9]),
+    ).column_arrays(0.0)
+
+
+@pytest.mark.parametrize("make", [_solved, _built], ids=["solved", "built"])
+@pytest.mark.parametrize("name", _FLOAT_ARRAYS + _INTEGER_ARRAYS)
+def test_the_arrays_are_read_only(make: Callable[[], ColumnArrays], name: str) -> None:
+    array = getattr(make(), name)
+
+    assert not array.flags.writeable
+
+    with pytest.raises(ValueError, match="read-only"):
+        array[1] = 0
+
+    with pytest.raises(ValueError):
+        array.setflags(write=True)
 
 
 @pytest.mark.parametrize(
