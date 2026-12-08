@@ -110,6 +110,7 @@ current stance, if any.
 | Q-131 | **Starting columns as `(cost, rows)` too, for graphs whose nodes encode states (cutting stock, bin packing)?** `cg.add_columns(pricer, costs=..., rows=...)` beside `D-557`'s paths | → `D-558`: moot, starting columns are the user's own variables | `T-1.40` | |
 | Q-132 | **`run(solve_integer=True)`'s details (`D-559`):** (a) the user's starting columns stay continuous in the integer solve (`D-556` (1) forbids integer variables in the model); (b) where the integer objective goes; (c) `True` with a master without `solve_integer()` | → `D-560`: (a) only the loop's columns, (b) `integer_status`, `integer_objective`, (c) an error at the start | `T-1.40` | |
 | Q-140 | **The speed measurement's choices (L0.9, `speed-measurement.md` §3):** (a) the C++ layers' master; (b) the bucket setup's graph | → `D-570` | `T-1.40` | |
+| Q-150 | **Stabilization's design (L3.2, `stabilization.md`):** the math (§1), the exact round (§2), several pricers (§3), `StabilizationContext` and the answer (§4), counts and times (§5), the fallback (§6), interactions (§7), the Neame example and its tests (§8), the commits (§9), two amendments to `D-564` (R) | as `stabilization.md` recommends on each point | `T-2.4` | open |
 | Q-109 | **The column pool (`T-2.2`): built with the features, or parked?** `refactor.md` §6 | → D-539 (parked) | `T-1.40` | |
 
 ## Q-04: pros and cons

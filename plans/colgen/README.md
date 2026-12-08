@@ -86,6 +86,11 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   (`b9086e610`), then 11 deletion commits, one per dropped feature, to `5f12228d4`; the layers regrouped, deletions
   before rewrites (`D-567`). L2's plan written (`implementation.md` §4, 12 commits).
   **Next:** the user's review of #144 and of L2's plan, then L2's code, commit by commit.
+- **Stabilization's design (`refactor.md` L3.2, `T-2.4`, 2026-12-08; IDs `D-580`+, `Q-150`+, `F-270`+):**
+  `stabilization.md`, on #144 as its review fixes leave it; every point recommended, `Q-150` open; a prototype
+  loop in a scratch script found the numpy check exact to 1e-12 and a mispricing on the docs' 3-customer example
+  (`F-270`-`F-273`). **Next:** the user's decisions (`D-580`+), then the commits into `implementation.md`; code
+  only when the user says so, branch `feature/column-generation-v2-stabilization` from #144's head.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);
@@ -220,6 +225,7 @@ Colleague-facing summaries (2026-10-21): French <https://claude.ai/artifact/CZfD
 | `feature-list.md` | every column generation feature with its proposed status, for the colleagues (generated with its page) | before the colleagues' review, or deciding a feature's fate |
 | `speed-measurement.md` | `refactor.md` L0.9: the timers of each layer (search, column add, overhead), the plan, the trial, the server's commands and cut rule, the results | before timing the layers or deciding `Q-106` |
 | `home-server-runs.md` | the home server's benchmarks and their analysis (`layers-50`), findings for the benchmark | before reading or running a benchmark there |
+| `stabilization.md` | `T-2.4` / L3.2: the stabilization callable's math, exact round, context, counts, fallback, interactions, Neame example, commits | before coding or changing stabilization |
 
 ## Project conventions that apply here
 
