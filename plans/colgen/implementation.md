@@ -305,3 +305,13 @@ R202_25 hits 60 s without ng-routes on both fleets. Whole suite 716 passed.
 
 Pushed 2026-12-08: PR #153 (draft, into `feature/column-generation-v2-examples`, the user assigned), text
 `vehicle-types-pr.md`. Whole suite 716 passed at the head.
+
+## 8. L4.3. The docs PR (`D-606`, `D-612`, `D-615`)
+
+Branch `feature/column-generation-v2-docs` from #153's head `0234c560a`, in `../rcspp-dev`; its PR into
+`feature/column-generation-v2-vehicle-types`. Each commit left uncommitted for the user's review.
+
+| # | commit | content | status |
+|---|---|---|---|
+| 1 | `test(column_generation): the docs page's example runs as shown` | `tests/python/test_column_generation_docs.py` from #137, ported; the page: comments as printed, a gurobipy master block, the `MyPricer` block a fragment | - |
+| 2 | `docs(column_generation): the hand-written loop out of the column generation page` | "Minimal Python CG loop" removed; the `PricingPool` sentence; the examples' line; the quickstart's loop pointing to the page | - |

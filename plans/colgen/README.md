@@ -15,7 +15,7 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   (`D-516`). All drafts; review and merge order are the user's. `main` takes squash merges only: after each, the next
   PR is rebased with `--onto origin/main <parent's old head>`.
 - **This branch:** the plan, on #137's head (`D-565`). #60 (theory docs) conflicts with `main`.
-- **Worktrees:** `../rcspp-dev` on `feature/column-generation-v2-vehicle-types` (L4.2, from #152, 2026-12-08;
+- **Worktrees:** `../rcspp-dev` on `feature/column-generation-v2-docs` (L4.3, from #153, 2026-12-08;
   build `build-python/`, `implementation.md`), `../rcspp-options` on #137
   (`feature/column-generation-replay`; its own `.venv` and build `build-python/`), `../rcspp-rebase` detached on
   `595a75a3` (for rebases; Release build `build/` with tests, HiGHS and the C++ example). All builds up to date.
@@ -104,8 +104,8 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   `implementation.md` §7) on `feature/column-generation-v2-vehicle-types` from #152's head, in `../rcspp-dev`.
   #152 got a log fix (`b377d7a1e`, pushed); this branch rebased onto it: `2320319cc` (helpers), `8a03f3fb1` (the
   example), `613b05adb` (the LP's slacks, `D-614`), `0234c560a` (the README); pushed, **PR #153** (draft, into
-  #152's branch, the user assigned), text `vehicle-types-pr.md`. **Next:** the docs PR (`D-612`: the docs test,
-  "Your own loop", the `PricingPool` sentence) on `feature/column-generation-v2-docs` from #153's head.
+  #152's branch, the user assigned), text `vehicle-types-pr.md`. **The docs PR** (`D-612`, `D-615`,
+  `implementation.md` §8) on `feature/column-generation-v2-docs` from #153's head, in `../rcspp-dev`.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);
