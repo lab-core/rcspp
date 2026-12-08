@@ -75,7 +75,7 @@ using RealRC = ResourceTypeComposition<RealResource>;
 using RealGraph = Graph<RealRC>;
 using RealRG = ResourceGraph<RealResource>;
 
-// ─── Column arrays ────────────────────────────────────────────────────────────
+// --- Column arrays ------------------------------------------------------------
 // A solve's paths below a threshold, as the arrays a master takes, built in one call: no Python
 // object per path. Column j's entries are row_indices[starts[j]:starts[j + 1]]; its arcs and
 // nodes are cut the same way by path_starts and node_starts.
