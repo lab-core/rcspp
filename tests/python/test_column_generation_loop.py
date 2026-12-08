@@ -1071,6 +1071,40 @@ def test_a_partial_drop_keeps_each_column_whole(dropped: int) -> None:
     ]
 
 
+def test_a_column_on_its_convexity_row_is_refused_even_when_dropped() -> None:
+    # A path of cost 12 on row 0 that also enters its convexity row: priced at 20 it is
+    # returned, at the LP's 10 it would be dropped. It is refused at once, before that.
+    solver = ScriptedMasterSolver()
+    solver.make_rows(1, 1.0)
+    convexity_row = solver.convexity_row(1.0)
+
+    def solve(lp: ScriptedMasterSolver) -> SolverStatus:
+        lp.dual_values = [FIRST_DUAL, 0.0]
+        return SolverStatus.Optimal
+
+    def respond(duals: FloatArray, request: PricingRequest) -> PricingResult:
+        result = proven_none()
+        reduced_cost = 12.0 - float(duals[0]) - float(duals[convexity_row])
+
+        if reduced_cost < request.reduced_cost_threshold:
+            path = make_path(12.0, [(0, 1.0), (convexity_row, 1.0)], reduced_cost)
+            result.columns = make_columns([path])
+
+        return result
+
+    solver.on_solve = solve
+    params = ColumnGenerationParams(
+        stabilization=lambda context: None if context.mispricings else [20.0, 0.0]
+    )
+    cg = ColumnGeneration(solver, params)
+    cg.add_pricer(ScriptedPricer(respond), convexity_row)
+
+    with pytest.raises(ValueError, match="already has an entry in its pricer's convexity row"):
+        cg.run()
+
+    assert solver.add_columns_calls == 0
+
+
 def test_a_row_out_of_range_at_a_stabilized_round_is_the_master_solvers_to_refuse() -> None:
     # Row 4 of a four-row master: the check leaves it to the master solver's own message.
     columns = ColumnArrays([1.0], [-1.0], [0, 2], np.array([0, 4]), [1.0, 1.0])

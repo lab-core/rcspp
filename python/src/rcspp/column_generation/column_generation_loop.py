@@ -527,6 +527,7 @@ class ColumnGeneration:
 
         Raises:
             TypeError: When a pricer's columns are not a :class:`ColumnArrays`.
+            ValueError: When a column already has an entry in its pricer's convexity row.
         """
         pricers: list[PricerInfo] = []
         new_columns = 0
@@ -556,6 +557,13 @@ class ColumnGeneration:
                     f"PricingResult.columns: expected a ColumnArrays, got {type(columns).__name__}"
                 )
 
+            # The loop puts the convexity entry in: checked before any column is dropped, so
+            # that a broken pricer is caught whatever the duals.
+            if convexity is not None and (columns.row_indices == convexity).any():
+                raise ValueError(
+                    "ColumnGeneration: a column already has an entry in its pricer's convexity row"
+                )
+
             # Stabilized duals: a column that does not improve at the LP's would not move the
             # LP now.
             if lp_duals is not None:
@@ -573,11 +581,8 @@ class ColumnGeneration:
 
     def _add_columns(self, pricer: int, columns: ColumnArrays) -> float:
         """Adds a pricer's columns to the model in one master solver call, each with a 1
-        in the pricer's convexity row, and records them; returns the time of that call.
-
-        Raises:
-            ValueError: When a column already has an entry in the convexity row.
-        """
+        in the pricer's convexity row, and records them; returns the time of that
+        call."""
         if len(columns) == 0:
             return 0.0
 
@@ -587,11 +592,6 @@ class ColumnGeneration:
         convexity = self._pricers[pricer][1]
 
         if convexity is not None:
-            if (row_indices == convexity).any():
-                raise ValueError(
-                    "ColumnGeneration: a column already has an entry in its pricer's convexity row"
-                )
-
             starts, row_indices, values = _with_convexity_entries(
                 starts, row_indices, values, convexity
             )
