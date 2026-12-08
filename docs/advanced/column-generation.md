@@ -165,7 +165,7 @@ A run ends with one of these statuses (`ColumnGenerationStatus`):
 | `RestrictedMasterInfeasible` | the master LP, with the columns it has, is infeasible: add starting columns or slacks |
 | `Unbounded` | the master LP is unbounded: look for a missing convexity row or bound |
 | `TimeLimit`, `IterationLimit` | `ColumnGenerationParams.timeout_s` or `max_iterations` was reached |
-| `Stopped` | `on_iteration` returned `True` |
+| `Stopped` | `on_iteration` returned `True` (on an iteration that proved the LP optimal, the run is `Optimal`) |
 | `SolverError` | an LP solve failed for another reason |
 
 The result also gives `objective` (the last LP's value), `iterations` and `statistics`:
@@ -184,7 +184,8 @@ cost and its path.
 then pricing and the columns added).  `info`, an `IterationInfo`, gives the LP value, the columns
 added and the total, the times, the duals, and what each pricer did (`PricerInfo`: its status, its
 columns, its best reduced cost, its time and its stages).  Returning `True` stops the run with the
-status `Stopped`; change the model if you need to, then `run()` again.
+status `Stopped`, or `Optimal` when that iteration proved the LP optimal; change the model if you
+need to, then `run()` again.
 
 `ColumnGenerationParams(log_frequency=n)` logs a line when the run starts, every `n` iterations
 and at the end, and one before and after the integer solve, to the logger

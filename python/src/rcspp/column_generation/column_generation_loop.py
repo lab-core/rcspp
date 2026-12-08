@@ -48,7 +48,8 @@ class ColumnGenerationStatus(Enum):
     TimeLimit = auto()
     #: Stopped by ``ColumnGenerationParams.max_iterations``.
     IterationLimit = auto()
-    #: Stopped by ``ColumnGenerationParams.on_iteration``, which returned ``True``.
+    #: Stopped by ``ColumnGenerationParams.on_iteration``, which returned ``True`` on an
+    #: iteration that did not prove the LP optimal (on one that did, the run is ``Optimal``).
     Stopped = auto()
     #: An LP solve failed for another reason (numerical trouble...).
     SolverError = auto()
@@ -365,9 +366,15 @@ class ColumnGeneration:
                 if params.log_frequency > 0 and iterations % params.log_frequency == 0:
                     _log_iteration(last_info)
 
-                # The user's hook may stop the run.
+                # The user's hook may stop the run; on an iteration that proved the LP optimal,
+                # the run keeps its proof.
                 if params.on_iteration is not None and params.on_iteration(last_info) is True:
-                    status = ColumnGenerationStatus.Stopped
+                    converged = new_columns == 0 and proven
+                    status = (
+                        ColumnGenerationStatus.Optimal
+                        if converged
+                        else ColumnGenerationStatus.Stopped
+                    )
                     break
 
             # New columns: solve again.
