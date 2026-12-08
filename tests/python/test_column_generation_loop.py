@@ -956,10 +956,19 @@ def test_the_context_keeps_its_duals_when_the_master_solver_reuses_its_array() -
     assert result.statistics.mispricings > 0
 
 
+# The start of the message for an answer that is not numbers.
+NOT_NUMBERS = "expected None or an array of floats, got "
+
+
 @pytest.mark.parametrize(
     ("answer", "error", "message"),
     [
-        (object(), TypeError, "expected None or an array of floats, got object"),
+        (object(), TypeError, re.escape(NOT_NUMBERS + "object (dtype object)")),
+        (["1.5"], TypeError, re.escape(NOT_NUMBERS + "list (dtype <U3)")),
+        ([None], TypeError, re.escape(NOT_NUMBERS + "list (dtype object)")),
+        ([True], TypeError, re.escape(NOT_NUMBERS + "list (dtype bool)")),
+        ([1.0 + 2.0j], TypeError, re.escape(NOT_NUMBERS + "list (dtype complex128)")),
+        ([[1.0], [1.0, 2.0]], TypeError, re.escape(NOT_NUMBERS + "list") + "$"),
         ([1.0, 2.0], ValueError, re.escape("expected one dual per row (1), got shape (2,)")),
         ([[1.0]], ValueError, re.escape("expected one dual per row (1), got shape (1, 1)")),
         ([math.nan], ValueError, "the duals must be finite"),
@@ -975,6 +984,15 @@ def test_bad_duals_from_the_stabilization_are_refused(
         toy.loop(lambda context: answer).run()
 
     assert toy.pricer.seen_duals == []
+
+
+def test_integer_duals_from_the_stabilization_are_numbers() -> None:
+    toy = CoverWithTwoPaths()
+    result = toy.loop(lambda context: None if context.mispricings else [20]).run()
+
+    assert toy.pricer.seen_duals[0].dtype == np.float64
+    assert toy.pricer.seen_duals[0].tolist() == [20.0]
+    assert result.status == ColumnGenerationStatus.Optimal
 
 
 def test_a_stabilization_exception_leaves_run() -> None:

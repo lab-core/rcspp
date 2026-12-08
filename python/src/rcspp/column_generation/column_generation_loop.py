@@ -665,19 +665,27 @@ def _stabilized_duals(answer: object, lp_duals: FloatArray) -> FloatArray | None
     duals by value.
 
     Raises:
-        TypeError: When ``answer`` is not ``None`` or an array of floats.
+        TypeError: When ``answer`` is not ``None`` or an array of numbers (integers or
+            floats).
         ValueError: When it does not have one value per row, or a value is not finite.
     """
     if answer is None:
         return None
 
+    # Numbers only: numpy would also read strings, booleans and complex numbers as floats.
     try:
-        duals = np.array(answer, dtype=np.float64, copy=True)
+        given = np.asarray(answer)
     except (TypeError, ValueError):
+        given = None
+
+    if given is None or given.dtype.kind not in "iuf":
+        dtype = "" if given is None else f" (dtype {given.dtype})"
         raise TypeError(
             "ColumnGenerationParams.stabilization: expected None or an array of floats, got "
-            f"{type(answer).__name__}"
-        ) from None
+            f"{type(answer).__name__}{dtype}"
+        )
+
+    duals = np.array(given, dtype=np.float64, copy=True)
 
     rows = len(lp_duals)
 
