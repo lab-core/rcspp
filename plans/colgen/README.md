@@ -94,7 +94,10 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   (4 commits and a refactor, as built in `stabilization.md` §10), pushed; PR text `stabilization-pr.md`.
   **Reviewed 2026-12-08** in `stabilization-review.md` (`F-274`-`F-285`, nothing fixed): should-fix the duals kept
   as a view of the master's array (`F-274`), the arcs and nodes of a partial drop untested (`F-275`), the
-  `PricingResult.proved` docstring (`F-279`); the rest nits. **Next:** the user's read, then the fixes.
+  `PricingResult.proved` docstring (`F-279`); the rest nits. **Second opinion 2026-12-08** (same file, `F-286`-`F-288`):
+  all confirmed, `F-278`'s failing case wrong, `F-283` another fix; new: the last round's pricers and the summed
+  pricing time untested (`F-286`), pricers writing into the duals (`F-287`), two helpers for one step (`F-288`).
+  **Next:** the user's answer on each finding, then the fixes in `../rcspp-dev`, uncommitted for review.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);
