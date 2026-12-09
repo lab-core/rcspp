@@ -518,14 +518,17 @@ def test_the_integer_solve_keeps_the_users_time_limit_after_lp_solves() -> None:
 
 
 def test_an_integer_solve_stopped_by_its_time_limit_gives_its_best_solution() -> None:
-    # A cover MIP that takes seconds: stopped at once, it has no solution, +inf, the minimum
-    # over nothing; after 0.2 s, a solution.
+    # A cover MIP that takes seconds, stopped at once: without a solution, +inf, the minimum
+    # over nothing; given a starting solution (every column, a cover), that one. A start
+    # rather than a longer time limit: how soon HiGHS finds a first solution depends on the
+    # machine's load.
     model, solver = cover_mip(rows=300, columns=6000, rows_per_column=8)
     model.setOptionValue("time_limit", 0.0)
     assert solver.solve_integer() == SolverStatus.TimeLimit
     assert solver.objective() == math.inf
 
-    model.setOptionValue("time_limit", 0.2)
+    columns = model.getNumCol()
+    model.setSolution(columns, np.arange(columns, dtype=np.int32), np.ones(columns))
     assert solver.solve_integer() == SolverStatus.TimeLimit
     assert math.isfinite(solver.objective())
     assert solver.objective() == pytest.approx(model.getInfo().objective_function_value)
