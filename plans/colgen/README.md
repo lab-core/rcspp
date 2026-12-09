@@ -114,11 +114,16 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   and the stack rebased on it, heads #144 `d102c2694`, #150 `221ee5da2`, #152 `f4308948a`, #153 `c5c39147c`,
   #154 `8bb398875`; the PR texts updated. Open: Copilot's comments to answer if the user wants. **Next
   (`D-610`):** the stack's next review, then the runner (`D-608`).
-- **The runner's repository (`T-1.42`, 2026-12-09, `D-617`-`D-619`):** `lab-core/rcspp-runner` created (public, empty),
-  cloned to `C:\dev\rcspp-runner`; submodules `external/rcspp-1` (`a6a3ba08c`) and `external/rcspp-2` (`8bb398875`,
-  #154's head), one local commit `0ffa3c3`, **not pushed**. Tag `colgen-reference-2026-12` created here, not pushed.
-  **Next:** the user pushes the tag and, after a look, the repo; the setup chat there (`/add-dir C:\dev\rcspp`; venvs,
-  tooling, `CLAUDE.md`), then the design talk (`D-608`).
+- **The runner's repository (`T-1.42`, 2026-12-09, `D-617`-`D-620`):** `lab-core/rcspp-runner` (public, cloned to
+  `C:\dev\rcspp-runner`), submodules `external/rcspp-1` (`a6a3ba08c`) and `external/rcspp-2` (`8bb398875`, #154's head).
+  **Set up (`D-620`):** `scripts/setup_venvs.py` builds `.venv-1` and `.venv-2` (Python 3.14, rcspp compiled, HiGHS)
+  from a fresh clone; each venv imports its own `rcspp` and `rcspp.column_generation` (the older one exposes more of the
+  latter: tolerances, debug checks, `MasterInitialization`; the newer adds `ColumnArrays`, `stabilization`) and
+  reports its own commit; tooling (black, isort, flake8, markdownlint, conventional commits, `.vscode/`), `AGENT.md`,
+  `CLAUDE.md`, README, one empty test; pytest and pre-commit pass. Not pushed; the tag `colgen-reference-2026-12` is
+  not pushed either. **Next:** the user reviews the setup and pushes; then the design talk (`D-608`: YAML schema, old
+  record formats to keep, generator), whose open points include the dirty digest and what the records assume of each
+  version's classes.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);
