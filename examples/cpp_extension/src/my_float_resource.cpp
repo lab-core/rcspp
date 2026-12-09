@@ -2,7 +2,7 @@
 // and contributors.
 // SPDX-License-Identifier: MIT
 
-// A resource type that rcspp does not bind, added from C++: values are floats.
+// Example 3: a new resource type, one that rcspp does not bind: values are floats.
 
 #include <rcspp/extension.hpp>
 

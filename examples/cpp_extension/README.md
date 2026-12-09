@@ -1,20 +1,34 @@
 # An rcspp extension in C++
 
-This package adds a resource function and a resource type to rcspp, written in C++ and used
-from Python with rcspp's graphs. It shows the mechanism of issue #145 and nothing more.
+This package adds resource functions and a resource type to rcspp, written in C++ and used
+from Python with rcspp's graphs. It shows the three ways to extend rcspp's resources:
 
-- `src/my_real_resource.cpp`: `MyRealResource`, an extension function of a `real` resource that
-  adds `factor * arc value`, and its registration, `RCSPP_REGISTER_FUNCTION(MyRealResource,
-  double)`.
-- `src/my_float_resource.cpp`: `MyFloatResource`, a resource type rcspp does not bind
-  (`NumericalResource<float>`), registered as `"my_float"` with
-  `RCSPP_REGISTER_RESOURCE_TYPE(MyFloatResource, "my_float")`. Importing the module adds
-  `ResourceGraph.add_my_float_resource`, the built-in functions for the type, and a graph class
-  for `real` + `my_float`.
+| Example | What it adds | Registered with |
+|---|---|---|
+| 1. `src/scaled_addition_extension_function.cpp` | One new function of an existing type: `ScaledAdditionExtensionFunction`, an extension function of a `real` resource that adds `factor * arc value`. | `RCSPP_REGISTER_FUNCTION` |
+| 2. `src/fuel_resource.cpp` | A resource of an existing type (`real`) whose four functions are all new: `FuelExtension`, `FuelFeasibility`, `FuelCost`, `FuelDominance`. | `RCSPP_REGISTER_FUNCTION`, once per class |
+| 3. `src/my_float_resource.cpp` | A new resource type, `MyFloatResource` (`NumericalResource<float>`), named `"my_float"` in Python. | `RCSPP_REGISTER_RESOURCE_TYPE` |
+
+In rcspp, a resource is a value type (`real`, `int`, ...) and four functions (extension,
+feasibility, cost, dominance). A new function is all that most models need (examples 1 and 2): it
+is passed to `add_real_resource` like a built-in one, and runs at the same speed. A new type
+(example 3) is only needed for a new kind of value. Importing the module then adds
+`ResourceGraph.add_my_float_resource`, the built-in functions for the type, and a graph class for
+`real` + `my_float`.
+
+Each function class derives from one of rcspp's function bases, of one resource type, and can
+override any of its virtual methods. Example 1 also overrides `directional_resource_kind()`, so
+that backward and bidirectional solves accept it; example 2 does not, so they refuse it.
+
+The other files:
+
+- `example.py`: solves one graph with each example and prints the costs and paths. Run it after
+  installing the extension: `python examples/cpp_extension/example.py`.
 - `pyproject.toml`, `CMakeLists.txt`: written by `python -m rcspp.new_extension`, not by hand.
-  They pin the rcspp version and the pybind11 version rcspp was built with.
-- `tests/`: solve small graphs with `MyRealResource` as the cost, and with a `my_float`
-  resource whose bound cuts the cheapest path.
+  They pin the rcspp version and the pybind11 version rcspp was built with, and compile every
+  `src/*.cpp` file into one module, `rcspp_example_extension`.
+- `tests/`: one test file per example, and one that runs `example.py`.
+- `TESTPYPI.md`: the same examples, built from scratch by a user who installed rcspp with pip.
 
 ## Build and test
 
@@ -26,17 +40,28 @@ python -m pip wheel . -w dist --no-deps          # rcspp's wheel
 python -m pip install --find-links dist rcspp    # rcspp itself
 python -m pip install --find-links dist examples/cpp_extension
 python -m pytest examples/cpp_extension/tests
+python examples/cpp_extension/example.py
 ```
 
 Then, in Python:
 
 ```python
 from rcspp.graph import ResourceGraph
-from rcspp_example_extension import MyRealResource
+from rcspp.resource import AdditionExtensionFunction, MinMaxFeasibilityFunction
+from rcspp_example_extension import (  # importing it also adds add_my_float_resource
+    FuelCost,
+    FuelDominance,
+    FuelExtension,
+    FuelFeasibility,
+    ScaledAdditionExtensionFunction,
+)
 
 graph = ResourceGraph()
-graph.add_real_resource(MyRealResource(2.0), ...)
-graph.add_my_float_resource(...)  # after importing rcspp_example_extension
+graph.add_real_resource(ScaledAdditionExtensionFunction(2.0), ...)                  # example 1
+graph.add_real_resource(FuelExtension(2.0), FuelFeasibility(10.0), FuelCost(1.5),
+                        FuelDominance())                                            # example 2
+graph.add_my_float_resource(AdditionExtensionFunction(), MinMaxFeasibilityFunction(0.0, 5.0),
+                            ...)                                                    # example 3
 ```
 
 ## Regenerate the packaging files
