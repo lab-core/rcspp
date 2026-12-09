@@ -14,8 +14,10 @@ import math
 from dataclasses import dataclass
 from typing import Any
 
-from vrp.instance import Instance, distance
+from vrp.graph import sink
+from vrp.instance import Instance
 
+# rcspp.graph exports AlgorithmParams too, but by a loop that type checkers cannot follow.
 from rcspp._core.graph import AlgorithmParams
 from rcspp.column_generation import (
     ColumnGeneration,
@@ -30,22 +32,36 @@ MASTERS = ("highspy", "gurobipy")
 
 @dataclass(frozen=True)
 class Route:
-    """A route of the integer plan: the customers in the order visited, and its distance."""
+    """A route of the integer plan: the customers in the order visited, and its cost."""
 
     customers: list[int]
-    distance: float
+    cost: float
 
 
-def master_model(master: str, instance: Instance) -> Any:
+def starting_costs(instance: Instance, graph: ResourceGraph) -> list[float]:
+    """The cost of each customer's starting route, depot to customer and back: its two
+    arcs' costs in ``graph``, so that it costs what a route found by pricing would."""
+    end = sink(instance)
+    return [
+        graph.get_arcs(0, customer.number)[0].cost + graph.get_arcs(customer.number, end)[0].cost
+        for customer in instance.customers[1:]
+    ]
+
+
+def master_model(master: str, instance: Instance, graph: ResourceGraph) -> Any:
     """A ``highspy`` or ``gurobipy`` model: one row per customer, ``= 1``, row ``i - 1`` for
     customer ``i``, and one starting route per customer, depot to customer and back.
 
     The starting routes are the model's own variables, columns ``0`` to ``n - 1``: with them
     the first LP has a solution. Add anything else to the model before the run: rows,
     variables, options.
+
+    Each starting route costs what ``graph``'s arcs cost (:func:`starting_costs`), and is
+    assumed feasible: the customer's demand within the capacity, the customer reached before
+    its window closes, and the depot again before it closes. Every instance in
+    ``instances/`` meets this; nothing checks it.
     """
-    depot = instance.depot
-    customers = instance.customers[1:]
+    costs = starting_costs(instance, graph)
 
     if master == "highspy":
         import highspy
@@ -53,11 +69,11 @@ def master_model(master: str, instance: Instance) -> Any:
         model = highspy.Highs()
         model.setOptionValue("output_flag", False)
 
-        for _ in customers:
+        for _ in costs:
             model.addRow(1.0, 1.0, 0, [], [])
 
-        for row, customer in enumerate(customers):
-            model.addCol(2 * distance(depot, customer), 0.0, highspy.kHighsInf, 1, [row], [1.0])
+        for row, cost in enumerate(costs):
+            model.addCol(cost, 0.0, highspy.kHighsInf, 1, [row], [1.0])
 
         return model
 
@@ -66,10 +82,10 @@ def master_model(master: str, instance: Instance) -> Any:
 
         model = gp.Model()
         model.Params.OutputFlag = 0
-        rows = [model.addLConstr(gp.LinExpr(), gp.GRB.EQUAL, 1.0) for _ in customers]
+        rows = [model.addLConstr(gp.LinExpr(), gp.GRB.EQUAL, 1.0) for _ in costs]
 
-        for row, customer in zip(rows, customers):
-            model.addVar(obj=2 * distance(depot, customer), column=gp.Column([1.0], [row]))
+        for row, cost in zip(rows, costs):
+            model.addVar(obj=cost, column=gp.Column([1.0], [row]))
 
         model.update()
         return model
@@ -97,7 +113,7 @@ def column_generation(
         timeout_s: The run's time limit, in seconds.
         log_frequency: Log a line every this many iterations; 0 logs nothing.
     """
-    model = master_model(master, instance)
+    model = master_model(master, instance, graph)
     params = ColumnGenerationParams(timeout_s=timeout_s, log_frequency=log_frequency)
     cg = ColumnGeneration(model, params)
 
@@ -111,7 +127,9 @@ def column_generation(
     return model, cg
 
 
-def integer_routes(model: Any, cg: ColumnGeneration, instance: Instance) -> list[Route]:
+def integer_routes(
+    model: Any, cg: ColumnGeneration, instance: Instance, graph: ResourceGraph
+) -> list[Route]:
     """The routes of the model's solution, after ``cg.run(solve_integer=True)`` found one.
 
     The integer solve leaves the starting routes continuous, but each covers one customer
@@ -122,10 +140,11 @@ def integer_routes(model: Any, cg: ColumnGeneration, instance: Instance) -> list
     else:
         values = model.getAttr("X", model.getVars())
 
-    depot = instance.depot
     routes = [
-        Route([customer.number], 2 * distance(depot, customer))
-        for customer, value in zip(instance.customers[1:], values)
+        Route([customer.number], cost)
+        for customer, cost, value in zip(
+            instance.customers[1:], starting_costs(instance, graph), values
+        )
         if value > 0.5
     ]
 

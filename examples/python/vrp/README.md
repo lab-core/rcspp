@@ -6,7 +6,8 @@ model, then picks an integer set of routes among those it generated.
 
 - **Master:** your own highspy or gurobipy model: one row per customer, "visited exactly once", and one starting
   route per customer (depot, customer, depot) as the model's own variables, so that the first LP has a solution.
-  The package adds one column per route found, costing its distance.
+  The package adds one column per route found, costing what its arcs cost in the graph, its distance here; the
+  starting routes are priced from the same arcs.
 - **Pricing:** a route is a path from the depot back to the depot in rcspp's `ResourceGraph`, within the vehicle's
   capacity and each customer's time window. Each iteration, the duals of the master become reduced costs on the arcs,
   and rcspp's exact search returns the routes with a negative reduced cost.
@@ -65,7 +66,7 @@ C101_25: 25 customers, capacity 200, 27 nodes, 650 arcs
   integer solve started: 620 generated columns
   integer solve Optimal, 0.12 s, value 191.814
 Optimal: LP 191.8136
-Integer solve: Optimal, 3 routes, distance 191.8136
+Integer solve: Optimal, 3 routes, cost 191.8136
      95.8847  [13, 17, 18, 19, 15, 16, 14, 12]
      59.4882  [5, 3, 7, 8, 10, 11, 9, 6, 4, 2, 1]
      36.4407  [20, 24, 25, 23, 22, 21]
@@ -78,8 +79,8 @@ Integer solve: Optimal, 3 routes, distance 191.8136
 - **`Optimal`:** the last pricing proved that no route has a negative reduced cost, so the LP value is the relaxation's
   optimum and also a lower bound on any plan's distance. Other endings (`TimeLimit`, `NotProven`...) are described in
   `docs/advanced/column-generation.md`.
-- **The integer plan:** each route's distance and its customers in the order visited. Here it reaches the LP's
-  value, so it is optimal; on most instances it is above.
+- **The integer plan:** each route's cost (here its distance) and its customers in the order visited. Here it
+  reaches the LP's value, so it is optimal; on most instances it is above.
 
 The number of iterations and of routes depends on the LP solver: HiGHS and Gurobi can give different duals at the
 same LP optimum, and pricing then finds other routes. The LP value is the same.
