@@ -347,7 +347,7 @@ its commits are in, then the next branch rebased with `git rebase --onto <new he
 
 | # | branch | commit | items | status |
 |---|---|---|---|---|
-| A | #152 | `column_generation` builds its graph from `ng_size`; the starting routes' time-window assumption; the public import; tests | 1, 3, 4 | in progress |
+| A | #152 | `column_generation` builds its graph from `ng_size`; the starting routes' time-window assumption; the public import; tests | 1, 3, 4 | staged, for review |
 | B | #152 | the CLI prints the status alone without an objective; a `--timeout 0` test | 2 | - |
 | C | #153 | the slack line only after `Optimal`; the `None` objective; style and README nits | 5, 6, 10 | - |
 | D | #153 | `starting_types` checks the windows; slack at least 1, its comment; the public import | 3, 7, 8, 9 | - |
@@ -355,3 +355,8 @@ its commits are in, then the next branch rebased with `git rebase --onto <new he
 
 Checks before each push: `test_vrp`, `test_vrp_vehicle_types`, the docs test, ruff, pyright; the reproductions of
 1, 2, 5, 6 rerun.
+
+As built, commit A: `column_generation(instance, master, max_solutions, timeout_s, log_frequency, ng_size)`, the
+order of #153's; the CLI passes `ng_size`, still builds its own graph for the header and `--subproblem-only`.
+Pyright (strict) refuses `from rcspp.graph import AlgorithmParams` ("unknown import symbol"): the `_core` import
+kept, a comment says why. `test_vrp.py` 23 passed, pyright and pre-commit clean.
