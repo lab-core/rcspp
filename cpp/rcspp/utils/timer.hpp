@@ -179,16 +179,16 @@ inline int64_t Timer::elapsed_microseconds(bool only_current) const noexcept {
 }
 
 inline std::string Timer::elapsed_to_hms(bool only_current) const noexcept {
-    constexpr int HOURS_IN_SECONDS = 3600;
-    constexpr int MINUTES_IN_SECONDS = 60;
-    constexpr int MAX_LENGTH_HMS = 32;  // "HH:MM:SS.ss"
+    constexpr int kHoursInSeconds = 3600;
+    constexpr int kMinutesInSeconds = 60;
+    constexpr int kMaxLengthHms = 32;  // "HH:MM:SS.ss"
 
     const double sec = elapsed_seconds(only_current);
-    const int h = static_cast<int>(sec) / HOURS_IN_SECONDS;
-    const int m = (static_cast<int>(sec) % HOURS_IN_SECONDS) / MINUTES_IN_SECONDS;
-    double s = sec - (h * HOURS_IN_SECONDS + m * MINUTES_IN_SECONDS);
+    const int h = static_cast<int>(sec) / kHoursInSeconds;
+    const int m = (static_cast<int>(sec) % kHoursInSeconds) / kMinutesInSeconds;
+    double s = sec - (h * kHoursInSeconds + m * kMinutesInSeconds);
 
-    std::array<char, MAX_LENGTH_HMS> buf;
+    std::array<char, kMaxLengthHms> buf;
     std::snprintf(buf.data(), buf.size(), "%02d:%02d:%05.2f", h, m, s);
     return {buf.data()};
 }
