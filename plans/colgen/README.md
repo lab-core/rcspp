@@ -108,6 +108,9 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   `implementation.md` §8): `2482b688f` (the docs test), `5db4dfaf4` (the hand-written loop out); pushed, **PR
   #154** (draft, into #153's branch, the user assigned), text `docs-pr.md`. **L4 done:** #152, #153, #154 stacked
   on #150. **Next (`D-610`):** the reviews of the stack, then the runner (`D-608`).
+- **The review fixes of #152, #153, #154 (2026-12-09, `D-616`, `implementation.md` §9):** another chat's review,
+  13 items, 12 kept; fix commits A-E at the top of the three branches in `../rcspp-dev`, each left for the user's
+  review; each PR pushed once done, the next rebased. **Next:** commit A on #152.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);

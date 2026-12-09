@@ -338,3 +338,20 @@ not run; markdownlint clean, docs test 4 passed.
 
 Pushed 2026-12-08: PR #154 (draft, into `feature/column-generation-v2-vehicle-types`, the user assigned), text
 `docs-pr.md`. Whole suite 720 passed at the head.
+
+## 9. The review fixes of #152, #153, #154 (`D-616`)
+
+Another chat's review (2026-12-09, Copilot's comments included): items 1-13; 11 skipped. Fix commits at the top of
+each branch in `../rcspp-dev`, each left uncommitted for the user's review; a PR pushed (and its text updated) once
+its commits are in, then the next branch rebased with `git rebase --onto <new head> <old head>`.
+
+| # | branch | commit | items | status |
+|---|---|---|---|---|
+| A | #152 | `column_generation` builds its graph from `ng_size`; the starting routes' time-window assumption; the public import; tests | 1, 3, 4 | in progress |
+| B | #152 | the CLI prints the status alone without an objective; a `--timeout 0` test | 2 | - |
+| C | #153 | the slack line only after `Optimal`; the `None` objective; style and README nits | 5, 6, 10 | - |
+| D | #153 | `starting_types` checks the windows; slack at least 1, its comment; the public import | 3, 7, 8, 9 | - |
+| E | #154 | the gurobipy variant without `import highspy`; the `PricingPool` block a fragment | 12, 13 | - |
+
+Checks before each push: `test_vrp`, `test_vrp_vehicle_types`, the docs test, ruff, pyright; the reproductions of
+1, 2, 5, 6 rerun.
