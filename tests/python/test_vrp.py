@@ -326,6 +326,16 @@ def test_command_line_without_integer_solve(capsys: pytest.CaptureFixture[str]) 
     assert "Integer solve" not in output
 
 
+def test_command_line_time_limit_before_the_first_lp(capsys: pytest.CaptureFixture[str]) -> None:
+    """No LP value to print; the integer solve still runs, on the starting routes."""
+    pytest.importorskip("highspy")
+    solve_vrp.main(["C101_5", "--timeout", "0"])
+    output = capsys.readouterr().out
+
+    assert "TimeLimit: no LP solved" in output
+    assert "Integer solve: Optimal, 5 routes" in output
+
+
 def test_command_line_ng_routes_raise_the_bound(capsys: pytest.CaptureFixture[str]) -> None:
     """On R201_25, whose wide windows let routes cycle, ng-routes give a higher LP."""
     pytest.importorskip("highspy")
