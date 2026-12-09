@@ -398,6 +398,18 @@ New features are summarised, with a pointer to where they are documented.
   includes the penalties. A soft window is forward only; a soft range reads backward as in C++. The
   penalised types have no `add_<type>_resource`, and a total-cost graph's `clone()` is a plain one
   with its functions. See "Soft constraints" in `docs/python/quickstart.md`.
+- **Rules on sequences from Python.** `presets.add_bounded_runs_resource`,
+  `add_period_count_resource`, `add_period_runs_resource` and `add_forbidden_sequence_resource`
+  register a finite-state rule, hard or soft (`below=`, `above=`; a sequence's `penalty`), through
+  the C++ builders and `add_finite_state_resource`, and return its letters at once as a named tuple
+  (`RunLetters`, `PeriodLetters`, `SequenceLetters`), each arc's value for the rule. A rule always
+  makes a total-cost graph (the `"finite_state"` type is bound there only). `sources=` reads it
+  backward, and `corrected_dominance=`, `letters_left=` compare labels across states, as
+  `FiniteStateOptions` does. Words (an arc of several letters) stay C++ only. See "Rules on
+  sequences" in `docs/python/quickstart.md`.
+- **A `ResourceGraph` whose C++ graph could not be built stays unbuilt.** A registration refused
+  while the C++ graph is built raises; any later use raises `RuntimeError` (the graph could not be
+  built), where it would have used a graph without the registrations after the refused one.
 - **Dominance between different states of a finite-state machine.** `FiniteStateCorrections`
   (`make_finite_state_corrections`) computes, for each pair of states, the most a label in one may
   still pay more than a label in the other on any word that follows (+∞ when it cannot follow it),
@@ -415,7 +427,8 @@ New features are summarised, with a pointer to where they are documented.
   on each side; `RunOptions` exempts the first run from the minimum and gives its history.
   `add_bounded_runs_resource`, `add_period_count_resource`, `add_period_runs_resource` and
   `add_forbidden_sequence_resource` build and register one in a call and return its letters.
-  Forward only; C++ only. See "Builders of common machines" in `docs/cpp/concepts.md`.
+  Forward only; from Python, the presets of the same names (below). See "Builders of common
+  machines" in `docs/cpp/concepts.md`.
 - **A state moved by a table: finite-state resources.** `FiniteStateMachine` (states, 0 the
   initial one; letters that move each state and charge a penalty, or forbid the move; `word` for an
   arc that stands for several letters; `minimized()`), `FiniteStateResource` (a label's state and

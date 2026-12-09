@@ -469,6 +469,7 @@ constructed for you, so they cannot disagree:
 | window | per-node `[earliest, latest]`; a threshold | `presets::add_window_resource<R>`; soft: `add_penalized_window_resource<R>` | `presets.add_window_resource`; soft: `late=` |
 | capacity | bounded accumulation — capacity, duration | `presets::add_capacity_resource<R>` | `presets.add_capacity_resource` |
 | range | a capacity with a minimum at some nodes (the sinks); forward only under a hard minimum above 0 | `add_penalized_range_resource<R>` | `presets.add_range_resource`; soft: `below=`, `above=` |
+| rule on a sequence | bounded runs, periods counted, runs of periods, a forbidden sequence; forward only unless given the sources | `add_bounded_runs_resource`, `add_period_count_resource`, `add_period_runs_resource`, `add_forbidden_sequence_resource` | the same names in `presets`; they return the letters |
 | ng-path | memory read from the arc's endpoints + forbidden sets | `presets::add_ng_path_resource<R>` | *not available* |
 | elementary | ng-path with nothing ever forgotten | `presets::add_elementary_resource<R>` | *not available* |
 

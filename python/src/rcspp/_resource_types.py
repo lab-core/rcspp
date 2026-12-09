@@ -17,7 +17,7 @@ ALL = NUMERICAL + CONTAINER
 # The penalised types: a value that carries a penalty (python/bindings/resource_types.hpp,
 # RCSPP_PENALIZED_RESOURCES). Bound in the total-cost graph only, and registered by the presets
 # only, so not in ALL: there is no add_<type>_resource for them.
-PENALIZED = ["penalized_real", "penalized_int"]
+PENALIZED = ["penalized_real", "penalized_int", "finite_state"]
 
 # The penalised type that carries a value of each numerical type.
 PENALIZED_OF = {"real": "penalized_real", "int": "penalized_int"}

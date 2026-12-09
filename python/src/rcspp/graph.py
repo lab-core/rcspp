@@ -156,6 +156,7 @@ class ResourceGraph:
         self._pending: list[tuple] = []
         self._refs: list = []  # keep Python wrappers alive against GC
         self._graph = None  # actual C++ object, created lazily
+        self._build_error: Exception | None = None  # why building the C++ graph failed
         # Set after _ensure_graph():
         #   _graph_canonical    – full slot tuple of the chosen C++ class (canonical order)
         #   _registered_order   – types in the order the user called add_<type>_resource()
@@ -213,6 +214,11 @@ class ResourceGraph:
     def _ensure_graph(self):
         if self._graph is not None:
             return
+        if self._build_error is not None:
+            # The function objects already moved into the failed graph: it cannot be rebuilt.
+            raise RuntimeError(
+                f"The graph could not be built ({self._build_error}); make a new ResourceGraph."
+            ) from self._build_error
 
         # Preserve registration order (first occurrence of each type in _pending).
         reg_order: list[str] = []
@@ -256,15 +262,23 @@ class ResourceGraph:
         self._registered_order = tuple(reg_order)
         self._full_registration_order = full_reg_order
 
-        self._graph = getattr(_ext.graph, cls_name)()
-        for entry in self._pending:
-            if len(entry) == 2:
-                _, registrar = entry
-                registrar(self._graph)
-                continue
-            r_type, ext, feas, cost, dom = entry
-            getattr(self._graph, f"add_{r_type}_resource")(ext, feas, cost, dom)
-            self._refs.extend([ext, feas, cost, dom])
+        graph = getattr(_ext.graph, cls_name)()
+        refs: list = []
+        try:
+            for entry in self._pending:
+                if len(entry) == 2:
+                    _, registrar = entry
+                    registrar(graph)
+                    continue
+                r_type, ext, feas, cost, dom = entry
+                getattr(graph, f"add_{r_type}_resource")(ext, feas, cost, dom)
+                refs.extend([ext, feas, cost, dom])
+        except Exception as error:
+            # A refusal (a registrar's C++ shortcut): no graph with part of the model is kept.
+            self._build_error = error
+            raise
+        self._graph = graph
+        self._refs.extend(refs)
         self._pending.clear()
 
     def _flush(self):

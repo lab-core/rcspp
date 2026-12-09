@@ -16,6 +16,12 @@ struct PyPenalty {
         rcspp::SharedPenalty<V> penalty;
 };
 
+// What Python holds of a finite-state machine (FiniteStateMachine): a builder's machine, shared,
+// for the preset that registers it once the graph is built.
+struct PyFiniteStateMachine {
+        rcspp::SharedFiniteStateMachine machine;
+};
+
 // The penalty a preset's argument names: None is the hard side.
 template <typename V>
 [[nodiscard]] rcspp::SharedPenalty<V> penalty_or_hard(const std::optional<PyPenalty<V>>& side) {

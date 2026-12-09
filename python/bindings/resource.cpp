@@ -87,12 +87,107 @@ void bind_penalties(py::module_& m, const std::string& name) {
           py::arg("up_to") = std::nullopt);
 }
 
+// The finite-state builders of rcspp.presets: each returns the machine, as a FiniteStateMachine
+// handle, and its letters, for the preset to return at once and register the machine once the
+// graph is built (_add_finite_state on the total-cost graph). The bounds are CountBounds: a side
+// None is hard; a maximum None, none. std::invalid_argument reaches Python as ValueError.
+void bind_finite_state_builders(py::module_& m) {
+    using Side = std::optional<PyPenalty<int>>;
+    py::class_<PyFiniteStateMachine>(m, "FiniteStateMachine")
+        .def("n_states", [](const PyFiniteStateMachine& self) { return self.machine->n_states(); })
+        .def("n_letters",
+             [](const PyFiniteStateMachine& self) { return self.machine->n_letters(); })
+        .def("has_penalties",
+             [](const PyFiniteStateMachine& self) { return self.machine->has_penalties(); });
+
+    const auto bounds =
+        [](int minimum, const Side& below, std::optional<int> maximum, const Side& above) {
+            return CountBounds{.lower = minimum,
+                               .below = penalty_or_hard(below),
+                               .upper = maximum.value_or(std::numeric_limits<int>::max()),
+                               .above = penalty_or_hard(above)};
+        };
+    const auto share = [](FiniteStateMachine machine) {
+        return PyFiniteStateMachine{share_finite_state_machine(std::move(machine))};
+    };
+    m.def(
+        "_make_bounded_runs",
+        [=](int minimum,
+            const Side& below,
+            std::optional<int>
+                maximum,
+            const Side& above,
+            bool enforce_minimum_at_start,
+            int initial_length) {
+            auto built = make_bounded_runs(bounds(minimum, below, maximum, above),
+                                           {.enforce_lower_at_start = enforce_minimum_at_start,
+                                            .initial_length = initial_length});
+            const RunLetters letters = built.letters;
+            return py::make_tuple(share(std::move(built.machine)),
+                                  py::make_tuple(letters.count, letters.reset, letters.keep));
+        },
+        py::arg("minimum"),
+        py::arg("below"),
+        py::arg("maximum"),
+        py::arg("above"),
+        py::arg("enforce_minimum_at_start"),
+        py::arg("initial_length"));
+    m.def(
+        "_make_period_count",
+        [=](int minimum, const Side& below, std::optional<int> maximum, const Side& above) {
+            auto built = make_period_count(bounds(minimum, below, maximum, above));
+            const PeriodLetters letters = built.letters;
+            return py::make_tuple(
+                share(std::move(built.machine)),
+                py::make_tuple(letters.work, letters.close, letters.end, letters.keep));
+        },
+        py::arg("minimum"),
+        py::arg("below"),
+        py::arg("maximum"),
+        py::arg("above"));
+    m.def(
+        "_make_period_runs",
+        [=](int minimum,
+            const Side& below,
+            std::optional<int>
+                maximum,
+            const Side& above,
+            bool enforce_minimum_at_start,
+            int initial_length) {
+            auto built = make_period_runs(bounds(minimum, below, maximum, above),
+                                          {.enforce_lower_at_start = enforce_minimum_at_start,
+                                           .initial_length = initial_length});
+            const PeriodLetters letters = built.letters;
+            return py::make_tuple(
+                share(std::move(built.machine)),
+                py::make_tuple(letters.work, letters.close, letters.end, letters.keep));
+        },
+        py::arg("minimum"),
+        py::arg("below"),
+        py::arg("maximum"),
+        py::arg("above"),
+        py::arg("enforce_minimum_at_start"),
+        py::arg("initial_length"));
+    m.def(
+        "_make_forbidden_sequence",
+        [=](const std::vector<std::set<int>>& elements, int alphabet_size, const Side& penalty) {
+            auto built = make_forbidden_sequence(elements, alphabet_size, penalty_or_hard(penalty));
+            SequenceLetters letters = std::move(built.letters);
+            return py::make_tuple(share(std::move(built.machine)),
+                                  py::make_tuple(std::move(letters.symbols), letters.keep));
+        },
+        py::arg("elements"),
+        py::arg("alphabet_size"),
+        py::arg("penalty"));
+}
+
 void init_resource(py::module_& m) {
     // ── Penalties ─────────────────────────────────────────────────────────────
     // One handle class per value type of RCSPP_PENALIZED_RESOURCES.
 #define BIND_PENALTIES(name, value, RT, value_name) bind_penalties<value>(m, #value_name);
     RCSPP_PENALIZED_RESOURCES(BIND_PENALTIES)
 #undef BIND_PENALTIES
+    bind_finite_state_builders(m);
 
     // ── Abstract bases for every resource type ────────────────────────────────
     // Registered first so derived classes can reference them.

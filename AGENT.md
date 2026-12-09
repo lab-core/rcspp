@@ -63,7 +63,9 @@ one call per resource, constructing a quadruple that cannot disagree — and dro
 the four-object form below for anything else.  From Python, `rcspp.presets` has the
 first three, and `add_range_resource` (a capacity with a minimum at the sinks: the hard range,
 forward only, with `MinMaxDominanceFunction`). The window and the range take soft sides, a penalty
-from `rcspp.penalty` (`late=`; `below=`, `above=`), which make the graph a total-cost one; the two
+from `rcspp.penalty` (`late=`; `below=`, `above=`), which make the graph a total-cost one. The four
+rules on sequences (`add_bounded_runs_resource`, `add_period_count_resource`,
+`add_period_runs_resource`, `add_forbidden_sequence_resource`) return their letters. The two
 container shapes are C++-only:
 
 | Function | Interface | Responsibility |
@@ -106,7 +108,7 @@ from rcspp.resource import (
     SubsetDominanceFunction, SupersetDominanceFunction,
 )
 from rcspp import presets          # add_cost_resource, add_window_resource, add_capacity_resource,
-                                   # add_range_resource
+                                   # add_range_resource, add_bounded_runs_resource, ...
 from rcspp.penalty import LinearPenalty, PiecewiseLinearPenalty, QuadraticPenalty  # soft sides
 from rcspp.pricing_pool import PricingPool
 from rcspp.graph        import Solution, Column, Row, Algorithm, AlgorithmStatus, AdmissionRule
@@ -396,7 +398,8 @@ most one minimum, charged): each half pays its own excess, the join
 (`JoinedPenaltyCostFunction`) the crossing excess and the shortfall, so its minimum must apply at
 every sink and nowhere else; `JoinCheck` probes a joined cost on arc pairs into a sink.
 
-Finite-state resources (C++ only; forward only, unless given the sources): a
+Finite-state resources (forward only, unless given the sources; from Python, the four builders'
+presets only, which return their letters as named tuples, on a total-cost graph): a
 `FiniteStateMachine` (states, 0 initial;
 letters moving each state with a penalty, or to `kDead`; `word`, `minimized()`), shared with
 `share_finite_state_machine`; `FiniteStateResource` holds a label's state (an arc's letter);

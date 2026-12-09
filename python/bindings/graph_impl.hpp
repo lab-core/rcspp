@@ -347,6 +347,11 @@ RCSPP_ALL_RESOURCES(GEN_PY_TYPE_NAME)
 RCSPP_PENALIZED_RESOURCES(GEN_PENALIZED_PY_TYPE_NAME)
 #undef GEN_PENALIZED_PY_TYPE_NAME
 
+template <>
+inline constexpr const char* py_type_name<FiniteStateResource>() {
+    return "finite_state";
+}
+
 // ─── Resource type resolver ───────────────────────────────────────────────────
 // Iterates over ResourceTypes..., finds the first numerical type whose py_type_name
 // matches type_name, and calls callback.operator()<ResourceType>() with it.
@@ -939,7 +944,9 @@ void bind_auto_rg(py::module_& m) {
 // called on TotalCostResourceGraph itself.
 //   _add_penalized_range_<type>(minimum, below, maximum, above, min_at)
 //   _add_penalized_window_<type>(windows, late, default_max)
-// A penalty argument is a Penalty_<value> handle, or None for the hard side.
+// A penalty argument is a Penalty_<value> handle, or None for the hard side. With the
+// finite_state type, one more registrar registers a builder's machine (the presets' builders):
+//   _add_finite_state(machine, corrected_dominance, letters_left, sources)
 
 template <typename ResourceType, typename ClassType>
 void bind_penalized_registrars(ClassType& tc) {
@@ -998,11 +1005,33 @@ void bind_total_cost_rg(py::module_& m) {
     tc.def(py::init<>());
     (
         [&] {
-            if constexpr (CarriesPenalty<ResourceTypes>) {
+            if constexpr (CarriesPenalty<ResourceTypes> &&
+                          !std::is_same_v<ResourceTypes, FiniteStateResource>) {
                 bind_penalized_registrars<ResourceTypes>(tc);
             }
         }(),
         ...);
+    if constexpr ((std::is_same_v<ResourceTypes, FiniteStateResource> || ...)) {
+        tc.def(
+            "_add_finite_state",
+            [](GraphType& g,
+               const PyFiniteStateMachine& machine,
+               bool corrected_dominance,
+               std::map<size_t, int>
+                   letters_left,
+               std::set<size_t>
+                   sources) {
+                add_finite_state_resource(g,
+                                          machine.machine,
+                                          {.corrected_dominance = corrected_dominance,
+                                           .letters_left = std::move(letters_left),
+                                           .sources = std::move(sources)});
+            },
+            py::arg("machine"),
+            py::arg("corrected_dominance"),
+            py::arg("letters_left"),
+            py::arg("sources"));
+    }
 }
 
 // ─── Forward declarations for sub-init functions ─────────────────────────────

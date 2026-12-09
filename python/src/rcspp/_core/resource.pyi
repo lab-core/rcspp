@@ -48,6 +48,7 @@ __all__: list[str] = [
     "NgPathExtensionFunction_bitset",
     "NgPathExtensionFunction_int_set",
     "NgPathExtensionFunction_real_set",
+    "FiniteStateMachine",
     "Penalty_int",
     "Penalty_real",
     "SizeFeasibilityFunction_bitset",
@@ -401,6 +402,13 @@ class IntersectionFeasibilityFunction_bitset(FeasibilityFunction_bitset):
         forbidden: bool = True,
     ) -> None: ...
 
+class FiniteStateMachine:
+    """A builder's machine, for the finite-state presets of rcspp.presets."""
+
+    def has_penalties(self) -> bool: ...
+    def n_letters(self) -> int: ...
+    def n_states(self) -> int: ...
+
 class Penalty_int:
     def __eq__(self, arg0: Penalty_int) -> bool: ...  # type: ignore[override]
     def cost(self, excess: typing.SupportsFloat | typing.SupportsIndex) -> float:
@@ -427,6 +435,35 @@ def _linear_penalty_int(
     slope: typing.SupportsFloat | typing.SupportsIndex,
     up_to: typing.SupportsInt | typing.SupportsIndex | None = None,
 ) -> Penalty_int: ...
+def _make_bounded_runs(
+    minimum: typing.SupportsInt | typing.SupportsIndex,
+    below: Penalty_int | None,
+    maximum: typing.SupportsInt | typing.SupportsIndex | None,
+    above: Penalty_int | None,
+    enforce_minimum_at_start: bool,
+    initial_length: typing.SupportsInt | typing.SupportsIndex,
+) -> tuple: ...
+def _make_forbidden_sequence(
+    elements: collections.abc.Sequence[
+        collections.abc.Set[typing.SupportsInt | typing.SupportsIndex]
+    ],
+    alphabet_size: typing.SupportsInt | typing.SupportsIndex,
+    penalty: Penalty_int | None,
+) -> tuple: ...
+def _make_period_count(
+    minimum: typing.SupportsInt | typing.SupportsIndex,
+    below: Penalty_int | None,
+    maximum: typing.SupportsInt | typing.SupportsIndex | None,
+    above: Penalty_int | None,
+) -> tuple: ...
+def _make_period_runs(
+    minimum: typing.SupportsInt | typing.SupportsIndex,
+    below: Penalty_int | None,
+    maximum: typing.SupportsInt | typing.SupportsIndex | None,
+    above: Penalty_int | None,
+    enforce_minimum_at_start: bool,
+    initial_length: typing.SupportsInt | typing.SupportsIndex,
+) -> tuple: ...
 def _piecewise_linear_penalty_int(
     pieces: collections.abc.Sequence[
         tuple[

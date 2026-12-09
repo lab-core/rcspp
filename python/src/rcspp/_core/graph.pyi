@@ -2857,7 +2857,7 @@ class _real_int_real_set_int_set_bitset_resource_graph(_real_int_real_set_int_se
         cost_index: typing.SupportsInt | typing.SupportsIndex = 0,
     ) -> None: ...
 
-class _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_node:
+class _tc_real_int_penalized_real_penalized_int_finite_state_real_set_int_set_bitset_node:
     def __repr__(self) -> str: ...
     def __str__(self) -> str: ...
     @property
@@ -2867,13 +2867,15 @@ class _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_node:
     @property
     def source(self) -> bool: ...
 
-class _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_arc:
+class _tc_real_int_penalized_real_penalized_int_finite_state_real_set_int_set_bitset_arc:
     def __repr__(self) -> str: ...
     def __str__(self) -> str: ...
     def destination(
         self,
-    ) -> _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_node: ...
-    def origin(self) -> _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_node: ...
+    ) -> _tc_real_int_penalized_real_penalized_int_finite_state_real_set_int_set_bitset_node: ...
+    def origin(
+        self,
+    ) -> _tc_real_int_penalized_real_penalized_int_finite_state_real_set_int_set_bitset_node: ...
     @property
     def cost(self) -> float: ...
     @cost.setter
@@ -2885,7 +2887,7 @@ class _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_arc:
     @rows.setter
     def rows(self, arg0: collections.abc.Sequence[Row]) -> None: ...
 
-class _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_graph:
+class _tc_real_int_penalized_real_penalized_int_finite_state_real_set_int_set_bitset_graph:
     def __repr__(self) -> str: ...
     def __str__(self) -> str: ...
     def _add_rows_bulk(self, rows: typing.Annotated[numpy.typing.ArrayLike, numpy.float64]) -> None:
@@ -2909,7 +2911,8 @@ class _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_graph:
 
     @typing.overload
     def force_arc(
-        self, arc: _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_arc
+        self,
+        arc: _tc_real_int_penalized_real_penalized_int_finite_state_real_set_int_set_bitset_arc,
     ) -> list[int]:
         """
         Remove all other out-arcs from the arc's origin and all other in-arcs to its destination. Returns the ids of the removed arcs.
@@ -2917,7 +2920,7 @@ class _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_graph:
 
     def get_arc(
         self, arc_id: typing.SupportsInt | typing.SupportsIndex
-    ) -> _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_arc | None:
+    ) -> _tc_real_int_penalized_real_penalized_int_finite_state_real_set_int_set_bitset_arc | None:
         """
         The arc with this id, or None if there is none or it is removed.
         """
@@ -2926,17 +2929,19 @@ class _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_graph:
         self,
         origin_node_id: typing.SupportsInt | typing.SupportsIndex,
         destination_node_id: typing.SupportsInt | typing.SupportsIndex,
-    ) -> list[_tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_arc]: ...
+    ) -> list[
+        _tc_real_int_penalized_real_penalized_int_finite_state_real_set_int_set_bitset_arc
+    ]: ...
     def get_node(
         self, node_id: typing.SupportsInt | typing.SupportsIndex
-    ) -> _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_node | None:
+    ) -> _tc_real_int_penalized_real_penalized_int_finite_state_real_set_int_set_bitset_node | None:
         """
         The node with this id, or None if there is none.
         """
 
     def get_removed_arc(
         self, arc_id: typing.SupportsInt | typing.SupportsIndex
-    ) -> _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_arc | None:
+    ) -> _tc_real_int_penalized_real_penalized_int_finite_state_real_set_int_set_bitset_arc | None:
         """
         The removed arc with this id, or None if no removed arc has it.
         """
@@ -2955,7 +2960,8 @@ class _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_graph:
     def remove_arc(self, arc_id: typing.SupportsInt | typing.SupportsIndex) -> bool: ...
     @typing.overload
     def remove_arc(
-        self, arc: _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_arc
+        self,
+        arc: _tc_real_int_penalized_real_penalized_int_finite_state_real_set_int_set_bitset_arc,
     ) -> bool: ...
     def remove_arcs(
         self, arc_ids: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]
@@ -2975,7 +2981,8 @@ class _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_graph:
     def restore_arc(self, arc_id: typing.SupportsInt | typing.SupportsIndex) -> bool: ...
     @typing.overload
     def restore_arc(
-        self, arc: _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_arc
+        self,
+        arc: _tc_real_int_penalized_real_penalized_int_finite_state_real_set_int_set_bitset_arc,
     ) -> bool: ...
     def restore_arcs(
         self, arc_ids: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]
@@ -2989,8 +2996,8 @@ class _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_graph:
     def source_node_ids(self) -> list[int]: ...
     def to_string(self, print_arcs: bool = False) -> str: ...
 
-class _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_resource_graph_base(
-    _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_graph
+class _tc_real_int_penalized_real_penalized_int_finite_state_real_set_int_set_bitset_resource_graph_base(
+    _tc_real_int_penalized_real_penalized_int_finite_state_real_set_int_set_bitset_graph
 ):
     def _add_arcs_bulk(
         self,
@@ -2999,6 +3006,7 @@ class _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_resource
                 collections.abc.Sequence[tuple[typing.SupportsFloat | typing.SupportsIndex]],
                 collections.abc.Sequence[tuple[typing.SupportsInt | typing.SupportsIndex]],
                 collections.abc.Sequence[tuple[typing.SupportsFloat | typing.SupportsIndex]],
+                collections.abc.Sequence[tuple[typing.SupportsInt | typing.SupportsIndex]],
                 collections.abc.Sequence[tuple[typing.SupportsInt | typing.SupportsIndex]],
                 collections.abc.Sequence[
                     tuple[collections.abc.Set[typing.SupportsFloat | typing.SupportsIndex]]
@@ -3034,6 +3042,7 @@ class _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_resource
             collections.abc.Sequence[tuple[typing.SupportsInt | typing.SupportsIndex]],
             collections.abc.Sequence[tuple[typing.SupportsFloat | typing.SupportsIndex]],
             collections.abc.Sequence[tuple[typing.SupportsInt | typing.SupportsIndex]],
+            collections.abc.Sequence[tuple[typing.SupportsInt | typing.SupportsIndex]],
             collections.abc.Sequence[
                 tuple[collections.abc.Set[typing.SupportsFloat | typing.SupportsIndex]]
             ],
@@ -3048,7 +3057,7 @@ class _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_resource
         destination_node_id: typing.SupportsInt | typing.SupportsIndex,
         cost: typing.SupportsFloat | typing.SupportsIndex = 0.0,
         rows: collections.abc.Sequence[Row] = [],
-    ) -> _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_arc: ...
+    ) -> _tc_real_int_penalized_real_penalized_int_finite_state_real_set_int_set_bitset_arc: ...
     def add_bitset_resource(
         self,
         extension_function: rcspp._core.resource.ExtensionFunction_bitset,
@@ -3075,7 +3084,7 @@ class _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_resource
         node_id: typing.SupportsInt | typing.SupportsIndex,
         source: bool = False,
         sink: bool = False,
-    ) -> _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_node: ...
+    ) -> _tc_real_int_penalized_real_penalized_int_finite_state_real_set_int_set_bitset_node: ...
     def add_real_resource(
         self,
         extension_function: rcspp._core.resource.ExtensionFunction_real,
@@ -3097,7 +3106,7 @@ class _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_resource
 
     def clone(
         self, include_rows: bool = True, clone_removed_arcs: bool = False
-    ) -> _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_resource_graph_base:
+    ) -> _tc_real_int_penalized_real_penalized_int_finite_state_real_set_int_set_bitset_resource_graph_base:
         """
         Clone this ResourceGraph. Arc IDs are stable across the clone. The clone has an independent remove/restore state.
         """
@@ -3118,11 +3127,12 @@ class _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_resource
     ) -> SolveResult: ...
     def update_arc(
         self,
-        arc: _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_arc,
+        arc: _tc_real_int_penalized_real_penalized_int_finite_state_real_set_int_set_bitset_arc,
         resource_consumption: tuple[
             collections.abc.Sequence[tuple[typing.SupportsFloat | typing.SupportsIndex]],
             collections.abc.Sequence[tuple[typing.SupportsInt | typing.SupportsIndex]],
             collections.abc.Sequence[tuple[typing.SupportsFloat | typing.SupportsIndex]],
+            collections.abc.Sequence[tuple[typing.SupportsInt | typing.SupportsIndex]],
             collections.abc.Sequence[tuple[typing.SupportsInt | typing.SupportsIndex]],
             collections.abc.Sequence[
                 tuple[collections.abc.Set[typing.SupportsFloat | typing.SupportsIndex]]
@@ -3142,10 +3152,19 @@ class _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_resource
         cost_index: typing.SupportsInt | typing.SupportsIndex = 0,
     ) -> None: ...
 
-class _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_resource_graph(
-    _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_resource_graph_base
+class _tc_real_int_penalized_real_penalized_int_finite_state_real_set_int_set_bitset_resource_graph(
+    _tc_real_int_penalized_real_penalized_int_finite_state_real_set_int_set_bitset_resource_graph_base
 ):
     def __init__(self) -> None: ...
+    def _add_finite_state(
+        self,
+        machine: rcspp._core.resource.FiniteStateMachine,
+        corrected_dominance: bool,
+        letters_left: collections.abc.Mapping[
+            typing.SupportsInt | typing.SupportsIndex, typing.SupportsInt | typing.SupportsIndex
+        ],
+        sources: collections.abc.Set[typing.SupportsInt | typing.SupportsIndex],
+    ) -> None: ...
     def _add_penalized_range_penalized_int(
         self,
         minimum: typing.SupportsInt | typing.SupportsIndex,

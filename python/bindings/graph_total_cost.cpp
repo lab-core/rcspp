@@ -13,7 +13,8 @@ void init_graph_total_cost(py::module_& m) {
     // Every type: rcspp.ResourceGraph picks the smallest class that holds a model's types, so a
     // model with a penalised type gets this one, and a model without keeps today's.
     bind_total_cost_rg<RealResource, IntResource, PenalizedRealResource, PenalizedIntResource,
-                       RealSetResource, IntSetResource, UIntBitsetResource>(m);
+                       FiniteStateResource, RealSetResource, IntSetResource,
+                       UIntBitsetResource>(m);
 
     // clang-format on
 }

@@ -273,3 +273,43 @@ A soft window is **forward only**. A soft range solves in every direction when i
 applies at every sink and no shortfall is refused (`below` has no limit, or one of at least the
 minimum); otherwise it is forward only. A backward or bidirectional solve of a forward-only
 model raises `RuntimeError` (see `ResourceGraph.check_model`).
+
+### Rules on sequences
+
+Four presets register a rule on the **sequence** of a path's arcs, hard or soft: bounded runs
+(at most 5 days in a row), a count of periods (at most 2 weekends worked of 4), runs of periods
+(at most 2 weekends worked in a row) and a forbidden sequence (no early shift right after a
+night). Each returns its **letters**; give each arc one of them as its value for the rule:
+
+```python
+from rcspp import presets
+from rcspp.graph import ResourceGraph
+from rcspp.penalty import LinearPenalty
+
+rg = ResourceGraph()
+presets.add_cost_resource(rg)
+
+# At most 2 working days in a row; each day beyond costs 2.
+letters = presets.add_bounded_runs_resource(rg, 2, above=LinearPenalty(2.0))
+
+for day in range(4):
+    rg.add_node(day, source=(day == 0), sink=(day == 3))
+
+# Each day: work (cost 1, the run grows) or rest (cost 4, the run ends).
+for day in range(3):
+    rg.add_arc((1.0, letters.count), day, day + 1, cost=1.0)
+    rg.add_arc((4.0, letters.reset), day, day + 1, cost=4.0)
+
+result = rg.solve()
+# Working all three days: 3 + 2 for the third day in a row; resting one day costs 6.
+assert result.solutions[0].cost == 5.0
+```
+
+With `above=None` (hard), the best path rests one day, for 6. The letters are a named tuple
+(`RunLetters(count, reset, keep)`; `PeriodLetters(work, close, end, keep)`;
+`SequenceLetters(symbols, keep)`); letters that act alike are one, so two may be equal. A rule
+always makes a total-cost graph, even when hard.
+
+A rule is **forward only** unless it is given the graph's sources (`sources=[0]`): it then also
+solves backward and bidirectionally. `corrected_dominance=True` compares labels in different
+states of the rule, which may keep fewer labels.

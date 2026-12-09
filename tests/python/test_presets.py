@@ -433,5 +433,7 @@ def test_range_resource_refuses_a_minimum_it_cannot_place():
 
 
 def test_every_public_preset_is_in_all():
+    """The presets, and the letters the finite-state ones return."""
     public = {name for name in dir(presets) if name.startswith("add_")}
-    assert public == set(presets.__all__)
+    letters = {"PeriodLetters", "RunLetters", "SequenceLetters"}
+    assert public | letters == set(presets.__all__)

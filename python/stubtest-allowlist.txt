@@ -13,7 +13,7 @@ rcspp\._core\.graph\._real\w*_(arc|node|graph)\.__init__
 rcspp\._core\.graph\._tc_\w*_(arc|node|graph|resource_graph_base)\.__init__
 rcspp\._core\.graph\.(Arc|BidirectionalStats|_Solver)\.__init__
 rcspp\._core\.resource\.(Cost|Dominance|Extension|Feasibility)Function_\w+\.__init__
-rcspp\._core\.resource\.Penalty_\w+\.__init__
+rcspp\._core\.resource\.(Penalty_\w+|FiniteStateMachine)\.__init__
 rcspp\._core\.solution_pool\.(FilteredSolutionPool|PricedColumn)\.__init__
 
 # pybind11-stubgen writes an __all__ that the extension's modules do not define.
