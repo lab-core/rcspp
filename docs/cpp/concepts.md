@@ -342,7 +342,9 @@ add_penalized_range_resource<Load>(*graph, {.max = Q});             // a hard ca
   `MinMaxFeasibilityFunction` on the hard limits, `PenaltyCostFunction` and
   `MinMaxDominanceFunction`: the model is then **forward only**, but for a soft range (below). A
   rule that charges needs a graph from `make_total_cost_graph`, and throws on any other: rcspp's
-  default graph counts the first component only, and would ignore the penalties.
+  default graph counts the first component only, and would ignore the penalties. The shortcuts
+  know the graph by its type, when compiling: pass it as the `TotalCostResourceGraph` it is, not
+  as a `ResourceGraph&` (nor a `clone()`, which returns one), or the rule is refused.
   `add_penalized_window_resource` and `add_penalized_range_resource` build the usual rules; a
   range's maximum applies at every node, its minimum at the nodes given (the sinks).
 - **A soft range reads backward.** A rule that charges a total that only grows once, for its
@@ -401,8 +403,9 @@ weekend. Three pieces, of which one is a resource type (C++ only):
   inferred cost order.
 
 A soft machine needs a graph from `make_total_cost_graph`, whose cost includes its penalties:
-`add_finite_state_resource` throws on any other. A machine is **forward only** unless it is given
-the graph's sources: then it is read backward too, hard or soft (see "Backward and
+`add_finite_state_resource` throws on any other, and on one passed as a `ResourceGraph&` (the
+check reads the type, as the penalty shortcuts' does). A machine is **forward only** unless it is
+given the graph's sources: then it is read backward too, hard or soft (see "Backward and
 bidirectional" below). The graph preprocessing gets no test from it (`is_feasible_for_reduction`
 accepts every state): whether a letter kills a state depends on the state a path brings, which the
 preprocessing does not know.

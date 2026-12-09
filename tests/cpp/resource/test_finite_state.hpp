@@ -593,4 +593,14 @@ TEST(FiniteStateShortcut, RefusesASoftMachineOnAGraphWhoseCostIgnoresIt) {
     EXPECT_NO_THROW(rcspp::add_finite_state_resource(plain, hard));
     auto total = rcspp::make_total_cost_graph<fst::RealResource, fst::FiniteStateResource>();
     EXPECT_NO_THROW(rcspp::add_finite_state_resource(*total, soft));
+    // Held as a ResourceGraph, the same kind of graph is refused: the check reads the type.
+    auto other = rcspp::make_total_cost_graph<fst::RealResource, fst::FiniteStateResource>();
+    rcspp::ResourceGraph<fst::RealResource, fst::FiniteStateResource>& as_base = *other;
+    try {
+        rcspp::add_finite_state_resource(as_base, soft);
+        ADD_FAILURE() << "not refused";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_NE(std::string(error.what()).find("TotalCostResourceGraph"), std::string::npos)
+            << error.what();
+    }
 }

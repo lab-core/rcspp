@@ -1192,6 +1192,19 @@ TEST(PenalizedShortcuts, RefuseAGraphWhoseCostIgnoresThePenalties) {
         windows,
         rcspp::LinearPenalty<double>::make(1.0),
         100.0));
+    // The same graph held as a ResourceGraph: the shortcuts read the type, and refuse it, saying
+    // how to pass it.
+    rcspp::ResourceGraph<pt::RealResource, pt::PenalizedRealResource, pt::PenalizedIntResource>&
+        as_base = *total;
+    try {
+        rcspp::add_penalized_range_resource<pt::PenalizedIntResource>(
+            as_base,
+            {.max = 10, .above = rcspp::LinearPenalty<int>::make(2.0)});
+        ADD_FAILURE() << "not refused";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_NE(std::string(error.what()).find("TotalCostResourceGraph"), std::string::npos)
+            << error.what();
+    }
 }
 
 /// @brief The total-cost dominance on a graph that counts the objective only would ignore the

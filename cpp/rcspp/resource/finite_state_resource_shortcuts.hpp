@@ -75,7 +75,9 @@ struct FiniteStateOptions {
 ///
 /// **A soft machine needs a graph from @c make_total_cost_graph**, whose cost includes the
 /// penalties: on any other, this throws (rcspp's default graph counts the first component only, and
-/// would ignore them without a word). The dominance then leaves the penalties to the total cost
+/// would ignore them without a word). The check reads the graph's type, when compiling: pass the
+/// graph as a @c TotalCostResourceGraph; one held as a @c ResourceGraph (a reference or pointer to
+/// the base, or a @c clone) is refused. The dominance then leaves the penalties to the total cost
 /// (@c PenaltyComparison::ThroughTotalCost). To compare them one by one on a graph of one's own,
 /// register the functions by hand (@c PenaltyComparison::Compared).
 ///
@@ -98,7 +100,9 @@ void add_finite_state_resource(GraphType& graph, const SharedFiniteStateMachine&
         if (machine->has_penalties()) {
             throw std::invalid_argument(
                 "add_finite_state_resource: the machine charges penalties, which this graph's cost "
-                "would ignore; make the graph with make_total_cost_graph");
+                "would ignore; make the graph with make_total_cost_graph, and pass it as a "
+                "TotalCostResourceGraph (the check reads the type: held as a ResourceGraph, it is "
+                "refused)");
         }
     }
     if (!options.corrected_dominance && !options.letters_left.empty()) {

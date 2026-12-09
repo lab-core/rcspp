@@ -80,7 +80,9 @@ using NodeIntervals = std::map<size_t, std::pair<V, V>>;
 ///
 /// **A rule that charges needs a graph from @c make_total_cost_graph**, whose cost includes the
 /// penalties: on any other, this throws. rcspp's default graph (`ResourceGraph<...>()`) counts the
-/// first component only, and would ignore them without a word. To compare the penalties one by
+/// first component only, and would ignore them without a word. The check reads the graph's type,
+/// when compiling: pass the graph as a @c TotalCostResourceGraph; one held as a @c ResourceGraph
+/// (a reference or pointer to the base, or a @c clone) is refused. To compare the penalties one by
 /// one on a graph of one's own, register the functions by hand (@c PenaltyComparison::Compared).
 ///
 /// @tparam ResourceType A resource that carries a penalty, such as @c PenalizedRealResource.
@@ -137,7 +139,9 @@ void add_penalized_resource(GraphType& graph, const SharedPenaltyBounds<ValueTyp
         if (rule->can_charge()) {
             throw std::invalid_argument(
                 "add_penalized_resource: the rule charges penalties, which this graph's cost "
-                "would ignore; make the graph with make_total_cost_graph");
+                "would ignore; make the graph with make_total_cost_graph, and pass it as a "
+                "TotalCostResourceGraph (the check reads the type: held as a ResourceGraph, it is "
+                "refused)");
         }
     }
     constexpr PenaltyComparison kComparison = is_total_cost_graph_v<GraphType>
