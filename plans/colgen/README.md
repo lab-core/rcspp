@@ -93,9 +93,9 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
 - **Stabilization (`refactor.md` L3.2, `T-2.4`, 2026-12-08): code done, reviewed twice, fixed, PR #150 (draft,
   into #144's branch).** Designed in `stabilization.md` (`D-580`-`D-588`); reviews and fixes in
   `stabilization-review.md` (`F-274`-`F-288`, all validated and fixed in 8 commits); rebased onto #144's `d48135a33`
-  and force-pushed: head `0552f58ef` (13 commits) in `../rcspp-dev`, bindings rebuilt there; PR text
-  `stabilization-pr.md`, posted. **Next:** answer Copilot's comment (`F-274`, fixed by `f2e04620b`) if the user
-  wants; the PR's next review.
+  and force-pushed: head `0552f58ef` (13 commits; `221ee5da2` on #144's `d102c2694` since 2026-12-09) in
+  `../rcspp-dev`, bindings rebuilt there; PR text `stabilization-pr.md`, posted. **Next:** answer Copilot's comment
+  (`F-274`, fixed by `f2e04620b`, now `2866f5ada`) if the user wants; the PR's next review.
 - **The Python VRP example (`refactor.md` L4.1, 2026-12-08):** branch `feature/column-generation-v2-examples` from
   #150's `0552f58ef` in `../rcspp-dev` (`D-611`); plan in `implementation.md` §6 (3 commits; the docs test after
   L4.2). Commits `0810e603d` (the example on the package), `d5a4c2d90` (ng-routes), `3bf8f0474` (the READMEs,
@@ -110,10 +110,10 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   on #150. **Next (`D-610`):** the reviews of the stack, then the runner (`D-608`).
 - **The review fixes of #152, #153, #154 (2026-12-09, `D-616`, `implementation.md` §9):** another chat's review,
   13 items, 12 kept; fix commits A-E at the top of the three branches in `../rcspp-dev`, each left for the user's
-  review. **Done, pushed:** heads #152 `8e73990cf`, #153 `b85ab7009`, #154 `21e3b97f2`, the PR texts updated.
-  Open: Copilot's comments to answer if the user wants; #144's integer time-limit test, flaky under load: a fix
-  staged on #144 (a starting solution, no clock), then #150-#154 rebased. **Next (`D-610`):** the stack's next
-  review, then the runner (`D-608`).
+  review. **Done, pushed:** with #144's flaky time-limit test fixed (`d102c2694`, a starting solution, no clock)
+  and the stack rebased on it, heads #144 `d102c2694`, #150 `221ee5da2`, #152 `f4308948a`, #153 `c5c39147c`,
+  #154 `8bb398875`; the PR texts updated. Open: Copilot's comments to answer if the user wants. **Next
+  (`D-610`):** the stack's next review, then the runner (`D-608`).
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);

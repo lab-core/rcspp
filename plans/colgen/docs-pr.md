@@ -26,9 +26,9 @@ What the test found:
 
 ## Commits
 
-1. `e3aecb388` the docs test; the page's printed comments, its gurobipy master, its fragments
-2. `cc2466291` the hand-written loop out of the page, the pool's sentence, the examples' pointer, the quickstart
-3. `21e3b97f2` the gurobipy run without highspy: the variant kept the first block's `import highspy`, so with gurobipy alone installed it failed on the import; the line is dropped and a test checks it. "Your own loop" says its blocks are sketches
+1. `ea1427866` the docs test; the page's printed comments, its gurobipy master, its fragments
+2. `f69b31c13` the hand-written loop out of the page, the pool's sentence, the examples' pointer, the quickstart
+3. `8bb398875` the gurobipy run without highspy: the variant kept the first block's `import highspy`, so with gurobipy alone installed it failed on the import; the line is dropped and a test checks it. "Your own loop" says its blocks are sketches
 
 ## Tests
 

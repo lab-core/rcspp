@@ -45,12 +45,12 @@ On `toy`, customer 2 is too heavy for a van or a bike, and the one truck serves 
 
 ## Commits
 
-1. `b5e77529c` the model helpers: `new_model`, `add_row(model, sense, rhs)`, `add_variable(model, cost, rows)`, `solution_values(model)` hold what differs between a highspy and a gurobipy model; `solve_vrp.py`'s example uses them, unchanged otherwise. A row takes a sense, not two bounds: Gurobi's ranged row adds a variable of its own, which would shift the variables' indices
-2. `6e7fb9c1e` the example: `vrp/vehicle_types.py`, `solve_vehicle_types.py`, `tests/python/test_vrp_vehicle_types.py`
-3. `e27a5b147` the LP's slacks after the run, read by `on_iteration` at the iteration that adds no column (Gurobi drops the values once a column is added)
-4. `2e9ac79cb` docs: the README's "Several vehicle types" section, a line in `examples/README.md`, the changelog
-5. `548a79514` the command line after an unproven run: the LP's slacks printed only after an `Optimal` run (after a time limit, more columns could have replaced them), and the status alone without an LP value (`--timeout 0` raised a `TypeError`); the README's Files table realigned
-6. `b85ab7009` the starting routes keep to the time windows: `reaches_alone` checks the round trip as the pricing graph does, and a customer reached too late starts from a slack instead of a route that could report it served; the slack costs at least 1, so it stays dearer than a free route
+1. `1d1d5a052` the model helpers: `new_model`, `add_row(model, sense, rhs)`, `add_variable(model, cost, rows)`, `solution_values(model)` hold what differs between a highspy and a gurobipy model; `solve_vrp.py`'s example uses them, unchanged otherwise. A row takes a sense, not two bounds: Gurobi's ranged row adds a variable of its own, which would shift the variables' indices
+2. `f79ee8561` the example: `vrp/vehicle_types.py`, `solve_vehicle_types.py`, `tests/python/test_vrp_vehicle_types.py`
+3. `6fc4a58cc` the LP's slacks after the run, read by `on_iteration` at the iteration that adds no column (Gurobi drops the values once a column is added)
+4. `87213c067` docs: the README's "Several vehicle types" section, a line in `examples/README.md`, the changelog
+5. `8fe7e4276` the command line after an unproven run: the LP's slacks printed only after an `Optimal` run (after a time limit, more columns could have replaced them), and the status alone without an LP value (`--timeout 0` raised a `TypeError`); the README's Files table realigned
+6. `c5c39147c` the starting routes keep to the time windows: `reaches_alone` checks the round trip as the pricing graph does, and a customer reached too late starts from a slack instead of a route that could report it served; the slack costs at least 1, so it stays dearer than a free route
 
 ## Tests
 

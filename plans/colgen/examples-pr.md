@@ -44,12 +44,12 @@ On R201_25, whose wide windows let routes cycle, 7 of the 11 routes in the LP's 
 
 ## Commits
 
-1. `0810e603d` the example on the package: `main`'s `vrp.py`, `cg/`, `instance_reader.py` and `__main__.py` removed; `instance.py`, `graph.py` and the new `column_generation.py`; `solve_vrp.py`; `tests/python/test_vrp.py` rewritten (20 tests, both masters); `mip` out of the test requirements, and its warning filters out of `conftest.py`
-2. `d5a4c2d90` ng-routes: `ng_neighborhoods` and `pricing_graph(..., ng_size)`, `--ng N`; tests: the neighbourhoods, cycles forbidden, the higher LP on R201_25
-3. `3bf8f0474` docs: `examples/python/vrp/README.md` (install, options, output, route relaxations, going further), the Python part of `examples/README.md`, the root `README.md`, the changelog
-4. `b377d7a1e` the log: INFO on the column generation's logger only; with the root logger at INFO, Gurobi's licence lines came twice
-5. `c0e126257` the starting routes cost what the graph's arcs cost: they cost their distance whatever the graph, so `pricing_graph(instance, fixed_cost=100)` on C101_25 gave `Optimal` at 479.8353 instead of 491.8136; `master_model` and `integer_routes` take the graph, `Route.distance` is `Route.cost`, and the command line prints "cost"; a test with the fixed cost
-6. `8e73990cf` the command line without an LP value: `--timeout 0` raised a `TypeError` printing `None`; now the status alone; a test
+1. `66b3a081d` the example on the package: `main`'s `vrp.py`, `cg/`, `instance_reader.py` and `__main__.py` removed; `instance.py`, `graph.py` and the new `column_generation.py`; `solve_vrp.py`; `tests/python/test_vrp.py` rewritten (20 tests, both masters); `mip` out of the test requirements, and its warning filters out of `conftest.py`
+2. `21ef12c2c` ng-routes: `ng_neighborhoods` and `pricing_graph(..., ng_size)`, `--ng N`; tests: the neighbourhoods, cycles forbidden, the higher LP on R201_25
+3. `41580af77` docs: `examples/python/vrp/README.md` (install, options, output, route relaxations, going further), the Python part of `examples/README.md`, the root `README.md`, the changelog
+4. `28e6929e5` the log: INFO on the column generation's logger only; with the root logger at INFO, Gurobi's licence lines came twice
+5. `57f199e5d` the starting routes cost what the graph's arcs cost: they cost their distance whatever the graph, so `pricing_graph(instance, fixed_cost=100)` on C101_25 gave `Optimal` at 479.8353 instead of 491.8136; `master_model` and `integer_routes` take the graph, `Route.distance` is `Route.cost`, and the command line prints "cost"; a test with the fixed cost
+6. `f4308948a` the command line without an LP value: `--timeout 0` raised a `TypeError` printing `None`; now the status alone; a test
 
 ## Tests
 

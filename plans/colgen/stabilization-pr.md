@@ -45,19 +45,19 @@ The function gets a `StabilizationContext`: the iteration, the LP's duals and va
 
 ## Commits
 
-1. `75732c1e9` a pricer's proof in `PricerInfo`
-2. `982bb50ea` stabilization: `ColumnGenerationParams.stabilization`, `StabilizationContext` (its own module, exported), the rounds, the check, the fallback, the counts, the log, the loop's tests and the docs' "Stabilization" section
-3. `74cc67e6a` the duals' checks out of the loop (`_check_duals`), to shorten `_iterate`
-4. `139171a9e` Neame's smoothing in the docs, and why Wentges' needs the user's own numbers; an end-to-end test; the all-features test runs with it
-5. `718923c43` the changelog
-6. `f2e04620b` the duals a stabilization sees are the loop's own, whatever the master solver does with its array
-7. `5d7033d32` the pricers get the duals read-only, so that what they price is what the next stabilization sees
-8. `cdd8198be` tests: a partial drop keeps each column whole
-9. `af3140c75` a column on its convexity row is refused before any drop, so a broken pricer is caught whatever the duals
-10. `458af4f4a` tests: the statuses of a stabilized run and its last round
-11. `7ab9d0aa8` docs: a proof at stabilized duals in `PricingResult.proved`, the stabilization's time in `total_seconds`, the docs' example's import
-12. `d9ad05b09` the stabilized check, plainer and lighter: a batch dropped whole costs no new arrays
-13. `0552f58ef` the function's answer must be numbers: strings, booleans and complex numbers are refused
+1. `e65097dfd` a pricer's proof in `PricerInfo`
+2. `c02cee3d4` stabilization: `ColumnGenerationParams.stabilization`, `StabilizationContext` (its own module, exported), the rounds, the check, the fallback, the counts, the log, the loop's tests and the docs' "Stabilization" section
+3. `7128e023d` the duals' checks out of the loop (`_check_duals`), to shorten `_iterate`
+4. `4b869745e` Neame's smoothing in the docs, and why Wentges' needs the user's own numbers; an end-to-end test; the all-features test runs with it
+5. `0b99ede88` the changelog
+6. `2866f5ada` the duals a stabilization sees are the loop's own, whatever the master solver does with its array
+7. `a0596567c` the pricers get the duals read-only, so that what they price is what the next stabilization sees
+8. `4657ed279` tests: a partial drop keeps each column whole
+9. `0484968ad` a column on its convexity row is refused before any drop, so a broken pricer is caught whatever the duals
+10. `92140495a` tests: the statuses of a stabilized run and its last round
+11. `5ed8ebd20` docs: a proof at stabilized duals in `PricingResult.proved`, the stabilization's time in `total_seconds`, the docs' example's import
+12. `3a106e4f1` the stabilized check, plainer and lighter: a batch dropped whole costs no new arrays
+13. `221ee5da2` the function's answer must be numbers: strings, booleans and complex numbers are refused
 
 ## Tests
 

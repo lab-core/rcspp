@@ -409,3 +409,8 @@ The flaky test (2026-12-09): reproduced 5 in 5 with every core busy (`objective(
 review: the second solve gets a starting solution (every column, a cover) through `model.setSolution` and keeps
 the limit at 0, so a best solution exists whatever the load; 5 in 5 under full load. Then #150, #152-#154
 rebased (no conflict expected: nothing above touches the file).
+
+Committed `d102c2694` and pushed #144 (2026-12-09); #150, #152, #153, #154 rebased in turn (`git range-diff`: every
+commit unchanged) and force-pushed with leases: heads #150 `221ee5da2`, #152 `f4308948a`, #153 `c5c39147c`, #154
+`8bb398875`; whole suite 726 passed at the top. The five PR texts' hashes updated (#144's lists commit 41), and the
+plan's copies.
