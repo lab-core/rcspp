@@ -52,6 +52,24 @@ Column pool with activity tracking and shared-memory cross-process pricing.
    :undoc-members:
    :show-inheritance:
 
+rcspp.presets
+-------------
+
+One call per resource kind; the window and the range take soft sides.
+
+.. automodule:: rcspp.presets
+   :members:
+   :show-inheritance:
+
+rcspp.penalty
+-------------
+
+The penalties of the presets' soft sides.
+
+.. automodule:: rcspp.penalty
+   :members:
+   :show-inheritance:
+
 rcspp.logger
 ------------
 

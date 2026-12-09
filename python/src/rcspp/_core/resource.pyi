@@ -48,6 +48,8 @@ __all__: list[str] = [
     "NgPathExtensionFunction_bitset",
     "NgPathExtensionFunction_int_set",
     "NgPathExtensionFunction_real_set",
+    "Penalty_int",
+    "Penalty_real",
     "SizeFeasibilityFunction_bitset",
     "SizeFeasibilityFunction_int_set",
     "SizeFeasibilityFunction_real_set",
@@ -398,3 +400,83 @@ class IntersectionFeasibilityFunction_bitset(FeasibilityFunction_bitset):
         ],
         forbidden: bool = True,
     ) -> None: ...
+
+class Penalty_int:
+    def __eq__(self, arg0: Penalty_int) -> bool: ...  # type: ignore[override]
+    def cost(self, excess: typing.SupportsFloat | typing.SupportsIndex) -> float:
+        """
+        What an excess costs: 0 for an excess of at most 0, the cost at the limit beyond it.
+        """
+
+    def is_hard(self) -> bool:
+        """
+        Whether no excess is allowed.
+        """
+
+    def kind(self) -> str:
+        """
+        The C++ class make returned: 'hard', 'linear', 'piecewise_linear' or 'quadratic'.
+        """
+
+    def limit(self) -> int | None:
+        """
+        The largest excess allowed, or None.
+        """
+
+def _linear_penalty_int(
+    slope: typing.SupportsFloat | typing.SupportsIndex,
+    up_to: typing.SupportsInt | typing.SupportsIndex | None = None,
+) -> Penalty_int: ...
+def _piecewise_linear_penalty_int(
+    pieces: collections.abc.Sequence[
+        tuple[
+            typing.SupportsFloat | typing.SupportsIndex,
+            typing.SupportsInt | typing.SupportsIndex | None,
+        ]
+    ],
+) -> Penalty_int: ...
+def _quadratic_penalty_int(
+    a: typing.SupportsFloat | typing.SupportsIndex,
+    b: typing.SupportsFloat | typing.SupportsIndex = 0.0,
+    up_to: typing.SupportsInt | typing.SupportsIndex | None = None,
+) -> Penalty_int: ...
+
+class Penalty_real:
+    def __eq__(self, arg0: Penalty_real) -> bool: ...  # type: ignore[override]
+    def cost(self, excess: typing.SupportsFloat | typing.SupportsIndex) -> float:
+        """
+        What an excess costs: 0 for an excess of at most 0, the cost at the limit beyond it.
+        """
+
+    def is_hard(self) -> bool:
+        """
+        Whether no excess is allowed.
+        """
+
+    def kind(self) -> str:
+        """
+        The C++ class make returned: 'hard', 'linear', 'piecewise_linear' or 'quadratic'.
+        """
+
+    def limit(self) -> float | None:
+        """
+        The largest excess allowed, or None.
+        """
+
+def _linear_penalty_real(
+    slope: typing.SupportsFloat | typing.SupportsIndex,
+    up_to: typing.SupportsFloat | typing.SupportsIndex | None = None,
+) -> Penalty_real: ...
+def _piecewise_linear_penalty_real(
+    pieces: collections.abc.Sequence[
+        tuple[
+            typing.SupportsFloat | typing.SupportsIndex,
+            typing.SupportsFloat | typing.SupportsIndex | None,
+        ]
+    ],
+) -> Penalty_real: ...
+def _quadratic_penalty_real(
+    a: typing.SupportsFloat | typing.SupportsIndex,
+    b: typing.SupportsFloat | typing.SupportsIndex = 0.0,
+    up_to: typing.SupportsFloat | typing.SupportsIndex | None = None,
+) -> Penalty_real: ...

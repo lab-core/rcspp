@@ -1076,4 +1076,5 @@ void init_graph(py::module_& m) {
     // ══════════════════════════════════════════════════════════════════════════
     init_graph_mix2(m);
     init_graph_mix3(m);
+    init_graph_total_cost(m);
 }

@@ -4,14 +4,16 @@
 
 # Every pybind11 class has pybind11's own metaclass, which the stubs do not declare. The pattern
 # names classes only (module-level names starting with a capital letter, the generated _real_*
-# classes, and _Solver), so the members of each class are still checked.
-rcspp\._core\.[a-z_]+\.(_real\w*|_Solver|[A-Z][a-z]\w*)
+# and _tc_* classes, and _Solver), so the members of each class are still checked.
+rcspp\._core\.[a-z_]+\.(_real\w*|_tc_\w*|_Solver|[A-Z][a-z]\w*)
 
 # Classes bound without a constructor: pybind11 gives them an __init__(*args) that raises, while
 # the stubs give them none.
 rcspp\._core\.graph\._real\w*_(arc|node|graph)\.__init__
+rcspp\._core\.graph\._tc_\w*_(arc|node|graph|resource_graph_base)\.__init__
 rcspp\._core\.graph\.(Arc|BidirectionalStats|_Solver)\.__init__
 rcspp\._core\.resource\.(Cost|Dominance|Extension|Feasibility)Function_\w+\.__init__
+rcspp\._core\.resource\.Penalty_\w+\.__init__
 rcspp\._core\.solution_pool\.(FilteredSolutionPool|PricedColumn)\.__init__
 
 # pybind11-stubgen writes an __all__ that the extension's modules do not define.

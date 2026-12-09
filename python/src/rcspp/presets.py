@@ -3,6 +3,14 @@
 Each preset is sugar over the four-object ``add_<type>_resource`` form and documents what it
 expands to. :func:`add_cost_resource` must be called first, since ``ResourceGraph`` requires the
 first resource to be a ``"real"`` cost resource.
+
+:func:`add_window_resource` and :func:`add_range_resource` also take **soft** sides: a
+:mod:`rcspp.penalty` penalty, what a violation costs, in place of the default ``None`` (hard).
+Switching a side between hard and soft changes that argument only. A soft side registers a
+penalised resource, through the C++ shortcuts (``rcspp::add_penalized_window_resource`` and
+``rcspp::add_penalized_range_resource``), and makes the graph a **total-cost** one: a solution's
+cost is then the objective plus every penalty the path pays. A model with hard sides only keeps
+today's graph.
 """
 
 from __future__ import annotations
@@ -10,6 +18,8 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING, Literal
 
+from ._resource_types import PENALIZED_OF
+from .penalty import Penalty, _make_side
 from .resource import (
     AdditionExtensionFunction,
     CapacityExtensionFunction,
@@ -74,11 +84,13 @@ def add_window_resource(
     resource_type: SignedResourceType,
     windows: Mapping[int, tuple[float, float]],
     default_max: float | None = None,
+    late: Penalty | None = None,
 ) -> None:
     """Register a resource with a window ``[earliest, latest]`` at each node.
 
     Typically an arrival time: a path that arrives before ``earliest`` waits until then, and
-    one that arrives after ``latest`` is infeasible.
+    one that arrives after ``latest`` is infeasible; or, with a *late* penalty (a soft window),
+    pays ``late(arrival - latest)`` at each node it arrives at late.
 
     Expands to ``graph.add_<resource_type>_resource(TimeWindowExtensionFunction(windows,
     default_max), TimeWindowFeasibilityFunction(windows, default_max), TrivialCostFunction(),
@@ -89,6 +101,13 @@ def add_window_resource(
 
     The window map is passed once, to both the extension and the feasibility function.
 
+    **A soft window** (*late* given) registers the ``"penalized_<resource_type>"`` type with
+    ``rcspp::add_penalized_window_resource``: ``PenaltyExtensionFunction``,
+    ``MinMaxFeasibilityFunction`` (refusing the late arrivals beyond the penalty's limit),
+    ``PenaltyCostFunction`` and ``MinMaxDominanceFunction``, on a total-cost graph. It is
+    **forward only**: a backward or bidirectional solve raises ``RuntimeError`` (see
+    ``ResourceGraph.check_model``). Each arc's value is still its travel time.
+
     Call :func:`add_cost_resource` before this one.
 
     Args:
@@ -97,7 +116,23 @@ def add_window_resource(
             because backward extension subtracts.
         windows: ``{node_id: (earliest, latest)}``.
         default_max: Bound used at nodes absent from the map; ``None`` keeps the C++ default.
+        late: What a late arrival costs, by how late it is; ``None`` (the default) for a hard
+            window.
+
+    Raises:
+        TypeError: *late* is not a :class:`~rcspp.penalty.Penalty`.
+        ValueError: The C++ library refuses the penalty.
     """
+    if late is not None:
+        handle = _make_side(late, resource_type, "late")
+        penalized = PENALIZED_OF[resource_type]
+        by_node = {node_id: tuple(window) for node_id, window in windows.items()}
+
+        def register(cpp_graph):
+            getattr(cpp_graph, f"_add_penalized_window_{penalized}")(by_node, handle, default_max)
+
+        graph._add_registrar(penalized, register, "add_window_resource")
+        return
     add = getattr(graph, f"add_{resource_type}_resource")
     add(
         TimeWindowExtensionFunction(windows, default_max),
@@ -143,9 +178,12 @@ def add_range_resource(
     maximum: float,
     minimum: float = 0,
     min_at: Iterable[int] = (),
+    below: Penalty | None = None,
+    above: Penalty | None = None,
 ) -> None:
-    """Register a total in a range: at most *maximum* at every node, at least *minimum* at the
-    nodes of *min_at* (usually the sinks) -- the hard range.
+    """Register a total in a range: at most *maximum* at every node, at least *minimum*
+    at the nodes of *min_at* (usually the sinks) -- the hard range; or, with a *below*
+    or *above* penalty, a soft range.
 
     Expands to ``graph.add_<resource_type>_resource(CapacityExtensionFunction(maximum),
     MinMaxFeasibilityFunction(0, maximum, bounds), TrivialCostFunction(),
@@ -162,6 +200,20 @@ def add_range_resource(
     The C++ counterpart is ``rcspp::add_penalized_range_resource`` with its default hard sides,
     which also takes soft ones.
 
+    **A soft range** (*below* or *above* given) registers the ``"penalized_<resource_type>"``
+    type with ``rcspp::add_penalized_range_resource``, on a total-cost graph: a shortfall below
+    the minimum at a node of *min_at* costs ``below(minimum - total)``, and an excess above the
+    maximum costs ``above(total - maximum)``, once, for the largest. A side left ``None`` stays
+    hard. A soft range **solves in every direction** when *min_at* is every sink of the graph and
+    no total is refused for being too small: the minimum is 0, or *below* allows the whole
+    minimum's shortfall (no limit, or one of at least the minimum). The shortfall is then charged
+    where the halves of a bidirectional search join. A floor (a hard minimum above 0, or *below*'s
+    limit short of the minimum) makes it forward only: a backward or bidirectional solve raises
+    ``RuntimeError``. With a soft minimum, **min_at must be every sink** for those searches: the
+    model checks compare, on the arcs into a sink, the forward cost with the backward and joined
+    ones, which tells a sink left out, but only on the arcs they probe. Arc loads must be at
+    least 0.
+
     Call :func:`add_cost_resource` before this one.
 
     Args:
@@ -170,9 +222,13 @@ def add_range_resource(
         maximum: The upper bound, at every node.
         minimum: The lower bound, at the nodes of *min_at*.
         min_at: The nodes where the minimum applies, usually the sinks.
+        below: What a shortfall costs; ``None`` (the default) for a hard minimum.
+        above: What an excess costs; ``None`` (the default) for a hard maximum.
 
     Raises:
-        ValueError: If *minimum* is above 0 and *min_at* is empty, or above *maximum*.
+        ValueError: If *minimum* is above 0 and *min_at* is empty, or above *maximum*; or the
+            C++ library refuses a penalty.
+        TypeError: *below* or *above* is not a :class:`~rcspp.penalty.Penalty`.
     """
     nodes = set(min_at)
     if minimum > 0 and not nodes:
@@ -182,6 +238,18 @@ def add_range_resource(
         )
     if minimum > maximum:
         raise ValueError("add_range_resource: the minimum is above the maximum")
+    if below is not None or above is not None:
+        below_handle = _make_side(below, resource_type, "below")
+        above_handle = _make_side(above, resource_type, "above")
+        penalized = PENALIZED_OF[resource_type]
+
+        def register(cpp_graph):
+            getattr(cpp_graph, f"_add_penalized_range_{penalized}")(
+                minimum, below_handle, maximum, above_handle, nodes
+            )
+
+        graph._add_registrar(penalized, register, "add_range_resource")
+        return
     if minimum <= 0:
         add_capacity_resource(graph, resource_type, maximum)
         return

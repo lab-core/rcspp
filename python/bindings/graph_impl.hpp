@@ -15,13 +15,16 @@
 #include <atomic>
 #include <cstdint>
 #include <limits>
+#include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <tuple>
 #include <utility>
 
+#include "penalty_handle.hpp"
 #include "rcspp/rcspp.hpp"
 #include "resource_types.hpp"
 
@@ -335,6 +338,14 @@ constexpr const char* py_type_name();
     }
 RCSPP_ALL_RESOURCES(GEN_PY_TYPE_NAME)
 #undef GEN_PY_TYPE_NAME
+
+#define GEN_PENALIZED_PY_TYPE_NAME(name, value, ResourceType, value_name) \
+    template <>                                                           \
+    inline constexpr const char* py_type_name<ResourceType>() {           \
+        return #name;                                                     \
+    }
+RCSPP_PENALIZED_RESOURCES(GEN_PENALIZED_PY_TYPE_NAME)
+#undef GEN_PENALIZED_PY_TYPE_NAME
 
 // ─── Resource type resolver ───────────────────────────────────────────────────
 // Iterates over ResourceTypes..., finds the first numerical type whose py_type_name
@@ -759,7 +770,15 @@ void bind_resource_graph_impl(py::class_<ResourceGraphType, Graph<CompositionTyp
     using AddArcTuple =
         std::tuple<std::vector<component_initializer_type_tuple_t<ResourceTypes>>...>;
 
-    (bind_add_resource<ResourceGraphType, CompositionType, ResourceTypes>(rg), ...);
+    // A penalised type has no add_<type>_resource: the presets register it, through the
+    // registrars of bind_total_cost_rg.
+    (
+        [&] {
+            if constexpr (!CarriesPenalty<ResourceTypes>) {
+                bind_add_resource<ResourceGraphType, CompositionType, ResourceTypes>(rg);
+            }
+        }(),
+        ...);
 
     rg.def("add_arc",
            static_cast<Arc<CompositionType>& (
@@ -828,10 +847,13 @@ void bind_resource_graph_impl(py::class_<ResourceGraphType, Graph<CompositionTyp
 
 // ─── Helper: build the full block for a set of resource types ─────────────────
 
+// constructible: whether Python may construct the graph class (py::init); the base of a total-cost
+// class is not, since only the total-cost class makes a total-cost graph.
 template <typename ResourceGraphType, typename CompositionType, typename CostResourceType,
           typename... ResourceTypes>
 void bind_resource_graph_block(py::module_& m, const char* rg_name, const char* graph_name,
-                               const char* node_name, const char* arc_name) {
+                               const char* node_name, const char* arc_name,
+                               bool constructible = true) {
     py::class_<Node<CompositionType>>(m, node_name)
         .def_readonly("id", &Node<CompositionType>::id)
         .def_readonly("source", &Node<CompositionType>::source)
@@ -861,7 +883,9 @@ void bind_resource_graph_block(py::module_& m, const char* rg_name, const char* 
 
     py::class_<ResourceGraphType, Graph<CompositionType>> rg(m, rg_name);
     bind_rg_methods<ResourceGraphType, CompositionType, CostResourceType, ResourceTypes...>(rg);
-    rg.def(py::init<>());
+    if (constructible) {
+        rg.def(py::init<>());
+    }
     bind_resource_graph_impl<ResourceGraphType, CompositionType, ResourceTypes...>(rg);
 }
 
@@ -904,6 +928,84 @@ void bind_auto_rg(py::module_& m) {
 
 #define BIND_MIX(...) bind_auto_rg<__VA_ARGS__>(m)
 
+// ─── Total-cost graphs: the graphs of soft constraints ───────────────────────
+// _tc_<types>_resource_graph, a TotalCostResourceGraph<ResourceTypes...>, whose cost counts every
+// component's (the penalties); and its base, _tc_<types>_resource_graph_base, the plain
+// ResourceGraph<ResourceTypes...> its clone() returns (the clone keeps the total-cost functions:
+// they are in the resource factory it copies). Python constructs the first only.
+//
+// Each penalised type gets two registrars, which call the C++ shortcuts: the shortcuts decide hard
+// or soft and pick the functions, and their check of the graph's type passes, since they are
+// called on TotalCostResourceGraph itself.
+//   _add_penalized_range_<type>(minimum, below, maximum, above, min_at)
+//   _add_penalized_window_<type>(windows, late, default_max)
+// A penalty argument is a Penalty_<value> handle, or None for the hard side.
+
+template <typename ResourceType, typename ClassType>
+void bind_penalized_registrars(ClassType& tc) {
+    using GraphType = typename ClassType::type;
+    using V = std::decay_t<decltype(std::declval<ResourceType>().get_value())>;
+    using Side = std::optional<PyPenalty<V>>;
+    using Windows = std::map<size_t, std::pair<V, V>>;
+    const std::string name = py_type_name<ResourceType>();
+    tc.def(("_add_penalized_range_" + name).c_str(),
+           [](GraphType& g,
+              V minimum,
+              const Side& below,
+              V maximum,
+              const Side& above,
+              const std::set<size_t>& min_at) {
+               add_penalized_range_resource<ResourceType>(g,
+                                                          {.min = minimum,
+                                                           .below = penalty_or_hard(below),
+                                                           .max = maximum,
+                                                           .above = penalty_or_hard(above)},
+                                                          min_at);
+           },
+           py::arg("minimum"),
+           py::arg("below"),
+           py::arg("maximum"),
+           py::arg("above"),
+           py::arg("min_at"));
+    tc.def(("_add_penalized_window_" + name).c_str(),
+           [](GraphType& g, Windows windows, const Side& late, std::optional<V> default_max) {
+               add_penalized_window_resource<ResourceType>(
+                   g,
+                   std::move(windows),
+                   penalty_or_hard(late),
+                   default_max.value_or(std::numeric_limits<V>::max() / 2));
+           },
+           py::arg("windows"),
+           py::arg("late"),
+           py::arg("default_max") = std::nullopt);
+}
+
+template <typename... ResourceTypes>
+void bind_total_cost_rg(py::module_& m) {
+    using CompositionType = ResourceTypeComposition<ResourceTypes...>;
+    using BaseType = ResourceGraph<ResourceTypes...>;
+    using GraphType = TotalCostResourceGraph<ResourceTypes...>;
+    using CostResourceType = typename SelectCostResourceType<ResourceTypes...>::type;
+    const std::string name = "_tc_" + auto_mix_name<ResourceTypes...>();
+    bind_resource_graph_block<BaseType, CompositionType, CostResourceType, ResourceTypes...>(
+        m,
+        (name + "_resource_graph_base").c_str(),
+        (name + "_graph").c_str(),
+        (name + "_node").c_str(),
+        (name + "_arc").c_str(),
+        /*constructible=*/false);
+    py::class_<GraphType, BaseType> tc(m, (name + "_resource_graph").c_str());
+    tc.def(py::init<>());
+    (
+        [&] {
+            if constexpr (CarriesPenalty<ResourceTypes>) {
+                bind_penalized_registrars<ResourceTypes>(tc);
+            }
+        }(),
+        ...);
+}
+
 // ─── Forward declarations for sub-init functions ─────────────────────────────
 void init_graph_mix2(py::module_& /*m*/);
 void init_graph_mix3(py::module_& /*m*/);
+void init_graph_total_cost(py::module_& /*m*/);

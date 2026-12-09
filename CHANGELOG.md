@@ -387,6 +387,17 @@ New features are summarised, with a pointer to where they are documented.
   `add_capacity_resource`. A minimum above 0 makes the model forward only. Its pieces are bound
   too: `MinMaxDominanceFunction`, and per-node bounds (`min_max_by_node`) on
   `MinMaxFeasibilityFunction`. See the presets section of `docs/advanced/algorithms.md`.
+- **Soft windows and soft ranges from Python.** `presets.add_window_resource(..., late=)` and
+  `presets.add_range_resource(..., below=, above=)` take a penalty from the new `rcspp.penalty`
+  (`LinearPenalty`, `PiecewiseLinearPenalty`, with `from_function` for a convex shape of one's own
+  on an `"int"` resource, and `QuadraticPenalty`), made by the C++ `make`, which refuses a penalty
+  that is not convex (`ValueError`). `None`, the default, keeps the side hard, and a model with hard
+  sides only is solved as before, on the same graph. A soft side registers a penalised type through
+  the C++ shortcuts (`add_penalized_window_resource`, `add_penalized_range_resource`), and
+  `ResourceGraph` then builds a total-cost graph, the one bound class over every type, whose cost
+  includes the penalties. A soft window is forward only; a soft range reads backward as in C++. The
+  penalised types have no `add_<type>_resource`, and a total-cost graph's `clone()` is a plain one
+  with its functions. See "Soft constraints" in `docs/python/quickstart.md`.
 - **Dominance between different states of a finite-state machine.** `FiniteStateCorrections`
   (`make_finite_state_corrections`) computes, for each pair of states, the most a label in one may
   still pay more than a label in the other on any word that follows (+∞ when it cannot follow it),
@@ -431,8 +442,8 @@ New features are summarised, with a pointer to where they are documented.
   shortcuts register today's functions, so a hard model solves as with the presets, backward and
   bidirectionally; soft models are forward only. A hard minimum above 0 (the hard range: a total
   that must reach 3 at the sink) registers `MinMaxDominanceFunction` in place of
-  `ValueDominanceFunction`, and makes the model forward only. C++ only. See "Soft and hard
-  bounds" in `docs/cpp/concepts.md`.
+  `ValueDominanceFunction`, and makes the model forward only. From Python, the presets' soft
+  sides (below). See "Soft and hard bounds" in `docs/cpp/concepts.md`.
 - **A numerical resource that carries its penalties.** `PenalizedResource<R, Tag>` derives from
   the numerical resource `R` and adds `penalty()`, the penalties paid for it
   (`PenalizedIntResource`, `PenalizedRealResource`, `PenalizedUIntResource`), and

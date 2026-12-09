@@ -2857,6 +2857,335 @@ class _real_int_real_set_int_set_bitset_resource_graph(_real_int_real_set_int_se
         cost_index: typing.SupportsInt | typing.SupportsIndex = 0,
     ) -> None: ...
 
+class _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_node:
+    def __repr__(self) -> str: ...
+    def __str__(self) -> str: ...
+    @property
+    def id(self) -> int: ...
+    @property
+    def sink(self) -> bool: ...
+    @property
+    def source(self) -> bool: ...
+
+class _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_arc:
+    def __repr__(self) -> str: ...
+    def __str__(self) -> str: ...
+    def destination(
+        self,
+    ) -> _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_node: ...
+    def origin(self) -> _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_node: ...
+    @property
+    def cost(self) -> float: ...
+    @cost.setter
+    def cost(self, arg0: typing.SupportsFloat | typing.SupportsIndex) -> None: ...
+    @property
+    def id(self) -> int: ...
+    @property
+    def rows(self) -> list[Row]: ...
+    @rows.setter
+    def rows(self, arg0: collections.abc.Sequence[Row]) -> None: ...
+
+class _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_graph:
+    def __repr__(self) -> str: ...
+    def __str__(self) -> str: ...
+    def _add_rows_bulk(self, rows: typing.Annotated[numpy.typing.ArrayLike, numpy.float64]) -> None:
+        """
+        Bulk-append rows from a (N, 3) float64 array [arc_id, row_index, coeff]. The array must be sorted by arc_id (column 0).
+        """
+
+    def add_rows_to_arc(
+        self, arc_id: typing.SupportsInt | typing.SupportsIndex, rows: collections.abc.Sequence[Row]
+    ) -> bool:
+        """
+        Append rows to an arc's rows. Returns false if arc_id is invalid.
+        """
+
+    def arc_ids(self) -> list[int]: ...
+    @typing.overload
+    def force_arc(self, arc_id: typing.SupportsInt | typing.SupportsIndex) -> list[int]:
+        """
+        Remove all other out-arcs from the arc's origin and all other in-arcs to its destination. Returns the ids of the removed arcs.
+        """
+
+    @typing.overload
+    def force_arc(
+        self, arc: _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_arc
+    ) -> list[int]:
+        """
+        Remove all other out-arcs from the arc's origin and all other in-arcs to its destination. Returns the ids of the removed arcs.
+        """
+
+    def get_arc(
+        self, arc_id: typing.SupportsInt | typing.SupportsIndex
+    ) -> _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_arc | None:
+        """
+        The arc with this id, or None if there is none or it is removed.
+        """
+
+    def get_arcs(
+        self,
+        origin_node_id: typing.SupportsInt | typing.SupportsIndex,
+        destination_node_id: typing.SupportsInt | typing.SupportsIndex,
+    ) -> list[_tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_arc]: ...
+    def get_node(
+        self, node_id: typing.SupportsInt | typing.SupportsIndex
+    ) -> _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_node | None:
+        """
+        The node with this id, or None if there is none.
+        """
+
+    def get_removed_arc(
+        self, arc_id: typing.SupportsInt | typing.SupportsIndex
+    ) -> _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_arc | None:
+        """
+        The removed arc with this id, or None if no removed arc has it.
+        """
+
+    def is_sink(self, node_id: typing.SupportsInt | typing.SupportsIndex) -> bool: ...
+    def is_source(self, node_id: typing.SupportsInt | typing.SupportsIndex) -> bool: ...
+    def next_arc_id(self) -> int:
+        """
+        Return the next arc ID that will be assigned by add_arc().
+        """
+
+    def node_ids(self) -> list[int]: ...
+    def number_of_arcs(self) -> int: ...
+    def number_of_nodes(self) -> int: ...
+    @typing.overload
+    def remove_arc(self, arc_id: typing.SupportsInt | typing.SupportsIndex) -> bool: ...
+    @typing.overload
+    def remove_arc(
+        self, arc: _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_arc
+    ) -> bool: ...
+    def remove_arcs(
+        self, arc_ids: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]
+    ) -> list[int]: ...
+    def remove_arcs_if(self, pred: collections.abc.Callable) -> list[int]: ...
+    def removed_arc_ids(self) -> list[int]: ...
+    def reserve(
+        self,
+        n_nodes: typing.SupportsInt | typing.SupportsIndex,
+        n_arcs: typing.SupportsInt | typing.SupportsIndex,
+    ) -> None:
+        """
+        Pre-allocate hash-map buckets to avoid rehashing during bulk inserts.
+        """
+
+    @typing.overload
+    def restore_arc(self, arc_id: typing.SupportsInt | typing.SupportsIndex) -> bool: ...
+    @typing.overload
+    def restore_arc(
+        self, arc: _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_arc
+    ) -> bool: ...
+    def restore_arcs(
+        self, arc_ids: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]
+    ) -> list[int]: ...
+    def restore_arcs_if(self, pred: collections.abc.Callable) -> list[int]: ...
+    def sink_node_ids(self) -> list[int]: ...
+    @typing.overload
+    def sort_nodes(self) -> None: ...
+    @typing.overload
+    def sort_nodes(self, comp: collections.abc.Callable) -> None: ...
+    def source_node_ids(self) -> list[int]: ...
+    def to_string(self, print_arcs: bool = False) -> str: ...
+
+class _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_resource_graph_base(
+    _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_graph
+):
+    def _add_arcs_bulk(
+        self,
+        consumptions: collections.abc.Sequence[
+            tuple[
+                collections.abc.Sequence[tuple[typing.SupportsFloat | typing.SupportsIndex]],
+                collections.abc.Sequence[tuple[typing.SupportsInt | typing.SupportsIndex]],
+                collections.abc.Sequence[tuple[typing.SupportsFloat | typing.SupportsIndex]],
+                collections.abc.Sequence[tuple[typing.SupportsInt | typing.SupportsIndex]],
+                collections.abc.Sequence[
+                    tuple[collections.abc.Set[typing.SupportsFloat | typing.SupportsIndex]]
+                ],
+                collections.abc.Sequence[
+                    tuple[collections.abc.Set[typing.SupportsInt | typing.SupportsIndex]]
+                ],
+                collections.abc.Sequence[
+                    tuple[collections.abc.Set[typing.SupportsInt | typing.SupportsIndex]]
+                ],
+            ]
+        ],
+        origin_ids: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex],
+        destination_ids: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex],
+        costs: collections.abc.Sequence[typing.SupportsFloat | typing.SupportsIndex],
+        rows: collections.abc.Sequence[collections.abc.Sequence[Row]],
+    ) -> None: ...
+    def _add_nodes_bulk(
+        self,
+        nodes: collections.abc.Sequence[
+            tuple[typing.SupportsInt | typing.SupportsIndex, bool, bool]
+        ],
+    ) -> None: ...
+    def _make_solver(self, algorithm: Algorithm, params: AlgorithmParams) -> _Solver:
+        """
+        Build the algorithm of a Solver (rcspp.graph.Solver), which keeps this graph alive.
+        """
+
+    def add_arc(
+        self,
+        resource_consumption: tuple[
+            collections.abc.Sequence[tuple[typing.SupportsFloat | typing.SupportsIndex]],
+            collections.abc.Sequence[tuple[typing.SupportsInt | typing.SupportsIndex]],
+            collections.abc.Sequence[tuple[typing.SupportsFloat | typing.SupportsIndex]],
+            collections.abc.Sequence[tuple[typing.SupportsInt | typing.SupportsIndex]],
+            collections.abc.Sequence[
+                tuple[collections.abc.Set[typing.SupportsFloat | typing.SupportsIndex]]
+            ],
+            collections.abc.Sequence[
+                tuple[collections.abc.Set[typing.SupportsInt | typing.SupportsIndex]]
+            ],
+            collections.abc.Sequence[
+                tuple[collections.abc.Set[typing.SupportsInt | typing.SupportsIndex]]
+            ],
+        ],
+        origin_node_id: typing.SupportsInt | typing.SupportsIndex,
+        destination_node_id: typing.SupportsInt | typing.SupportsIndex,
+        cost: typing.SupportsFloat | typing.SupportsIndex = 0.0,
+        rows: collections.abc.Sequence[Row] = [],
+    ) -> _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_arc: ...
+    def add_bitset_resource(
+        self,
+        extension_function: rcspp._core.resource.ExtensionFunction_bitset,
+        feasibility_function: rcspp._core.resource.FeasibilityFunction_bitset,
+        cost_function: rcspp._core.resource.CostFunction_bitset,
+        dominance_function: rcspp._core.resource.DominanceFunction_bitset,
+    ) -> None: ...
+    def add_int_resource(
+        self,
+        extension_function: rcspp._core.resource.ExtensionFunction_int,
+        feasibility_function: rcspp._core.resource.FeasibilityFunction_int,
+        cost_function: rcspp._core.resource.CostFunction_int,
+        dominance_function: rcspp._core.resource.DominanceFunction_int,
+    ) -> None: ...
+    def add_int_set_resource(
+        self,
+        extension_function: rcspp._core.resource.ExtensionFunction_int_set,
+        feasibility_function: rcspp._core.resource.FeasibilityFunction_int_set,
+        cost_function: rcspp._core.resource.CostFunction_int_set,
+        dominance_function: rcspp._core.resource.DominanceFunction_int_set,
+    ) -> None: ...
+    def add_node(
+        self,
+        node_id: typing.SupportsInt | typing.SupportsIndex,
+        source: bool = False,
+        sink: bool = False,
+    ) -> _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_node: ...
+    def add_real_resource(
+        self,
+        extension_function: rcspp._core.resource.ExtensionFunction_real,
+        feasibility_function: rcspp._core.resource.FeasibilityFunction_real,
+        cost_function: rcspp._core.resource.CostFunction_real,
+        dominance_function: rcspp._core.resource.DominanceFunction_real,
+    ) -> None: ...
+    def add_real_set_resource(
+        self,
+        extension_function: rcspp._core.resource.ExtensionFunction_real_set,
+        feasibility_function: rcspp._core.resource.FeasibilityFunction_real_set,
+        cost_function: rcspp._core.resource.CostFunction_real_set,
+        dominance_function: rcspp._core.resource.DominanceFunction_real_set,
+    ) -> None: ...
+    def check_model(self, direction: SearchDirection = SearchDirection.Bidirectional) -> list[str]:
+        """
+        Run, without solving, the model checks that a search in `direction` needs. Returns one string per problem found; empty when the model is ready for that search.
+        """
+
+    def clone(
+        self, include_rows: bool = True, clone_removed_arcs: bool = False
+    ) -> _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_resource_graph_base:
+        """
+        Clone this ResourceGraph. Arc IDs are stable across the clone. The clone has an independent remove/restore state.
+        """
+
+    def is_connected(
+        self,
+        origin_node_id: typing.SupportsInt | typing.SupportsIndex,
+        destination_node_id: typing.SupportsInt | typing.SupportsIndex,
+    ) -> bool: ...
+    def remove_infeasible_arcs(self) -> None: ...
+    def solve(
+        self,
+        algorithm: Algorithm = Algorithm.Simple,
+        upper_bound: typing.SupportsFloat | typing.SupportsIndex = ...,
+        params: AlgorithmParams = ...,
+        preprocess: bool = True,
+        cost_index: typing.SupportsInt | typing.SupportsIndex = 0,
+    ) -> SolveResult: ...
+    def update_arc(
+        self,
+        arc: _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_arc,
+        resource_consumption: tuple[
+            collections.abc.Sequence[tuple[typing.SupportsFloat | typing.SupportsIndex]],
+            collections.abc.Sequence[tuple[typing.SupportsInt | typing.SupportsIndex]],
+            collections.abc.Sequence[tuple[typing.SupportsFloat | typing.SupportsIndex]],
+            collections.abc.Sequence[tuple[typing.SupportsInt | typing.SupportsIndex]],
+            collections.abc.Sequence[
+                tuple[collections.abc.Set[typing.SupportsFloat | typing.SupportsIndex]]
+            ],
+            collections.abc.Sequence[
+                tuple[collections.abc.Set[typing.SupportsInt | typing.SupportsIndex]]
+            ],
+            collections.abc.Sequence[
+                tuple[collections.abc.Set[typing.SupportsInt | typing.SupportsIndex]]
+            ],
+        ],
+        cost: typing.SupportsFloat | typing.SupportsIndex | None = None,
+    ) -> None: ...
+    def update_reduced_costs(
+        self,
+        duals: typing.Annotated[numpy.typing.ArrayLike, numpy.float64],
+        cost_index: typing.SupportsInt | typing.SupportsIndex = 0,
+    ) -> None: ...
+
+class _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_resource_graph(
+    _tc_real_int_penalized_real_penalized_int_real_set_int_set_bitset_resource_graph_base
+):
+    def __init__(self) -> None: ...
+    def _add_penalized_range_penalized_int(
+        self,
+        minimum: typing.SupportsInt | typing.SupportsIndex,
+        below: rcspp._core.resource.Penalty_int | None,
+        maximum: typing.SupportsInt | typing.SupportsIndex,
+        above: rcspp._core.resource.Penalty_int | None,
+        min_at: collections.abc.Set[typing.SupportsInt | typing.SupportsIndex],
+    ) -> None: ...
+    def _add_penalized_window_penalized_int(
+        self,
+        windows: collections.abc.Mapping[
+            typing.SupportsInt | typing.SupportsIndex,
+            tuple[
+                typing.SupportsInt | typing.SupportsIndex, typing.SupportsInt | typing.SupportsIndex
+            ],
+        ],
+        late: rcspp._core.resource.Penalty_int | None,
+        default_max: typing.SupportsInt | typing.SupportsIndex | None = None,
+    ) -> None: ...
+    def _add_penalized_range_penalized_real(
+        self,
+        minimum: typing.SupportsFloat | typing.SupportsIndex,
+        below: rcspp._core.resource.Penalty_real | None,
+        maximum: typing.SupportsFloat | typing.SupportsIndex,
+        above: rcspp._core.resource.Penalty_real | None,
+        min_at: collections.abc.Set[typing.SupportsInt | typing.SupportsIndex],
+    ) -> None: ...
+    def _add_penalized_window_penalized_real(
+        self,
+        windows: collections.abc.Mapping[
+            typing.SupportsInt | typing.SupportsIndex,
+            tuple[
+                typing.SupportsFloat | typing.SupportsIndex,
+                typing.SupportsFloat | typing.SupportsIndex,
+            ],
+        ],
+        late: rcspp._core.resource.Penalty_real | None,
+        default_max: typing.SupportsFloat | typing.SupportsIndex | None = None,
+    ) -> None: ...
+
 def check_interrupted() -> None:
     """
     Raise KeyboardInterrupt if a SIGINT was received since the last solve.

@@ -62,7 +62,9 @@ Each resource slot is defined by four functions.  For the five common shapes
 one call per resource, constructing a quadruple that cannot disagree — and drop to
 the four-object form below for anything else.  From Python, `rcspp.presets` has the
 first three, and `add_range_resource` (a capacity with a minimum at the sinks: the hard range,
-forward only, with `MinMaxDominanceFunction`); the two container shapes are C++-only:
+forward only, with `MinMaxDominanceFunction`). The window and the range take soft sides, a penalty
+from `rcspp.penalty` (`late=`; `below=`, `above=`), which make the graph a total-cost one; the two
+container shapes are C++-only:
 
 | Function | Interface | Responsibility |
 |---|---|---|
@@ -105,6 +107,7 @@ from rcspp.resource import (
 )
 from rcspp import presets          # add_cost_resource, add_window_resource, add_capacity_resource,
                                    # add_range_resource
+from rcspp.penalty import LinearPenalty, PiecewiseLinearPenalty, QuadraticPenalty  # soft sides
 from rcspp.pricing_pool import PricingPool
 from rcspp.graph        import Solution, Column, Row, Algorithm, AlgorithmStatus, AdmissionRule
 ```
