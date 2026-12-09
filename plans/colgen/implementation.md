@@ -360,3 +360,9 @@ As built, commit A: `column_generation(instance, master, max_solutions, timeout_
 order of #153's; the CLI passes `ng_size`, still builds its own graph for the header and `--subproblem-only`.
 Pyright (strict) refuses `from rcspp.graph import AlgorithmParams` ("unknown import symbol"): the `_core` import
 kept, a comment says why. `test_vrp.py` 23 passed, pyright and pre-commit clean.
+
+The user questioned A's double graph build (the CLI's and `column_generation`'s); a second variant, unstaged over
+A's staged diff for comparison: the graph passed in again, built once, and `starting_costs(instance, graph)` reads
+each starting route's cost from its two arcs (`arc.cost` is the base cost, never changed by pricing);
+`master_model` and `integer_routes` take the graph; `Route.distance` became `Route.cost`, the CLI prints "cost"; a
+test with `fixed_cost=100` on C101_25 (LP 491.8136). 24 passed, pyright and pre-commit clean.
