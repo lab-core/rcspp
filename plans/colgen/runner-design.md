@@ -69,10 +69,15 @@ absent); a new quantity gets a new name. So one reader reads the 240 old rounds 
   `benchmark` (processes; threads are in the spec), `lp_solved_again_seconds`, `solution_check` (comes back with the
   integer solve in a study), the groups `master_values` and `columns`, the dual file and replay (`D-532`), the
   benchmark's `benchmark.toml`, `summary.*`, `status.txt`, `STOP`.
-- rcspp-2's `master_seconds` (LP and adds together) is not the old `master_seconds` (LP only): it is written as the new
-  `master_and_add_seconds` (rcspp-1: relaxation + column add); the old `master_seconds` stays null there.
-  `search_seconds` is the sum of the stages' seconds in both (the hook sums them; rcspp-1 also has it itself).
-  `other_seconds` as before.
+- The times, from the drivers' reading of both APIs (`F-290`): rcspp-1's `pricing_seconds` includes the column adds,
+  rcspp-2's is the pricer calls alone and its `master_seconds` includes the adds. So `pricing_seconds` keeps rcspp-1's
+  meaning (null from rcspp-2), and two new fields hold what both can give: `master_and_add_seconds` (rcspp-1: relaxation
+  plus column add) and `pricer_call_seconds` (rcspp-1: pricing minus column add). `master_seconds` (LP alone),
+  `column_add_seconds` and `overhead_seconds` are rcspp-1's, null from rcspp-2. `search_seconds`: rcspp-1's own total;
+  rcspp-2's, the sum of the stages' seconds from the hook (null without the hook). `other_seconds` is the same
+  quantity in both: solve minus LP minus pricing (rcspp-1), solve minus the two together minus the calls (rcspp-2).
+- A line's `total_columns` counts the master's columns, the starting ones included (rcspp-1's meaning); rcspp-2's
+  driver adds the starting columns, which its own count leaves out.
 - `lower_bound` is null from rcspp-2 (`D-534`).
 
 ## 4. The record (`D-625`)
@@ -156,3 +161,14 @@ What that reader would check, for the first study (equal iterations and LP value
 
 Equal iterations are not guaranteed by the two loops (rcspp-2 takes the larger of its tolerance and the solver's,
 rcspp-1 uses its own): a first divergence is a finding about the packages, not a fault of the check.
+
+## 9. What the two drivers showed (2026-12-09, `F-290`, `F-291`)
+
+- **F-290:** the same name meant different things in the two APIs: `pricing_seconds` (with or without the column adds),
+  `total_columns` (with or without the starting columns). The drivers write one meaning per name (sections 3 and 4).
+- **F-291:** the two drivers, each in its own venv, on one spec and one graph: C101_25 (22 iterations, 620 columns, LP
+  191.813620), R201_25 (12, 3035, 449.659753), RC201_25 (25, 2492, 316.874108), R201_25 with `ng_size` 8 (11, 1379,
+  461.302327), C101_50 with a tabu stage then `simple` (92, 734, 363.246800): equal iterations, columns, and every
+  iteration's LP value and new columns. `model` also runs unchanged on every stack commit from `5712311da` to
+  `8bb398875` (the same sequence of values). The old benchmark's 29 iterations for C101_25 (2026-11-21) came from
+  another configuration, not from the two versions.
