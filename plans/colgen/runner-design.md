@@ -1,7 +1,8 @@
 # The runner (`T-1.42`): design talk of 2026-12-09
 
-Repository `lab-core/rcspp-runner` (`D-617`-`D-621`). Decisions `D-622`-`D-627`, all **proposed**: the user has not
-answered yet. Code facts checked 2026-12-09 in `external/rcspp-1` (`a6a3ba08c`) and `external/rcspp-2` (`8bb398875`).
+Repository `lab-core/rcspp-runner` (`D-617`-`D-621`). Decisions `D-622`-`D-627`, all **proposed** (`D-627` shrunk the
+same day, section 8): the user has not answered yet. Code facts checked 2026-12-09 in `external/rcspp-1` (`a6a3ba08c`)
+and `external/rcspp-2` (`8bb398875`).
 
 ## 1. The two versions (what the design must live with)
 
@@ -47,7 +48,7 @@ record: {iterations: [], solution: true, process: true, log_frequency: 10}
 - The vocabulary is what both versions honour. A key one version cannot honour (a later `stabilization`, or
   `start: artificial`) makes that version's driver stop with the commit named; never ignored.
 - `record.iterations`: `false`, or the extra groups of each line (`times`, `pricers`, `duals`); the core line is
-  always written (section 4). Default `[]`: `compare` needs the core.
+  always written (section 4). Default `[]`: a reader of two runs needs the core.
 - `spec_digest`: sha256 over the canonical JSON of the expanded spec without `name`. Equal digest = the same question.
 
 ## 3. The old record formats (`D-623`)
@@ -103,8 +104,8 @@ runs/<name>-<commit9>-r<k>/      k: the next free number, so repeats never overw
   `install_digest`: sha256 over the installed `rcspp` package's files (sorted relative path and bytes, the compiled
   `_core` included).
 - At run time the runner recomputes `install_digest` (10 MB, tens of ms) and records `stamp_matches_install`. False
-  means the install changed after setup: `compare` refuses it. A missing stamp gives `commit: null`; the run goes on,
-  `compare` refuses it.
+  means the install changed after setup: a reader should not trust it. A missing stamp gives `commit: null`; the run
+  goes on.
 - Record keys: `source.commit`, `source.uncommitted_changes`, `source.changes_digest` (the old names),
   `source.install_digest`, `source.stamp_matches_install`. The setup calls `python -m rcspp_runner stamp` of each
   venv, so the digest code is written once, in the runner.
@@ -113,7 +114,7 @@ runs/<name>-<commit9>-r<k>/      k: the next free number, so repeats never overw
 
 `instance: C101_25` finds the first real file `C101_25.txt` in `external/rcspp-N/instances/` (an LFS pointer, which
 starts with `version https://git-lfs`, is skipped: only one submodule has its files); a value with a separator or an
-extension is a path. The record keeps the file's path and sha256; `compare` refuses different digests.
+extension is a path. The record keeps the file's path and sha256; a reader can tell two runs read the same file.
 
 ## 7. The generator (`D-624`)
 
@@ -136,17 +137,22 @@ exclude: [{instance: RC201_25, graph.ng_size: 0}]
 - No `zip`, no `[[runs]]`-like extras (a hand-written file in the folder is a run too), no repeats or rounds, no
   execution: the order and the loop over the venvs are a later step, when a study needs them.
 
-## 8. The comparison (`D-627`)
+## 8. Comparing two versions (`D-627`)
 
-`python -m rcspp_runner compare <run A> <run B>`; the thresholds are constants in the code, no options.
+Not a command of the runner. The repository is a runner: one file in, one run folder out, in the environment it is
+started from; the two venvs only let the same file run on either version without a rebuild. A comparison is a reader
+of two run folders, a script written when the first study needs it, outside `src/rcspp_runner`. The record already
+holds what it needs (`spec_digest`, `instance`, `versions`, `machine.hostname`, `source`, the iteration lines).
 
-| step | rule | on failure |
-|---|---|---|
-| not comparable | both finished; equal `spec_digest`, `instance` digest, python, numpy, highspy and HiGHS versions, `machine.hostname`; commits not null and `stamp_matches_install` true; `iterations.jsonl` in both | exit 2, nothing else judged |
-| warnings | same commit twice; either dirty (the digest shown); other-CPU load mean above 20 % | printed |
-| gate | both `Optimal`; final objective equal to 1e-6 relative (`D-139`) | exit 1 |
-| iterations | `iterations` equal; per iteration `new_columns` and `total_columns` equal, `objective` to 1e-6 relative | exit 1; the first failing iteration with both lines |
-| informative | max relative LP difference, `integer_objective`, the times side by side with their ratio (no verdict: the speed rule is a later step, F-289) | printed |
+What that reader would check, for the first study (equal iterations and LP values):
 
-Exit 0: equivalent. Equal iterations are not guaranteed by the two loops (rcspp-2 takes the larger of its tolerance
-and the solver's, rcspp-1 uses its own): a first divergence is a finding about the packages, not a fault of the check.
+| step | rule |
+|---|---|
+| comparable | both finished; equal `spec_digest`, `instance` digest, python, numpy, highspy and HiGHS versions, `machine.hostname`; commits not null and `stamp_matches_install` true; `iterations.jsonl` in both |
+| warnings | same commit twice; either dirty (the digest shown); other-CPU load mean above 20 % |
+| gate | both `Optimal`; final objective equal to 1e-6 relative (`D-139`) |
+| iterations | `iterations` equal; per iteration `new_columns` and `total_columns` equal, `objective` to 1e-6 relative; the first failing iteration printed with both lines |
+| informative | max relative LP difference, `integer_objective`, the times side by side (no verdict: the speed rule is a later step, `F-289`) |
+
+Equal iterations are not guaranteed by the two loops (rcspp-2 takes the larger of its tolerance and the solver's,
+rcspp-1 uses its own): a first divergence is a finding about the packages, not a fault of the check.

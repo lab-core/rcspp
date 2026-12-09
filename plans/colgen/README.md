@@ -125,8 +125,9 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   vulnerability reporting on. The tag `colgen-reference-2026-12` is not pushed. **Open for the user:** the org's
   two-factor requirement (off). **Design talk done (2026-12-09, `runner-design.md`, `D-622`-`D-627`, all proposed):**
   the YAML (one file, no version in it), the old record formats kept (old name and meaning or null), the generator
-  (a study file, points as files), the record and the two drivers, the commit and the install digest, the comparison
-  (gates, equal iterations, the first divergence); `F-289`: rcspp-2 cannot give `D-572`'s overhead. **Next:** the
+  (a study file, points as files), the record and the two drivers, the commit and the install digest, comparing two
+  versions left to a later reader of run folders, not a runner command (`D-627`, the docs reworded in the runner's
+  repository, uncommitted for the user's review); `F-289`: rcspp-2 cannot give `D-572`'s overhead. **Next:** the
   user's answers, then the code, one commit at a time in `C:\dev\rcspp-runner`.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
@@ -267,7 +268,7 @@ Colleague-facing summaries (2026-10-21): French <https://claude.ai/artifact/CZfD
 | `examples-pr.md` | PR #152's description (L4.1, the Python VRP example), as posted | before editing #152's description |
 | `vehicle-types-pr.md` | PR #153's description (L4.2, several vehicle types), as posted | before editing #153's description |
 | `docs-pr.md` | PR #154's description (L4.3, the docs test, the hand-written loop out), as posted | before editing #154's description |
-| `runner-design.md` | `T-1.42`'s design talk: the two versions' differences, the YAML, the old formats kept, the record, the commit and digest, the generator, the comparison, `F-289` | before coding the runner or changing its record |
+| `runner-design.md` | `T-1.42`'s design talk: the two versions' differences, the YAML, the old formats kept, the record, the commit and digest, the generator, comparing two versions (not the runner's job), `F-289` | before coding the runner or changing its record |
 | `stabilization-review.md` | PR #150's review: checks run, findings `F-274`-`F-285` with fixes, what is sound | before fixing #150 |
 
 ## Project conventions that apply here
