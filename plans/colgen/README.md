@@ -110,9 +110,9 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   on #150. **Next (`D-610`):** the reviews of the stack, then the runner (`D-608`).
 - **The review fixes of #152, #153, #154 (2026-12-09, `D-616`, `implementation.md` §9):** another chat's review,
   13 items, 12 kept; fix commits A-E at the top of the three branches in `../rcspp-dev`, each left for the user's
-  review; each PR pushed once done, the next rebased. #152 done and pushed (`8e73990cf`), #153 rebased onto it
-  and pushed (`b85ab7009`), #154 rebased onto it (not pushed), E staged (for review). **Next:** E, #154
-  force-pushed. #144's integer time-limit test is flaky under load (`implementation.md` §9).
+  review. **Done, pushed:** heads #152 `8e73990cf`, #153 `b85ab7009`, #154 `21e3b97f2`, the PR texts updated.
+  Open: Copilot's comments to answer if the user wants; #144's integer time-limit test is flaky under load (0.2 s
+  for HiGHS to find a solution). **Next (`D-610`):** the stack's next review, then the runner (`D-608`).
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);

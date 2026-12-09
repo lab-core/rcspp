@@ -351,7 +351,7 @@ its commits are in, then the next branch rebased with `git rebase --onto <new he
 | B | #152 | the CLI prints the status alone without an objective; a `--timeout 0` test | 2 | `8e73990cf` |
 | C | #153 | the slack line only after `Optimal`; the `None` objective; style and README nits | 5, 6, 10 | `548a79514` |
 | D | #153 | `starting_types` checks the windows; slack at least 1, its comment; the public import | 3, 7, 8, 9 | `b85ab7009` |
-| E | #154 | the gurobipy variant without `import highspy`; the `PricingPool` block a fragment | 12, 13 | staged, for review |
+| E | #154 | the gurobipy variant without `import highspy`; the `PricingPool` block a fragment | 12, 13 | `21e3b97f2` |
 
 Checks before each push: `test_vrp`, `test_vrp_vehicle_types`, the docs test, ruff, pyright; the reproductions of
 1, 2, 5, 6 rerun.
@@ -399,3 +399,7 @@ As built, commit E: the gurobipy variant also drops the first block's `import hi
 once), a test that the gurobipy run holds no `highspy`; "Your own loop"'s intro says its blocks are sketches over
 the reader's own objects. No fragment mark there: the docs test reads only "The column generation package", so a
 mark outside it would mean nothing. 5 docs tests, whole suite 726 passed; pyright and pre-commit clean.
+
+PR #154 force-pushed 2026-12-09 (head `21e3b97f2`), its text updated (`docs-pr.md`). **The review fixes are
+done:** #152 `8e73990cf`, #153 `b85ab7009`, #154 `21e3b97f2`, all pushed. Copilot's comments not answered (the user's
+call). Left open: #144's flaky integer time-limit test.
