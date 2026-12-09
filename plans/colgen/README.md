@@ -115,9 +115,9 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   #154 `8bb398875`; the PR texts updated. Open: Copilot's comments to answer if the user wants. **Next
   (`D-610`):** the stack's next review, then the runner (`D-608`).
 - **The runner's repository (`T-1.42`, 2026-12-09, `D-617`-`D-619`):** `lab-core/rcspp-runner` created (public, empty),
-  cloned to `C:\devcspp-runner`; submodules `external/rcspp-1` (`a6a3ba08c`) and `external/rcspp-2` (`8bb398875`,
+  cloned to `C:\dev\rcspp-runner`; submodules `external/rcspp-1` (`a6a3ba08c`) and `external/rcspp-2` (`8bb398875`,
   #154's head), one local commit `0ffa3c3`, **not pushed**. Tag `colgen-reference-2026-12` created here, not pushed.
-  **Next:** the user pushes the tag and, after a look, the repo; the setup chat there (`/add-dir C:\devcspp`; venvs,
+  **Next:** the user pushes the tag and, after a look, the repo; the setup chat there (`/add-dir C:\dev\rcspp`; venvs,
   tooling, `CLAUDE.md`), then the design talk (`D-608`).
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
