@@ -126,7 +126,7 @@ extension is a path. The record keeps the file's path and sha256; a reader can t
 
 ## 7. The generator (`D-624`)
 
-`python -m rcspp_runner study studies/<study>.yaml` writes `runs/<study>/points/<point>.yaml`, one run file per point,
+`python -m rcspp_runner study studies/<study>.yaml` writes `points/<study>/<point>.yaml`, one run file per point,
 and nothing else. The study file is committed (it is the description); the points are derived and ignored.
 
 ```yaml
@@ -141,7 +141,9 @@ exclude: [{instance: RC201_25, graph.ng_size: 0}]
 ```
 
 - A point is named `instance-C101_25__graph.ng_size-8__pricing-exact`; each is validated by the runner's loader;
-  the count is printed; an existing `runs/<study>/points/` is refused, never mixed.
+  the count is printed; an existing `points/<study>/` is refused, never mixed.
+  Written 2026-12-09 in `study.py`; `studies/first-check.yaml` (3 instances, 2 ng sizes, 2 pricings = 12 points) ran
+  on both versions with the same iterations, columns and integer objective on every point.
 - No `zip`, no `[[runs]]`-like extras (a hand-written file in the folder is a run too), no repeats or rounds, no
   execution: the order and the loop over the venvs are a later step, when a study needs them.
 
