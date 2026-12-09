@@ -403,3 +403,9 @@ mark outside it would mean nothing. 5 docs tests, whole suite 726 passed; pyrigh
 PR #154 force-pushed 2026-12-09 (head `21e3b97f2`), its text updated (`docs-pr.md`). **The review fixes are
 done:** #152 `8e73990cf`, #153 `b85ab7009`, #154 `21e3b97f2`, all pushed. Copilot's comments not answered (the user's
 call). Left open: #144's flaky integer time-limit test.
+
+The flaky test (2026-12-09): reproduced 5 in 5 with every core busy (`objective()` still `inf` after 0.2 s), 8 in
+8 passing alone. Fix staged on #144's `feature/column-generation-v2-package` (from `d48135a33`), for the user's
+review: the second solve gets a starting solution (every column, a cover) through `model.setSolution` and keeps
+the limit at 0, so a best solution exists whatever the load; 5 in 5 under full load. Then #150, #152-#154
+rebased (no conflict expected: nothing above touches the file).
