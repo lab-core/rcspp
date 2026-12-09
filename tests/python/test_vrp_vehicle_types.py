@@ -28,6 +28,7 @@ from vrp.vehicle_types import (  # noqa: E402
     customers_on_slacks,
     integer_plan,
     route_distance,
+    starting_types,
 )
 
 from rcspp.column_generation import (  # noqa: E402
@@ -264,6 +265,35 @@ def test_a_limited_type_starts_from_slacks() -> None:
     # Three trucks are enough for C101_25: the plain VRP's LP uses fewer.
     assert result.status == ColumnGenerationStatus.Optimal
     assert result.objective == pytest.approx(191.8136197786562, rel=1e-6)
+
+
+def test_a_customer_out_of_reach_in_time_starts_from_a_slack() -> None:
+    """Customer 3, 6 from the depot, due by 4: no route reaches it in time.
+
+    A depot that closes at 9 leaves every round trip (10 at least) late.
+    """
+    instance = three_customers()
+    late = replace(instance.customers[3], due_time=4.0)
+    customers = [*instance.customers[:3], late]
+
+    assert starting_types(replace(instance, customers=customers), [TRUCK]) == [0, 0, None]
+
+    depot = replace(instance.depot, due_time=9.0)
+    customers = [depot, *instance.customers[1:]]
+
+    assert starting_types(replace(instance, customers=customers), [TRUCK]) == [None] * 3
+
+
+def test_a_slack_costs_at_least_1() -> None:
+    """Every customer at the depot and routes without a fixed cost: every one-customer route
+    is free, and a slack must still cost more."""
+    pytest.importorskip("highspy")
+    depot = Customer(0, 0.0, 0.0, 0.0, 0.0, 1000.0, 0.0)
+    customer = Customer(1, 0.0, 0.0, 1.0, 0.0, 1000.0, 0.0)
+    instance = Instance("at the depot", 1, 10.0, [depot, customer])
+    model, _ = column_generation(instance, [VehicleType("truck", max_vehicles=1)], "highspy")
+
+    assert list(model.getLp().col_cost_) == [1.0]
 
 
 def test_the_truck_limit_binds_on_c101_25() -> None:

@@ -146,9 +146,9 @@ The larger vehicle pays off only where its load saves routes: on C101_25 the pla
 keep the routes short and light, no fleet uses a truck.
 
 **Starting the master.** Each customer starts with one variable of the model's own: the route depot, customer, depot
-on the cheapest type without a vehicle limit that can drive it, or, when no such type can, a slack dearer than any
-route (10 times the dearest one-customer route). On `toy` with `three-sizes`, customer 2 is too heavy for a van or a
-bike, and the one truck serves three others:
+on the cheapest type without a vehicle limit that can drive it within the time windows, or, when no such type can, a
+slack dearer than serving the customer on any one-customer route (10 times the dearest of them, and at least 1). On
+`toy` with `three-sizes`, customer 2 is too heavy for a van or a bike, and the one truck serves three others:
 
 ```text
 Optimal: LP 1913.0642
