@@ -327,6 +327,18 @@ def test_command_line_without_slacks(capsys: pytest.CaptureFixture[str]) -> None
     assert "No vehicle serves" not in output
 
 
+def test_command_line_time_limit_before_the_first_lp(capsys: pytest.CaptureFixture[str]) -> None:
+    """No LP value to print, and no slack read; the integer solve still runs, on the
+    starting routes and slacks."""
+    pytest.importorskip("highspy")
+    solve_vehicle_types.main(["toy", "--fleet", "three-sizes", "--timeout", "0"])
+    output = capsys.readouterr().out
+
+    assert "TimeLimit: no LP solved" in output
+    assert "The LP needs a slack" not in output
+    assert "Integer solve: Optimal" in output
+
+
 def test_command_line_three_sizes(capsys: pytest.CaptureFixture[str]) -> None:
     pytest.importorskip("highspy")
     solve_vehicle_types.main(["C101_25", "--fleet", "three-sizes", "--no-integer"])
