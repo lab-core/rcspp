@@ -355,8 +355,9 @@ class MyPricer(Pricer):
 ## Your own loop
 
 The parts below are for a loop of your own, with a graph `rg` whose arcs carry the master's rows
-and a master of yours.  The package does not use `PricingPool` yet: it keeps every column it
-generates in the model.
+and a master of yours.  Their blocks are sketches over your own objects (`rg`, `master`,
+`n_customers`...): they do not run as they are.  The package does not use `PricingPool` yet:
+it keeps every column it generates in the model.
 
 ### `PricingPool` — column pool with activity tracking
 
