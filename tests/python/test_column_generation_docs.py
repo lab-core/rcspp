@@ -7,8 +7,8 @@ and prints what the page says it prints.
 The Python blocks of the page's section "The column generation package" run in order, in one
 namespace, as a reader would paste them. A block marked ``<!-- docs test: fragment -->`` uses
 names the page does not define and is not run. The block marked
-``<!-- docs test: gurobipy master -->`` replaces the highspy master of the first run: the
-example runs once with each master solver installed.
+``<!-- docs test: gurobipy master -->`` replaces the highspy master of the first run, and its
+``import highspy`` goes: the example runs once with each master solver installed.
 """
 
 import contextlib
@@ -37,6 +37,8 @@ HIGHSPY_MASTER = re.compile(
     re.MULTILINE | re.DOTALL,
 )
 
+HIGHSPY_IMPORT = re.compile(r"^import highspy\n", re.MULTILINE)
+
 BLOCK = re.compile(r"(?:<!-- docs test: ([a-z ]+) -->\s*\n)?```python\n(.*?)```", re.DOTALL)
 
 
@@ -58,6 +60,10 @@ def example(master: str) -> list[str]:
         (gurobipy,) = [code for mark, code in blocks if mark == "gurobipy master"]
         first, substitutions = HIGHSPY_MASTER.subn(lambda _: gurobipy, run[0])
         assert substitutions == 1, "the first run's highspy master is not where the test expects"
+
+        # Without highspy installed, its import would fail the gurobipy run.
+        first, substitutions = HIGHSPY_IMPORT.subn("", first)
+        assert substitutions == 1, "the first run does not import highspy where expected"
         run[0] = first
 
     return run
@@ -82,6 +88,13 @@ def test_the_page_marks_only_known_blocks() -> None:
     marks = {mark for mark, _ in page_blocks()}
     assert marks <= {None, "fragment", "gurobipy master"}
     assert "gurobipy master" in marks
+
+
+def test_the_gurobipy_run_needs_no_highspy() -> None:
+    first = example("gurobipy")[0]
+
+    assert "highspy" not in first
+    assert "import gurobipy as gp" in first
 
 
 def test_the_page_shows_what_the_test_checks() -> None:

@@ -412,8 +412,10 @@ class MyPricer(Pricer):
 ## Your own loop
 
 The parts below are for a loop of your own, with a graph `rg` whose arcs carry the master's rows
-and a master of yours. Like the loop below, the package calls `update_reduced_costs`, then searches
-below a threshold. It does not use `PricingPool`: it keeps no pool of columns to price again.
+and a master of yours. Their blocks are sketches over your own objects (`rg`, `master`,
+`n_customers`...): they do not run as they are. Like the loop below, the package calls
+`update_reduced_costs`, then searches below a threshold. It does not use `PricingPool`: it keeps no
+pool of columns to price again.
 
 ### `PricingPool` — column pool with activity tracking
 
