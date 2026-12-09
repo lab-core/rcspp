@@ -128,10 +128,11 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   (a study file, points as files), the record and the two drivers, the commit and the install digest, comparing two
   versions left to a later reader of run folders, not a runner command (`D-627`, the docs reworded in the runner's
   repository, `be2a46c`); `F-289`: rcspp-2 cannot give `D-572`'s overhead; `F-290`, `F-291`: the two drivers' names
-  agree on one reading, and give the same loop on five runs. **Code so far (the user approved the proposals by asking
-  for the code, 2026-12-09), in `C:\dev\rcspp-runner`, one commit at a time, never pushed:** the spec `919f006`,
-  the instance and graph `b4a74dc`, the stamp `f90c023`, the `model` driver `c107418`; the `master_problem` driver
-  written, left uncommitted for review. **Next:** the run folder and record, the `run` command, then the generator.
+  agree on one reading, and give the same loop on five runs. **Code so far** (started on the proposals at the user's
+  request, 2026-12-09; `D-622`-`D-626` stay proposed), in `C:\dev\rcspp-runner`, one commit at a time, never pushed:
+  the spec `919f006`, the instance and graph `b4a74dc`, the stamp `f90c023`, the `model` driver `c107418`; the
+  `master_problem` driver written, left uncommitted for review. **Next:** the run folder and record, the `run`
+  command, then the generator.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);
