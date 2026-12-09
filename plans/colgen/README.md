@@ -131,8 +131,8 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   agree on one reading, and give the same loop on five runs. **Code so far** (started on the proposals at the user's
   request, 2026-12-09; `D-622`-`D-626` stay proposed), in `C:\dev\rcspp-runner`, one commit at a time, never pushed:
   the spec `919f006`, the instance and graph `b4a74dc`, the stamp `f90c023`, the `model` driver `c107418`; the
-  `master_problem` driver written, left uncommitted for review. **Next:** the run folder and record, the `run`
-  command, then the generator.
+  `master_problem` driver `021d431`; the run folder, the record and the `run` command written, left uncommitted for
+  the user's review. **Next:** the generator.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);

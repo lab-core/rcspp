@@ -90,8 +90,11 @@ runs/<name>-<commit9>-r<k>/      k: the next free number, so repeats never overw
 - `metadata.json` adds: `spec_digest`, `spec` (expanded), `instance` (path, sha256), `runner` (this repository's commit
   and dirty digest, by git at run time), `source` (section 5), `machine.hostname` (`D-617`: recorded; the repository
   is public and `runs/` is ignored), `argv`.
-- `outcome`: `finished`, `crashed` (the traceback in `log.txt`, a `result.json` with status `Error`), `interrupted`.
-  The runner writes it itself (`try`/`finally`); no benchmark process around it.
+- `outcome`: `finished`, `crashed` (the traceback in `log.txt`), `interrupted`, `refused` (this version of rcspp cannot
+  honour the spec: the driver's `RunError`); the runner writes it itself (`try`/`finally`), with `error` for the last
+  two, and the exit code (0, 1, 1, 2). `result.json` only for a finished run, written after the final
+  `metadata.json`: a folder that has one holds a run that finished, whatever its status (`TimeLimit` is finished). A
+  file that is not a run, an instance not found or an rcspp outside the environment make no folder: exit 2.
 - The load is sampled by a thread (psutil, 1 s): other processes' CPU mean and max, memory, frequency, battery. psutil
   is the runner's dependency, in both venvs.
 - Two drivers, `master_problem` (rcspp-1) and `model` (rcspp-2), chosen once by `hasattr(rcspp.column_generation,
