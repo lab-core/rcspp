@@ -350,8 +350,8 @@ its commits are in, then the next branch rebased with `git rebase --onto <new he
 | A | #152 | `column_generation` builds its graph from `ng_size`; the starting routes' time-window assumption; the public import; tests | 1, 3, 4 | `c0e126257` (the second variant) |
 | B | #152 | the CLI prints the status alone without an objective; a `--timeout 0` test | 2 | `8e73990cf` |
 | C | #153 | the slack line only after `Optimal`; the `None` objective; style and README nits | 5, 6, 10 | `548a79514` |
-| D | #153 | `starting_types` checks the windows; slack at least 1, its comment; the public import | 3, 7, 8, 9 | staged, for review |
-| E | #154 | the gurobipy variant without `import highspy`; the `PricingPool` block a fragment | 12, 13 | - |
+| D | #153 | `starting_types` checks the windows; slack at least 1, its comment; the public import | 3, 7, 8, 9 | `b85ab7009` |
+| E | #154 | the gurobipy variant without `import highspy`; the `PricingPool` block a fragment | 12, 13 | staged, for review |
 
 Checks before each push: `test_vrp`, `test_vrp_vehicle_types`, the docs test, ruff, pyright; the reproductions of
 1, 2, 5, 6 rerun.
@@ -390,3 +390,12 @@ the `_core` import's comment as in #152. Tests: a customer due too early and a d
 slacks; a free fleet's slack costs 1. Whole suite 721 passed; `test_an_integer_solve_stopped_by_its_time_limit_
 gives_its_best_solution` (#144's, `tests/python/test_column_generation_highspy.py`) failed 2 runs in 4: it gives
 HiGHS 0.2 s to find a solution, too short under load. Not this stack's; to raise with the user.
+
+PR #153 force-pushed 2026-12-09 (head `b85ab7009`), its text updated (`vehicle-types-pr.md`). #154 rebased onto
+it without conflict (`--onto ... 0234c560a`): `e3aecb388`, `cc2466291`, the docs test passing at each; whole suite
+725 passed. Not force-pushed until E is in.
+
+As built, commit E: the gurobipy variant also drops the first block's `import highspy` (`HIGHSPY_IMPORT`, asserted
+once), a test that the gurobipy run holds no `highspy`; "Your own loop"'s intro says its blocks are sketches over
+the reader's own objects. No fragment mark there: the docs test reads only "The column generation package", so a
+mark outside it would mean nothing. 5 docs tests, whole suite 726 passed; pyright and pre-commit clean.
