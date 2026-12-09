@@ -132,7 +132,7 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   request, 2026-12-09; `D-622`-`D-626` stay proposed), in `C:\dev\rcspp-runner`, one commit at a time, never pushed:
   the spec `919f006`, the instance and graph `b4a74dc`, the stamp `f90c023`, the `model` driver `c107418`; the
   `master_problem` driver `021d431`; the run folder, the record and the `run` command `eb427ff`; the generator
-  (`study.py`, `studies/first-check.yaml`, 121 tests) written, left uncommitted for the user's review. **Next:** the
+  (`study.py`, `studies/ng-and-pricing.yaml`, 121 tests) written, left uncommitted for the user's review. **Next:** the
   user's review, then a reader that compares two run folders.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree

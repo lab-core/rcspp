@@ -142,8 +142,9 @@ exclude: [{instance: RC201_25, graph.ng_size: 0}]
 
 - A point is named `instance-C101_25__graph.ng_size-8__pricing-exact`; each is validated by the runner's loader;
   the count is printed; an existing `points/<study>/` is refused, never mixed.
-  Written 2026-12-09 in `study.py`; `studies/first-check.yaml` (3 instances, 2 ng sizes, 2 pricings = 12 points) ran
-  on both versions with the same iterations, columns and integer objective on every point.
+  Written 2026-12-09 in `study.py`; `studies/ng-and-pricing.yaml` (3 instances, 2 ng sizes, 2 pricings = 12 points; a study
+  says what it varies, not what it is for) ran on both versions with the same iterations, columns and integer
+  objective on every point (`F-291`'s reading).
 - No `zip`, no `[[runs]]`-like extras (a hand-written file in the folder is a run too), no repeats or rounds, no
   execution: the order and the loop over the venvs are a later step, when a study needs them.
 
