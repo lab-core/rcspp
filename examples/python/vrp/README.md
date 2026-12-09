@@ -119,8 +119,8 @@ vehicles the plan uses: a row `<= max_vehicles` in the model, which the type's p
 | `three-sizes`             | at most one such truck, the van, and a bike (10 %, fixed 10, routes up to 60 long)            |
 
 The capacities are shares of the instance's, so a fleet fits every Solomon class. To try another fleet, edit `FLEETS`
-in `vehicle_types.py`. The other options are `solve_vrp.py`'s. The output lists
-the types, the log, then the plan's fleet and each route with its type:
+in `vehicle_types.py`. The other options are `solve_vrp.py`'s. The output lists the types, the log, then the plan's
+fleet and each route with its type:
 
 ```text
 C101_25: 25 customers
@@ -159,7 +159,7 @@ No vehicle serves the customers [2] in this plan
 
 - **The LP's slack** is a strong sign: no combination of the routes, within the vehicle limits, serves the customer
   for less than its slack. It is not a proof, since the slack has a finite cost. The example reads it at the last
-  iteration, which adds no column; after a time limit it says nothing.
+  iteration, which adds no column, and prints it only when the run ends `Optimal`: after a time limit it says nothing.
 - **The plan's slack** proves less: the integer solve picks among the routes generated only, and a plan serving
   everyone may need others.
 - **A proof** would take a second run, a "phase 1": every slack at cost 1, every route at cost 0 (graphs without a
@@ -167,14 +167,14 @@ No vehicle serves the customers [2] in this plan
 
 ## Files
 
-| file                   | contents                                                                                                      |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `../solve_vrp.py`      | the command line: reads the instance, runs column generation, prints                                          |
-| `../solve_vehicle_types.py` | the command line with several vehicle types                                                              |
-| `instance.py`          | `read_solomon`: the instance as `Instance` and `Customer` dataclasses                                         |
-| `graph.py`             | `pricing_graph`: the resources (cost, time, load, and the ng memory), the nodes and the arcs, each with its row |
-| `column_generation.py` | the model's rows and variables under highspy or gurobipy, the master model, the loop and the plan's routes    |
-| `vehicle_types.py`     | `VehicleType`, the fleets, the master with one pricer per type, and the plan by type                          |
+| file                        | contents                                                                                                        |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `../solve_vrp.py`           | the command line: reads the instance, runs column generation, prints                                            |
+| `../solve_vehicle_types.py` | the command line with several vehicle types                                                                     |
+| `instance.py`               | `read_solomon`: the instance as `Instance` and `Customer` dataclasses                                           |
+| `graph.py`                  | `pricing_graph`: the resources (cost, time, load, and the ng memory), the nodes and the arcs, each with its row |
+| `column_generation.py`      | the model's rows and variables under highspy or gurobipy, the master model, the loop and the plan's routes      |
+| `vehicle_types.py`          | `VehicleType`, the fleets, the master with one pricer per type, and the plan by type                            |
 
 The tests are in `tests/python/test_vrp.py` and `tests/python/test_vrp_vehicle_types.py`.
 
