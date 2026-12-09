@@ -347,8 +347,8 @@ its commits are in, then the next branch rebased with `git rebase --onto <new he
 
 | # | branch | commit | items | status |
 |---|---|---|---|---|
-| A | #152 | `column_generation` builds its graph from `ng_size`; the starting routes' time-window assumption; the public import; tests | 1, 3, 4 | staged, for review |
-| B | #152 | the CLI prints the status alone without an objective; a `--timeout 0` test | 2 | - |
+| A | #152 | `column_generation` builds its graph from `ng_size`; the starting routes' time-window assumption; the public import; tests | 1, 3, 4 | `c0e126257` (the second variant) |
+| B | #152 | the CLI prints the status alone without an objective; a `--timeout 0` test | 2 | staged, for review |
 | C | #153 | the slack line only after `Optimal`; the `None` objective; style and README nits | 5, 6, 10 | - |
 | D | #153 | `starting_types` checks the windows; slack at least 1, its comment; the public import | 3, 7, 8, 9 | - |
 | E | #154 | the gurobipy variant without `import highspy`; the `PricingPool` block a fragment | 12, 13 | - |
@@ -366,3 +366,7 @@ A's staged diff for comparison: the graph passed in again, built once, and `star
 each starting route's cost from its two arcs (`arc.cost` is the base cost, never changed by pricing);
 `master_model` and `integer_routes` take the graph; `Route.distance` became `Route.cost`, the CLI prints "cost"; a
 test with `fixed_cost=100` on C101_25 (LP 491.8136). 24 passed, pyright and pre-commit clean.
+
+As built, commit B: after a time limit before the first LP the integer solve still runs, on the starting routes
+(C101_25: `TimeLimit`, integer 1132.1979, 25 routes), so the CLI prints `TimeLimit: no LP solved` and goes on; a
+test on C101_5. 25 passed, pyright and pre-commit clean.
