@@ -8,14 +8,14 @@ The Python VRP example (`examples/python/`) rewritten on `rcspp.column_generatio
 ## What the example shows
 
 ```python
-model = master_model(master, instance)             # the user's highspy or gurobipy model
+model = master_model(master, instance, graph)      # the user's highspy or gurobipy model
 cg = ColumnGeneration(model, ColumnGenerationParams(log_frequency=1))
 cg.add_pricer(GraphPricer(graph, [PricingStage("simple", search)]))
 result = cg.run(solve_integer=True)
-routes = integer_routes(model, cg, instance)       # the starting routes, then cg.columns
+routes = integer_routes(model, cg, instance, graph)  # the starting routes, then cg.columns
 ```
 
-- **The master is the user's own model**: one `= 1` row per customer, and one starting route per customer (depot, customer, depot) as the model's own variables, so that the first LP has a solution. No artificial columns.
+- **The master is the user's own model**: one `= 1` row per customer, and one starting route per customer (depot, customer, depot) as the model's own variables, so that the first LP has a solution. No artificial columns. A starting route costs what its two arcs cost in the pricing graph, so it is priced as a route found by pricing would be, whatever the graph's cost settings (a fixed cost per route, say). The starting routes are assumed feasible (capacity, time windows): every instance in `instances/` meets this, and the docstring says so.
 - **Pricing**: one exact stage on the `ResourceGraph` of routes within the capacity and the time windows.
 - **The integer plan**: `run(solve_integer=True)`, then the routes read from the model's values. The integer solve leaves the starting routes continuous, but each covers one customer's `= 1` row alone, beside binary columns, so it is 0 or 1 too.
 - **ng-routes**: `--ng N` gives each customer a neighbourhood of itself and its `N - 1` nearest customers, and a route may not revisit a customer while it remembers it.
@@ -29,7 +29,7 @@ python examples/python/solve_vrp.py R201_25 --ng 8
 python examples/python/solve_vrp.py C101_5 --subproblem-only
 ```
 
-Options: `--master highspy|gurobipy` (highspy by default), `--max-solutions N`, `--timeout S`, `--ng N`, `--no-integer`, `--subproblem-only`. The progress is the package's own log, one line per iteration. `python -m vrp` is gone, and so are the example's `VRP` class and `InstanceReader`.
+Options: `--master highspy|gurobipy` (highspy by default), `--max-solutions N`, `--timeout S`, `--ng N`, `--no-integer`, `--subproblem-only`. With a time limit hit before the first LP, it prints `TimeLimit: no LP solved`, and the integer solve still runs on the starting routes. The progress is the package's own log, one line per iteration. `python -m vrp` is gone, and so are the example's `VRP` class and `InstanceReader`.
 
 ## Results
 
@@ -48,11 +48,13 @@ On R201_25, whose wide windows let routes cycle, 7 of the 11 routes in the LP's 
 2. `d5a4c2d90` ng-routes: `ng_neighborhoods` and `pricing_graph(..., ng_size)`, `--ng N`; tests: the neighbourhoods, cycles forbidden, the higher LP on R201_25
 3. `3bf8f0474` docs: `examples/python/vrp/README.md` (install, options, output, route relaxations, going further), the Python part of `examples/README.md`, the root `README.md`, the changelog
 4. `b377d7a1e` the log: INFO on the column generation's logger only; with the root logger at INFO, Gurobi's licence lines came twice
+5. `c0e126257` the starting routes cost what the graph's arcs cost: they cost their distance whatever the graph, so `pricing_graph(instance, fixed_cost=100)` on C101_25 gave `Optimal` at 479.8353 instead of 491.8136; `master_model` and `integer_routes` take the graph, `Route.distance` is `Route.cost`, and the command line prints "cost"; a test with the fixed cost
+6. `8e73990cf` the command line without an LP value: `--timeout 0` raised a `TypeError` printing `None`; now the status alone; a test
 
 ## Tests
 
-- `tests/python/test_vrp.py`, 23 tests: the instance reader; the graph's shape, time windows and capacity; the subproblem with and without duals; the ng neighbourhoods and the cycles they forbid; the master model; column generation on a tiny instance and on C101_25 under highspy and gurobipy (the gurobipy cases skipped without a licence), with the integer plan covering every customer once at the solve's value; `--max-solutions`; the command line, with and without the integer solve, with and without ng-routes.
-- The whole Python suite: 682 passed (Windows, highspy and gurobipy). pre-commit and pyright clean.
+- `tests/python/test_vrp.py`, 25 tests: the instance reader; the graph's shape, time windows and capacity; the subproblem with and without duals; the ng neighbourhoods and the cycles they forbid; the master model; column generation on a tiny instance and on C101_25 under highspy and gurobipy (the gurobipy cases skipped without a licence), with the integer plan covering every customer once at the solve's value; `--max-solutions`; the command line, with and without the integer solve, with and without ng-routes, and a time limit before the first LP; the starting routes with a fixed cost per route.
+- The whole Python suite: 684 passed (Windows, highspy and gurobipy). pre-commit and pyright clean.
 
 ## Not in this PR
 
@@ -61,3 +63,4 @@ On R201_25, whose wide windows let routes cycle, 7 of the 11 routes in the LP's 
 - The C++ examples (`examples/cpp/`) are unchanged.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+

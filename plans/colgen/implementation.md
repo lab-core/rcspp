@@ -348,8 +348,8 @@ its commits are in, then the next branch rebased with `git rebase --onto <new he
 | # | branch | commit | items | status |
 |---|---|---|---|---|
 | A | #152 | `column_generation` builds its graph from `ng_size`; the starting routes' time-window assumption; the public import; tests | 1, 3, 4 | `c0e126257` (the second variant) |
-| B | #152 | the CLI prints the status alone without an objective; a `--timeout 0` test | 2 | staged, for review |
-| C | #153 | the slack line only after `Optimal`; the `None` objective; style and README nits | 5, 6, 10 | - |
+| B | #152 | the CLI prints the status alone without an objective; a `--timeout 0` test | 2 | `8e73990cf` |
+| C | #153 | the slack line only after `Optimal`; the `None` objective; style and README nits | 5, 6, 10 | staged, for review |
 | D | #153 | `starting_types` checks the windows; slack at least 1, its comment; the public import | 3, 7, 8, 9 | - |
 | E | #154 | the gurobipy variant without `import highspy`; the `PricingPool` block a fragment | 12, 13 | - |
 
@@ -370,3 +370,15 @@ test with `fixed_cost=100` on C101_25 (LP 491.8136). 24 passed, pyright and pre-
 As built, commit B: after a time limit before the first LP the integer solve still runs, on the starting routes
 (C101_25: `TimeLimit`, integer 1132.1979, 25 routes), so the CLI prints `TimeLimit: no LP solved` and goes on; a
 test on C101_5. 25 passed, pyright and pre-commit clean.
+
+PR #152 pushed 2026-12-09 (head `8e73990cf`), its text updated (`examples-pr.md`); whole suite 684 passed. #153
+rebased onto it (`--onto ... b377d7a1e`): one conflict, the helpers commit against A, resolved by taking the
+helpers' file and applying A again (`master_model` on `new_model`/`add_row`/`add_variable`, the costs from
+`starting_costs`); new heads `b5e77529c`, `6e7fb9c1e`, `e27a5b147`, `2e9ac79cb`, each passing the VRP tests;
+whole suite 718 passed. Not force-pushed until C and D are in.
+
+As built, commit C: the CLI prints `no LP solved` without an objective and the LP's slacks only after `Optimal`
+(the comment says why); a test with `--timeout 0` on `toy` with `three-sizes`; the README's slack bullet says
+"only when the run ends `Optimal`", its wrapped sentence and the Files table realigned. Item 5 has no test: a run
+ending `TimeLimit` on an iteration without columns is not reproducible on demand. 60 passed (both VRP files),
+pyright and pre-commit clean.
