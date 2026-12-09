@@ -1,5 +1,6 @@
 # The runner (`T-1.42`): design talk of 2026-12-09
 
+Renames, moves and the seconds of the evening review: `runner-next.md`.
 Repository `lab-core/rcspp-runner` (`D-617`-`D-621`). Decisions `D-622`-`D-627`, all **proposed** (`D-627` shrunk the
 same day, section 8): the user has not answered yet. Code facts checked 2026-12-09 in `external/rcspp-1` (`a6a3ba08c`)
 and `external/rcspp-2` (`8bb398875`).

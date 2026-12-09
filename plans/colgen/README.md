@@ -129,11 +129,15 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   versions left to a later reader of run folders, not a runner command (`D-627`, the docs reworded in the runner's
   repository, `be2a46c`); `F-289`: rcspp-2 cannot give `D-572`'s overhead; `F-290`, `F-291`: the two drivers' names
   agree on one reading, and give the same loop on five runs. **Code so far** (started on the proposals at the user's
-  request, 2026-12-09; `D-622`-`D-626` stay proposed), in `C:\dev\rcspp-runner`, one commit at a time, never pushed:
+  request, 2026-12-09; `D-622`-`D-626` stay proposed), in `C:\dev\rcspp-runner`, one commit at a time, never pushed to `main`:
   the spec `919f006`, the instance and graph `b4a74dc`, the stamp `f90c023`, the `model` driver `c107418`; the
   `master_problem` driver `021d431`; the run folder, the record and the `run` command `eb427ff`; the generator
-  (`study.py`, `studies/ng-and-pricing.yaml`, 121 tests) written, left uncommitted for the user's review. **Next:** the
-  user's review, then a reader that compares two run folders.
+  (`study.py`, `studies/ng-and-pricing.yaml`, 121 tests) `510310e`; draft PR `lab-core/rcspp-runner` #1 (branch
+  `feat/runner`). **The user's review (evening, `runner-next.md`):** `config` and `matrix` for `spec` and `study`, the
+  `_api` driver names, the matrix and a batch script outside `src/rcspp_runner`, examples and a quickstart
+  (`D-628`-`D-630`, accepted); rcspp-2's statistics split the master and give the search (`D-631`, proposed, `F-292`,
+  draft `I-61`). **Next (2026-12-10):** `T-1.43` the runner's changes, `T-1.44` rcspp-2's statistics, then the talk
+  about the comparison run.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);
@@ -273,6 +277,7 @@ Colleague-facing summaries (2026-10-21): French <https://claude.ai/artifact/CZfD
 | `examples-pr.md` | PR #152's description (L4.1, the Python VRP example), as posted | before editing #152's description |
 | `vehicle-types-pr.md` | PR #153's description (L4.2, several vehicle types), as posted | before editing #153's description |
 | `docs-pr.md` | PR #154's description (L4.3, the docs test, the hand-written loop out), as posted | before editing #154's description |
+| `runner-next.md` | `T-1.43`, `T-1.44`: the review's renames, the matrix and batch scripts, examples, rcspp-2's seconds (`D-628`-`D-631`, `F-292`, `I-61`) | before changing the runner's names or its record, or rcspp-2's statistics |
 | `runner-design.md` | `T-1.42`'s design talk: the two versions' differences, the YAML, the old formats kept, the record, the commit and digest, the generator, comparing two versions (not the runner's job), `F-289` | before coding the runner or changing its record |
 | `stabilization-review.md` | PR #150's review: checks run, findings `F-274`-`F-285` with fixes, what is sound | before fixing #150 |
 
