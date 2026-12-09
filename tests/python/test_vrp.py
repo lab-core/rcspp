@@ -215,7 +215,8 @@ def test_ng_routes_forbid_cycles() -> None:
 
 def test_master_model_starts_with_one_route_per_customer() -> None:
     pytest.importorskip("highspy")
-    model = master_model("highspy", tiny_instance())
+    instance = tiny_instance()
+    model = master_model("highspy", instance, pricing_graph(instance))
     lp = model.getLp()
 
     assert (lp.num_row_, lp.num_col_) == (3, 3)
@@ -225,29 +226,33 @@ def test_master_model_starts_with_one_route_per_customer() -> None:
 
 
 def test_unknown_master() -> None:
+    instance = tiny_instance()
+
     with pytest.raises(ValueError, match="unknown master"):
-        master_model("cplex", tiny_instance())
+        master_model("cplex", instance, pricing_graph(instance))
 
 
 @pytest.mark.parametrize("master", MASTERS)
 def test_column_generation_on_the_tiny_instance(master: str) -> None:
     instance = tiny_instance()
-    model, cg = column_generation(instance, pricing_graph(instance), master)
+    graph = pricing_graph(instance)
+    model, cg = column_generation(instance, graph, master)
     result = cg.run(solve_integer=True)
 
     assert result.status == ColumnGenerationStatus.Optimal
     assert result.integer_status == SolverStatus.Optimal
 
-    routes = integer_routes(model, cg, instance)
+    routes = integer_routes(model, cg, instance, graph)
 
     assert sorted(customer for route in routes for customer in route.customers) == [1, 2, 3]
-    assert result.integer_objective == pytest.approx(sum(route.distance for route in routes))
+    assert result.integer_objective == pytest.approx(sum(route.cost for route in routes))
 
 
 @pytest.mark.parametrize("master", MASTERS)
 def test_column_generation_on_c101_25(master: str) -> None:
     instance = read_solomon(find_instance("C101_25"))
-    model, cg = column_generation(instance, pricing_graph(instance), master)
+    graph = pricing_graph(instance)
+    model, cg = column_generation(instance, graph, master)
     result = cg.run(solve_integer=True)
 
     assert result.status == ColumnGenerationStatus.Optimal
@@ -256,12 +261,24 @@ def test_column_generation_on_c101_25(master: str) -> None:
 
     # Every customer on exactly one route of the integer plan.
     assert result.integer_status == SolverStatus.Optimal
-    routes = integer_routes(model, cg, instance)
+    routes = integer_routes(model, cg, instance, graph)
 
     assert sorted(customer for route in routes for customer in route.customers) == list(
         range(1, 26)
     )
-    assert result.integer_objective == pytest.approx(sum(route.distance for route in routes))
+    assert result.integer_objective == pytest.approx(sum(route.cost for route in routes))
+
+
+def test_the_starting_routes_cost_what_the_graph_costs() -> None:
+    """With a fixed cost per route, the starting routes pay it too: C101_25's LP plus
+    100 for each of its 3 routes."""
+    pytest.importorskip("highspy")
+    instance = read_solomon(find_instance("C101_25"))
+    _, cg = column_generation(instance, pricing_graph(instance, fixed_cost=100.0), "highspy")
+    result = cg.run()
+
+    assert result.status == ColumnGenerationStatus.Optimal
+    assert result.objective == pytest.approx(491.8136197786562, rel=1e-6)
 
 
 def test_max_solutions_caps_each_pricing_call() -> None:
@@ -297,7 +314,7 @@ def test_command_line_full_run(
 
     assert "iteration 1 " in caplog.text
     assert "Optimal: LP 191.8136" in output
-    assert "Integer solve: Optimal, 3 routes, distance 191.8136" in output
+    assert "Integer solve: Optimal, 3 routes, cost 191.8136" in output
 
 
 def test_command_line_without_integer_solve(capsys: pytest.CaptureFixture[str]) -> None:

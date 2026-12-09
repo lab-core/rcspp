@@ -110,14 +110,14 @@ def main(arguments: list[str] | None = None) -> None:
         print(f"Integer solve: {status.name}, no solution")
         return
 
-    routes = integer_routes(model, cg, instance)
+    routes = integer_routes(model, cg, instance, graph)
     print(
         f"Integer solve: {status.name}, {len(routes)} routes, "
-        f"distance {result.integer_objective:.4f}"
+        f"cost {result.integer_objective:.4f}"
     )
 
     for route in routes:
-        print(f"  {route.distance:10.4f}  {route.customers}")
+        print(f"  {route.cost:10.4f}  {route.customers}")
 
 
 if __name__ == "__main__":
