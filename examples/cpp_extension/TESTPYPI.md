@@ -10,9 +10,10 @@ This guide shows what a user of rcspp does to add their own C++ code, with rcspp
    functions are all new, the fuel a vehicle uses;
 3. `MyFloatResource`: a new resource type, `float` values, used in Python as `my_float`.
 
-A short Python script then solves a graph with each.
+A short Python script then solves a graph with each. Step 5 runs the same examples, shipped with
+rcspp as a ready-made extension, and their tests.
 
-The version to use is the prototype of issue #145, published on TestPyPI as `rcspp==0.0.3.dev1`.
+The version to use is the prototype of issue #145, published on TestPyPI as `rcspp==0.0.3.dev2`.
 Once a release with extensions is on PyPI, the steps are the same without the two index variables
 of step 1.
 
@@ -47,7 +48,7 @@ py -3.14 -m venv venv
 $env:PIP_INDEX_URL = "https://test.pypi.org/simple/"
 $env:PIP_EXTRA_INDEX_URL = "https://pypi.org/simple/"
 
-python -m pip install "rcspp==0.0.3.dev1"
+python -m pip install "rcspp==0.0.3.dev2"
 ```
 
 Linux and macOS:
@@ -60,7 +61,7 @@ python3 -m venv venv
 export PIP_INDEX_URL=https://test.pypi.org/simple/
 export PIP_EXTRA_INDEX_URL=https://pypi.org/simple/
 
-python -m pip install "rcspp==0.0.3.dev1"
+python -m pip install "rcspp==0.0.3.dev2"
 ```
 
 The two index variables also apply to the extension's build in step 3, which installs rcspp
@@ -76,7 +77,7 @@ This writes a folder `my_ext`:
 
 ```text
 my_ext/
-    pyproject.toml   # requires rcspp==0.0.3.dev1 and the pybind11 version rcspp was built with
+    pyproject.toml   # requires rcspp==0.0.3.dev2 and the pybind11 version rcspp was built with
     CMakeLists.txt   # compiles every src/*.cpp into the Python module my_ext
     src/my_ext.cpp   # a commented example function, MyExtension
 ```
@@ -353,6 +354,26 @@ The extension works with rcspp.
 During a solve, the extension's functions run in C++, called by rcspp's algorithm like its
 built-in functions: they are as fast. Python only hands them to the graph, once.
 
+## 5. Run the example shipped with rcspp, and its tests
+
+rcspp's package also contains these three examples as a ready-made extension, with their tests
+and a script: the repository's `examples/cpp_extension`. One command copies it into a new folder,
+`rcspp_example_extension`, with its packaging files for the installed rcspp. In the same folder
+and venv as above (the index variables of step 1 still set):
+
+```sh
+python -m rcspp.new_extension --example
+python -m pip install ./rcspp_example_extension
+python rcspp_example_extension/example.py
+python -m pip install pytest
+python -m pytest rcspp_example_extension/tests
+```
+
+`example.py` is the `run.py` of step 4, with the module named `rcspp_example_extension`, and
+prints the same three lines. The tests (10) check each example's costs and paths, backward and
+bidirectional solves of example 1, a tank too small for any path in example 2, a wrong
+constructor argument, and that `example.py` runs to the end.
+
 ## If something goes wrong
 
 - **No C++ compiler found, or C++23 errors** in step 3: install or update the compiler (see
@@ -360,7 +381,7 @@ built-in functions: they are as fast. Python only hands them to the graph, once.
 - **"rcspp ... was built with pybind11 X, but pybind11 Y was found"**: the build did not get the
   pybind11 version that `my_ext/pyproject.toml` requires. Check that pip reads PyPI
   (`PIP_EXTRA_INDEX_URL`).
-- **`No matching distribution found for rcspp==0.0.3.dev1`**: the index variables of step 1 are
+- **`No matching distribution found for rcspp==0.0.3.dev2`**: the index variables of step 1 are
   not set in this terminal.
 - **`TypeError: incompatible function arguments` from `add_real_resource`**, with a class of the
   extension: rcspp and the extension do not share their types, which happens when they were

@@ -133,6 +133,17 @@ if(SKBUILD)
   # pybind11 and so are not part of the umbrella header.
   install(DIRECTORY cpp/rcspp DESTINATION rcspp/include FILES_MATCHING PATTERN "*.hpp")
   install(DIRECTORY python/include/rcspp DESTINATION rcspp/include FILES_MATCHING PATTERN "*.hpp")
+
+  # The example extension, for python -m rcspp.new_extension --example: its sources, tests,
+  # example.py and guides. Not its packaging files, which the command writes for the installed
+  # rcspp, nor its build folder.
+  install(DIRECTORY examples/cpp_extension/ DESTINATION rcspp/examples/cpp_extension
+    PATTERN "build" EXCLUDE
+    PATTERN "__pycache__" EXCLUDE
+    PATTERN ".pytest_cache" EXCLUDE
+    PATTERN "pyproject.toml" EXCLUDE
+    PATTERN "CMakeLists.txt" EXCLUDE
+  )
   install(FILES
       "${_rcspp_cmake_dir}/rcsppConfig.cmake"
       "${_rcspp_cmake_dir}/rcsppConfigVersion.cmake"

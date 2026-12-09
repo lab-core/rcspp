@@ -4,7 +4,7 @@
 requires = [
   "scikit-build-core>=0.10",
   "pybind11==3.1.0",
-  "rcspp==0.0.3.dev1",
+  "rcspp==0.0.3.dev2",
 ]
 build-backend = "scikit_build_core.build"
 
@@ -12,7 +12,7 @@ build-backend = "scikit_build_core.build"
 name = "rcspp-example-extension"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["rcspp==0.0.3.dev1"]
+dependencies = ["rcspp==0.0.3.dev2"]
 
 [tool.scikit-build]
 cmake.version = ">=3.26"

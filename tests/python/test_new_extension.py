@@ -67,3 +67,56 @@ def test_a_cmake_package_without_the_pybind11_version_is_an_error(tmp_path, monk
     monkeypatch.setattr(new_extension, "get_cmake_dir", lambda: str(tmp_path))
     with pytest.raises(RuntimeError):
         new_extension.pybind11_version()
+
+
+@pytest.fixture
+def example(tmp_path, monkeypatch):
+    """An example extension in place of the one shipped in the wheel."""
+    folder = tmp_path / "shipped"
+    (folder / "src").mkdir(parents=True)
+    (folder / "src" / "function.cpp").write_text("// a function\n")
+    (folder / "tests").mkdir()
+    (folder / "tests" / "test_function.py").write_text("")
+    (folder / "example.py").write_text("")
+    (folder / "build").mkdir()
+    monkeypatch.setattr(new_extension, "example_dir", lambda: str(folder))
+    return folder
+
+
+def test_example_copies_the_example_with_its_packaging_files(
+    cmake_dir, example, tmp_path, monkeypatch
+):
+    monkeypatch.chdir(tmp_path)
+    assert new_extension.main(["--example"]) == 0
+
+    copy = tmp_path / new_extension.EXAMPLE_NAME
+    assert (copy / "src" / "function.cpp").exists()
+    assert (copy / "tests" / "test_function.py").exists()
+    assert (copy / "example.py").exists()
+    assert not (copy / "build").exists()
+    assert '"rcspp==1.2.3"' in (copy / "pyproject.toml").read_text()
+    assert "rcspp_add_extension(rcspp_example_extension" in (copy / "CMakeLists.txt").read_text()
+
+
+def test_example_refuses_an_existing_folder_a_name_or_update(
+    cmake_dir, example, tmp_path, monkeypatch
+):
+    monkeypatch.chdir(tmp_path)
+    for argv in (["my_ext", "--example"], ["--example", "--update", str(tmp_path)]):
+        with pytest.raises(SystemExit):
+            new_extension.main(argv)
+
+    (tmp_path / new_extension.EXAMPLE_NAME).mkdir()
+    with pytest.raises(SystemExit):
+        new_extension.main(["--example"])
+
+
+def test_a_name_or_example_is_required(cmake_dir):
+    with pytest.raises(SystemExit):
+        new_extension.main([])
+
+
+def test_example_without_the_shipped_example_is_an_error(cmake_dir, tmp_path, monkeypatch):
+    monkeypatch.setattr(new_extension, "example_dir", lambda: str(tmp_path / "missing"))
+    with pytest.raises(RuntimeError):
+        new_extension.write_example(str(tmp_path / "copy"))
