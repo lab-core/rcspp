@@ -99,7 +99,12 @@ def main(arguments: list[str] | None = None) -> None:
         instance, graph, options.master, options.max_solutions, options.timeout, log_frequency=1
     )
     result = cg.run(solve_integer=options.integer)
-    print(f"{result.status.name}: LP {result.objective:.4f}")
+
+    # No LP value when no LP was solved: a time limit before the first, or a solver error.
+    if result.objective is None:
+        print(f"{result.status.name}: no LP solved")
+    else:
+        print(f"{result.status.name}: LP {result.objective:.4f}")
 
     status = result.integer_status
 
