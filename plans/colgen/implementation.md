@@ -349,8 +349,8 @@ its commits are in, then the next branch rebased with `git rebase --onto <new he
 |---|---|---|---|---|
 | A | #152 | `column_generation` builds its graph from `ng_size`; the starting routes' time-window assumption; the public import; tests | 1, 3, 4 | `c0e126257` (the second variant) |
 | B | #152 | the CLI prints the status alone without an objective; a `--timeout 0` test | 2 | `8e73990cf` |
-| C | #153 | the slack line only after `Optimal`; the `None` objective; style and README nits | 5, 6, 10 | staged, for review |
-| D | #153 | `starting_types` checks the windows; slack at least 1, its comment; the public import | 3, 7, 8, 9 | - |
+| C | #153 | the slack line only after `Optimal`; the `None` objective; style and README nits | 5, 6, 10 | `548a79514` |
+| D | #153 | `starting_types` checks the windows; slack at least 1, its comment; the public import | 3, 7, 8, 9 | staged, for review |
 | E | #154 | the gurobipy variant without `import highspy`; the `PricingPool` block a fragment | 12, 13 | - |
 
 Checks before each push: `test_vrp`, `test_vrp_vehicle_types`, the docs test, ruff, pyright; the reproductions of
@@ -382,3 +382,11 @@ As built, commit C: the CLI prints `no LP solved` without an objective and the L
 "only when the run ends `Optimal`", its wrapped sentence and the Files table realigned. Item 5 has no test: a run
 ending `TimeLimit` on an iteration without columns is not reproducible on demand. 60 passed (both VRP files),
 pyright and pre-commit clean.
+
+As built, commit D: `reaches_alone(instance, customer)` (arrival `max(depot ready + service + d, ready)` within
+the customer's due time, back by the depot's), one more condition in `starting_types`; `slack_cost = max(1.0, 10 *
+dearest)`, its comment, the docstring and the README "dearer than serving the customer on any one-customer route";
+the `_core` import's comment as in #152. Tests: a customer due too early and a depot closing too early start from
+slacks; a free fleet's slack costs 1. Whole suite 721 passed; `test_an_integer_solve_stopped_by_its_time_limit_
+gives_its_best_solution` (#144's, `tests/python/test_column_generation_highspy.py`) failed 2 runs in 4: it gives
+HiGHS 0.2 s to find a solution, too short under load. Not this stack's; to raise with the user.

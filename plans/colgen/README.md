@@ -111,7 +111,8 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
 - **The review fixes of #152, #153, #154 (2026-12-09, `D-616`, `implementation.md` §9):** another chat's review,
   13 items, 12 kept; fix commits A-E at the top of the three branches in `../rcspp-dev`, each left for the user's
   review; each PR pushed once done, the next rebased. #152 done and pushed (`8e73990cf`), #153 rebased onto it
-  (not pushed), C staged on #153 (for review). **Next:** C, then D, then #153 force-pushed and #154 rebased.
+  (not pushed), C committed (`548a79514`), D staged (for review). **Next:** D, #153 force-pushed, #154
+  rebased. #144's integer time-limit test is flaky under load (`implementation.md` §9).
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);
