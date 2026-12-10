@@ -1,0 +1,708 @@
+#  Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment
+#  and contributors.
+#  SPDX-License-Identifier: MIT
+"""The pure-Python master solver over the user's highspy model (highspy installed)."""
+
+import math
+import os
+import signal
+import sys
+import time
+from collections.abc import Callable
+from typing import Any
+
+import numpy as np
+import pytest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(
+    0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "python", "src")
+)
+
+from column_generation_fakes import (  # noqa: E402
+    MALFORMED_BATCHES,
+    ScriptedPricer,
+    add_columns,
+    add_malformed_batch,
+    make_columns,
+    make_path,
+    master_solver_script,
+    offering_once,
+)
+
+import rcspp.column_generation as layer  # noqa: E402
+from rcspp.column_generation import (  # noqa: E402
+    HighspyMasterSolver,
+    SolverStatus,
+)
+
+highspy = pytest.importorskip("highspy")
+
+INFINITY = math.inf
+
+# The rows of the master solver script: = 2, >= 1 and <= 1.5, empty.
+SCRIPT_ROWS = ([2.0, 1.0, -INFINITY], [2.0, INFINITY, 1.5])
+
+
+def new_model() -> Any:
+    """An empty, quiet highspy model."""
+    model = highspy.Highs()
+    model.setOptionValue("output_flag", False)
+    return model
+
+
+def model_with_rows(lower: Any, upper: Any) -> Any:
+    """A quiet highspy model with the rows ``lower <= a*x <= upper`` and no variable."""
+    model = new_model()
+    lower, upper = np.asarray(lower, dtype=np.float64), np.asarray(upper, dtype=np.float64)
+    model.addRows(len(lower), lower, upper, 0, [], [], [])
+    return model
+
+
+def script_lp_by_rows() -> Any:
+    """The LP of the master solver script, built row by row (a row-wise matrix).
+
+    min x1 + 3 x2 + x3 subject to x1 + x2 = 2, x2 + x3 >= 1, x1 + x3 <= 1.5, x >= 0; its optimum is
+    3.75 with the duals (1.5, 1.5, -0.5).
+    """
+    model = new_model()
+
+    for cost in (1.0, 3.0, 1.0):
+        model.addVar(0.0, highspy.kHighsInf)
+        model.changeColCost(model.getNumCol() - 1, cost)
+
+    for lower, upper, columns in (
+        (2.0, 2.0, [0, 1]),
+        (1.0, highspy.kHighsInf, [1, 2]),
+        (-highspy.kHighsInf, 1.5, [0, 2]),
+    ):
+        model.addRow(lower, upper, 2, np.array(columns, dtype=np.int32), np.ones(2))
+
+    return model
+
+
+def script_lp_by_columns() -> Any:
+    """The same LP, built column by column (a column-wise matrix)."""
+    model = new_model()
+    model.addRows(
+        3,
+        np.array([2.0, 1.0, -highspy.kHighsInf]),
+        np.array([2.0, highspy.kHighsInf, 1.5]),
+        0,
+        [],
+        [],
+        [],
+    )
+
+    for cost, rows in ((1.0, [0, 2]), (3.0, [0, 1]), (1.0, [1, 2])):
+        model.addCol(cost, 0.0, highspy.kHighsInf, 2, np.array(rows, dtype=np.int32), np.ones(2))
+
+    return model
+
+
+def entries(model: Any) -> Any:
+    """The matrix of a highspy model, dense: one row per row, one column per column."""
+    lp = model.getLp()
+    matrix = lp.a_matrix_
+    dense = np.zeros((lp.num_row_, lp.num_col_))
+    by_column = matrix.format_ == highspy.MatrixFormat.kColwise
+    starts, indices, values = list(matrix.start_), list(matrix.index_), list(matrix.value_)
+
+    for major in range(lp.num_col_ if by_column else lp.num_row_):
+        for entry in range(starts[major], starts[major + 1]):
+            row, column = (indices[entry], major) if by_column else (major, indices[entry])
+            dense[row, column] = values[entry]
+
+    return dense
+
+
+def column(
+    cost: float, entries: list[tuple[int, float]]
+) -> list[tuple[float, list[tuple[int, float]]]]:
+    """A batch of one column, for ``add_columns``."""
+    return [(cost, entries)]
+
+
+# MARK: The model
+
+
+def test_passes_the_master_solver_script() -> None:
+    master_solver_script(HighspyMasterSolver(model_with_rows(*SCRIPT_ROWS)))
+
+    maximizing = model_with_rows(*SCRIPT_ROWS)
+    maximizing.changeObjectiveSense(highspy.ObjSense.kMaximize)
+    master_solver_script(HighspyMasterSolver(maximizing))
+
+
+@pytest.mark.parametrize("build", [script_lp_by_rows, script_lp_by_columns])
+def test_the_users_model(build: Callable[[], Any]) -> None:
+    model = build()
+    solver = HighspyMasterSolver(model)
+    assert solver.model is model
+    assert solver.solve() == SolverStatus.Optimal
+    assert solver.objective() == pytest.approx(3.75)
+    assert solver.duals() == pytest.approx([1.5, 1.5, -0.5])
+
+
+def test_a_maximizing_model_with_an_offset() -> None:
+    model = script_lp_by_rows()
+    model.changeColsCost(3, np.arange(3, dtype=np.int32), np.array([-1.0, -3.0, -1.0]))
+    model.changeObjectiveSense(highspy.ObjSense.kMaximize)
+    model.changeObjectiveOffset(1.0)
+    solver = HighspyMasterSolver(model)
+    assert solver.solve() == SolverStatus.Optimal
+
+    # max -3.75 + 1 is min 3.75 - 1; the duals are those of the minimization.
+    assert solver.objective() == pytest.approx(2.75)
+    assert solver.duals() == pytest.approx([1.5, 1.5, -0.5])
+
+    # A generated column is given as its minimization cost.
+    add_columns(solver, column(0.5, [(2, 1.0)]))
+    assert model.getLp().col_cost_[3] == -0.5
+
+
+def test_the_rows_are_the_models() -> None:
+    # A column's rows are the model's; it comes after the model's own three columns.
+    model = script_lp_by_rows()
+    solver = HighspyMasterSolver(model)
+    assert add_columns(solver, column(0.5, [(2, 1.0)])) == 3
+    assert entries(model)[:, 3].tolist() == [0.0, 0.0, 1.0]
+
+    # One dual per row of the model.
+    assert solver.solve() == SolverStatus.Optimal
+    assert len(solver.duals()) == 3
+
+
+def test_later_changes_to_the_model_are_seen() -> None:
+    model = script_lp_by_rows()
+    solver = HighspyMasterSolver(model)
+    model.changeColCost(0, 100.0)
+    assert solver.solve() == SolverStatus.Optimal
+
+    # x1 = 0, x2 = 2, x3 = 0.
+    assert solver.objective() == pytest.approx(6.0)
+
+
+# MARK: The columns
+
+
+def test_the_generated_columns_are_added_to_the_model() -> None:
+    model = script_lp_by_rows()
+    solver = HighspyMasterSolver(model)
+    assert add_columns(solver, [(0.5, [(0, 1.0), (2, 1.0)]), (2.0, [(1, 2.0)])]) == 3
+    lp = model.getLp()
+    assert lp.num_col_ == 5
+    assert lp.col_cost_.tolist() == [1.0, 3.0, 1.0, 0.5, 2.0]
+    assert list(lp.col_lower_)[3:] == [0.0, 0.0]
+    assert list(lp.col_upper_) == [INFINITY] * 5
+    assert add_columns(solver, []) == 5
+    assert model.getNumCol() == 5
+
+    assert solver.solve() == SolverStatus.Optimal
+
+
+def test_batches_are_checked_and_a_refused_batch_adds_nothing() -> None:
+    model = script_lp_by_rows()
+    solver = HighspyMasterSolver(model)
+    add_columns(solver, column(1.0, [(0, 1.0)]))
+
+    with pytest.raises(IndexError, match="row that does not exist"):
+        add_columns(solver, column(1.0, [(0, 1.0), (3, 1.0)]))
+
+    for cost, entry in ((math.nan, 1.0), (INFINITY, 1.0), (1.0, math.nan), (1.0, -INFINITY)):
+        with pytest.raises(ValueError, match="not finite"):
+            add_columns(solver, column(cost, [(0, entry)]))
+
+    # HiGHS refuses a row listed twice in a column, which the shared checks let through.
+    with pytest.raises(ValueError, match="HiGHS refused the columns"):
+        add_columns(solver, column(1.0, [(0, 1.0), (0, 2.0)]))
+
+    assert model.getNumCol() == 4
+    assert add_columns(solver, column(1.0, [(1, 1.0)])) == 4
+
+
+@pytest.mark.parametrize(("starts", "row_indices", "values", "message"), MALFORMED_BATCHES)
+def test_a_batch_whose_arrays_do_not_fit_adds_nothing(
+    starts: list[int], row_indices: list[int], values: list[float], message: str
+) -> None:
+    model = script_lp_by_rows()
+    solver = HighspyMasterSolver(model)
+
+    with pytest.raises(ValueError, match=message):
+        add_malformed_batch(solver, starts, row_indices, values)
+
+    assert model.getNumCol() == 3
+    assert add_columns(solver, column(1.0, [(1, 1.0)])) == 3
+
+
+# MARK: The solves
+
+
+def test_a_model_that_is_not_an_lp_is_refused() -> None:
+    kinds = (
+        highspy.HighsVarType.kInteger,
+        highspy.HighsVarType.kSemiContinuous,
+        highspy.HighsVarType.kSemiInteger,
+    )
+
+    for kind in kinds:
+        model = script_lp_by_rows()
+        model.changeColIntegrality(1, kind)
+
+        with pytest.raises(ValueError, match="the model must be an LP"):
+            HighspyMasterSolver(model)
+
+    # A column marked continuous is fine.
+    model = script_lp_by_rows()
+    model.changeColIntegrality(1, highspy.HighsVarType.kContinuous)
+    HighspyMasterSolver(model)
+
+
+@pytest.mark.parametrize("marked", ["the user's", "a generated one"])
+def test_a_variable_marked_integer_between_runs_is_refused_until_continuous(marked: str) -> None:
+    # The script's LP, its own three columns the user's, and a column the pricer offers.
+    model = script_lp_by_rows()
+    loop = layer.ColumnGeneration(model)
+    loop.add_pricer(offering_once(make_columns([make_path(0.5, [(0, 1.0), (1, 1.0)], 0.0)])))
+    assert loop.run().status == layer.ColumnGenerationStatus.Optimal
+
+    # Marked integer, the column would make the LP solve a MIP, without duals.
+    index = 1 if marked == "the user's" else loop.columns[0].id
+    model.changeColIntegrality(index, highspy.HighsVarType.kInteger)
+
+    with pytest.raises(ValueError, match="mark variables integer after the last run"):
+        loop.run()
+
+    model.changeColIntegrality(index, highspy.HighsVarType.kContinuous)
+    assert loop.run().status == layer.ColumnGenerationStatus.Optimal
+
+
+def test_the_generated_columns_of_an_integer_solve_are_integer() -> None:
+    model = model_with_rows([2.0], [2.0])
+    solver = HighspyMasterSolver(model)
+    add_columns(solver, column(0.5, [(0, 1.0)]))
+    add_columns(solver, column(0.2, [(0, 4.0)]))
+
+    # The relaxation takes x11 = 0.5; as an integer column it must be 0.
+    assert solver.solve() == SolverStatus.Optimal
+    assert solver.objective() == pytest.approx(0.1)
+    assert solver.solve_integer() == SolverStatus.Optimal
+    assert solver.objective() == pytest.approx(1.0)
+    assert list(model.getSolution().col_value) == pytest.approx([2.0, 0.0])
+    assert list(model.getLp().integrality_) == [highspy.HighsVarType.kInteger] * 2
+
+    # The next LP solve makes them continuous again.
+    assert solver.solve() == SolverStatus.Optimal
+    assert solver.objective() == pytest.approx(0.1)
+    # HiGHS empties its list of types once every column is continuous.
+    assert list(model.getLp().integrality_) == []
+
+
+def test_the_integer_solve_leaves_the_users_variables_alone() -> None:
+    # min x0 + 0.2 x1 s.t. x0 + 4 x1 = 5.5: with x1 integer, x1 = 1 and the user's x0 = 1.5,
+    # which only a continuous x0 can take.
+    model = model_with_rows([5.5], [5.5])
+    model.addCol(1.0, 0.0, INFINITY, 1, np.array([0], np.int32), np.array([1.0]))
+    solver = HighspyMasterSolver(model)
+    add_columns(solver, column(0.2, [(0, 4.0)]))
+
+    assert solver.solve_integer() == SolverStatus.Optimal
+    assert solver.objective() == pytest.approx(1.7)
+    assert list(model.getSolution().col_value) == pytest.approx([1.5, 1.0])
+    kinds = highspy.HighsVarType
+    assert list(model.getLp().integrality_) == [kinds.kContinuous, kinds.kInteger]
+    assert list(model.getLp().col_upper_) == [INFINITY, INFINITY]
+
+
+def lp_with_a_row(cost: float, lower: float, upper: float, coefficients: list[float]) -> Any:
+    """Min cost*x s.t.
+
+    lower <= coefficients*x <= upper, x >= 0 (one variable per coefficient).
+    """
+    model = new_model()
+
+    for _ in coefficients:
+        model.addVar(0.0, highspy.kHighsInf)
+        model.changeColCost(model.getNumCol() - 1, cost)
+
+    model.addRow(
+        lower,
+        upper,
+        len(coefficients),
+        np.arange(len(coefficients), dtype=np.int32),
+        np.array(coefficients),
+    )
+    return model
+
+
+def test_statuses_of_real_solves() -> None:
+    # min -x s.t. x - y <= 1: unbounded (HiGHS may first answer "infeasible or unbounded").
+    model = lp_with_a_row(-1.0, -highspy.kHighsInf, 1.0, [1.0, -1.0])
+    model.changeColCost(1, 0.0)
+    assert HighspyMasterSolver(model).solve() == SolverStatus.Unbounded
+
+    # x >= 2 and x <= 1.
+    model = lp_with_a_row(1.0, 2.0, highspy.kHighsInf, [1.0])
+    model.addRow(-highspy.kHighsInf, 1.0, 1, np.array([0], dtype=np.int32), np.array([1.0]))
+    assert HighspyMasterSolver(model).solve() == SolverStatus.Infeasible
+
+
+def patch_statuses(model: Any, *statuses: Any) -> list[str]:
+    """Makes the model's next solves end with these statuses, then with its own; returns
+    the calls to run and clearSolver, in order, with the presolve option each run
+    saw."""
+    calls: list[str] = []
+    pending = list(statuses)
+    real_status = model.getModelStatus
+    real_run = model.run
+    real_clear = model.clearSolver
+
+    def run() -> Any:
+        calls.append(f"run presolve={model.getOptionValue('presolve')[1]}")
+        return real_run()
+
+    def clear_solver() -> Any:
+        calls.append("clearSolver")
+        return real_clear()
+
+    model.run = run
+    model.clearSolver = clear_solver
+    model.getModelStatus = lambda: pending.pop(0) if pending else real_status()
+    return calls
+
+
+@pytest.mark.parametrize(
+    ("highs_status", "status"),
+    [
+        ("kInfeasible", SolverStatus.Infeasible),
+        ("kUnbounded", SolverStatus.Unbounded),
+        ("kTimeLimit", SolverStatus.TimeLimit),
+        ("kIterationLimit", SolverStatus.Other),
+        ("kObjectiveBound", SolverStatus.Other),
+    ],
+)
+def test_the_status_of_a_solve(highs_status: str, status: SolverStatus) -> None:
+    model = script_lp_by_rows()
+    solver = HighspyMasterSolver(model)
+    patch_statuses(model, getattr(highspy.HighsModelStatus, highs_status))
+    assert solver.solve() == status
+    assert solver.retried_solves == 0
+
+
+def test_infeasible_or_unbounded_is_solved_again_without_presolve() -> None:
+    model = script_lp_by_rows()
+    solver = HighspyMasterSolver(model)
+    calls = patch_statuses(model, highspy.HighsModelStatus.kUnboundedOrInfeasible)
+    assert solver.solve() == SolverStatus.Optimal
+    assert calls == ["run presolve=choose", "run presolve=off"]
+    assert model.getOptionValue("presolve")[1] == "choose"
+
+    # A second answer of the same kind is the status: two runs, no more.
+    both = highspy.HighsModelStatus.kUnboundedOrInfeasible
+    patch_statuses(model, both, both)
+    assert solver.solve() == SolverStatus.Other
+
+
+# MARK: A failed LP solve is solved again from scratch
+
+
+@pytest.mark.parametrize("failure", ["kSolveError", "kUnknown", "kNotset"])
+def test_a_failed_lp_solve_is_solved_again_on_a_cleared_solver(failure: str) -> None:
+    model = script_lp_by_rows()
+    solver = HighspyMasterSolver(model)
+    calls = patch_statuses(model, getattr(highspy.HighsModelStatus, failure))
+    assert solver.solve() == SolverStatus.Optimal
+    assert calls == ["run presolve=choose", "clearSolver", "run presolve=choose"]
+    assert solver.retried_solves == 1
+    assert solver.objective() == pytest.approx(3.75)
+    assert solver.duals() == pytest.approx([1.5, 1.5, -0.5])
+
+    # The count adds up, and a solve that works is not counted.
+    patch_statuses(model, highspy.HighsModelStatus.kSolveError)
+    assert solver.solve() == SolverStatus.Optimal
+    assert solver.solve() == SolverStatus.Optimal
+    assert solver.retried_solves == 2
+
+
+def test_the_retry_has_what_is_left_of_the_time_limit() -> None:
+    # HiGHS's time limit counts all the solves of the model, on a clock that clearSolver
+    # keeps: the retry runs under the limit of the failed run, so it has what that run left.
+    model = script_lp_by_rows()
+    solver = HighspyMasterSolver(model)
+    patch_statuses(model, highspy.HighsModelStatus.kSolveError)
+    seen: list[tuple[float, float]] = []
+    patched_run = model.run
+
+    def run() -> Any:
+        seen.append((model.getOptionValue("time_limit")[1], model.getRunTime()))
+        return patched_run()
+
+    model.run = run
+    assert solver.solve(5.0) == SolverStatus.Optimal
+
+    (limit, clock), (retry_limit, retry_clock) = seen
+    assert retry_limit == limit < INFINITY
+    assert retry_clock >= clock
+
+
+def test_a_solve_that_fails_twice_is_other() -> None:
+    model = script_lp_by_rows()
+    solver = HighspyMasterSolver(model)
+    error = highspy.HighsModelStatus.kSolveError
+    calls = patch_statuses(model, error, error)
+    assert solver.solve() == SolverStatus.Other
+    assert calls.count("clearSolver") == 1 and solver.retried_solves == 1
+
+
+def test_a_run_that_highs_refuses_is_a_failed_solve() -> None:
+    model = script_lp_by_rows()
+    solver = HighspyMasterSolver(model)
+    real_run = model.run
+    refused = [True]
+
+    def run() -> Any:
+        if refused:
+            refused.pop()
+            return highspy.HighsStatus.kError
+
+        return real_run()
+
+    model.run = run
+    assert solver.solve() == SolverStatus.Optimal
+    assert solver.retried_solves == 1
+
+
+def test_the_integer_solve_is_not_solved_again() -> None:
+    model = script_lp_by_rows()
+    solver = HighspyMasterSolver(model)
+    calls = patch_statuses(model, highspy.HighsModelStatus.kSolveError)
+    assert solver.solve_integer() == SolverStatus.Other
+    assert calls == ["run presolve=choose"] and solver.retried_solves == 0
+
+
+def cover_mip(rows: int, columns: int, rows_per_column: int) -> tuple[Any, HighspyMasterSolver]:
+    """A random cover MIP: every row covered at least once by columns of
+    random costs, each in `rows_per_column` rows. The columns are generated ones, made
+    integer by the integer solve."""
+    rng = np.random.default_rng(1)
+    model = model_with_rows(np.ones(rows), np.full(rows, INFINITY))
+    solver = HighspyMasterSolver(model)
+    solver.add_columns(
+        1.0 + 100.0 * rng.random(columns),
+        np.arange(0, columns * rows_per_column + 1, rows_per_column, dtype=np.int64),
+        np.concatenate(
+            [rng.choice(rows, rows_per_column, replace=False) for _ in range(columns)]
+        ).astype(np.int64),
+        np.ones(columns * rows_per_column),
+    )
+    return model, solver
+
+
+def test_the_integer_solve_keeps_the_users_time_limit_after_lp_solves() -> None:
+    # A cover MIP that takes seconds, after LP solves that run HiGHS's clock: its MIP solver
+    # compares the user's time limit with a clock of its own, and the LP solves put that limit
+    # back.
+    model, solver = cover_mip(rows=300, columns=6000, rows_per_column=8)
+    model.setOptionValue("time_limit", 0.2)
+
+    for _ in range(10):
+        model.clearSolver()
+        assert solver.solve() == SolverStatus.Optimal
+
+    assert model.getRunTime() > 0.2
+
+    # It stops in about half a second, against over eight without the limit.
+    start = time.perf_counter()
+    assert solver.solve_integer() == SolverStatus.TimeLimit
+    assert time.perf_counter() - start < 3.0
+
+
+def test_an_integer_solve_stopped_by_its_time_limit_gives_its_best_solution() -> None:
+    # A cover MIP that takes seconds, stopped at once: without a solution, +inf, the minimum
+    # over nothing; given a starting solution (every column, a cover), that one. A start
+    # rather than a longer time limit: how soon HiGHS finds a first solution depends on the
+    # machine's load.
+    model, solver = cover_mip(rows=300, columns=6000, rows_per_column=8)
+    model.setOptionValue("time_limit", 0.0)
+    assert solver.solve_integer() == SolverStatus.TimeLimit
+    assert solver.objective() == math.inf
+
+    columns = model.getNumCol()
+    model.setSolution(columns, np.arange(columns, dtype=np.int32), np.ones(columns))
+    assert solver.solve_integer() == SolverStatus.TimeLimit
+    assert math.isfinite(solver.objective())
+    assert solver.objective() == pytest.approx(model.getInfo().objective_function_value)
+
+
+def test_ctrl_c_during_an_lp_solve_waits_for_its_end_and_leaves_the_model_working() -> None:
+    model, solver = cover_mip(rows=20, columns=60, rows_per_column=3)
+    handler = signal.getsignal(signal.SIGINT)
+
+    # Ctrl-C comes at the first simplex callback, from a handler of the user's: Python would
+    # raise it in that handler.
+    pressed: list[bool] = []
+
+    def press_ctrl_c(event: Any) -> None:
+        if not pressed:
+            pressed.append(True)
+            signal.raise_signal(signal.SIGINT)
+
+    model.cbSimplexInterrupt.subscribe(press_ctrl_c)
+
+    # HiGHS does not stop on it: the program gets it once the solve has returned.
+    with pytest.raises(KeyboardInterrupt):
+        solver.solve()
+
+    assert pressed
+    assert model.getModelStatus() == highspy.HighsModelStatus.kOptimal
+    assert signal.getsignal(signal.SIGINT) is handler
+
+    model.cbSimplexInterrupt.unsubscribe(press_ctrl_c)
+    assert solver.solve() == SolverStatus.Optimal
+
+
+def test_ctrl_c_during_an_integer_solve_waits_for_its_end_and_leaves_the_model_working() -> None:
+    model, solver = cover_mip(rows=20, columns=60, rows_per_column=3)
+    handler = signal.getsignal(signal.SIGINT)
+
+    # Ctrl-C comes at the first callback, from a handler of the user's.
+    pressed: list[bool] = []
+
+    def press_ctrl_c(event: Any) -> None:
+        if not pressed:
+            pressed.append(True)
+            signal.raise_signal(signal.SIGINT)
+
+    model.cbMipInterrupt.subscribe(press_ctrl_c)
+
+    # HiGHS does not stop on it: the program gets it once the solve has returned.
+    with pytest.raises(KeyboardInterrupt):
+        solver.solve_integer()
+
+    assert pressed
+    assert model.getModelStatus() == highspy.HighsModelStatus.kOptimal
+    assert signal.getsignal(signal.SIGINT) is handler
+
+    # An exception raised in a callback would have broken the model: every run would fail.
+    model.cbMipInterrupt.unsubscribe(press_ctrl_c)
+    assert solver.solve() == SolverStatus.Optimal
+    assert solver.solve_integer() == SolverStatus.Optimal
+
+
+# MARK: The options of a solve
+
+
+def test_an_lp_solve_sets_its_time_limit_and_the_integer_solve_nothing() -> None:
+    model = script_lp_by_rows()
+    model.setOptionValue("time_limit", 100.0)
+    model.setOptionValue("mip_rel_gap", 0.25)
+    solver = HighspyMasterSolver(model)
+    seen: list[dict[str, Any]] = []
+    real_run = model.run
+
+    def run() -> Any:
+        names = ("time_limit", "threads", "output_flag", "mip_rel_gap")
+        seen.append({name: model.getOptionValue(name)[1] for name in names})
+        return real_run()
+
+    model.run = run
+    assert solver.solve(5.0) == SolverStatus.Optimal
+    assert solver.solve_integer() == SolverStatus.Optimal
+    assert solver.solve() == SolverStatus.Optimal
+
+    relaxation, integer, unlimited = seen
+
+    # The time limit counts all the solves of the model: the time run already, plus the solve's.
+    assert 5.0 <= relaxation["time_limit"] <= 5.0 + model.getRunTime()
+    assert not relaxation["output_flag"]  # the user's log
+    assert integer["time_limit"] == 100.0
+    assert not integer["output_flag"]
+    assert integer["mip_rel_gap"] == 0.25
+    assert unlimited["time_limit"] == INFINITY and unlimited["threads"] == 0
+
+    assert model.getOptionValue("time_limit")[1] == 100.0
+    assert not model.getOptionValue("output_flag")[1]
+    assert model.getOptionValue("mip_rel_gap")[1] == 0.25
+
+
+def test_a_negative_time_limit_is_zero() -> None:
+    model = script_lp_by_rows()
+    solver = HighspyMasterSolver(model)
+    seen: list[float] = []
+    real_run = model.run
+
+    def run() -> Any:
+        seen.append(model.getOptionValue("time_limit")[1])
+        return real_run()
+
+    model.run = run
+    solver.solve(-3.0)
+    assert 0.0 <= seen[0] <= model.getRunTime()
+
+
+def test_the_dual_tolerance_is_the_models() -> None:
+    model = script_lp_by_rows()
+    solver = HighspyMasterSolver(model)
+    assert solver.solve() == SolverStatus.Optimal
+    assert solver.dual_tolerance() == 1e-7
+    model.setOptionValue("dual_feasibility_tolerance", 1e-6)
+    assert solver.dual_tolerance() == 1e-6
+
+
+# MARK: What the last solve gave
+
+
+def test_no_duals_before_a_solve() -> None:
+    solver = HighspyMasterSolver(script_lp_by_rows())
+
+    with pytest.raises(RuntimeError, match="gave no duals"):
+        solver.duals()
+
+
+def test_a_run_over_the_master_solver() -> None:
+    # The LP's rows and its columns, then a fleet row "at most 5 routes".
+    model = model_with_rows([2.0, 1.0, -INFINITY, -INFINITY], [2.0, INFINITY, 1.5, 5.0])
+    solver = HighspyMasterSolver(model)
+    add_columns(
+        solver,
+        [(1.0, [(0, 1.0), (2, 1.0)]), (3.0, [(0, 1.0), (1, 1.0)]), (1.0, [(1, 1.0), (2, 1.0)])],
+    )
+
+    # x4 lists row 0 twice, out of order: the model holds the sum, and the fleet row's 1.
+    x4 = make_path(0.5, [(1, 1.0), (0, 0.25), (0, 0.75)], 0.0)
+    loop = layer.ColumnGeneration(solver)
+    loop.add_pricer(offering_once(make_columns([x4])), 3)
+    result = loop.run()
+
+    assert result.status == layer.ColumnGenerationStatus.Optimal
+    (column,) = loop.columns
+    assert column.id == 3
+    assert entries(model)[:, column.id].tolist() == [1.0, 1.0, 0.0, 1.0]
+    assert result.objective == pytest.approx(1.0)
+
+
+def test_the_loop_takes_the_model_as_is() -> None:
+    # The script's LP, built by the user in highspy: its optimum is 3.75. A subclass of
+    # the user's is a highspy model too.
+    class UsersHighs(highspy.Highs):  # type: ignore[misc]
+        pass
+
+    for model in (new_model(), UsersHighs()):
+        model.setOptionValue("output_flag", False)
+        lower, upper = SCRIPT_ROWS
+        model.addRows(3, np.array(lower), np.array(upper), 0, [], [], [])
+        model.addCol(1.0, 0.0, INFINITY, 2, [0, 2], [1.0, 1.0])
+        model.addCol(3.0, 0.0, INFINITY, 2, [0, 1], [1.0, 1.0])
+        model.addCol(1.0, 0.0, INFINITY, 2, [1, 2], [1.0, 1.0])
+
+        loop = layer.ColumnGeneration(model)
+        loop.add_pricer(ScriptedPricer())
+        result = loop.run()
+        assert result.status == layer.ColumnGenerationStatus.Optimal
+        assert result.objective == pytest.approx(3.75)
+
+
+def test_the_class_is_the_one_of_the_package() -> None:
+    assert layer.HighspyMasterSolver is HighspyMasterSolver
+    assert issubclass(HighspyMasterSolver, layer.MasterSolver)
+    assert sys.modules["rcspp.column_generation"] is layer

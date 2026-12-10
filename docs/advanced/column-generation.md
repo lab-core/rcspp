@@ -6,7 +6,8 @@ title: Column Generation
 
 RCSPP arises naturally as the pricing subproblem in column-generation (CG)
 algorithms for vehicle routing and crew scheduling.  This page describes the
-full integration pattern.
+column generation package, then the parts it is built on, for a loop of your
+own.
 
 ## Concept
 
@@ -26,7 +27,236 @@ find only negative-RC columns.
 
 ---
 
-## Minimal Python CG loop
+## The column generation package
+
+`rcspp.column_generation` runs the whole loop: it solves the master LP, prices its duals on
+resource graphs, adds the columns found, and stops when no column improves.  The master is your
+own LP model, built in highspy or gurobipy; the package adds its columns and reads its duals.
+The sections after this one show the loop written by hand, with the library's parts.
+
+### A run
+
+Three customers of demands 4, 5 and 6, served by vehicles of capacity 11, at most 3 of them:
+
+```python
+import highspy
+import numpy as np
+
+from rcspp import presets
+from rcspp.column_generation import ColumnGeneration, GraphPricer, PricingStage
+from rcspp.graph import ResourceGraph
+
+demands = [4.0, 5.0, 6.0]
+distances = [
+    [0.0, 10.0, 10.0, 10.0],
+    [10.0, 0.0, 4.0, 5.0],
+    [10.0, 4.0, 0.0, 6.0],
+    [10.0, 5.0, 6.0, 0.0],
+]
+customers = len(demands)
+sink = customers + 1
+
+# The pricing graph: the depot is the source 0 and the sink 4.  An arc into customer j
+# covers the master's row j - 1.
+graph = ResourceGraph()
+presets.add_cost_resource(graph)
+presets.add_capacity_resource(graph, "real", 11.0)
+presets.add_elementary_resource(graph, "bitset", range(sink + 1))
+graph.add_node(0, source=True)
+
+for customer in range(1, customers + 1):
+    graph.add_node(customer)
+
+graph.add_node(sink, sink=True)
+
+for origin in range(customers + 1):
+    for destination in range(1, sink + 1):
+        place = 0 if destination == sink else destination
+
+        if place == origin:
+            continue
+
+        distance = distances[origin][place]
+        demand = 0.0 if destination == sink else demands[destination - 1]
+        rows = [] if destination == sink else [(destination - 1, 1.0)]
+        graph.add_arc((distance, demand, set()), origin, destination, distance, rows)
+
+# The master, your own LP: each customer served once (rows 0 to 2), at most 3 vehicles
+# (row 3), and a dear slack per customer, so that the first LP is feasible.
+model = highspy.Highs()
+model.setOptionValue("output_flag", False)
+model.addRows(customers, np.ones(customers), np.ones(customers), 0, [], [], [])
+model.addRow(0.0, 3.0, 0, [], [])
+
+for row in range(customers):
+    model.addCol(1000.0, 0.0, highspy.kHighsInf, 1, [row], [1.0])
+
+model.setOptionValue("time_limit", 60.0)  # for the integer solve
+
+cg = ColumnGeneration(model)
+pricer = GraphPricer(graph, [PricingStage("greedy"), PricingStage("simple")])
+cg.add_pricer(pricer, convexity_row=3)
+result = cg.run(solve_integer=True)
+
+print(result.status, result.objective)                  # Optimal 37.5
+print(result.integer_status, result.integer_objective)  # Optimal 44.0
+
+for column in cg.columns:
+    print(column.id, column.cost, column.path_node_ids)  # 3 24.0 [0, 1, 2, 4] ...
+```
+
+### The master: your model
+
+`ColumnGeneration(model)` takes a `highspy.Highs` or a `gurobipy.Model` as it is, and works on it
+through `HighspyMasterSolver` or `GurobipyMasterSolver` (`pip install rcspp[highspy]` or
+`rcspp[gurobipy]`).
+
+- **The rows are yours**, numbered from 0 in the model's order; a graph's arc rows refer to them.
+  Do not delete rows during a run.
+- **Your own variables** (starting columns, slacks, anything else) stay in the model, and the loop
+  ignores them: they are not in `cg.columns`, and the integer solve leaves them continuous.  The
+  first LP must be feasible: add starting columns or slacks, as above.
+- **An LP**: integer, semi-continuous and semi-integer variables are refused (and, for Gurobi, SOS
+  and general constraints), and the model must stay an LP during a run (see the integer solve
+  below).  A maximizing model works too (below).
+- **The options are yours**: an LP solve sets only its time limit, and puts yours back after it.
+  Gurobi's LP solves use primal simplex while `Method` is automatic.
+- **After the run**, the model holds the generated columns: continuous, or integer when the
+  integer solve came last.
+- **Ctrl-C** ends the run with `KeyboardInterrupt`.  Under HiGHS it waits for the end of the
+  current solve.
+
+### A maximizing model
+
+The package sees every model as a minimization: the master solver negates the costs of the
+columns it adds, the objective and the duals.  So the graph's arc costs are the negated profits, and `result.objective`,
+`result.integer_objective` and the column costs (`MasterColumn.cost`, the pricers' `ColumnArrays`)
+are the negated values of the model: a maximizing model whose own value is -4 gives
+`result.objective == 4.0`.  The results are not converted back.
+
+### Pricers and stages
+
+`cg.add_pricer(pricer, convexity_row=None)` adds a pricer; call it once per pricing problem
+(vehicle types, depots...).  A pricer's convexity row, if any, bounds how many of its paths the
+solution uses (row 3 above): each of its columns gets a 1 in that row, and the row's dual is the
+pricer's threshold.
+
+`GraphPricer(graph, stages)` prices a `ResourceGraph` whose arcs carry rows.  At each call it
+writes the reduced costs into the graph's cost component, then runs its stages from the first: it
+stops at the first stage that finds a path below the threshold, or whose search proves that none
+exists.  Order the stages from the cheapest to the most exact.  A stage is:
+
+- a `PricingStage(algorithm, params, direction)`: an algorithm with the arguments of
+  `ResourceGraph.solve`; a tabu stage needs a finite `params.max_iterations`;
+- or a function `stage(graph, request)` of yours, e.g. several calls of `solve`: it searches the
+  graph as the `StageRequest` asks and returns one of its `SolveResult`s.
+
+A stage proves that no path below the threshold exists, beyond those it returned, when its
+search's result says so (`SolveResult.proven`).  The engine sets it for every algorithm: a search
+is a proof when it finished and dropped no label that could hide a path.  So an exact search
+proves unless a limit cut it short, and a heuristic proves only when it ran out of paths to try: a
+dive that tried every path is a proof, one cut short by its budget is not, and neither is a tabu
+search once it made an arc tabu.  A function stage proves what the result it returns proves:
+return a result for the graph as the pricer gave it, since a search on a graph you changed proves
+nothing about the pricer's.  To decide the proof yourself, write your own pricer (below).
+
+`pricer.last_stage_index` tells which stage the last call ended with.
+
+### What a run proves and returns
+
+A run ends with one of these statuses (`ColumnGenerationStatus`):
+
+| status | meaning |
+|---|---|
+| `Optimal` | no pricer found a column, and every one proved that none exists: the LP is optimal |
+| `NotProven` | no pricer found a column, but some pricer did not prove it (a search cut short, a tabu search...) |
+| `RestrictedMasterInfeasible` | the master LP, with the columns it has, is infeasible: add starting columns or slacks |
+| `Unbounded` | the master LP is unbounded: look for a missing convexity row or bound |
+| `TimeLimit`, `IterationLimit` | `ColumnGenerationParams.timeout_s` or `max_iterations` was reached |
+| `Stopped` | `on_iteration` returned `True` (on an iteration that proved the LP optimal, the run is `Optimal`) |
+| `SolverError` | an LP solve failed for another reason |
+
+The result also gives `objective` (the last LP's value), `iterations` and `statistics`:
+`generated_columns`, and the times of the loop (`total_seconds`, without the integer solve), of
+the master solver's LP solves (`master_seconds`: the solves, the duals and objective read), of
+its adding the columns (`column_add_seconds`), of the pricers' calls (`pricing_seconds`), of the
+searches in them (`search_seconds`: the sum of their stages' time, 0 from a pricer without
+stages) and of the integer solve (`integer_seconds`, beside the total).  What the total leaves
+after the master, the column adds and the search is the loop's own work, the pricers' work
+around their searches, the `on_iteration` hook and the log.
+`cg.columns` lists the generated columns: each one's index in the model (`id`), its pricer, its
+cost and its path.
+
+`cg.run()` again goes on from the columns it has, e.g. after a change to the model or a pricer.
+
+### Following a run
+
+`ColumnGenerationParams(on_iteration=hook)` calls `hook(info)` after each iteration (an LP solve,
+then pricing and the columns added).  `info`, an `IterationInfo`, gives the LP value, the columns
+added and the total, the times, the duals, and what each pricer did (`PricerInfo`: its status, its
+columns, its best reduced cost, its time and its stages).  Returning `True` stops the run with the
+status `Stopped`, or `Optimal` when that iteration proved the LP optimal; change the model if you
+need to, then `run()` again.
+
+`ColumnGenerationParams(log_frequency=n)` logs a line when the run starts, every `n` iterations
+and at the end, and one before and after the integer solve, to the logger
+`rcspp.column_generation` at level INFO.
+
+### The integer solve
+
+`cg.run(solve_integer=True)` solves the model once more after the loop, however it ended, with
+the generated columns integer, and gives `integer_status` and `integer_objective`: the value of
+the best solution found, whatever the status (a solve stopped by its time limit usually has one),
+`None` when it found none; the model holds the solution.  It is a heuristic: the best plan may need
+columns the loop never generated.  The solve runs under the model's own settings, so set a time
+limit on the model first.  Only the generated columns become integer: mark your own variables
+yourself if they must be, after the last `run()`, since the model must stay an LP during a run.
+Mark them continuous again before running again: an LP solve that finds a variable integer (yours,
+or a generated column you marked through `cg.columns`) raises a `ValueError`.  Under HiGHS that
+solve first runs as a MIP, within the run's time limit, however long that takes: checking before
+each LP solve would copy the model every time.  The next LP solve makes the generated columns
+continuous again.
+
+### Your own master solver or pricer
+
+Another LP solver plugs in as a `MasterSolver` subclass: `add_columns(costs, starts, row_indices,
+values)` (columns in compressed sparse column form, returning the first new column's index),
+`solve(timeout_s)`, `duals()` and `objective()`; `dual_tolerance()` and `solve_integer()` are
+optional.  After `solve_integer()`, `objective()` gives the best solution's value whatever the
+status, or `math.inf` when there is none.  The master is seen as a minimization, with the duals as
+`d(objective)/d(rhs)`: `>= 0` on a `>=` row, `<= 0` on a `<=` row.  Pass it to `ColumnGeneration`
+in place of the model.
+
+A pricer of your own subclasses `Pricer`: `price(duals, request)` returns a `PricingResult` with
+its columns as a `ColumnArrays` (built from numpy arrays: `ColumnArrays(costs, reduced_costs,
+starts, row_indices, values)`) and `proved=True` when it proves that no column below
+`request.reduced_cost_threshold` exists beyond those returned.  Only `PricingResult.proved`
+counts: `ColumnArrays(proven=...)` is information, which the loop never reads.  The reduced costs
+leave out the convexity dual, which the threshold already holds.  It can still search a graph with the engine,
+and give the proof its own rule:
+
+```python
+from rcspp.column_generation import Pricer, PricingRequest, PricingResult
+
+
+class MyPricer(Pricer):
+    def __init__(self, graph):
+        self.graph = graph
+
+    def price(self, duals, request=PricingRequest()):
+        self.graph.update_reduced_costs(duals, 0)
+        searched = self.graph.solve("simple", request.reduced_cost_threshold)
+        columns = searched.column_arrays(request.reduced_cost_threshold)
+        return PricingResult(columns=columns, proved=searched.proven and my_own_rule())
+```
+
+---
+
+## Your own loop
+
+The package is built on the parts below; use them directly for a loop of your own.
+
+### Minimal Python CG loop
 
 ```python
 import math
@@ -77,7 +307,7 @@ while True:
 
 ---
 
-## `PricingPool` — column pool with activity tracking
+### `PricingPool` — column pool with activity tracking
 
 For large CG applications, reusing previously found columns across iterations
 is critical.  `PricingPool` manages the column pool and exposes fast
@@ -112,7 +342,7 @@ while True:
     duals = np.array(master.solve_and_get_duals())
 ```
 
-### B&B node filtering
+#### B&B node filtering
 
 At each branch-and-bound node, certain arcs are forbidden.  Create a
 `FilteredPricingPool` view instead of rebuilding the pool:
@@ -122,7 +352,7 @@ node_pool = pool.new_filter(forbidden_arc_ids=[forbidden_arc])
 ids, rcs = node_pool.price(duals)
 ```
 
-### Cleanup
+#### Cleanup
 
 ```python
 # Remove columns that have not been used recently
@@ -134,7 +364,7 @@ pool.global_remove_if(lambda col_id, sol, act: act.age > 100)
 
 ---
 
-## Cross-process parallel pricing
+### Cross-process parallel pricing
 
 For parallel B&B or multi-commodity CG, share the column pool across
 processes using shared memory:

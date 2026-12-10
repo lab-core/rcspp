@@ -1,0 +1,1102 @@
+#  Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment
+#  and contributors.
+#  SPDX-License-Identifier: MIT
+"""The pure-Python column generation loop over master solvers and pricers written in
+Python (the cases of the example's test_cpp_column_generation.py), its options and its
+results."""
+
+import gc
+import logging
+import math
+import os
+import re
+import sys
+import time
+from dataclasses import FrozenInstanceError, replace
+from types import SimpleNamespace
+from typing import Any, cast
+
+import numpy as np
+import pytest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from column_generation_fakes import (  # noqa: E402
+    Path,
+    ScriptedMasterSolver,
+    ScriptedPricer,
+    add_columns,
+    make_columns,
+    make_path,
+    proven_none,
+)
+
+from rcspp.column_generation import (  # noqa: E402
+    ColumnArrays,
+    ColumnGeneration,
+    ColumnGenerationParams,
+    ColumnGenerationResult,
+    ColumnGenerationStatus,
+    GraphPricer,
+    IterationInfo,
+    MasterSolver,
+    PricingRequest,
+    PricingResult,
+    PricingStatus,
+    SolverStatus,
+    Statistics,
+)
+from rcspp.column_generation.types import FloatArray  # noqa: E402
+from rcspp.graph import ResourceGraph  # noqa: E402
+from rcspp.resource import (  # noqa: E402
+    AdditionExtensionFunction,
+    TrivialFeasibilityFunction,
+    ValueCostFunction,
+    ValueDominanceFunction,
+)
+
+PATH_COST = 10.0
+
+# The cost of the user's own variable that covers a row before any path does.
+START_COST = 1e4
+
+
+class CoverOneRow:
+    """The smallest master with a real choice: one row "cover >= 1", covered at first by a
+    variable of the user's model (which the master does not see); the pricer offers one path
+    of cost 10 covering it while its dual is above 10 and the path is allowed.
+
+    Before the path is in, the LP pays the user's variable; once it is, it costs 10.
+    """
+
+    def __init__(self, solver: ScriptedMasterSolver | None = None) -> None:
+        self.solver = solver if solver else ScriptedMasterSolver()
+        self.solver.make_rows(1, 1.0)
+        self.pricer = PricerWithPath(self)
+        self.path_allowed = True
+        self.solver.on_solve = self.solve
+
+    def loop(self, params: ColumnGenerationParams = ColumnGenerationParams()) -> ColumnGeneration:
+        """A loop over the toy's master, with its pricer."""
+        loop = ColumnGeneration(self.solver, params)
+        loop.add_pricer(self.pricer)
+        return loop
+
+    @staticmethod
+    def solve(lp: ScriptedMasterSolver) -> SolverStatus:
+        has_path = len(lp.columns) > 0
+        lp.objective_value = PATH_COST if has_path else START_COST
+        lp.dual_values = [lp.objective_value]
+        return SolverStatus.Optimal
+
+
+class PricerWithPath(ScriptedPricer):
+    """The pricer of CoverOneRow."""
+
+    def __init__(self, toy: CoverOneRow) -> None:
+        super().__init__(self.respond_with_path)
+        self.toy = toy
+
+    def respond_with_path(self, duals: FloatArray, request: PricingRequest) -> PricingResult:
+        result = proven_none()
+        reduced_cost = PATH_COST - float(duals[0])
+
+        if self.toy.path_allowed and reduced_cost < request.reduced_cost_threshold:
+            result.columns = make_columns([make_path(PATH_COST, [(0, 1.0)], reduced_cost)])
+
+        return result
+
+
+class MisbehavingMasterSolver(ScriptedMasterSolver):
+    """A scripted master solver whose duals can be replaced by a wrong answer."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.duals_answer: Any = None
+
+    def duals(self) -> FloatArray:
+        return super().duals() if self.duals_answer is None else self.duals_answer
+
+
+def run_with_answer(answer: PricingResult) -> ColumnGenerationResult:
+    """A run over one row whose pricer always gives `answer`."""
+    solver = ScriptedMasterSolver()
+    cg = ColumnGeneration(solver)
+    solver.make_rows(1, 1.0)
+    cg.add_pricer(ScriptedPricer(lambda duals, request: answer))
+    return cg.run()
+
+
+# MARK: The loop
+
+
+def test_converges_to_the_path() -> None:
+    toy = CoverOneRow()
+    result = toy.loop().run()
+
+    assert result.status == ColumnGenerationStatus.Optimal
+    assert result.iterations == 2
+    assert result.objective == PATH_COST
+    assert result.statistics.generated_columns == 1
+    assert result.statistics.total_seconds >= 0.0
+
+    # The rows are the model's; the columns came through add_columns.
+    assert toy.solver.lower == [1.0] and toy.solver.upper == [math.inf]
+    assert toy.solver.columns == [(0, PATH_COST, [(0, 1.0)])]
+
+    # No convexity row: the threshold is minus the reduced-cost tolerance.
+    assert len(toy.pricer.requests) == 2
+    assert toy.pricer.requests[0].reduced_cost_threshold == -1e-9
+    assert toy.pricer.seen_duals[0].dtype == np.float64
+    assert toy.pricer.seen_duals[1].tolist() == [PATH_COST]
+
+
+def test_threshold_includes_the_convexity_dual() -> None:
+    solver = ScriptedMasterSolver()
+    cg = ColumnGeneration(solver)
+    solver.make_rows(1, 1.0)
+    pricer = ScriptedPricer()
+    assert cg.add_pricer(pricer, solver.convexity_row(4.0)) == 0
+    assert solver.upper == [math.inf, 4.0]
+
+    def solve(lp: ScriptedMasterSolver) -> SolverStatus:
+        lp.dual_values = [12.0, 3.0]
+        return SolverStatus.Optimal
+
+    solver.on_solve = solve
+    cg.run()
+
+    assert pricer.requests[0].reduced_cost_threshold == pytest.approx(3.0 - 1e-9)
+    assert pricer.seen_duals[0].tolist() == [12.0, 3.0]
+
+
+def test_the_iteration_hook_keeps_what_it_is_given() -> None:
+    toy = CoverOneRow()
+    seen: list[IterationInfo] = []
+    params = ColumnGenerationParams(on_iteration=seen.append)
+    toy.loop(params).run()
+
+    assert [info.iteration for info in seen] == [1, 2]
+    assert [info.new_columns for info in seen] == [1, 0]
+    assert [info.total_columns for info in seen] == [1, 1]
+    assert seen[1].objective == PATH_COST
+    assert seen[1].elapsed_seconds >= seen[0].elapsed_seconds >= 0.0
+
+    with pytest.raises(AttributeError):
+        seen[0].iteration = 5  # type: ignore[misc]
+
+
+def test_the_iteration_hook_can_stop_the_run() -> None:
+    # The hook stops the first run once; the second runs to the end.
+    toy = CoverOneRow()
+    stops = [True]
+    loop = toy.loop(ColumnGenerationParams(on_iteration=lambda info: bool(stops and stops.pop())))
+    result = loop.run()
+
+    # Stopped after the first complete iteration: its column is in, not yet solved over.
+    assert result.status == ColumnGenerationStatus.Stopped
+    assert result.iterations == 1 and result.objective == START_COST
+    assert len(loop.columns) == 1
+
+    # Run again: it goes on from that column.
+    result = loop.run()
+    assert result.status == ColumnGenerationStatus.Optimal and result.objective == PATH_COST
+    assert len(loop.columns) == 1
+
+
+@pytest.mark.parametrize(
+    ("proved", "status"),
+    [(True, ColumnGenerationStatus.Optimal), (False, ColumnGenerationStatus.Stopped)],
+)
+def test_the_hook_stopping_the_iteration_without_columns_keeps_its_proof(
+    proved: bool, status: ColumnGenerationStatus
+) -> None:
+    # The second iteration finds no column, and proves it or not; the hook stops it.
+    toy = CoverOneRow()
+
+    def respond(duals: FloatArray, request: PricingRequest) -> PricingResult:
+        result = toy.pricer.respond_with_path(duals, request)
+        result.proved = result.proved and proved
+        return result
+
+    toy.pricer.respond = respond
+    loop = toy.loop(ColumnGenerationParams(on_iteration=lambda info: info.new_columns == 0))
+    result = loop.run()
+
+    assert result.status == status
+    assert result.iterations == 2 and result.objective == PATH_COST
+
+
+@pytest.mark.parametrize("answer", [None, False, 1, "yes"])
+def test_only_true_stops_the_run(answer: Any) -> None:
+    toy = CoverOneRow()
+    result = toy.loop(ColumnGenerationParams(on_iteration=lambda info: answer)).run()
+    assert result.status == ColumnGenerationStatus.Optimal and result.iterations == 2
+
+
+def test_the_iteration_limit_stops_the_run() -> None:
+    toy = CoverOneRow()
+    result = toy.loop(ColumnGenerationParams(max_iterations=1)).run()
+
+    assert result.status == ColumnGenerationStatus.IterationLimit
+    assert result.iterations == 1
+
+
+def test_no_iteration_allowed_solves_nothing() -> None:
+    toy = CoverOneRow()
+    result = toy.loop(ColumnGenerationParams(max_iterations=0)).run()
+    assert result.status == ColumnGenerationStatus.IterationLimit
+    assert result.iterations == 0 and toy.solver.solve_calls == []
+
+
+def test_timers_measure_the_lp_solves_and_the_pricing() -> None:
+    def slow(lp: ScriptedMasterSolver) -> SolverStatus:
+        time.sleep(0.02)
+        return CoverOneRow.solve(lp)
+
+    def slow_pricing(duals: FloatArray, request: PricingRequest) -> PricingResult:
+        time.sleep(0.02)
+        return toy.pricer.respond_with_path(duals, request)
+
+    toy = CoverOneRow()
+    toy.solver.on_solve = slow
+    toy.pricer.respond = slow_pricing
+
+    # Two iterations: each solves and prices once.
+    statistics = toy.loop().run().statistics
+
+    assert 0.04 <= statistics.master_seconds <= statistics.total_seconds
+    assert 0.04 <= statistics.pricing_seconds <= statistics.total_seconds
+
+
+def test_the_default_run_has_no_limit() -> None:
+    params = ColumnGenerationParams()
+    assert params.max_iterations == math.inf and params.timeout_s == math.inf
+    toy = CoverOneRow()
+    toy.loop().run()
+    assert toy.solver.solve_calls[0] == math.inf
+    assert toy.pricer.requests[0].timeout_s == math.inf
+
+
+def test_the_time_left_caps_the_lp_solves_and_the_pricing() -> None:
+    toy = CoverOneRow()
+    toy.loop(ColumnGenerationParams(timeout_s=30.0)).run()
+
+    assert 29.0 < toy.solver.solve_calls[0] <= 30.0
+    assert 29.0 < toy.pricer.requests[0].timeout_s <= 30.0
+
+
+def test_the_pricing_gets_the_time_the_lp_solve_left(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A clock that each LP solve moves 10 seconds on.
+    clock = [0.0]
+
+    def slow(lp: ScriptedMasterSolver) -> SolverStatus:
+        clock[0] += 10.0
+        return CoverOneRow.solve(lp)
+
+    module = sys.modules[ColumnGeneration.__module__]
+    monkeypatch.setattr(module, "time", SimpleNamespace(perf_counter=lambda: clock[0]))
+    toy = CoverOneRow()
+    toy.solver.on_solve = slow
+    toy.loop(ColumnGenerationParams(timeout_s=30.0)).run()
+
+    assert toy.solver.solve_calls[0] == 30.0
+    assert toy.pricer.requests[0].timeout_s == 20.0
+
+
+def test_a_run_without_time_stops_before_the_first_solve() -> None:
+    toy = CoverOneRow()
+    result = toy.loop(ColumnGenerationParams(timeout_s=0.0)).run()
+
+    assert result.status == ColumnGenerationStatus.TimeLimit
+    assert result.iterations == 0 and result.objective is None
+    assert toy.solver.solve_calls == []
+
+
+def test_pricing_cut_short_by_the_time_limit_is_a_time_limit() -> None:
+    solver = ScriptedMasterSolver()
+    cg = ColumnGeneration(solver, ColumnGenerationParams(timeout_s=0.05))
+    solver.make_rows(1, 1.0)
+
+    def out_of_time(duals: FloatArray, request: PricingRequest) -> PricingResult:
+        time.sleep(request.timeout_s + 0.01)
+        return PricingResult(status=PricingStatus.SolverLimit)
+
+    cg.add_pricer(ScriptedPricer(out_of_time))
+    result = cg.run()
+    assert result.status == ColumnGenerationStatus.TimeLimit
+
+
+@pytest.mark.parametrize(
+    ("solver_status", "run_status"),
+    [
+        (SolverStatus.Infeasible, ColumnGenerationStatus.RestrictedMasterInfeasible),
+        (SolverStatus.Unbounded, ColumnGenerationStatus.Unbounded),
+        (SolverStatus.TimeLimit, ColumnGenerationStatus.TimeLimit),
+        (SolverStatus.Other, ColumnGenerationStatus.SolverError),
+    ],
+)
+def test_a_failed_lp_solve_ends_the_run(
+    solver_status: SolverStatus, run_status: ColumnGenerationStatus
+) -> None:
+    toy = CoverOneRow()
+    toy.solver.on_solve = lambda lp: solver_status
+    result = toy.loop().run()
+
+    assert result.status == run_status
+    assert result.iterations == 0 and result.objective is None
+    assert toy.pricer.requests == []
+
+
+def test_a_status_that_is_not_a_solver_status_is_refused() -> None:
+    toy = CoverOneRow()
+    not_a_status: Any = 1
+    toy.solver.on_solve = lambda lp: not_a_status
+    message = "^MasterSolver.solve: expected a SolverStatus, got int$"
+
+    with pytest.raises(TypeError, match=message):
+        toy.loop().run()
+
+
+def test_an_infeasible_start_is_left_as_it_is() -> None:
+    solver = ScriptedMasterSolver()
+    cg = ColumnGeneration(solver)
+    solver.make_rows(1, 1.0)
+    cg.add_pricer(ScriptedPricer())
+    solver.on_solve = lambda lp: SolverStatus.Infeasible
+    result = cg.run()
+
+    assert result.status == ColumnGenerationStatus.RestrictedMasterInfeasible
+    assert solver.columns == []
+
+
+def test_a_starting_column_of_the_users_is_kept() -> None:
+    # A variable of the user's model, cheaper than theirs at the start: not the loop's.
+    toy = CoverOneRow()
+    add_columns(toy.solver, [(12.0, [(0, 1.0)])])
+
+    def solve(lp: ScriptedMasterSolver) -> SolverStatus:
+        cheaper = len(lp.columns) > 1
+        lp.objective_value = PATH_COST if cheaper else 12.0
+        lp.dual_values = [lp.objective_value]
+        return SolverStatus.Optimal
+
+    toy.solver.on_solve = solve
+    loop = toy.loop()
+    result = loop.run()
+
+    assert result.status == ColumnGenerationStatus.Optimal and result.objective == PATH_COST
+    assert len(toy.solver.columns) == 2 and [column.id for column in loop.columns] == [1]
+
+
+def test_the_reduced_cost_tolerance_is_never_below_the_solvers() -> None:
+    toy = CoverOneRow()
+    toy.solver.dual_tolerance_value = 1e-3
+    toy.loop().run()
+    assert toy.pricer.requests[0].reduced_cost_threshold == -1e-3
+
+    # A tolerance above the solver's is kept.
+    toy = CoverOneRow()
+    toy.solver.dual_tolerance_value = 1e-6
+    toy.loop(ColumnGenerationParams(reduced_cost_tolerance=1e-4)).run()
+    assert toy.pricer.requests[0].reduced_cost_threshold == -1e-4
+
+
+def test_the_default_params_are_filled_in() -> None:
+    toy = CoverOneRow()
+    loop = toy.loop()
+    assert loop.params.reduced_cost_tolerance == 1e-9
+    assert loop.params.on_iteration is None
+
+
+def test_the_loop_keeps_the_params_it_was_given() -> None:
+    toy = CoverOneRow()
+    params = ColumnGenerationParams(max_iterations=1, reduced_cost_tolerance=1e-4)
+    loop = toy.loop(params)
+
+    # Frozen: a changed copy is another set of params, which the loop does not see.
+    with pytest.raises(FrozenInstanceError):
+        params.max_iterations = 5  # type: ignore[misc]
+
+    assert replace(params, max_iterations=5).max_iterations == 5
+    assert loop.params == params
+    assert loop.run().status == ColumnGenerationStatus.IterationLimit
+    assert toy.pricer.requests[0].reduced_cost_threshold == -1e-4
+
+
+def test_a_second_run_continues_from_the_columns_it_has() -> None:
+    toy = CoverOneRow()
+    loop = toy.loop()
+    loop.run()
+    result = loop.run()
+
+    assert result.status == ColumnGenerationStatus.Optimal
+    assert result.iterations == 1 and result.statistics.generated_columns == 0
+    assert len(toy.solver.columns) == 1
+
+
+# MARK: What proves convergence
+
+
+def test_proved_decides_whatever_the_status() -> None:
+    assert run_with_answer(proven_none()).status == ColumnGenerationStatus.Optimal
+
+    for status in PricingStatus:
+        result = run_with_answer(PricingResult(proved=True, status=status))
+        assert result.status == ColumnGenerationStatus.Optimal
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        PricingResult(proved=True, status=PricingStatus.Infeasible),
+        PricingResult(proved=True, status=PricingStatus.NotApplicable),
+    ],
+)
+def test_a_second_pricer_without_a_path_does_not_block_the_proof(answer: PricingResult) -> None:
+    toy = CoverOneRow()
+    loop = toy.loop()
+    loop.add_pricer(ScriptedPricer(lambda duals, request: answer))
+    result = loop.run()
+    assert result.status == ColumnGenerationStatus.Optimal and result.objective == PATH_COST
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [PricingResult(status=status) for status in PricingStatus] + [PricingResult()],
+)
+def test_a_status_without_proved_proves_nothing(answer: PricingResult) -> None:
+    result = run_with_answer(answer)
+    assert result.status == ColumnGenerationStatus.NotProven
+
+
+def test_every_pricer_is_priced_and_all_must_prove() -> None:
+    solver = ScriptedMasterSolver()
+    cg = ColumnGeneration(solver)
+    solver.make_rows(2, 1.0)
+    proving, unproven = ScriptedPricer(), ScriptedPricer(lambda duals, request: PricingResult())
+    cg.add_pricer(proving, solver.convexity_row(3.0))
+    cg.add_pricer(unproven)
+    solver.dual_values = [0.0, 0.0, 5.0]
+    result = cg.run()
+
+    assert result.status == ColumnGenerationStatus.NotProven
+    assert len(proving.requests) == 1 and len(unproven.requests) == 1
+
+    # Each pricer's threshold has its own convexity dual: the second has none.
+    assert proving.requests[0].reduced_cost_threshold == pytest.approx(5.0 - 1e-9)
+    assert unproven.requests[0].reduced_cost_threshold == pytest.approx(-1e-9)
+
+
+def test_the_columns_found_go_to_the_pricer_that_found_them() -> None:
+    solver = ScriptedMasterSolver()
+    cg = ColumnGeneration(solver)
+    solver.make_rows(2, 1.0)
+    first_path, second_path = make_path(3.0, [(0, 1.0)], -1.0), make_path(4.0, [(1, 1.0)], -1.0)
+    once = {"first": True, "second": True}
+
+    def respond(name: str, path: Any) -> Any:
+        def price(duals: FloatArray, request: PricingRequest) -> PricingResult:
+            result = proven_none()
+
+            if once[name]:
+                once[name] = False
+                result.columns = make_columns([path])
+
+            return result
+
+        return price
+
+    cg.add_pricer(ScriptedPricer(respond("first", first_path)), solver.convexity_row(1.0))
+    cg.add_pricer(ScriptedPricer(respond("second", second_path)))
+    result = cg.run()
+
+    assert result.iterations == 2 and result.statistics.generated_columns == 2
+
+    # Only the first pricer has a convexity row, which the master fills in its columns.
+    assert [(column.cost, column.entries) for column in solver.columns] == [
+        (3.0, [(0, 1.0), (2, 1.0)]),
+        (4.0, [(1, 1.0)]),
+    ]
+    assert [(column.pricer, column.id) for column in cg.columns] == [(0, 0), (1, 1)]
+
+
+# MARK: The integer solve
+
+
+class WithoutIntegerSolve(ScriptedMasterSolver):
+    """A scripted master solver that keeps MasterSolver's solve_integer, which has
+    none."""
+
+    solve_integer = MasterSolver.solve_integer
+
+
+class SlowIntegerSolve(ScriptedMasterSolver):
+    """A scripted master solver whose integer solve takes :attr:`SECONDS`."""
+
+    SECONDS = 0.05
+
+    def solve_integer(self) -> SolverStatus:
+        time.sleep(self.SECONDS)
+        return super().solve_integer()
+
+
+def test_the_time_of_the_integer_solve_is_counted() -> None:
+    toy = CoverOneRow(SlowIntegerSolve())
+    start = time.perf_counter()
+    result = toy.loop().run(solve_integer=True)
+    wall_seconds = time.perf_counter() - start
+    statistics = result.statistics
+
+    # In its own time, beside the loop's: the total leaves the integer solve out.
+    assert statistics.integer_seconds >= SlowIntegerSolve.SECONDS
+    loop_seconds = statistics.master_seconds + statistics.column_add_seconds
+    assert statistics.total_seconds >= loop_seconds + statistics.pricing_seconds
+    assert statistics.master_seconds < SlowIntegerSolve.SECONDS
+    assert statistics.total_seconds + statistics.integer_seconds <= wall_seconds
+
+
+def test_without_the_flag_there_is_no_integer_solve() -> None:
+    toy = CoverOneRow()
+    result = toy.loop().run()
+
+    assert toy.solver.integer_calls == 0
+    assert result.integer_status is None and result.integer_objective is None
+    assert result.statistics.integer_seconds == 0.0
+
+
+def test_the_integer_solve_follows_the_loop() -> None:
+    toy = CoverOneRow()
+    toy.solver.integer_objective = 12.0
+    result = toy.loop().run(solve_integer=True)
+
+    # The loop's result is the LP's; the integer solve's comes beside it.
+    assert result.status == ColumnGenerationStatus.Optimal and result.objective == PATH_COST
+    assert result.integer_status == SolverStatus.Optimal and result.integer_objective == 12.0
+    assert toy.solver.integer_calls == 1 and len(toy.solver.solve_calls) == 2
+
+    statistics = result.statistics
+    assert 0.0 <= statistics.integer_seconds <= statistics.total_seconds
+
+
+def test_the_integer_solve_runs_however_the_loop_ended() -> None:
+    toy = CoverOneRow()
+    result = toy.loop(ColumnGenerationParams(max_iterations=0)).run(solve_integer=True)
+
+    assert result.status == ColumnGenerationStatus.IterationLimit
+    assert result.integer_status == SolverStatus.Optimal and toy.solver.integer_calls == 1
+
+
+def test_an_integer_solve_stopped_by_its_time_limit_gives_its_best_solution() -> None:
+    toy = CoverOneRow()
+    toy.solver.integer_status = SolverStatus.TimeLimit
+    toy.solver.integer_objective = 12.0
+    result = toy.loop().run(solve_integer=True)
+
+    assert result.integer_status == SolverStatus.TimeLimit and result.integer_objective == 12.0
+
+
+@pytest.mark.parametrize("status", [SolverStatus.TimeLimit, SolverStatus.Infeasible])
+def test_an_integer_solve_without_a_solution_gives_no_objective(status: SolverStatus) -> None:
+    # The master solver's objective is +inf without a solution, the minimum over nothing.
+    toy = CoverOneRow()
+    toy.solver.integer_status = status
+    toy.solver.integer_objective = math.inf
+    result = toy.loop().run(solve_integer=True)
+
+    assert result.integer_status == status and result.integer_objective is None
+
+
+def test_the_flag_without_an_integer_solve_fails_before_the_loop() -> None:
+    toy = CoverOneRow(WithoutIntegerSolve())
+    message = (
+        "^ColumnGeneration.run: solve_integer=True needs an integer solve, and "
+        "WithoutIntegerSolve does not override MasterSolver.solve_integer$"
+    )
+
+    with pytest.raises(NotImplementedError, match=message):
+        toy.loop().run(solve_integer=True)
+
+    assert toy.solver.solve_calls == []
+
+
+def test_an_integer_status_that_is_not_a_solver_status_is_refused() -> None:
+    toy = CoverOneRow()
+    toy.solver.integer_status = cast(Any, "Optimal")
+    message = "^MasterSolver.solve_integer: expected a SolverStatus, got str$"
+
+    with pytest.raises(TypeError, match=message):
+        toy.loop().run(solve_integer=True)
+
+
+def test_the_log_shows_the_integer_solve_start_and_end(caplog: pytest.LogCaptureFixture) -> None:
+    toy = CoverOneRow()
+    toy.solver.integer_objective = 12.0
+
+    with caplog.at_level(logging.INFO, logger="rcspp.column_generation"):
+        toy.loop(ColumnGenerationParams(log_frequency=1)).run(solve_integer=True)
+
+    # The end of the loop, then the integer solve's start and end.
+    *_, end, started, ended = (record.getMessage() for record in caplog.records)
+    assert end.startswith("Optimal after 2 iterations")
+    assert started == "integer solve started: 1 generated columns"
+    assert re.fullmatch(r"integer solve Optimal, \d+\.\d\d s, value 12", ended)
+
+
+# MARK: Errors
+
+
+def test_a_python_exception_leaves_run() -> None:
+    toy = CoverOneRow()
+
+    def respond(duals: FloatArray, request: PricingRequest) -> PricingResult:
+        raise ValueError("pricing failed")
+
+    toy.pricer.respond = respond
+
+    with pytest.raises(ValueError, match="pricing failed"):
+        toy.loop().run()
+
+
+def test_a_hook_exception_leaves_run() -> None:
+    toy = CoverOneRow()
+
+    def on_iteration(info: IterationInfo) -> None:
+        raise KeyError("hook")
+
+    with pytest.raises(KeyError):
+        toy.loop(ColumnGenerationParams(on_iteration=on_iteration)).run()
+
+
+def test_ctrl_c_in_pricing_stops_the_run() -> None:
+    toy = CoverOneRow()
+
+    def interrupted(duals: FloatArray, request: PricingRequest) -> PricingResult:
+        raise KeyboardInterrupt
+
+    toy.pricer.respond = interrupted
+
+    with pytest.raises(KeyboardInterrupt):
+        toy.loop().run()
+
+
+def test_ctrl_c_in_an_lp_solve_stops_the_run() -> None:
+    toy = CoverOneRow()
+
+    def interrupted(lp: ScriptedMasterSolver) -> SolverStatus:
+        raise KeyboardInterrupt
+
+    toy.solver.on_solve = interrupted
+
+    with pytest.raises(KeyboardInterrupt):
+        toy.loop().run()
+
+
+def test_duals_of_the_wrong_shape_are_refused() -> None:
+    solver = MisbehavingMasterSolver()
+    toy = CoverOneRow(solver)
+    solver.duals_answer = np.zeros((1, 1))
+
+    with pytest.raises(ValueError, match="^MasterSolver.duals: expected one value per row$"):
+        toy.loop().run()
+
+
+def test_duals_that_are_not_numbers_are_refused() -> None:
+    solver = MisbehavingMasterSolver()
+    toy = CoverOneRow(solver)
+    solver.duals_answer = ["not a number"]
+
+    with pytest.raises(ValueError, match="could not convert"):
+        toy.loop().run()
+
+
+def test_duals_as_a_list_reach_the_pricers_as_an_array() -> None:
+    solver = MisbehavingMasterSolver()
+    toy = CoverOneRow(solver)
+    solver.duals_answer = [PATH_COST]
+    toy.loop().run()
+    assert toy.pricer.seen_duals[0].dtype == np.float64
+
+
+def test_wrong_types_are_refused() -> None:
+    not_a_solver: Any = object()
+
+    with pytest.raises(
+        TypeError, match="expected a highspy.Highs, a gurobipy.Model or a MasterSolver, got object"
+    ):
+        ColumnGeneration(not_a_solver)
+
+    with pytest.raises(TypeError, match="expected ColumnGenerationParams"):
+        ColumnGeneration(ScriptedMasterSolver(), None)  # type: ignore[arg-type]
+
+
+def test_the_loop_keeps_its_master_solver_and_pricers_alive() -> None:
+    calls: list[str] = []
+
+    def solve(lp: ScriptedMasterSolver) -> SolverStatus:
+        calls.append("solve")
+        return SolverStatus.Optimal
+
+    def price(duals: FloatArray, request: PricingRequest) -> PricingResult:
+        calls.append("price")
+        return proven_none()
+
+    def build() -> ColumnGeneration:
+        solver = ScriptedMasterSolver()
+        solver.on_solve = solve
+        cg = ColumnGeneration(solver)
+        solver.make_rows(1, 1.0)
+        cg.add_pricer(ScriptedPricer(price))
+        return cg
+
+    loop = build()
+    gc.collect()
+    result = loop.run()
+    assert result.status == ColumnGenerationStatus.Optimal
+    assert calls == ["solve", "price"]
+
+
+# MARK: Params and results
+
+
+def test_params_read_back_and_change_by_copy() -> None:
+    params = ColumnGenerationParams(max_iterations=5, timeout_s=60.0)
+    assert (params.max_iterations, params.timeout_s) == (5, 60.0)
+    seen: list[IterationInfo] = []
+    changed = replace(
+        params,
+        max_iterations=7,
+        reduced_cost_tolerance=1e-6,
+        on_iteration=seen.append,
+    )
+    assert changed.max_iterations == 7 and changed.timeout_s == 60.0
+    assert changed.reduced_cost_tolerance == 1e-6
+    assert callable(changed.on_iteration)
+    assert params.max_iterations == 5 and params.on_iteration is None
+
+
+def test_the_defaults_of_the_params() -> None:
+    params = ColumnGenerationParams()
+    assert params.max_iterations == math.inf and params.timeout_s == math.inf
+    assert params.reduced_cost_tolerance == 1e-9
+    assert params.on_iteration is None
+
+    with pytest.raises(TypeError):
+        ColumnGenerationParams(5)  # type: ignore[call-arg]  # pyright: ignore[reportCallIssue]
+
+
+def test_the_statistics_and_the_result_are_frozen_records() -> None:
+    result = ColumnGenerationResult(
+        status=ColumnGenerationStatus.Optimal,
+        objective=3.0,
+        iterations=2,
+        statistics=Statistics(
+            generated_columns=1,
+            total_seconds=0.5,
+            master_seconds=0.25,
+            column_add_seconds=0.0625,
+            pricing_seconds=0.125,
+            search_seconds=0.03125,
+        ),
+    )
+    assert result.status == ColumnGenerationStatus.Optimal and result.iterations == 2
+    assert result.statistics.generated_columns == 1 and result.statistics.total_seconds == 0.5
+
+    with pytest.raises(TypeError):
+        ColumnGenerationResult()  # type: ignore[call-arg]  # pyright: ignore[reportCallIssue]
+
+    with pytest.raises(AttributeError):
+        result.iterations = 1  # type: ignore[misc]
+
+    with pytest.raises(AttributeError):
+        result.statistics.generated_columns = 1  # type: ignore[misc]
+
+
+def test_the_statuses() -> None:
+    assert list(ColumnGenerationStatus.__members__) == [
+        "Optimal",
+        "NotProven",
+        "RestrictedMasterInfeasible",
+        "Unbounded",
+        "TimeLimit",
+        "IterationLimit",
+        "Stopped",
+        "SolverError",
+    ]
+
+
+# MARK: The graph pricer in the loop
+
+# Path A, 0 -> 1 -> 3, costs 3 and covers row 0; path B, 0 -> 2 -> 3, costs 5 and covers row 1.
+COST_A = 3.0
+COST_B = 5.0
+
+
+def two_path_graph() -> ResourceGraph:
+    """Two paths from the source 0 to the sink 3, each covering one master row."""
+    graph = ResourceGraph()
+    graph.add_real_resource(
+        AdditionExtensionFunction(),
+        TrivialFeasibilityFunction(),
+        ValueCostFunction(),
+        ValueDominanceFunction(),
+    )
+    graph.add_node(0, source=True)
+    graph.add_node(1)
+    graph.add_node(2)
+    graph.add_node(3, sink=True)
+    graph.add_arc(COST_A, 0, 1, cost=COST_A, rows=[(0, 1.0)])
+    graph.add_arc(0.0, 1, 3, cost=0.0)
+    graph.add_arc(COST_B, 0, 2, cost=COST_B, rows=[(1, 1.0)])
+    graph.add_arc(0.0, 2, 3, cost=0.0)
+    return graph
+
+
+def test_column_generation_from_scratch_with_a_graph_pricer() -> None:
+    # Rows "cover row 0 >= 1" and "cover row 1 >= 1", each covered at first by a variable of the
+    # user's model, which the master does not see.
+    solver = ScriptedMasterSolver()
+    cg = ColumnGeneration(solver)
+    solver.make_rows(2, 1.0)
+
+    def solve(lp: ScriptedMasterSolver) -> SolverStatus:
+        # The LP's answer: each row is covered by its path once found, else by the user's
+        # variable; its dual is the cost of what covers it.
+        covering = {row: column.cost for column in lp.columns for row, _ in column.entries}
+        lp.dual_values = [covering.get(row, START_COST) for row in range(2)]
+        lp.objective_value = sum(lp.dual_values)
+        return SolverStatus.Optimal
+
+    solver.on_solve = solve
+    cg.add_pricer(GraphPricer(two_path_graph()))
+    result = cg.run()
+
+    # A first (it dominates B while both rows are covered at the start cost), then B, then the
+    # proof.
+    assert result.status == ColumnGenerationStatus.Optimal
+    assert result.iterations == 3
+    assert result.objective == COST_A + COST_B
+    assert result.statistics.generated_columns == 2
+    assert [column.cost for column in solver.columns] == [COST_A, COST_B]
+
+
+# MARK: The columns
+
+
+def offering(columns: Any) -> ScriptedPricer:
+    """A pricer that returns `columns` at each call, proving nothing."""
+    return ScriptedPricer(lambda duals, request: PricingResult(columns=columns))
+
+
+def one_iteration(
+    solver: ScriptedMasterSolver, *pricers: tuple[Any, int | None]
+) -> ColumnGeneration:
+    """A loop over `solver` whose pricers, each with its convexity row, offer their columns
+    once: one LP solve, one pricing call each."""
+    loop = ColumnGeneration(solver, ColumnGenerationParams(max_iterations=1))
+
+    for columns, convexity_row in pricers:
+        loop.add_pricer(offering(columns), convexity_row)
+
+    loop.run()
+    return loop
+
+
+def solver_with_rows(rows: int) -> ScriptedMasterSolver:
+    """A scripted master solver whose model holds `rows` rows `>= 1`."""
+    solver = ScriptedMasterSolver()
+    solver.make_rows(rows, 1.0)
+    return solver
+
+
+def test_the_pricers_are_numbered_as_added() -> None:
+    loop = ColumnGeneration(solver_with_rows(1))
+    assert [loop.add_pricer(ScriptedPricer()) for _ in range(3)] == [0, 1, 2]
+    assert loop.columns == []
+
+
+def test_bad_pricers_and_convexity_rows_are_refused() -> None:
+    loop = ColumnGeneration(solver_with_rows(1))
+    not_a_pricer: Any = object()
+
+    with pytest.raises(TypeError, match="expected a Pricer"):
+        loop.add_pricer(not_a_pricer)
+
+    with pytest.raises(TypeError, match="must be an integer"):
+        loop.add_pricer(ScriptedPricer(), 0.0)  # pyright: ignore[reportArgumentType]
+
+    # A numpy integer is one.
+    numpy_row: Any = np.int64(0)
+    assert loop.add_pricer(ScriptedPricer(), numpy_row) == 0
+    assert loop.run().status == ColumnGenerationStatus.Optimal
+
+    # A row beyond the model's: refused at the first solve, which tells the number of rows.
+    loop.add_pricer(ScriptedPricer(), 1)
+
+    with pytest.raises(IndexError, match="the convexity row 1 is not a row of the master"):
+        loop.run()
+
+
+def test_a_batch_is_one_call_with_the_convexity_entry() -> None:
+    solver = solver_with_rows(3)
+    convexity = solver.convexity_row(2.0)  # row 3
+    batch = make_columns(
+        [make_path(7.0, [(0, 1.0)], 0.0), make_path(9.0, [(1, 1.0), (2, 2.0)], -4.0)]
+    )
+    later = make_columns([make_path(1.0, [(2, 1.0)], 0.0)])
+    loop = one_iteration(solver, (batch, convexity), (later, None))
+
+    # One call per pricer; the second pricer's column goes on from the first's.
+    assert solver.add_columns_calls == 2
+    first, second, third = solver.columns
+    assert (first.id, first.cost, first.entries) == (0, 7.0, [(0, 1.0), (3, 1.0)])
+    assert (second.id, second.entries) == (1, [(1, 1.0), (2, 2.0), (3, 1.0)])
+    assert (third.id, third.entries) == (2, [(2, 1.0)])
+
+    columns = loop.columns
+    assert [(column.id, column.pricer, column.cost) for column in columns] == [
+        (0, 0, 7.0),
+        (1, 0, 9.0),
+        (2, 1, 1.0),
+    ]
+    assert columns[1].path_node_ids == [0, 1] and columns[1].path_arc_ids == [0]
+
+
+def test_a_column_id_is_its_index_in_the_model() -> None:
+    # Two variables of the user's come first: the generated columns follow them.
+    solver = solver_with_rows(1)
+    add_columns(solver, [(1.0, [(0, 1.0)]), (1.0, [(0, 1.0)])])
+    batch = make_columns([make_path(1.0, [(0, 1.0)], 0.0), make_path(2.0, [(0, 1.0)], 0.0)])
+    loop = one_iteration(solver, (batch, None))
+    assert [column.id for column in loop.columns] == [2, 3]
+
+
+def test_a_column_without_entries() -> None:
+    solver = solver_with_rows(1)
+    batch = make_columns([make_path(2.0, [], 0.0), make_path(3.0, [(0, 1.0)], 0.0)])
+    one_iteration(solver, (batch, solver.convexity_row(1.0)))
+    assert [column.entries for column in solver.columns] == [[(1, 1.0)], [(0, 1.0), (1, 1.0)]]
+
+
+def test_a_row_listed_twice_gets_the_sum() -> None:
+    # A hand-built column, out of order and with row 1 twice; one in order; one out of order
+    # only: every master solver gets them merged and sorted.
+    solver = solver_with_rows(2)
+    batch = make_columns(
+        [
+            make_path(1.0, [(1, 0.5), (0, 2.0), (1, 0.5)], 0.0),
+            make_path(2.0, [(0, 1.0), (1, 1.0)], 0.0),
+            make_path(1.0, [(1, 3.0), (0, 4.0)], 0.0),
+        ]
+    )
+    one_iteration(solver, (batch, None))
+    assert [column.entries for column in solver.columns] == [
+        [(0, 2.0), (1, 1.0)],
+        [(0, 1.0), (1, 1.0)],
+        [(0, 4.0), (1, 3.0)],
+    ]
+
+
+@pytest.mark.parametrize("convexity", [False, True])
+def test_random_columns_reach_the_solver_sorted_and_summed(convexity: bool) -> None:
+    generator = np.random.default_rng(7)
+    solver = solver_with_rows(6)
+    convexity_row = solver.convexity_row(4.0) if convexity else None
+
+    # Columns of any length (none included), in any order, with rows repeated.
+    paths: list[Path] = []
+    expected: list[list[tuple[int, float]]] = []
+
+    for _ in range(40):
+        rows = generator.integers(0, 6, size=generator.integers(0, 9)).tolist()
+        values = generator.integers(1, 5, size=len(rows)).astype(float).tolist()
+        paths.append(make_path(float(len(rows)), list(zip(rows, values)), 0.0))
+        summed: dict[int, float] = {}
+
+        for row, value in zip(rows, values):
+            summed[row] = summed.get(row, 0.0) + value
+
+        expected.append(sorted(summed.items()) + ([(6, 1.0)] if convexity else []))
+
+    one_iteration(solver, (make_columns(paths), convexity_row))
+
+    assert [column.entries for column in solver.columns] == expected
+    assert [column.cost for column in solver.columns] == [float(len(path.rows)) for path in paths]
+    assert [column.id for column in solver.columns] == list(range(40))
+
+
+def test_bad_columns_are_refused_and_add_nothing() -> None:
+    # A row that does not exist, then the convexity row; each after a good column.
+    good = make_path(1.0, [(0, 1.0)], 0.0)
+
+    for bad, error in [((2, 1.0), IndexError), ((1, 1.0), ValueError)]:
+        solver = solver_with_rows(1)
+        loop = ColumnGeneration(solver)
+        loop.add_pricer(offering(make_columns([good, make_path(1.0, [bad], 0.0)])), 1)
+        solver.convexity_row(1.0)  # row 1
+
+        with pytest.raises(error):
+            loop.run()
+
+        assert solver.add_columns_calls == 0 and loop.columns == []
+
+
+def test_a_refused_batch_records_no_column(monkeypatch: pytest.MonkeyPatch) -> None:
+    solver = solver_with_rows(1)
+
+    def refuse(*arrays: Any) -> int:
+        raise ValueError("the solver refuses")
+
+    monkeypatch.setattr(solver, "add_columns", refuse)
+    loop = ColumnGeneration(solver)
+    loop.add_pricer(offering(make_columns([make_path(1.0, [(0, 1.0)], 0.0)])))
+
+    with pytest.raises(ValueError, match="the solver refuses"):
+        loop.run()
+
+    assert loop.columns == []
+
+
+def test_the_columns_are_plain_records_and_a_copy() -> None:
+    loop = one_iteration(
+        solver_with_rows(1), (make_columns([make_path(4.0, [(0, 1.0)], 0.0)]), None)
+    )
+    column = loop.columns[0]
+
+    for name in ("id", "pricer"):
+        with pytest.raises(AttributeError):
+            setattr(column, name, 5)
+
+    loop.columns.clear()
+    assert len(loop.columns) == 1
+
+
+def test_a_batch_reaches_the_master_solver_as_arrays(monkeypatch: pytest.MonkeyPatch) -> None:
+    received: list[Any] = []
+    solver = solver_with_rows(2)
+
+    def record(*arrays: Any) -> int:
+        received.append(arrays)
+        return 0
+
+    monkeypatch.setattr(solver, "add_columns", record)
+    batch = make_columns([make_path(2.5, [(0, 1.0), (1, 2.0)], 0.0)])
+    one_iteration(solver, (batch, solver.convexity_row(1.0)))
+
+    ((costs, starts, row_indices, values),) = received
+    assert costs.dtype == values.dtype == np.float64
+    assert starts.dtype == row_indices.dtype == np.int64
+    assert costs.tolist() == [2.5] and starts.tolist() == [0, 3]
+    assert row_indices.tolist() == [0, 1, 2] and values.tolist() == [1.0, 2.0, 1.0]
+
+
+def test_the_columns_are_column_arrays() -> None:
+    with pytest.raises(TypeError, match="expected a ColumnArrays, got list"):
+        one_iteration(solver_with_rows(1), ([make_path(1.0, [(0, 1.0)], 0.0)], None))
+
+    # Columns built from numpy arrays, without paths.
+    solver = solver_with_rows(1)
+    columns = ColumnArrays(np.array([2.0]), np.array([-1.0]), [0, 1], [0], [1.0])
+    loop = one_iteration(solver, (columns, None))
+    assert solver.columns[0].entries == [(0, 1.0)]
+    assert loop.columns[0].path_node_ids == [] and loop.columns[0].path_arc_ids == []

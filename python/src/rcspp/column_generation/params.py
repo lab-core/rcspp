@@ -1,0 +1,59 @@
+#  Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment
+#  and contributors.
+#  SPDX-License-Identifier: MIT
+"""The options of a column generation run."""
+
+import math
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from .statistics import IterationInfo
+
+
+@dataclass(frozen=True, kw_only=True)
+class ColumnGenerationParams:
+    """Options of a run.
+
+    Args:
+        max_iterations: Maximum number of iterations (LP solves); no limit by default.
+        timeout_s: Wall-clock limit of the run, in seconds.
+        reduced_cost_tolerance: A column improves when its reduced cost is below minus this.
+            The loop never uses less than the master solver's own tolerance
+            (:meth:`MasterSolver.dual_tolerance`): the LP solver would leave a column improving
+            by less out of its basis, and pricing would return it again and again. For costs
+            far from 1, use a larger tolerance.
+        log_frequency: Log a line every this many iterations, the last one too, one when
+            the run starts and one when it ends, and one before and after the integer solve,
+            to the logger ``rcspp.column_generation`` at level INFO; 0 (the default) logs
+            nothing.
+        on_iteration: Called after every complete iteration (an LP solve, then pricing and
+            the columns added) with an :class:`IterationInfo`, before the loop checks whether
+            to stop. Returning ``True`` stops the run, with the status ``Stopped``, or
+            ``Optimal`` on an iteration where no pricer found a column and every one proved
+            it; any other answer (``None`` too) lets it go on. To change the model, stop,
+            change it, and :meth:`ColumnGeneration.run` again. An exception in it ends the
+            run and is raised from :meth:`ColumnGeneration.run`. Its time counts in
+            :attr:`Statistics.total_seconds` only.
+
+    Raises:
+        ValueError: When ``log_frequency`` is negative.
+        TypeError: When ``log_frequency`` is not an integer.
+    """
+
+    max_iterations: float = math.inf
+    timeout_s: float = math.inf
+    reduced_cost_tolerance: float = 1e-9
+    log_frequency: int = 0
+    on_iteration: Callable[[IterationInfo], bool | None] | None = None
+
+    def __post_init__(self) -> None:
+        # A float would never divide the iteration count evenly.
+        frequency = self.log_frequency
+
+        if isinstance(frequency, bool) or not isinstance(
+            frequency, int  # pyright: ignore[reportUnnecessaryIsInstance]
+        ):
+            raise TypeError("ColumnGenerationParams: log_frequency must be an integer")
+
+        if self.log_frequency < 0:
+            raise ValueError("ColumnGenerationParams: log_frequency must be at least 0")
