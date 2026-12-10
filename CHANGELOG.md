@@ -236,6 +236,11 @@ New features are summarised, with a pointer to where they are documented.
   `DominanceAlgorithm`'s write-only counters
   (`nb_infeasible_labels_`, `nb_update_non_dom_iter_`, `nb_extend_iter_`, `total_extend_time_`,
   `total_update_non_dom_time_`).
+- **The Python VRP example (`examples/python/`) runs on `rcspp.column_generation`** instead of its
+  own loop over a python-mip master: python-mip is no longer used. Its master is a highspy model
+  by default, or a gurobipy one (`--master gurobipy`); `solve_vrp.py` solves the integer plan after
+  the LP unless `--no-integer` is given, and `--ng N` prices ng-routes. `python -m vrp` is gone, and
+  so are the example's `VRP` class and `InstanceReader`. See `examples/python/vrp/README.md`.
 
 ### Added
 
