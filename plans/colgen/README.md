@@ -122,8 +122,9 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   `stabilization`) and reports its own commit; tooling, `AGENT.md`, `CLAUDE.md`, README, `SECURITY.md`, one empty test,
   an advisory pre-commit workflow (green). On GitHub: only the org's owners write, pull requests not required, ruleset
   on `main` (no deletion, no force-push, linear history, signed commits), issues open, secret scanning and private
-  vulnerability reporting on. The tag `colgen-reference-2026-12` is not pushed. **Open for the user:** the org's
-  two-factor requirement (off). **Design talk done (2026-12-09, `runner-design.md`, `D-622`-`D-627`, all proposed):**
+  vulnerability reporting on. The tag `colgen-reference-2026-12` is on `lab-core/rcspp` (annotated, on `a6a3ba08c`; seen
+  2026-12-10). **Open for the user:** the org's two-factor requirement (off). **Design talk done (2026-12-09,
+  `runner-design.md`, `D-622`-`D-627`, all proposed):**
   the YAML (one file, no version in it), the old record formats kept (old name and meaning or null), the generator
   (a study file, points as files), the record and the two drivers, the commit and the install digest, comparing two
   versions left to a later reader of run folders, not a runner command (`D-627`, the docs reworded in the runner's
