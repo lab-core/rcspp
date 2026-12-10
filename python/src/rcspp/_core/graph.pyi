@@ -22,6 +22,7 @@ __all__: list[str] = [
     "BidirectionalStats",
     "BucketAlgorithmParams",
     "Column",
+    "ColumnArrays",
     "Graph",
     "Node",
     "ResourceGraph",
@@ -276,6 +277,97 @@ class BidirectionalStats:
         How many distinct complete paths came only from the join, that is, paths neither search completed on its own. Zero means every solution came from the forward search reaching a sink or the backward one reaching a source.
         """
 
+class ColumnArrays:
+    """
+    A solve's paths below a threshold as arrays (SolveResult.column_arrays), the columns one after the other in compressed sparse column form. Every *_starts array has one entry per column plus one, from 0, and cuts the array it goes with: column j's rows are row_indices[column_starts[j]:column_starts[j + 1]] with the coefficients row_coefficients[column_starts[j]:column_starts[j + 1]], its arcs path_arc_ids[path_arc_starts[j]:path_arc_starts[j + 1]] and its nodes path_node_ids[path_node_starts[j]:path_node_starts[j + 1]]. The arrays are read-only. A ColumnArrays cannot be pickled: send its arrays and build it again with the constructor.
+    """
+
+    def __init__(
+        self,
+        column_costs: numpy.typing.ArrayLike,
+        reduced_costs: numpy.typing.ArrayLike,
+        column_starts: numpy.typing.ArrayLike,
+        row_indices: numpy.typing.ArrayLike,
+        row_coefficients: numpy.typing.ArrayLike,
+        *,
+        path_arc_starts: numpy.typing.ArrayLike | None = None,
+        path_arc_ids: numpy.typing.ArrayLike | None = None,
+        path_node_starts: numpy.typing.ArrayLike | None = None,
+        path_node_ids: numpy.typing.ArrayLike | None = None,
+        best_reduced_cost: float | None = None,
+        proven: bool = False,
+    ) -> None:
+        """
+        Columns built in Python, as SolveResult.column_arrays gives them: one cost and one reduced cost per column, its rows row_indices[column_starts[j]:column_starts[j + 1]] with the matching row_coefficients. The paths are optional: path_arc_starts with path_arc_ids, path_node_starts with path_node_ids, each pair given together; without them, no column has a path. Every array is checked and copied, and each column's rows put in order, a row listed twice given the sum of its entries. best_reduced_cost defaults to the lowest of reduced_costs (+inf without columns); proven says whether it is optimal. Raises ValueError on arrays that do not fit together.
+        """
+
+    def __len__(self) -> int: ...
+    @property
+    def column_costs(self) -> numpy.typing.NDArray[numpy.float64]:
+        """
+        Each column's cost in the master (Column.cost), one entry per column.
+        """
+
+    @property
+    def reduced_costs(self) -> numpy.typing.NDArray[numpy.float64]:
+        """
+        Each column's reduced cost (Solution.cost), one entry per column.
+        """
+
+    @property
+    def column_starts(self) -> numpy.typing.NDArray[numpy.int64]:
+        """
+        Where each column's rows begin in row_indices and row_coefficients: one entry per column plus one, from 0, ending at the length of row_indices.
+        """
+
+    @property
+    def row_indices(self) -> numpy.typing.NDArray[numpy.int64]:
+        """
+        The master rows of every column, one after the other, each column's in increasing order and without repeats; cut by column_starts.
+        """
+
+    @property
+    def row_coefficients(self) -> numpy.typing.NDArray[numpy.float64]:
+        """
+        The coefficient of each entry of row_indices.
+        """
+
+    @property
+    def path_arc_starts(self) -> numpy.typing.NDArray[numpy.int64]:
+        """
+        Where each column's arcs begin in path_arc_ids: one entry per column plus one, from 0. All 0 when the columns have no path.
+        """
+
+    @property
+    def path_arc_ids(self) -> numpy.typing.NDArray[numpy.int64]:
+        """
+        The arc ids of every column's path, in path order, one column after the other; cut by path_arc_starts.
+        """
+
+    @property
+    def path_node_starts(self) -> numpy.typing.NDArray[numpy.int64]:
+        """
+        Where each column's nodes begin in path_node_ids: one entry per column plus one, from 0. All 0 when the columns have no path.
+        """
+
+    @property
+    def path_node_ids(self) -> numpy.typing.NDArray[numpy.int64]:
+        """
+        The node ids of every column's path, in path order, one column after the other; cut by path_node_starts.
+        """
+
+    @property
+    def best_reduced_cost(self) -> float:
+        """
+        The lowest reduced cost of any path of the solve, kept or not. From SolveResult.column_arrays(threshold), the threshold when no path is lower. From the constructor without a best_reduced_cost, the lowest of reduced_costs, +inf when there is no column.
+        """
+
+    @property
+    def proven(self) -> bool:
+        """
+        The solve's SolveResult.proven.
+        """
+
 class SolveResult:
     status: AlgorithmStatus
     def __bool__(self) -> bool: ...
@@ -285,10 +377,21 @@ class SolveResult:
     def __len__(self) -> int: ...
     def __repr__(self) -> str: ...
     def status_string(self) -> str: ...
+    def column_arrays(self, threshold: typing.SupportsFloat) -> ColumnArrays:
+        """
+        The solutions whose cost is below threshold as columns, in arrays (a ColumnArrays), in one call, rows in order; a row listed twice in a column gets the sum of its entries.
+        """
+
     @property
     def bidirectional(self) -> BidirectionalStats | None:
         """
         Statistics of a bidirectional solve (a BidirectionalStats): whether the half-way point was in force, and what the join produced. None unless the search ran bidirectionally.
+        """
+
+    @property
+    def number_of_extended_labels(self) -> int:
+        """
+        How many labels this solve extended (each extension that drew a label), a measure of work that does not depend on the machine. Every algorithm counts, in every direction; a bidirectional solve adds its two searches, not the join's pairs.
         """
 
     @property
