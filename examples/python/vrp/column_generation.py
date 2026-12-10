@@ -38,6 +38,77 @@ class Route:
     cost: float
 
 
+# MARK: The model, under either LP solver
+
+
+def new_model(master: str) -> Any:
+    """An empty ``highspy`` or ``gurobipy`` model, without its solver's output."""
+    if master == "highspy":
+        import highspy
+
+        model = highspy.Highs()
+        model.setOptionValue("output_flag", False)
+        return model
+
+    if master == "gurobipy":
+        import gurobipy as gp
+
+        model = gp.Model()
+        model.Params.OutputFlag = 0
+        return model
+
+    raise ValueError(f"unknown master {master!r}: expected one of {', '.join(MASTERS)}")
+
+
+def add_row(model: Any, sense: str, rhs: float) -> int:
+    """Adds an empty row ``... = rhs``, ``<= rhs`` or ``>= rhs`` (``sense`` ``"="``,
+    ``"<="`` or ``">="``) and returns its index."""
+    if sense not in ("=", "<=", ">="):
+        raise ValueError(f"unknown sense {sense!r}: expected =, <= or >=")
+
+    if hasattr(model, "addRow"):
+        lower = -math.inf if sense == "<=" else rhs
+        upper = math.inf if sense == ">=" else rhs
+        model.addRow(lower, upper, 0, [], [])
+        return model.getNumRow() - 1
+
+    import gurobipy as gp
+
+    senses = {"=": gp.GRB.EQUAL, "<=": gp.GRB.LESS_EQUAL, ">=": gp.GRB.GREATER_EQUAL}
+    model.addLConstr(gp.LinExpr(), senses[sense], rhs)
+    model.update()
+    return model.NumConstrs - 1
+
+
+def add_variable(model: Any, cost: float, rows: list[int]) -> int:
+    """Adds a variable ``>= 0`` of cost ``cost``, with a 1 in each of ``rows``, and returns
+    its index."""
+    if hasattr(model, "addCol"):
+        import highspy
+
+        model.addCol(cost, 0.0, highspy.kHighsInf, len(rows), rows, [1.0] * len(rows))
+        return model.getNumCol() - 1
+
+    import gurobipy as gp
+
+    constraints = model.getConstrs()
+    column = gp.Column([1.0] * len(rows), [constraints[row] for row in rows])
+    model.addVar(obj=cost, column=column)
+    model.update()
+    return model.NumVars - 1
+
+
+def solution_values(model: Any) -> list[float]:
+    """The value of each variable in the model's last solution, by index."""
+    if hasattr(model, "getSolution"):
+        return list(model.getSolution().col_value)
+
+    return model.getAttr("X", model.getVars())
+
+
+# MARK: Column generation
+
+
 def starting_costs(instance: Instance, graph: ResourceGraph) -> list[float]:
     """The cost of each customer's starting route, depot to customer and back: its two
     arcs' costs in ``graph``, so that it costs what a route found by pricing would."""
@@ -61,36 +132,14 @@ def master_model(master: str, instance: Instance, graph: ResourceGraph) -> Any:
     its window closes, and the depot again before it closes. Every instance in
     ``instances/`` meets this; nothing checks it.
     """
+    model = new_model(master)
     costs = starting_costs(instance, graph)
+    rows = [add_row(model, "=", 1.0) for _ in costs]
 
-    if master == "highspy":
-        import highspy
+    for row, cost in zip(rows, costs):
+        add_variable(model, cost, [row])
 
-        model = highspy.Highs()
-        model.setOptionValue("output_flag", False)
-
-        for _ in costs:
-            model.addRow(1.0, 1.0, 0, [], [])
-
-        for row, cost in enumerate(costs):
-            model.addCol(cost, 0.0, highspy.kHighsInf, 1, [row], [1.0])
-
-        return model
-
-    if master == "gurobipy":
-        import gurobipy as gp
-
-        model = gp.Model()
-        model.Params.OutputFlag = 0
-        rows = [model.addLConstr(gp.LinExpr(), gp.GRB.EQUAL, 1.0) for _ in costs]
-
-        for row, cost in zip(rows, costs):
-            model.addVar(obj=cost, column=gp.Column([1.0], [row]))
-
-        model.update()
-        return model
-
-    raise ValueError(f"unknown master {master!r}: expected one of {', '.join(MASTERS)}")
+    return model
 
 
 def column_generation(
@@ -135,11 +184,7 @@ def integer_routes(
     The integer solve leaves the starting routes continuous, but each covers one customer
     alone, whose row is ``= 1`` and whose other routes are integer: so it is 0 or 1 too.
     """
-    if hasattr(model, "getSolution"):
-        values = list(model.getSolution().col_value)
-    else:
-        values = model.getAttr("X", model.getVars())
-
+    values = solution_values(model)
     routes = [
         Route([customer.number], cost)
         for customer, cost, value in zip(
