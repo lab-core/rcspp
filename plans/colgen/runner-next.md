@@ -52,7 +52,7 @@ check on `studies/`.
 - `examples/run.yaml`: every key, commented, valid. `examples/matrix.yaml`: today's `studies/ng-and-pricing.yaml`.
 - A "Quickstart" section at the top of `README.md`: one run, a matrix, a batch with repeats, what a run folder holds.
 
-## 5. The seconds (`D-631`, `T-1.44`, `F-292`, draft issue `I-61`)
+## 5. The seconds (`D-632`, `T-1.44`, `F-292`; `I-61` not filed, `D-633`)
 
 `F-289` restated: rcspp-1's statistics give the LP solves (`relaxation_seconds`), the column adds
 (`column_add_seconds`), the pricing calls with the adds (`pricing_seconds`) and the engine's search of the run
@@ -64,11 +64,20 @@ null without the hook).
 - **F-292** (probe, 2026-12-09, rcspp-2 `8bb398875`, R201_25, `solve_integer`): `total_seconds` already exists in both
   versions and, in rcspp-2, includes the integer solve: 0.3716 s against 0.3719 s measured around `run()`, then 0.3476
   against 0.3481. The runner's own clock agrees to under a millisecond. rcspp-1's total was not checked.
-- **D-631 (proposed)**, three changes to rcspp-2's statistics: `master_seconds` means the LP solves alone, with a new
-  `column_add_seconds` (rcspp-1's pair; two clock reads per add); a run-level `search_seconds`, no hook needed;
-  `total_seconds` excludes the integer solve, or says in its docstring that it includes it (preferred: excluded, so
-  nobody subtracts). The fallback if `master_seconds` must keep its meaning: keep the lump and add `column_add_seconds`
-  beside it. The stack still has open PRs, so the change is cheap now; which PR takes it is open.
+- **D-631 (proposed, replaced by D-632, accepted 2026-12-10)**, three changes to rcspp-2's statistics:
+  `master_seconds` means the LP solves alone, with a new `column_add_seconds` (rcspp-1's pair); a run-level
+  `search_seconds`, no hook needed; `total_seconds` excludes the integer solve. No extra clock read: the loop already
+  timed each add (`_add_columns`) and each stage already carries its `seconds`. On PR #144 (`D-634`).
+- **The code (2026-12-10, `../rcspp-dev` on #144's branch, uncommitted, for the user's review):** `Statistics` gets
+  `column_add_seconds` and `search_seconds` (the sum of the pricers' stages' `seconds`, so 0 from a pricer without
+  stages; it also holds the stage's extraction of its columns, which rcspp-1's engine-only figure does not);
+  `master_seconds` is the LP solve with the objective and duals read; `total_seconds` is the loop's, `integer_seconds`
+  beside it (`total + integer` is the whole call); `IterationInfo` gets `column_add_seconds`; the log lines show the
+  adds and the search; docs page, changelog, tests (the integer test now checks `total + integer <= wall`, a graph
+  pricer's `search_seconds` against its stages). 231 package tests pass, pre-commit clean. The venv's `rcspp` is an
+  installed copy, not the worktree's source: test with a `PYTHONPATH` overlay of `python/src/rcspp` plus the venv's
+  `_core`. **Then, once reviewed:** the commit on #144, #150, #152, #153, #154 rebased onto it (the user's go first,
+  `D-373`; the user force-pushes), the runner's `rcspp-2` pin moved to the new #154 head.
 - **What the runner does after**: reads `total_seconds` of the library instead of timing the call itself (its own wall
   clock stays in the metadata as a separate figure), and fills `master_seconds`, `column_add_seconds`,
   `search_seconds` and `overhead_seconds` from rcspp-2 directly. `master_and_add_seconds` stays, as a sum. `F-289`
@@ -78,7 +87,7 @@ null without the hook).
 
 1. The runner: `config` rename, the driver renames and docstrings, `study.py` to `scripts/make_runs.py`, then
    `scripts/run_folder.py`, the examples and the quickstart; one commit each, on `feat/runner` (the draft PR).
-2. rcspp-2: the three statistics changes (`T-1.44`), the issue `I-61` filed first if the user approves.
+2. rcspp-2: the three statistics changes (`T-1.44`, `D-632`; `I-61` not filed, `D-633`): coded on #144, uncommitted.
 3. The runner reads the new statistics (the seconds), and the plan's `F-289` is closed.
 4. Then the talk about the comparison run: the 100-customer matrix (the instances are real files in both submodules),
    3 to 5 repeats, the fields that mean the same in both (`runner-design.md` section 8). Open: which commit counts as

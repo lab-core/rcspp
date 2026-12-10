@@ -138,6 +138,13 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   (`D-628`-`D-630`, accepted); rcspp-2's statistics split the master and give the search (`D-631`, proposed, `F-292`,
   draft `I-61`). **Next (2026-12-10):** `T-1.43` the runner's changes, `T-1.44` rcspp-2's statistics, then the talk
   about the comparison run.
+- **rcspp-2's statistics (`T-1.44`, 2026-12-10, `runner-next.md` §5, `D-632`-`D-634`):** decided with the user:
+  `master_seconds` the LP alone, `column_add_seconds`, a run-level `search_seconds`, `total_seconds` without the
+  integer solve; `I-61` not filed; on PR #144. Coded in `../rcspp-dev`, switched from #154's branch to #144's
+  (`d102c2694`), **uncommitted for the user's review** (231 package tests, pre-commit clean). **Next:** the user's
+  review, the commit, the rebase of
+  #150, #152-#154 onto it (the user's go first, `D-373`; the user force-pushes), then the head and field names to the
+  runner's chat (`T-1.43` step 3).
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);
