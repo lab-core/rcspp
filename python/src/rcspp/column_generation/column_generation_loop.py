@@ -270,11 +270,7 @@ class ColumnGeneration:
         integer_objective = value if math.isfinite(value) else None
         integer_seconds = time.perf_counter() - integer_start
 
-        statistics = replace(
-            result.statistics,
-            total_seconds=time.perf_counter() - start,
-            integer_seconds=integer_seconds,
-        )
+        statistics = replace(result.statistics, integer_seconds=integer_seconds)
         result = replace(
             result,
             statistics=statistics,
@@ -297,7 +293,7 @@ class ColumnGeneration:
     def _iterate(self, start: float) -> ColumnGenerationResult:
         """The loop itself: solve, price, add columns, until convergence or a limit."""
         params, solver = self._params, self._solver
-        master_seconds = pricing_seconds = 0.0
+        master_seconds = column_add_seconds = pricing_seconds = search_seconds = 0.0
 
         # Never below the LP solver's own tolerance, or a column it leaves out would come back
         # forever.
@@ -347,14 +343,20 @@ class ColumnGeneration:
                         f"({len(duals)} rows)"
                     )
 
-            # Price the duals and add the columns found: the pricers' time, and the master's
-            # in adding the columns.
-            new_columns, proven, pricers, iteration_pricing_seconds, adding_seconds = self._price(
-                duals, start, reduced_cost_tolerance, wants_info
-            )
-            iteration_master_seconds += adding_seconds
+            # Price the duals and add the columns found: the pricers' time and their searches',
+            # and the master's in adding the columns.
+            (
+                new_columns,
+                proven,
+                pricers,
+                iteration_pricing_seconds,
+                iteration_search_seconds,
+                adding_seconds,
+            ) = self._price(duals, start, reduced_cost_tolerance, wants_info)
             master_seconds += iteration_master_seconds
+            column_add_seconds += adding_seconds
             pricing_seconds += iteration_pricing_seconds
+            search_seconds += iteration_search_seconds
             generated_columns += new_columns
 
             if wants_info:
@@ -365,6 +367,7 @@ class ColumnGeneration:
                     total_columns=self._number_of_columns,
                     elapsed_seconds=time.perf_counter() - start,
                     master_seconds=iteration_master_seconds,
+                    column_add_seconds=adding_seconds,
                     pricing_seconds=iteration_pricing_seconds,
                     pricers=pricers,
                     duals=duals.copy(),
@@ -408,7 +411,9 @@ class ColumnGeneration:
                 generated_columns=generated_columns,
                 total_seconds=time.perf_counter() - start,
                 master_seconds=master_seconds,
+                column_add_seconds=column_add_seconds,
                 pricing_seconds=pricing_seconds,
+                search_seconds=search_seconds,
             ),
         )
 
@@ -427,15 +432,15 @@ class ColumnGeneration:
         start: float,
         reduced_cost_tolerance: float,
         wants_info: bool,
-    ) -> tuple[int, bool, tuple[PricerInfo, ...], float, float]:
+    ) -> tuple[int, bool, tuple[PricerInfo, ...], float, float, float]:
         """Prices every pricer once and adds what they find: the number of columns added,
         whether pricing proved that no column improves, what each pricer did when
-        ``wants_info`` (empty otherwise), the time of the pricers' calls and that of the
-        master solver adding the columns."""
+        ``wants_info`` (empty otherwise), the time of the pricers' calls, that of their
+        searches (their stages') and that of the master solver adding the columns."""
         pricers: list[PricerInfo] = []
         new_columns = 0
         proven = True
-        pricing_seconds = adding_seconds = 0.0
+        pricing_seconds = search_seconds = adding_seconds = 0.0
 
         for index, (pricer, convexity) in enumerate(self._pricers):
             # A column improves when its reduced cost, convexity dual included, is negative.
@@ -449,6 +454,7 @@ class ColumnGeneration:
             priced = pricer.price(duals, request)
             seconds = time.perf_counter() - pricing_start
             pricing_seconds += seconds
+            search_seconds += sum(stage.seconds for stage in priced.stages)
 
             if wants_info:
                 pricers.append(_pricer_info(priced, convexity_dual, seconds))
@@ -458,7 +464,7 @@ class ColumnGeneration:
             new_columns += len(priced.columns)
             adding_seconds += self._add_columns(index, priced.columns)
 
-        return new_columns, proven, tuple(pricers), pricing_seconds, adding_seconds
+        return new_columns, proven, tuple(pricers), pricing_seconds, search_seconds, adding_seconds
 
     def _add_columns(self, pricer: int, columns: ColumnArrays) -> float:
         """Adds a pricer's columns to the model in one master solver call, each with a 1
@@ -570,10 +576,12 @@ def _log_start(pricers: int, columns: int, timeout_s: float) -> None:
 def _log_iteration(info: IterationInfo) -> None:
     """One line of the progress log."""
     logger.info(
-        "iteration %d  %.2f s  master %.3f s  pricing %.3f s  columns +%d / %d  LP value %.6g",
+        "iteration %d  %.2f s  master %.3f s  adds %.3f s  pricing %.3f s  columns +%d / %d  "
+        "LP value %.6g",
         info.iteration,
         info.elapsed_seconds,
         info.master_seconds,
+        info.column_add_seconds,
         info.pricing_seconds,
         info.new_columns,
         info.total_columns,
@@ -585,13 +593,15 @@ def _log_end(result: ColumnGenerationResult) -> None:
     """The last line of the progress log: how the run ended."""
     statistics = result.statistics
     logger.info(
-        "%s after %d iterations, %.2f s (master %.2f s, pricing %.2f s), %d columns generated, "
-        "LP value %s",
+        "%s after %d iterations, %.2f s (master %.2f s, adds %.2f s, pricing %.2f s of which "
+        "search %.2f s), %d columns generated, LP value %s",
         result.status.name,
         result.iterations,
         statistics.total_seconds,
         statistics.master_seconds,
+        statistics.column_add_seconds,
         statistics.pricing_seconds,
+        statistics.search_seconds,
         statistics.generated_columns,
         "-" if result.objective is None else f"{result.objective:.6g}",
     )

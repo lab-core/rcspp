@@ -24,6 +24,7 @@ from column_generation_fakes import (  # noqa: E402
     proven_none,
 )
 
+from rcspp._core.graph import AlgorithmStatus  # noqa: E402
 from rcspp.column_generation import (  # noqa: E402
     ColumnGeneration,
     ColumnGenerationParams,
@@ -34,6 +35,7 @@ from rcspp.column_generation import (  # noqa: E402
     IterationInfo,
     PricingRequest,
     PricingResult,
+    PricingStageInfo,
     PricingStatus,
     SolverStatus,
 )
@@ -115,7 +117,8 @@ def test_an_iteration_shows_its_times_its_pricers_and_its_duals() -> None:
     assert result.iterations == 2 and len(seen) == 2
 
     for info, duals in zip(seen, toy.pricer.seen_duals, strict=True):
-        assert info.master_seconds >= 0.0 and info.pricing_seconds >= 0.0
+        assert info.master_seconds >= 0.0 and info.column_add_seconds >= 0.0
+        assert info.pricing_seconds >= 0.0
         assert len(info.pricers) == 1
         assert info.duals.tolist() == duals.tolist()
 
@@ -123,9 +126,11 @@ def test_an_iteration_shows_its_times_its_pricers_and_its_duals() -> None:
 def test_the_times_of_an_iteration_add_up_to_the_runs() -> None:
     _, result, seen = run()
     master = sum(info.master_seconds for info in seen)
+    adds = sum(info.column_add_seconds for info in seen)
     pricing = sum(info.pricing_seconds for info in seen)
 
     assert master == pytest.approx(result.statistics.master_seconds)
+    assert adds == pytest.approx(result.statistics.column_add_seconds)
     assert pricing == pytest.approx(result.statistics.pricing_seconds)
 
 
@@ -147,11 +152,43 @@ def test_each_time_is_counted_where_it_is_spent() -> None:
     seen: list[IterationInfo] = []
     statistics = toy.loop(ColumnGenerationParams(on_iteration=seen.append)).run().statistics
 
-    # One batch of columns, added at the first iteration; two pricing calls.
-    assert seen[0].master_seconds >= 0.05 > seen[1].master_seconds
+    # One batch of columns, added at the first iteration, and not counted in the LP's time;
+    # two pricing calls.
+    assert seen[0].column_add_seconds >= 0.05 > seen[1].column_add_seconds
+    assert seen[0].master_seconds < seen[0].column_add_seconds
     assert 0.06 <= statistics.pricing_seconds < 0.1
-    assert statistics.master_seconds >= 0.05
-    assert statistics.total_seconds >= statistics.master_seconds + statistics.pricing_seconds
+    assert statistics.column_add_seconds >= 0.05 > statistics.master_seconds
+    assert statistics.total_seconds >= (
+        statistics.master_seconds + statistics.column_add_seconds + statistics.pricing_seconds
+    )
+
+
+def test_the_search_is_the_sum_of_the_stages_without_a_hook() -> None:
+    # Each call runs one stage of 0.25 s, as a graph pricer reports it: two calls.
+    toy = Toy()
+
+    def respond_with_a_stage(duals: FloatArray, request: PricingRequest) -> PricingResult:
+        result = Toy.respond(duals, request)
+        result.stages = (
+            PricingStageInfo(
+                stage=0,
+                status=AlgorithmStatus.Complete,
+                new_columns=len(result.columns),
+                seconds=0.25,
+            ),
+        )
+        return result
+
+    toy.pricer.respond = respond_with_a_stage
+    statistics = toy.loop(ColumnGenerationParams()).run().statistics
+
+    assert statistics.search_seconds == 0.5
+
+
+def test_a_pricer_without_stages_has_no_search() -> None:
+    _, result, _ = run()
+
+    assert result.statistics.search_seconds == 0.0
 
 
 def test_each_pricer_says_what_it_did() -> None:
@@ -238,9 +275,9 @@ def test_a_negative_log_frequency_is_refused() -> None:
 # MARK: A graph pricer in the loop
 
 
-def covering_run() -> list[IterationInfo]:
+def covering_run() -> tuple[ColumnGenerationResult, list[IterationInfo]]:
     """Two rows "cover >= 1", each covered at first by a variable of the user's at cost
-    100, then by one path of a graph pricer; the iterations seen."""
+    100, then by one path of a graph pricer; the result and the iterations seen."""
     graph = ResourceGraph()
     graph.add_real_resource(
         AdditionExtensionFunction(),
@@ -271,11 +308,11 @@ def covering_run() -> list[IterationInfo]:
     cg.add_pricer(GraphPricer(graph))
     result = cg.run()
     assert result.status == ColumnGenerationStatus.Optimal
-    return seen
+    return result, seen
 
 
 def test_a_graph_pricer_gives_its_stages_and_their_counts() -> None:
-    seen = covering_run()
+    result, seen = covering_run()
 
     for info in seen:
         (pricer,) = info.pricers
@@ -290,3 +327,10 @@ def test_a_graph_pricer_gives_its_stages_and_their_counts() -> None:
     assert first[0].new_columns > 0
     labels = first[0].stages[0].extended_labels
     assert labels is not None and labels > 0
+
+    # The run's search is its stages' time, within the pricing's.
+    search = sum(
+        stage.seconds for info in seen for pricer in info.pricers for stage in pricer.stages
+    )
+    assert result.statistics.search_seconds == pytest.approx(search)
+    assert 0.0 < result.statistics.search_seconds <= result.statistics.pricing_seconds

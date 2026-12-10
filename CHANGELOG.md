@@ -476,7 +476,8 @@ New features are summarised, with a pointer to where they are documented.
     integer, under the model's own settings, and gives `integer_status` and `integer_objective`, the best solution's value
     (after a time limit too).
   - **What it gives:** the result's status, LP value, iterations and `Statistics` (columns, and
-    the time in the master solver, the pricers and the integer solve); `cg.columns`, each
+    the time of the loop, of the master solver's LP solves and of its adding the columns, of the pricers
+    and of their searches, and of the integer solve, which the loop's time leaves out); `cg.columns`, each
     generated column's index in the model, its pricer, cost and path; `on_iteration` and a log
     (`log_frequency`) that see each iteration's times, columns, duals and what each pricer and
     stage did.
