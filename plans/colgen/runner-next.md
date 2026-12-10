@@ -223,16 +223,28 @@ it. Outside the library call, rcspp-1 spends 3.4 s against 0.6 s (R201, 60,133 c
 on rcspp-2 on the two 100-customer bucket cases. The analysis of the repeats is a plan document of its own once pass B
 is done; the speed rule (`D-572`) is not changed before it.
 
-### The next dataset (proposed, not decided)
+### The next dataset (`D-647`, accepted 2026-12-10)
 
 The user asked for a larger set of runs on rcspp-2 (all instances, many configurations, for later comparisons and more
-specific cases); the server can run a week. All 56 Solomon instances of 100 customers are in `external/rcspp-2/instances/`
-(plus 46 shorter files, 5 to 75 customers; `RC201_25` only in rcspp-1's folder). Proposed: one matrix per family (the
-half-way point differs: depot closing time over two, 618 C1, 1695 C2, 115 R1, 500 R2, 120 RC1, 480 RC2), a base
-configuration with one axis varied at a time (pricing chain, `ng_size`, `bucket_width`, `max_solutions`), one run per
-cell, one core at a time, `timeout_s` 600 and a kill at 750, rcspp-1 on a sample only, no integer solve in the first
-pass, a pilot on the C1 family first. Open: how long the server can be given, and whether the runs that hit the limit
-stay in the set (proposed: yes, marked).
+specific cases); the server can run a week. All 56 Solomon instances of 100 customers are in
+`external/rcspp-2/instances/` (plus 46 shorter files, 5 to 75 customers; `RC201_25` only in rcspp-1's folder). The
+design is `D-647`; the matrices and the steps are in `benchmark-results/colgen/dataset-2026-12/`.
+
+- **Tiers:** 1 the census (the base on all 102 instance files), 2 the configurations on about 12 instances chosen from
+  tier 1 (the instance nearest the median time of its family and the slowest that finished), 3 the chains on every full
+  instance. The worst case at a 600 s limit is about 103 hours for 620 runs, the average far lower; tier 1 gives it.
+- **The families** share the depot's closing time, so each has one matrix: half-way 618 C1, 1695 C2, 115 R1, 500 R2,
+  120 RC1, 480 RC2; the bucket width a thirtieth of it (21, 56, 4, 17, 4, 16), where the comparison's 20 would give R1
+  six buckets.
+- **The library's limit reaches into a pricing call:** `R201_50` forward with `timeout_s: 8` stopped at 8.01 s with the
+  status `TimeLimit`, the run `finished`, its three iterations recorded; so the batch's kill is a margin (900 s), not
+  the limit (`D-639`'s reason corrected).
+- **Checked on the laptop:** the tier 1 base ran Optimal on one small instance of each family (so the bucket stage works
+  with half-way 115, 120 and 1695, not run before); the five chains of tier 2 ran Optimal on `C101_25` (LP 191.814). On
+  `C201_50` the base took 173 iterations and 23 s, against 44 iterations and 4.9 s for the exact forward search: the
+  base is not the best everywhere, which is what the dataset is for.
+- **Not supported by the runner:** the artificial start, stabilization, column management beyond `max_solutions`, Gurobi
+  on the server (the setup installs HiGHS only).
 
 **Left for `T-1.43`:** the comparison run's analysis, by hand (pass B was at 102 of 136 runs, round 3 of 4, on
 2026-12-10; the setup and the runs are in `comparison-server.md`; "after" is `70633be2a`, the head of #154, which holds

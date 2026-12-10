@@ -1,0 +1,22 @@
+# Tier 1 of the rcspp-2 dataset, the family RC2: the base configuration on each of its 11
+# instance files (the full ones and the shorter ones). The depot closes at 960, so the bidirectional
+# stage meets at 480 and its buckets are 16 wide (a thirtieth of that). Written by
+# make_matrices.py; the matrix is the record of what was run. Generate its run files with
+#   .venv-2/bin/python scripts/make_runs.py tier1-RC2.yaml --output generated/t1-RC2
+#
+# The base: a tabu stage, then the exact bidirectional search with buckets. Every exact stage returns at
+# most 1000 columns a round: a bucket stage otherwise returns every negative path and the machine runs
+# out of memory. A run is cut at 600 s by the library (status TimeLimit, what it did is recorded).
+base:
+  master: {solver: highspy, threads: 1}
+  graph: {ng_size: 8}
+  limits: {timeout_s: 600}
+  record: {iterations: [times, pricers, duals], log_frequency: 10}
+
+axes:
+  instance: [RC201_12, RC201_50, RC201_75, RC201, RC202, RC203, RC204, RC205, RC206, RC207, RC208]
+  pricing.stages:
+    base:
+      - {algorithm: tabu, max_solutions: 20, max_iterations: 1000}
+      - {algorithm: simple, direction: bidirectional, bucket_width: 16, bucket_resource_pos: 1,
+         half_way_point: 480, critical_resource_index: 1, max_solutions: 1000}
