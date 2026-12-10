@@ -18,7 +18,7 @@ on 100 customers, took 250 s). The first families give the scale.
 | 2    | update the clone                       | to do       |
 | 3    | the instances are real files           | to do       |
 | 4    | the matrices                           | to do       |
-| 5    | one small run, as a test               | to do       |
+| 5    | the dry run, and one small run         | to do       |
 | 6    | tier 1                                 | to do       |
 | 7    | the progress, stop and resume          |             |
 | 8    | the results back to the desktop        |             |
@@ -43,7 +43,8 @@ Only now: a `git pull` while a batch runs would change the files that its next r
 cd ~/rcspp-runner
 git status --short            # no modified file (the matrices copied earlier show as untracked: fine)
 git pull
-git log --oneline -1          # 754d37d docs: how to use the runner, the run file and the output, or later
+git log --oneline -1          # the commit that adds `--dry-run` (after 754d37d)
+.venv-2/bin/python scripts/run_folder.py --help | grep dry-run     # the option is there
 git submodule status          # rcspp-2 70633be2a and rcspp-1 a6a3ba08c: unchanged by the pull
 grep '"commit"' .venv-2/rcspp-commit.json     # 70633be2a...
 ```
@@ -65,7 +66,8 @@ ls external/rcspp-2/instances/*.txt | wc -l                                     
 
 The folder holds 105 files: the 56 full instances, 46 shorter ones, and `toy.txt`, `C102_test.txt` and
 `C102_0_test.txt`, which are not dataset instances; tier 1 runs 101 of them (`C102_50.txt` is a copy of `C102.txt`
-and is left out). Only the first command matters: it prints nothing when every file is real.
+and is left out). Only the first command matters: it prints nothing when every file is real. The batch itself also
+resolves every instance before its first run (step 5's dry run), so this step is the one that tells why.
 
 ## 4. The matrices
 
@@ -84,17 +86,29 @@ for family in C1 C2 R1 R2 RC1 RC2; do
 done
 mkdir generated/tier1 && mv generated/t1-*/*.yaml generated/tier1/ && rmdir generated/t1-*
 ls generated/tier1 | wc -l    # 101
-ls generated/tier1 | head -3  # instance-C101_10__pricing-base.yaml ...
+ls generated/tier1 | head -3  # instance-C101_10__pricing.stages-base.yaml, _25, _50 (by name, not by size)
 ```
 
 Each `make_runs.py` checks its run files as `run_file.py` does and writes nothing if one is not valid: an error here is
 a bad matrix or a missing instance, and is read before anything runs. Per family: C1 20, C2 14, R1 26, R2 16, RC1 14,
 RC2 11.
 
-## 5. One small run, as a test
+## 5. The dry run, and one small run
+
+The dry run does every check of the batch (the run files, the interpreter, every instance resolved to a real file, the
+stamps, the run folders already there) and prints what would be run, without running anything. Any missing instance or
+unpulled LFS pointer is listed, all at once, and the exit code is 2:
 
 ```bash
-.venv-2/bin/python scripts/run_file.py generated/tier1/instance-C101_5__pricing-base.yaml --output runs/try
+.venv-2/bin/python scripts/run_folder.py generated/tier1 --output runs/dataset --dry-run | head -3
+# 101 to run, 0 already done, 0 skipped
+#   would run [1/101] instance-C101_10__pricing.stages-base.yaml with .../.venv-2/bin/python, repeat 1
+```
+
+Then one small run, for the rest (the file, the folder, the result):
+
+```bash
+.venv-2/bin/python scripts/run_file.py generated/tier1/instance-C101_5__pricing.stages-base.yaml --output runs/try
 ls runs/try/*/                # run.yaml metadata.json iterations.jsonl solution.json log.txt result.json
 grep -o '"status": "[A-Za-z]*"' runs/try/*/result.json     # Optimal
 rm -r runs/try
@@ -112,7 +126,8 @@ systemd-run --user --scope -p MemoryMax=5G -p MemorySwapMax=0 \
   2>&1 | tee ~/dataset-tier1.log
 ```
 
-Only rcspp-2 runs: the interpreter that starts the batch is the only one (no `--python`). It prints
+Only rcspp-2 runs: the interpreter that starts the batch is the only one (no `--python`). It checks as the dry run
+did, and prints
 `101 to run, 0 already done, 0 skipped`, then `[i/101]` for each run, and ends with how many finished and which did
 not. Leave the window with `Ctrl-b d`, come back with `tmux attach -t dataset`. Leave the machine alone and **do not
 `git pull`** while it runs.
