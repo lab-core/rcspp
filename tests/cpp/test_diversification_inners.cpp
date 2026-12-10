@@ -65,6 +65,22 @@ size_t check_diversification() {
         EXPECT_FALSE(result.proven) << "seed " << seed;
         EXPECT_NE(result.status, AlgorithmStatus::Complete) << "seed " << seed;
         found += result.solutions.size();
+
+        // The inner solves' work is counted, and each solve adds to it: with one inner solve, the
+        // count is that solve's alone.
+        EXPECT_GT(result.number_of_extended_labels, 0U) << "seed " << seed;
+        EXPECT_EQ(result.number_of_extended_labels, algorithm->get_number_of_extended_labels())
+            << "seed " << seed;
+        params.max_iterations = 1;
+        auto single = built.graph->create_algorithm<strategy::Diversification<Inner>>(params);
+        const SolveResult first = built.graph->solve(single.get());
+        EXPECT_GT(first.number_of_extended_labels, 0U) << "seed " << seed;
+        EXPECT_LE(first.number_of_extended_labels, result.number_of_extended_labels)
+            << "seed " << seed;
+        if (result.solutions.size() > 1) {
+            EXPECT_LT(first.number_of_extended_labels, result.number_of_extended_labels)
+                << "seed " << seed;
+        }
     }
     return found;
 }

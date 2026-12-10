@@ -99,8 +99,8 @@ struct SolveResult {
         ///
         /// Each extension that drew a label counts (@c Algorithm::count_extension), in every
         /// strategy and every direction: a bidirectional solve adds the two searches' extensions,
-        /// not the join's pairs. 0 from @c DiversificationSearch, which does not count its inner
-        /// solves. Same value as @c Algorithm::get_number_of_extended_labels().
+        /// not the join's pairs, and @c DiversificationSearch adds those of its inner solves. Same
+        /// value as @c Algorithm::get_number_of_extended_labels().
         size_t number_of_extended_labels = 0;
 
         /// @brief The bidirectional search's half-way point and join; empty from every other

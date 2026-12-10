@@ -148,6 +148,11 @@ class DiversificationSearch : public Algorithm<ResourceType, LabelContainerType>
                 std::vector<Solution> sols =
                     algo_->solve(this->graph_, this->upper_bound_).solutions;
                 algo_->set_graph_unchanged(true);
+
+                // The inner solve's work is this search's work. The inner count starts again at
+                // each of its solves, so each is added once, the last one too, which finds no path.
+                this->number_of_extended_labels_ += algo_->get_number_of_extended_labels();
+
                 if (sols.empty()) {
                     break;
                 }
