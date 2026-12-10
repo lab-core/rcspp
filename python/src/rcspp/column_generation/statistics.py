@@ -15,14 +15,23 @@ class Statistics:
 
     #: Columns added by the pricers during the run.
     generated_columns: int
-    #: Wall-clock time of the run, in seconds. What the three times below leave is the
-    #: loop's own work, the ``on_iteration`` hook and the log.
+    #: Wall-clock time of the loop, in seconds, without the integer solve
+    #: (:attr:`integer_seconds`). What the master, the column adds and the search leave is the
+    #: loop's own work, the pricers' own work around their searches, the ``on_iteration`` hook
+    #: and the log.
     total_seconds: float
-    #: Time in the master solver during the loop, in seconds: its LP solves, the objective
-    #: and the duals read, and the columns added.
+    #: Time in the master solver's LP solves during the loop, in seconds: the solves, and the
+    #: objective and the duals read after each. Not the columns added
+    #: (:attr:`column_add_seconds`).
     master_seconds: float
+    #: Time in the master solver adding the columns, in seconds.
+    column_add_seconds: float
     #: Time in the pricers' calls, in seconds.
     pricing_seconds: float
+    #: Time of the pricers' searches, in seconds: the sum of their stages' time
+    #: (:attr:`PricingStageInfo.seconds`), part of :attr:`pricing_seconds`. A pricer without
+    #: stages adds nothing to it.
+    search_seconds: float
     #: Time of the integer solve (``run(solve_integer=True)``) and of its objective read, in
     #: seconds; 0 without it.
     integer_seconds: float = 0.0
@@ -59,9 +68,11 @@ class IterationInfo:
     total_columns: int
     #: Time since the run started, in seconds.
     elapsed_seconds: float
-    #: Time in the master solver at this iteration, in seconds: its LP solve, the objective
-    #: and the duals read, and the columns added after pricing.
+    #: Time in the master solver's LP solve at this iteration, in seconds: the solve, and
+    #: the objective and the duals read.
     master_seconds: float
+    #: Time in the master solver adding the columns after pricing, in seconds.
+    column_add_seconds: float
     #: Time of this iteration's pricer calls, in seconds.
     pricing_seconds: float
     #: One entry per pricer, in the order they were added.

@@ -543,14 +543,17 @@ class SlowIntegerSolve(ScriptedMasterSolver):
 
 def test_the_time_of_the_integer_solve_is_counted() -> None:
     toy = CoverOneRow(SlowIntegerSolve())
+    start = time.perf_counter()
     result = toy.loop().run(solve_integer=True)
+    wall_seconds = time.perf_counter() - start
     statistics = result.statistics
 
-    # In its own time and in the total, beside the loop's.
+    # In its own time, beside the loop's: the total leaves the integer solve out.
     assert statistics.integer_seconds >= SlowIntegerSolve.SECONDS
-    loop_seconds = statistics.master_seconds + statistics.pricing_seconds
-    assert statistics.total_seconds >= loop_seconds + statistics.integer_seconds
+    loop_seconds = statistics.master_seconds + statistics.column_add_seconds
+    assert statistics.total_seconds >= loop_seconds + statistics.pricing_seconds
     assert statistics.master_seconds < SlowIntegerSolve.SECONDS
+    assert statistics.total_seconds + statistics.integer_seconds <= wall_seconds
 
 
 def test_without_the_flag_there_is_no_integer_solve() -> None:
@@ -791,7 +794,9 @@ def test_the_statistics_and_the_result_are_frozen_records() -> None:
             generated_columns=1,
             total_seconds=0.5,
             master_seconds=0.25,
+            column_add_seconds=0.0625,
             pricing_seconds=0.125,
+            search_seconds=0.03125,
         ),
     )
     assert result.status == ColumnGenerationStatus.Optimal and result.iterations == 2
