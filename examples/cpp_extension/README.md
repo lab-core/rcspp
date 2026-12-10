@@ -23,8 +23,12 @@ that class with `RCSPP_REGISTER_GRAPH(rcspp::RealResource, rcspp::IntResource, M
 in the same source file as the type. List the built-in types first, in the order `real`, `int`,
 `real_set`, `int_set`, `bitset`, then the extension's types in alphabetical order of their
 Python names: the import refuses a class in another order. Each class adds about 30 seconds to
-the build, so list only the combinations that are used. A model's resources may be a subset of a
-class's: the solve then uses the smallest class that has all of them.
+the build, so list only the combinations that are used, each once. A model's resources may be a
+subset of a class's: the solve then uses the smallest class that has all of them. If no class has
+them all, rcspp says which combination to list.
+
+Ctrl-C does not interrupt a solve on a graph class of an extension: only `rcspp._core` installs
+the signal handler, so such a solve runs to the end.
 
 Each function class derives from one of rcspp's function bases, of one resource type, and can
 override any of its virtual methods. Example 1 also overrides `directional_resource_kind()`, so
@@ -32,8 +36,9 @@ that backward and bidirectional solves accept it; example 2 does not, so they re
 
 The other files:
 
-- `example.py`: solves one graph with each example and prints the costs and paths. Run it after
-  installing the extension: `python examples/cpp_extension/example.py`.
+- `example.py`: solves one graph with each example, and one with `real` + `int` + `my_float`, and
+  prints the costs and paths. Run it after installing the extension:
+  `python examples/cpp_extension/example.py`.
 - `pyproject.toml`, `CMakeLists.txt`: written by `python -m rcspp.new_extension`, not by hand.
   They pin the rcspp version and the pybind11 version rcspp was built with, and compile every
   `src/*.cpp` file into one module, `rcspp_example_extension`.

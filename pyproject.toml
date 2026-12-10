@@ -7,7 +7,7 @@ build-backend = "scikit_build_core.build"
 
 [project]
 name = "rcspp"
-version = "0.0.3.dev2"
+version = "0.0.3.dev3"
 description = "Resource Constrained Shortest Path Problem library with C++ and Python bindings."
 readme = "README.md"
 requires-python = ">=3.11"

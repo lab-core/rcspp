@@ -1,7 +1,8 @@
 #  Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment
 #  and contributors.
 #  SPDX-License-Identifier: MIT
-"""The three examples of this extension, solved with rcspp's graphs.
+"""The three examples of this extension, solved with rcspp's graphs, and the graph of example 3
+that combines its type with an ``int`` resource.
 
 Run it after installing the extension: ``python examples/cpp_extension/example.py``.
 TESTPYPI.md has the same script, for an extension built from scratch as ``my_ext``.
@@ -83,5 +84,42 @@ graph.add_my_float_resource(
 add_nodes_and_arcs(graph, with_weight=True)
 best = solve("3. my_float weight <= 5", graph)
 assert best.cost == 4.0 and best.path_node_ids == [0, 2, 3]
+
+# 3b. The new type with a built-in one: real + int + my_float, a graph class of the extension
+# (RCSPP_REGISTER_GRAPH in my_float_resource.cpp). Three paths from 0 to 4, as
+# (value, int weight, my_float weight, middle node), both weights bounded by 5:
+# - through 1, values 1 + 1 = 2, int weights 4 + 4 = 8: the int bound cuts it;
+# - through 2, values 2 + 2 = 4, my_float weights 4 + 4 = 8: the my_float bound cuts it;
+# - through 3, values 3 + 3 = 6, weights 1 + 1 = 2 on both: the only feasible path.
+PATHS = [(1.0, 4, 1.0, 1), (2.0, 1, 4.0, 2), (3.0, 1, 1.0, 3)]
+
+graph = ResourceGraph()
+graph.add_real_resource(
+    AdditionExtensionFunction(),
+    TrivialFeasibilityFunction(),
+    ValueCostFunction(),
+    ValueDominanceFunction(),
+)
+graph.add_int_resource(
+    AdditionExtensionFunction(),
+    MinMaxFeasibilityFunction(0, 5),
+    TrivialCostFunction(),
+    ValueDominanceFunction(),
+)
+graph.add_my_float_resource(
+    AdditionExtensionFunction(),
+    MinMaxFeasibilityFunction(0.0, 5.0),
+    TrivialCostFunction(),
+    ValueDominanceFunction(),
+)
+for node_id in range(5):
+    graph.add_node(node_id, source=(node_id == 0), sink=(node_id == 4))
+
+for value, int_weight, float_weight, middle in PATHS:
+    graph.add_arc((value, int_weight, float_weight), 0, middle, cost=value)
+    graph.add_arc((value, int_weight, float_weight), middle, 4, cost=value)
+
+best = solve("3b. int weight <= 5 and my_float weight <= 5", graph)
+assert best.cost == 6.0 and best.path_node_ids == [0, 3, 4]
 
 print("The extension works with rcspp.")

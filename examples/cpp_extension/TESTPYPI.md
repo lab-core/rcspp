@@ -8,12 +8,14 @@ This guide shows what a user of rcspp does to add their own C++ code, with rcspp
    function of a `real` resource (it adds `factor * arc value`);
 2. `FuelExtension`, `FuelFeasibility`, `FuelCost`, `FuelDominance`: a `real` resource whose four
    functions are all new, the fuel a vehicle uses;
-3. `MyFloatResource`: a new resource type, `float` values, used in Python as `my_float`.
+3. `MyFloatResource`: a new resource type, `float` values, used in Python as `my_float`, with a
+   graph class that combines it with `real` and `int`.
 
-A short Python script then solves a graph with each. Step 5 runs the same examples, shipped with
+A short Python script then solves a graph with each, and one with the `int` and `my_float`
+resources together. Step 5 runs the same examples, shipped with
 rcspp as a ready-made extension, and their tests.
 
-The version to use is the prototype of issue #145, published on TestPyPI as `rcspp==0.0.3.dev2`.
+The version to use is the prototype of issue #145, published on TestPyPI as `rcspp==0.0.3.dev3`.
 Once a release with extensions is on PyPI, the steps are the same without the two index variables
 of step 1.
 
@@ -48,7 +50,7 @@ py -3.14 -m venv venv
 $env:PIP_INDEX_URL = "https://test.pypi.org/simple/"
 $env:PIP_EXTRA_INDEX_URL = "https://pypi.org/simple/"
 
-python -m pip install "rcspp==0.0.3.dev2"
+python -m pip install "rcspp==0.0.3.dev3"
 ```
 
 Linux and macOS:
@@ -61,7 +63,7 @@ python3 -m venv venv
 export PIP_INDEX_URL=https://test.pypi.org/simple/
 export PIP_EXTRA_INDEX_URL=https://pypi.org/simple/
 
-python -m pip install "rcspp==0.0.3.dev2"
+python -m pip install "rcspp==0.0.3.dev3"
 ```
 
 The two index variables also apply to the extension's build in step 3, which installs rcspp
@@ -77,7 +79,7 @@ This writes a folder `my_ext`:
 
 ```text
 my_ext/
-    pyproject.toml   # requires rcspp==0.0.3.dev2 and the pybind11 version rcspp was built with
+    pyproject.toml   # requires rcspp==0.0.3.dev3 and the pybind11 version rcspp was built with
     CMakeLists.txt   # compiles every src/*.cpp into the Python module my_ext
     src/my_ext.cpp   # a commented example function, MyExtension
 ```
@@ -224,15 +226,33 @@ The same macro works for the four kinds of function: it finds the base each clas
 using MyFloatResource = rcspp::NumericalResource<float>;
 
 // In Python: ResourceGraph.add_my_float_resource, and the built-in functions for it
-// (AdditionExtensionFunction(), MinMaxFeasibilityFunction(...), ...).
+// (AdditionExtensionFunction(), MinMaxFeasibilityFunction(...), ...). It also binds the graph of
+// real + my_float.
 RCSPP_REGISTER_RESOURCE_TYPE(MyFloatResource, "my_float");
+
+// One more graph, for the models that also have an int resource: real + int + my_float. The
+// built-in types come first, in rcspp's order (real, int, real_set, int_set, bitset), then the
+// extension's types.
+RCSPP_REGISTER_GRAPH(rcspp::RealResource, rcspp::IntResource, MyFloatResource);
 ```
 
 `RCSPP_REGISTER_RESOURCE_TYPE(Type, "name")` adds a numerical resource type. When the module is
 imported, `ResourceGraph` gains `add_my_float_resource`, and the built-in functions
-(`AdditionExtensionFunction()`, `MinMaxFeasibilityFunction(...)`, ...) work with it. Its graphs
-have a `real` cost and resources of the new type. A new type is only needed for a new kind of
-value: a resource of an existing type with new behaviour is example 1 or 2.
+(`AdditionExtensionFunction()`, `MinMaxFeasibilityFunction(...)`, ...) work with it. It also binds
+a graph for `real` + `my_float`.
+
+A graph class is compiled for a fixed list of resource types, and rcspp's own classes cannot
+include a type it does not know. A model that combines the new type with others needs its own
+class: `RCSPP_REGISTER_GRAPH(rcspp::RealResource, rcspp::IntResource, MyFloatResource)` adds the
+one for `real` + `int` + `my_float`, in the same source file as the type. List the built-in types
+first, in the order `real`, `int`, `real_set`, `int_set`, `bitset`, then the extension's types in
+alphabetical order of their Python names: the import refuses a class in another order. List only
+the combinations that models use, each once. A model's resources may be a subset of a class's:
+the solve then uses the smallest class that has all of them. If no class has them all, rcspp says
+which combination to list.
+
+A new type is only needed for a new kind of value: a resource of an existing type with new
+behaviour is example 1 or 2.
 
 ## 3. Build and install it
 
@@ -241,8 +261,9 @@ python -m pip install ./my_ext
 ```
 
 This compiles the extension against the headers inside the installed rcspp package, in about a
-minute: most of it is the new type, which compiles a graph and its algorithms for `real` +
-`my_float` (functions alone take about 20 seconds). After a change in `src/`, run the same command
+minute and a half: most of it is the new type, which compiles a graph and its algorithms for
+`real` + `my_float` and another for `real` + `int` + `my_float`, about 30 seconds each
+(functions alone take about 20 seconds). After a change in `src/`, run the same command
 again.
 
 ## 4. Use it from Python
@@ -261,7 +282,7 @@ from rcspp.resource import (
     ValueDominanceFunction,
 )
 
-# Importing my_ext also adds ResourceGraph.add_my_float_resource (example 3).
+# Importing the extension also adds ResourceGraph.add_my_float_resource (example 3).
 from my_ext import (
     FuelCost,
     FuelDominance,
@@ -328,6 +349,43 @@ add_nodes_and_arcs(graph, with_weight=True)
 best = solve("3. my_float weight <= 5", graph)
 assert best.cost == 4.0 and best.path_node_ids == [0, 2, 3]
 
+# 3b. The new type with a built-in one: real + int + my_float, a graph class of the extension
+# (RCSPP_REGISTER_GRAPH in my_float_resource.cpp). Three paths from 0 to 4, as
+# (value, int weight, my_float weight, middle node), both weights bounded by 5:
+# - through 1, values 1 + 1 = 2, int weights 4 + 4 = 8: the int bound cuts it;
+# - through 2, values 2 + 2 = 4, my_float weights 4 + 4 = 8: the my_float bound cuts it;
+# - through 3, values 3 + 3 = 6, weights 1 + 1 = 2 on both: the only feasible path.
+PATHS = [(1.0, 4, 1.0, 1), (2.0, 1, 4.0, 2), (3.0, 1, 1.0, 3)]
+
+graph = ResourceGraph()
+graph.add_real_resource(
+    AdditionExtensionFunction(),
+    TrivialFeasibilityFunction(),
+    ValueCostFunction(),
+    ValueDominanceFunction(),
+)
+graph.add_int_resource(
+    AdditionExtensionFunction(),
+    MinMaxFeasibilityFunction(0, 5),
+    TrivialCostFunction(),
+    ValueDominanceFunction(),
+)
+graph.add_my_float_resource(
+    AdditionExtensionFunction(),
+    MinMaxFeasibilityFunction(0.0, 5.0),
+    TrivialCostFunction(),
+    ValueDominanceFunction(),
+)
+for node_id in range(5):
+    graph.add_node(node_id, source=(node_id == 0), sink=(node_id == 4))
+
+for value, int_weight, float_weight, middle in PATHS:
+    graph.add_arc((value, int_weight, float_weight), 0, middle, cost=value)
+    graph.add_arc((value, int_weight, float_weight), middle, 4, cost=value)
+
+best = solve("3b. int weight <= 5 and my_float weight <= 5", graph)
+assert best.cost == 6.0 and best.path_node_ids == [0, 3, 4]
+
 print("The extension works with rcspp.")
 ```
 
@@ -341,6 +399,7 @@ Expected output:
 1. ScaledAdditionExtensionFunction(2.0): cost 4.0, path [0, 1, 3]
 2. fuel resource: cost 6.0, path [0, 1, 3]
 3. my_float weight <= 5: cost 4.0, path [0, 2, 3]
+3b. int weight <= 5 and my_float weight <= 5: cost 6.0, path [0, 3, 4]
 The extension works with rcspp.
 ```
 
@@ -350,6 +409,10 @@ The extension works with rcspp.
 - In 3, the path through 1 is still the cheaper one (2 against 4), but it weighs 8 on `my_float`,
   above the bound of 5: rcspp's solver used the extension's resource type and took the path
   through 2.
+- In 3b, the graph has `real`, `int` and `my_float` resources, which is the class that
+  `RCSPP_REGISTER_GRAPH` added. The cheapest path, through 1, weighs 8 on the `int` resource; the
+  next, through 2, weighs 8 on `my_float`. Both bounds are 5, so only the path through 3 is
+  feasible.
 
 During a solve, the extension's functions run in C++, called by rcspp's algorithm like its
 built-in functions: they are as fast. Python only hands them to the graph, once.
@@ -370,7 +433,7 @@ python -m pytest rcspp_example_extension/tests
 ```
 
 `example.py` is the `run.py` of step 4, with the module named `rcspp_example_extension`, and
-prints the same three lines. The tests (10) check each example's costs and paths, backward and
+prints the same four lines. The tests (11) check each example's costs and paths, backward and
 bidirectional solves of example 1, a tank too small for any path in example 2, a wrong
 constructor argument, and that `example.py` runs to the end.
 
@@ -381,7 +444,7 @@ constructor argument, and that `example.py` runs to the end.
 - **"rcspp ... was built with pybind11 X, but pybind11 Y was found"**: the build did not get the
   pybind11 version that `my_ext/pyproject.toml` requires. Check that pip reads PyPI
   (`PIP_EXTRA_INDEX_URL`).
-- **`No matching distribution found for rcspp==0.0.3.dev2`**: the index variables of step 1 are
+- **`No matching distribution found for rcspp==0.0.3.dev3`**: the index variables of step 1 are
   not set in this terminal.
 - **`TypeError: incompatible function arguments` from `add_real_resource`**, with a class of the
   extension: rcspp and the extension do not share their types, which happens when they were
