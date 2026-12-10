@@ -7,17 +7,19 @@ that made them are here.
 
 | tier | what | runs | status |
 |---|---|---|---|
-| 1 | the census: the base configuration on every instance file, full and shorter | 102 | matrices written, not run |
+| 1 | the census: the base configuration on every instance file, full and shorter | 101 | matrices written, not run |
 | 2 | the configurations on about 12 instances (2 for each family, chosen from tier 1) | about 240 | to write after tier 1 |
 | 3 | the five chains on every full instance, `ng_size` 8 | about 280 | if the time allows |
 
 `make_matrices.py INSTANCES OUTPUT` writes the matrices (one for each family: the depot's closing time is the
 family's, and the half-way point of the bidirectional stage and the bucket width follow from it); the generated files
-are kept, as the record of what was run.
+are kept, as the record of what was run. `C102_50.txt` is a copy of `C102.txt`, byte for byte, and is left out
+(the generator says so); `RC201_12.txt` is not the first customers of `RC201` but another small problem (capacity
+500), and is kept.
 
 | family | files | depot closes | half-way | bucket width |
 |---|---|---|---|---|
-| C1 | 21 | 1236 | 618 | 21 |
+| C1 | 20 | 1236 | 618 | 21 |
 | C2 | 14 | 3390 | 1695 | 56 |
 | R1 | 26 | 230 | 115 | 4 |
 | R2 | 16 | 1000 | 500 | 17 |
@@ -48,7 +50,7 @@ for family in C1 C2 R1 R2 RC1 RC2; do
   .venv-2/bin/python scripts/make_runs.py tier1-$family.yaml --output generated/t1-$family
 done
 mkdir generated/tier1 && mv generated/t1-*/*.yaml generated/tier1/ && rmdir generated/t1-*
-ls generated/tier1 | wc -l        # 102
+ls generated/tier1 | wc -l        # 101
 ```
 
 ```bash

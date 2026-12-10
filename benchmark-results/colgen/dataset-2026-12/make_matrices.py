@@ -9,6 +9,10 @@ width (about a thirtieth of it) are the family's. Run the matrices with the runn
 
 Tier 1, the census: every instance file of the family (the full ones and the shorter ones, 5 to 75
 customers), one configuration, the base. Later tiers are added here.
+
+A shorter file whose bytes are those of the full instance is left out (C102_50.txt is C102.txt). A
+shorter file is usually the first customers of the full instance; RC201_12.txt is not (it has another
+capacity, 500, and other customers): it is another, small problem, and is kept.
 """
 
 import re
@@ -84,6 +88,17 @@ def main():
             ),
             key=lambda path: (path.stem.split("_")[0], int(path.stem.partition("_")[2] or 100)),
         )
+        full = {path.stem: path.read_bytes() for path in files if "_" not in path.stem}
+        copies = [
+            path
+            for path in files
+            if "_" in path.stem and path.read_bytes() == full.get(path.stem.partition("_")[0])
+        ]
+
+        for path in copies:
+            print(f"{family}: {path.name} is a copy of {path.stem.partition('_')[0]}.txt, left out")
+
+        files = [path for path in files if path not in copies]
         dues = {depot_due_time(path) for path in files}
 
         if len(dues) != 1:

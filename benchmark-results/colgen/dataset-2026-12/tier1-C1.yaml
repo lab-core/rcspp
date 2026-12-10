@@ -1,4 +1,4 @@
-# Tier 1 of the rcspp-2 dataset, the family C1: the base configuration on each of its 21
+# Tier 1 of the rcspp-2 dataset, the family C1: the base configuration on each of its 20
 # instance files (the full ones and the shorter ones). The depot closes at 1236, so the bidirectional
 # stage meets at 618 and its buckets are 21 wide (a thirtieth of that). Written by
 # make_matrices.py; the matrix is the record of what was run. Generate its run files with
@@ -14,7 +14,7 @@ base:
   record: {iterations: [times, pricers, duals], log_frequency: 10}
 
 axes:
-  instance: [C101_5, C101_10, C101_25, C101_50, C101_75, C101, C102_10, C102_25, C102_50, C102_75, C102, C103_50, C103_75, C103, C104, C105_75, C105, C106, C107, C108, C109]
+  instance: [C101_5, C101_10, C101_25, C101_50, C101_75, C101, C102_10, C102_25, C102_75, C102, C103_50, C103_75, C103, C104, C105_75, C105, C106, C107, C108, C109]
   pricing.stages:
     base:
       - {algorithm: tabu, max_solutions: 20, max_iterations: 1000}

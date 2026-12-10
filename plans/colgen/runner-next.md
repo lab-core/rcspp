@@ -224,12 +224,15 @@ bucket cases, and the time outside the library call 5 times longer with rcspp-1 
 
 The user asked for a larger set of runs on rcspp-2 (all instances, many configurations, for later comparisons and more
 specific cases); the server can run a week. All 56 Solomon instances of 100 customers are in
-`external/rcspp-2/instances/` (plus 46 shorter files, 5 to 75 customers; `RC201_25` only in rcspp-1's folder). The
-design is `D-647`; the matrices and the steps are in `benchmark-results/colgen/dataset-2026-12/`.
+`external/rcspp-2/instances/` (plus 46 shorter files, 5 to 75 customers; `RC201_25` only in rcspp-1's folder;
+44 are the first customers of the full instance, `C102_50` is a copy of `C102`, byte for byte, and `RC201_12` is
+another small problem, with capacity 500). The design is `D-647`; the matrices and the steps are in
+`benchmark-results/colgen/dataset-2026-12/`.
 
-- **Tiers:** 1 the census (the base on all 102 instance files), 2 the configurations on about 12 instances chosen from
-  tier 1 (the instance nearest the median time of its family and the slowest that finished), 3 the chains on every full
-  instance. The worst case at a 600 s limit is about 103 hours for 620 runs, the average far lower; tier 1 gives it.
+- **Tiers:** 1 the census (the base on the 101 distinct instance files), 2 the configurations on about 12 instances
+  chosen from tier 1 (the instance nearest the median time of its family and the slowest that finished), 3 the
+  chains on every full instance. The worst case at a 600 s limit is about 103 hours for 620 runs, the average far
+  lower; tier 1 gives it.
 - **The families** share the depot's closing time, so each has one matrix: half-way 618 C1, 1695 C2, 115 R1, 500 R2,
   120 RC1, 480 RC2; the bucket width a thirtieth of it (21, 56, 4, 17, 4, 16), where the comparison's 20 would give R1
   six buckets.
