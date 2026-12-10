@@ -19,8 +19,8 @@ its own two environments. Its timings compare with each other (same machine, sam
 | 5    | the matrices                       | done                                                         |
 | 6    | the smoke run                      | done 2026-12-10: 16 of 16, all pairs equal                   |
 | 7    | pass A: one repeat                 | done 2026-12-10: 34 of 34, all pairs equal                   |
-| 8    | pass B: more repeats               | running: 102 of 136 (round 3 of 4), by the batch before `b6ad917` |
-| 9    | the results back to the desktop    | smoke and pass A copied; pass B to copy                      |
+| 8    | pass B: more repeats               | done 2026-12-10: 136 more runs, 170 in all, all Optimal      |
+| 9    | the results back to the desktop    | done: smoke, pass A and pass B in `home-server/comparison-2026-12/` |
 
 ## 0. On the desktop
 
@@ -236,9 +236,10 @@ mkdir -p c:/dev/rcspp/benchmark-results/colgen/home-server/comparison-2026-12
 tar xzf comparison-runs.tgz -C c:/dev/rcspp/benchmark-results/colgen/home-server/comparison-2026-12
 ```
 
-(`home-server/` is untracked.) The analysis is by hand: per instance and pricing, the iterations, columns and LP value
-on both versions (must be equal), then `solve_seconds` split into `master_seconds`, `search_seconds`,
-`column_add_seconds` and `overhead_seconds`, and `call_seconds` against `wall_seconds` in `metadata.json`.
+(`home-server/` holds the results, committed once analysed.) The analysis is by hand: per instance and pricing, the
+iterations, columns and LP value on both versions (must be equal), then `solve_seconds` split into `master_seconds`,
+`search_seconds`, `column_add_seconds` and `overhead_seconds`, and `call_seconds` against `wall_seconds` in
+`metadata.json`.
 
 ## Things that can go wrong
 

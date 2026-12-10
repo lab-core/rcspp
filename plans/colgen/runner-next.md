@@ -189,7 +189,7 @@ was found:
 - **Not exercised on Linux:** the runner never ran there (`bin/python`, `resource.getrusage` for the peak memory, the
   kill): the server's smoke run tests it.
 
-### Steps 6-8: rounds, resume and the stop file (`b6ad917`, `bf5d0df`, 2026-12-10; the third staged)
+### Steps 6-8: rounds, resume and the stop file (`b6ad917`, `bf5d0df`, `17a04aa`, 2026-12-10)
 
 Asked for while the comparison ran on the home server (smoke and pass A done, pass B going): the server can run a week,
 so the batch must survive a stop. The user spotted that "first free `k`" breaks a resume (`D-644`).
@@ -198,7 +198,7 @@ so the batch must survive a stop. The user spotted that "first free `k`" breaks 
 |---|---|
 | `b6ad917` | `run_file.py --round K` (`D-644`); `positive_int` moved from `run_folder.py` to `run_file.py` and imported |
 | `bf5d0df` | `run_folder.py` skips the rounds that are done, runs again what a stopped batch left, `--retry-timeouts`, `--retry-crashes`, `retried/`, the killed marker, the three refusals before anything runs (`D-645`); the plan is printed first (`N to run, M already done, K skipped`) |
-| staged | the `STOP` file (`D-646`); 178 tests, pyright and pre-commit clean |
+| `17a04aa` | the `STOP` file (`D-646`); 178 tests, pyright and pre-commit clean |
 
 - **Checked with real runs (laptop, both versions):** 1 repeat, then `--repeats 2` ran only round 2; a deleted
   `result.json` made only that run run again, its old folder in `retried/`; a `STOP` touched during a 24-run batch left
@@ -210,6 +210,17 @@ so the batch must survive a stop. The user spotted that "first free `k`" breaks 
 - **Not done, not wanted (`D-646`):** a `make_runs.py` that writes into a non-empty folder, a separate pause.
 - **Marking a kill needs the folder:** that is why the round is named by the batch: it knows the folder of the run it
   killed (the open point of the earlier talk).
+
+### The runner's documents (`754d37d`, 2026-12-10)
+
+Three documents in the runner's `docs/`, asked for by the user while pass B ran: `usage.md` (the commands, their
+options, recipes, the exit codes, and the resume and stop behaviour), `run-file.md` (every key of a run file) and
+`output.md` (the run folder, the outcomes, every result field, the three clocks, the version differences, the
+metadata, and a Python reader). `tests/test_docs.py` keeps them in step with the code (184 tests in all): every script
+and option is in `usage.md`, every run file key and algorithm name in `run-file.md`, every key a real run writes in
+`output.md`, the Python blocks of `output.md` run against two real runs, the relative links resolve. The example
+matrix shows an `exclude`. Pushed with the PR #1, whose description was rewritten (the old one described the
+`python -m rcspp_runner` commands). No mention of this plan in the runner (`D-55`).
 
 ### The comparison, result (pass B done, 2026-12-10; `comparison-results.md`)
 
@@ -226,8 +237,8 @@ The user asked for a larger set of runs on rcspp-2 (all instances, many configur
 specific cases); the server can run a week. All 56 Solomon instances of 100 customers are in
 `external/rcspp-2/instances/` (plus 46 shorter files, 5 to 75 customers; `RC201_25` only in rcspp-1's folder;
 44 are the first customers of the full instance, `C102_50` is a copy of `C102`, byte for byte, and `RC201_12` is
-another small problem, with capacity 500). The design is `D-647`; the matrices and the steps are in
-`benchmark-results/colgen/dataset-2026-12/`.
+another small problem, with capacity 500). The design is `D-647`; the matrices are in
+`benchmark-results/colgen/dataset-2026-12/`, the steps on the server in `dataset-server.md`.
 
 - **Tiers:** 1 the census (the base on the 101 distinct instance files), 2 the configurations on about 12 instances
   chosen from tier 1 (the instance nearest the median time of its family and the slowest that finished), 3 the
@@ -246,9 +257,9 @@ another small problem, with capacity 500). The design is `D-647`; the matrices a
 - **Not supported by the runner:** the artificial start, stabilization, column management beyond `max_solutions`, Gurobi
   on the server (the setup installs HiGHS only).
 
-**Left for `T-1.43`:** the dataset's tier 1 (the comparison is analysed, `comparison-results.md`; "after" is
-`70633be2a`, the head of #154, which holds the whole stack with the statistics), the usage and output documents of the
-runner; whether the speed rule (`D-572`) stands is not decided by the comparison's numbers. The runner's `main` still
+**Left for `T-1.43`:** the dataset's tier 1 (the steps are in `dataset-server.md`; the comparison is analysed,
+`comparison-results.md`; "after" is `70633be2a`, the head of #154, which holds the whole stack with the statistics);
+whether the speed rule (`D-572`) stands is not decided by the comparison's numbers. The runner's `main` still
 pins `8bb398875` for rcspp-2, which the force-push left on no remote branch (its copies: local
 `backup/colgen-statistics-2026-12-10/*` in `../rcspp-dev`): move `main`'s pin by getting the draft PR merged, or by a
 small PR of its own (the user's call).

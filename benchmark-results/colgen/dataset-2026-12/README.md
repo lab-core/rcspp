@@ -1,13 +1,13 @@
 # The rcspp-2 dataset (2026-12)
 
-Many runs of rcspp-2 (`70633be2a`) on every Solomon instance and several configurations, to compare later and to
-find specific cases (`D-647`, `plans/colgen/runner-next.md` section 7). The runs are on the home server, one at a
-time on one core; the folders go to `benchmark-results/colgen/home-server/dataset-2026-12/` (untracked), the matrices
+Many runs of rcspp-2 (`70633be2a`) on every Solomon instance and several configurations, to compare later and to find
+specific cases (`D-647`, `plans/colgen/runner-next.md` section 7). The runs are on the home server, one at a time on one
+core; the folders go to `benchmark-results/colgen/home-server/dataset-2026-12/` (committed once analysed), the matrices
 that made them are here.
 
 | tier | what | runs | status |
 |---|---|---|---|
-| 1 | the census: the base configuration on every instance file, full and shorter | 101 | matrices written, not run |
+| 1 | the census: the base configuration on every instance file, full and shorter | 101 | matrices written, steps in `plans/colgen/dataset-server.md`, not run |
 | 2 | the configurations on about 12 instances (2 for each family, chosen from tier 1) | about 240 | to write after tier 1 |
 | 3 | the five chains on every full instance, `ng_size` 8 | about 280 | if the time allows |
 
@@ -40,29 +40,10 @@ tabu then forward, greedy then tabu then buckets, `dominance_tabu` then buckets,
 
 ## Tier 1 on the server
 
-On the server, once pass B of the comparison is done (the clone is then updated with `git pull`, which needs the
-branch at `17a04aa` or later), with the matrices copied into the runner's clone:
-
-```bash
-cd ~/rcspp-runner
-git pull
-for family in C1 C2 R1 R2 RC1 RC2; do
-  .venv-2/bin/python scripts/make_runs.py tier1-$family.yaml --output generated/t1-$family
-done
-mkdir generated/tier1 && mv generated/t1-*/*.yaml generated/tier1/ && rmdir generated/t1-*
-ls generated/tier1 | wc -l        # 101
-```
-
-```bash
-tmux new -s dataset
-systemd-run --user --scope -p MemoryMax=5G -p MemorySwapMax=0 \
-  .venv-2/bin/python scripts/run_folder.py generated/tier1 --output runs/dataset --timeout 900 \
-  2>&1 | tee ~/dataset-tier1.log
-```
-
-Only rcspp-2 runs (the interpreter that starts the batch). The batch runs the files in the order of their names,
-the shorter instances of an instance before the full one. To stop and keep the run in progress:
-`touch runs/dataset/STOP`; the same command again does what is left (`--repeats` is the total of rounds).
+The steps (update the clone, check the instances, copy the matrices, generate the 101 run files, the one command that
+runs them, the progress, stop and resume, the results back) are in `plans/colgen/dataset-server.md`. Only rcspp-2 runs,
+into `runs/dataset` on the server, and the results come back to
+`benchmark-results/colgen/home-server/dataset-2026-12/` (committed once analysed).
 
 ## Choosing tier 2's instances
 
