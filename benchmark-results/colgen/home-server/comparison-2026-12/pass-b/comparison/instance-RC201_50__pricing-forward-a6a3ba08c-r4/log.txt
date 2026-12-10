@@ -1,0 +1,6 @@
+2026-12-10 20:28:58,168 rcspp.column_generation INFO iteration 10  9.10 s  LP 0.036 s  pricing 0.160 s  columns +146 / 4728  LP value 923.295  bound -  gap -
+2026-12-10 20:28:59,419 rcspp.column_generation INFO iteration 20  10.36 s  LP 0.019 s  pricing 0.040 s  columns +58 / 5687  LP value 732.719  bound -  gap -
+2026-12-10 20:29:00,105 rcspp.column_generation INFO iteration 30  11.04 s  LP 0.012 s  pricing 0.052 s  columns +37 / 5987  LP value 703.99  bound -  gap -
+2026-12-10 20:29:00,685 rcspp.column_generation INFO iteration 40  11.62 s  LP 0.009 s  pricing 0.030 s  columns +13 / 6243  LP value 682.774  bound -  gap -
+2026-12-10 20:29:00,805 rcspp.column_generation INFO iteration 43  11.74 s  LP 0.008 s  pricing 0.030 s  columns +0 / 6251  LP value 682.647  bound 682.647  gap 0 (0.00%)
+2026-12-10 20:29:00,805 rcspp.column_generation INFO Optimal after 43 iterations, 11.74 s (LP 0.96 s, pricing 10.77 s), 6201 columns generated, LP value 682.647, bound 682.647

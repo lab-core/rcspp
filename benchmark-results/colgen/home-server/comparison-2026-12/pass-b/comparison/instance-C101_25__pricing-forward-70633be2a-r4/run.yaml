@@ -1,0 +1,17 @@
+name: instance-C101_25__pricing-forward
+master:
+  solver: highspy
+  threads: 1
+graph:
+  ng_size: 8
+limits:
+  timeout_s: 1800
+record:
+  iterations:
+  - times
+  log_frequency: 10
+instance: C101_25
+pricing:
+  stages:
+  - algorithm: simple
+    max_solutions: 1000

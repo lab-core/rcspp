@@ -1,0 +1,25 @@
+name: instance-RC201_25__pricing-buckets-rc
+master:
+  solver: highspy
+  threads: 1
+graph:
+  ng_size: 8
+limits:
+  timeout_s: 1800
+record:
+  iterations:
+  - times
+  log_frequency: 10
+instance: RC201_25
+pricing:
+  stages:
+  - algorithm: tabu
+    max_solutions: 20
+    max_iterations: 1000
+  - algorithm: simple
+    direction: bidirectional
+    bucket_width: 20
+    bucket_resource_pos: 1
+    half_way_point: 480
+    critical_resource_index: 1
+    max_solutions: 1000

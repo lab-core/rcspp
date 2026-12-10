@@ -1,0 +1,12 @@
+2026-12-10 20:24:15,225 rcspp.column_generation INFO run started: 1 pricers, 0 generated columns so far, time limit 1800 s
+2026-12-10 20:24:16,288 rcspp.column_generation INFO iteration 10  1.06 s  master 0.002 s  adds 0.000 s  pricing 0.131 s  columns +4 / 178  LP value 2784.75
+2026-12-10 20:25:40,876 rcspp.column_generation INFO iteration 20  85.65 s  master 0.016 s  adds 0.001 s  pricing 4.752 s  columns +1000 / 5198  LP value 1880.27
+2026-12-10 20:26:00,602 rcspp.column_generation INFO iteration 30  105.38 s  master 0.327 s  adds 0.000 s  pricing 0.135 s  columns +12 / 8230  LP value 1598.09
+2026-12-10 20:26:25,614 rcspp.column_generation INFO iteration 40  130.39 s  master 0.472 s  adds 0.000 s  pricing 0.133 s  columns +1 / 13246  LP value 1446.97
+2026-12-10 20:26:45,666 rcspp.column_generation INFO iteration 50  150.44 s  master 0.886 s  adds 0.001 s  pricing 0.979 s  columns +1000 / 21249  LP value 1352.46
+2026-12-10 20:27:10,665 rcspp.column_generation INFO iteration 60  175.44 s  master 1.548 s  adds 0.001 s  pricing 0.709 s  columns +1000 / 30250  LP value 1258.81
+2026-12-10 20:27:33,760 rcspp.column_generation INFO iteration 70  198.53 s  master 1.402 s  adds 0.001 s  pricing 0.695 s  columns +1000 / 40250  LP value 1211.24
+2026-12-10 20:27:57,734 rcspp.column_generation INFO iteration 80  222.51 s  master 1.623 s  adds 0.001 s  pricing 0.687 s  columns +1000 / 50250  LP value 1160.27
+2026-12-10 20:28:17,902 rcspp.column_generation INFO iteration 90  242.68 s  master 0.575 s  adds 0.001 s  pricing 0.591 s  columns +622 / 59024  LP value 1140.86
+2026-12-10 20:28:26,119 rcspp.column_generation INFO iteration 97  250.89 s  master 0.375 s  adds 0.000 s  pricing 0.530 s  columns +0 / 60133  LP value 1140.13
+2026-12-10 20:28:26,120 rcspp.column_generation INFO Optimal after 97 iterations, 250.89 s (master 69.14 s, adds 0.08 s, pricing 181.64 s of which search 181.54 s), 60133 columns generated, LP value 1140.13
