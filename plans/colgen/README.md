@@ -140,11 +140,14 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   about the comparison run.
 - **rcspp-2's statistics (`T-1.44`, 2026-12-10, `runner-next.md` §5, `D-632`-`D-634`):** decided with the user:
   `master_seconds` the LP alone, `column_add_seconds`, a run-level `search_seconds`, `total_seconds` without the
-  integer solve; `I-61` not filed; on PR #144. Coded in `../rcspp-dev`, switched from #154's branch to #144's
-  (`d102c2694`), **uncommitted for the user's review** (231 package tests, pre-commit clean). **Next:** the user's
-  review, the commit, the rebase of
-  #150, #152-#154 onto it (the user's go first, `D-373`; the user force-pushes), then the head and field names to the
-  runner's chat (`T-1.43` step 3).
+  integer solve; `I-61` not filed. **Done, pushed (2026-12-10, at the user's request):** the commit `bbfd63dd5` on
+  #144 (`feat(column_generation): statistics that split the LP solves from the column adds and give the search`), the
+  PR text updated; #150, #152-#154 rebased onto it (one conflict series in #150, none above; `git range-diff` all
+  `=` above #150), force-pushed with a lease; the old heads (`d102c2694`, `221ee5da2`, `f4308948a`, `c5c39147c`,
+  `8bb398875`) on local `backup/colgen-statistics-2026-12-10/*` in `../rcspp-dev`, which is back on #154's branch.
+  Heads: #144 `bbfd63dd5`, #150 `5b9dfb239`, #152 `676611e55`, #153 `30660b820`, #154 `70633be2a`; 728 tests
+  pass at #154's head (package, docs, examples). The PR texts' hashes updated.
+  **Next:** the runner's chat reads the statistics (`T-1.43` step 3), its `rcspp-2` pin moves to #154's `70633be2a`.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);

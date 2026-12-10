@@ -68,7 +68,7 @@ null without the hook).
   `master_seconds` means the LP solves alone, with a new `column_add_seconds` (rcspp-1's pair); a run-level
   `search_seconds`, no hook needed; `total_seconds` excludes the integer solve. No extra clock read: the loop already
   timed each add (`_add_columns`) and each stage already carries its `seconds`. On PR #144 (`D-634`).
-- **The code (2026-12-10, `../rcspp-dev` on #144's branch, uncommitted, for the user's review):** `Statistics` gets
+- **The code (2026-12-10, commit `bbfd63dd5` on #144, pushed; the stack rebased on it, `D-634`):** `Statistics` gets
   `column_add_seconds` and `search_seconds` (the sum of the pricers' stages' `seconds`, so 0 from a pricer without
   stages; it also holds the stage's extraction of its columns, which rcspp-1's engine-only figure does not);
   `master_seconds` is the LP solve with the objective and duals read; `total_seconds` is the loop's, `integer_seconds`
@@ -76,8 +76,11 @@ null without the hook).
   adds and the search; docs page, changelog, tests (the integer test now checks `total + integer <= wall`, a graph
   pricer's `search_seconds` against its stages). 231 package tests pass, pre-commit clean. The venv's `rcspp` is an
   installed copy, not the worktree's source: test with a `PYTHONPATH` overlay of `python/src/rcspp` plus the venv's
-  `_core`. **Then, once reviewed:** the commit on #144, #150, #152, #153, #154 rebased onto it (the user's go first,
-  `D-373`; the user force-pushes), the runner's `rcspp-2` pin moved to the new #154 head.
+  `_core`. **Heads after the rebase:** #144 `bbfd63dd5`, #150 `5b9dfb239`, #152 `676611e55`, #153 `30660b820`,
+  #154 `70633be2a`; the runner's `rcspp-2` pin (`8bb398875`) moves to #154's `70633be2a`.
+  The fields, with the same names as rcspp-1 where they exist: `total_seconds`, `master_seconds`,
+  `column_add_seconds`, `pricing_seconds`, `search_seconds`, `integer_seconds` (and `generated_columns`,
+  `mispricings`); the loop's overhead is `total_seconds - master_seconds - search_seconds`.
 - **What the runner does after**: reads `total_seconds` of the library instead of timing the call itself (its own wall
   clock stays in the metadata as a separate figure), and fills `master_seconds`, `column_add_seconds`,
   `search_seconds` and `overhead_seconds` from rcspp-2 directly. `master_and_add_seconds` stays, as a sum. `F-289`
