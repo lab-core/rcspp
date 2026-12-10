@@ -189,8 +189,54 @@ was found:
 - **Not exercised on Linux:** the runner never ran there (`bin/python`, `resource.getrusage` for the peak memory, the
   kill): the server's smoke run tests it.
 
-**Left for `T-1.43`:** the comparison run itself (the user, on the home server: `comparison-server.md`; "after" is
-`70633be2a`, the head of #154, which holds the whole stack with the statistics), then its analysis, by hand; the
+### Steps 6-8: rounds, resume and the stop file (`b6ad917`, `bf5d0df`, 2026-12-10; the third staged)
+
+Asked for while the comparison ran on the home server (smoke and pass A done, pass B going): the server can run a week,
+so the batch must survive a stop. The user spotted that "first free `k`" breaks a resume (`D-644`).
+
+| commit | what |
+|---|---|
+| `b6ad917` | `run_file.py --round K` (`D-644`); `positive_int` moved from `run_folder.py` to `run_file.py` and imported |
+| `bf5d0df` | `run_folder.py` skips the rounds that are done, runs again what a stopped batch left, `--retry-timeouts`, `--retry-crashes`, `retried/`, the killed marker, the three refusals before anything runs (`D-645`); the plan is printed first (`N to run, M already done, K skipped`) |
+| staged | the `STOP` file (`D-646`); 178 tests, pyright and pre-commit clean |
+
+- **Checked with real runs (laptop, both versions):** 1 repeat, then `--repeats 2` ran only round 2; a deleted
+  `result.json` made only that run run again, its old folder in `retried/`; a `STOP` touched during a 24-run batch left
+  4 folders and removed the file; the batch after it printed `0 to run, 8 already done`.
+- **`--repeats` is the total now:** the server's pass B, started with the old batch as `--repeats 4`, numbers the new
+  runs `r2` to `r5` by the old rule; the new batch reads those folders the same way (same names), so a later
+  `--repeats 5` is a no-op once they are done. Do not update the server's clone while pass B runs: each run starts the
+  script from the clone's files.
+- **Not done, not wanted (`D-646`):** a `make_runs.py` that writes into a non-empty folder, a separate pause.
+- **Marking a kill needs the folder:** that is why the round is named by the batch: it knows the folder of the run it
+  killed (the open point of the earlier talk).
+
+### First look at the comparison (round 1, 2026-12-10; the 17 cases on the home server)
+
+Smoke 16 of 16 and pass A 34 of 34 finished; the two versions agree on status, iterations, columns and LP value in all
+33 pairs. The seconds, by `solve_seconds`: within 5 % of each other on every case but one; the search is 70-98 % of the
+total, the LP time is equal, the adds and the overhead are about half as long on rcspp-2 (under 2 % of the total on
+the cases of 3 s or more). **One pair outside the rule `max(5 %, 0.25 s)`:** `R201_50` with the exact forward pricing,
+rcspp-2 53.6 s against 50.2 s (+6.8 %), in the five rounds of 1000 columns; one repeat, so the rounds of pass B settle
+it. Outside the library call, rcspp-1 spends 3.4 s against 0.6 s (R201, 60,133 columns) between `call_seconds` and
+`wall_seconds` (the driver's solution extraction or the record's writing, not looked at). The peak memory is 18 % higher
+on rcspp-2 on the two 100-customer bucket cases. The analysis of the repeats is a plan document of its own once pass B
+is done; the speed rule (`D-572`) is not changed before it.
+
+### The next dataset (proposed, not decided)
+
+The user asked for a larger set of runs on rcspp-2 (all instances, many configurations, for later comparisons and more
+specific cases); the server can run a week. All 56 Solomon instances of 100 customers are in `external/rcspp-2/instances/`
+(plus 46 shorter files, 5 to 75 customers; `RC201_25` only in rcspp-1's folder). Proposed: one matrix per family (the
+half-way point differs: depot closing time over two, 618 C1, 1695 C2, 115 R1, 500 R2, 120 RC1, 480 RC2), a base
+configuration with one axis varied at a time (pricing chain, `ng_size`, `bucket_width`, `max_solutions`), one run per
+cell, one core at a time, `timeout_s` 600 and a kill at 750, rcspp-1 on a sample only, no integer solve in the first
+pass, a pilot on the C1 family first. Open: how long the server can be given, and whether the runs that hit the limit
+stay in the set (proposed: yes, marked).
+
+**Left for `T-1.43`:** the comparison run's analysis, by hand (pass B was at 102 of 136 runs, round 3 of 4, on
+2026-12-10; the setup and the runs are in `comparison-server.md`; "after" is `70633be2a`, the head of #154, which holds
+the whole stack with the statistics), the third commit, the dataset's talk; the
 speed rule (`D-572`) is not changed for these numbers: that waits for them. The runner's `main` still pins
 `8bb398875` for rcspp-2, which the force-push left on no remote branch (its copies: local
 `backup/colgen-statistics-2026-12-10/*` in `../rcspp-dev`): move `main`'s pin by getting the draft PR

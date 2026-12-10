@@ -155,7 +155,7 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   Heads: #144 `bbfd63dd5`, #150 `5b9dfb239`, #152 `676611e55`, #153 `30660b820`, #154 `70633be2a`; 728 tests
   pass at #154's head (package, docs, examples). The PR texts' hashes updated.
   **Next:** the runner's chat reads the statistics (`T-1.43` step 3), its `rcspp-2` pin moves to #154's `70633be2a`.
-- **The runner after the review (`T-1.43`, 2026-12-10, `runner-next.md` §1-4 and §7, `D-635`-`D-640`):** 7 commits on
+- **The runner after the review (`T-1.43`, 2026-12-10, `runner-next.md` §1-4 and §7, `D-635`-`D-646`):** 7 commits on
   `feat/runner` (draft PR `lab-core/rcspp-runner` #1, `510310e` to `24959da`), uncommitted until the user approved each,
   pushed by the user: `spec` to `config`, the `_api` drivers (docstrings say why two), the generator to `scripts/make_runs.py`,
   `scripts/run_folder.py` (repeats, interpreters), `--output` on the three commands that write, every command a script
@@ -163,12 +163,15 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   **Step 3 done (`026a579`, pushed):** the `rcspp-2` pin to `70633be2a` (only `.venv-2` rebuilt) and the drivers
   read the new statistics (`master_seconds`, `column_add_seconds`, `search_seconds`, `overhead_seconds`,
   `metadata.call_seconds`), 142 tests; `F-289` closed (`F-293`: the two versions' search agrees within a few percent on
-  3 files x 3 repeats, laptop). **Steps 4-5 (`9bbb874`, `414bc3e`, not
-  pushed; `D-638`-`D-640`):** bucket stages in a run file, `run_folder.py --timeout`, no comparison reader (analysed by
-  hand), and the comparison's matrices in `benchmark-results/colgen/comparison-2026-12/`, not in the runner. **Next:**
-  the user pushes the two commits and runs the comparison on the home server (`comparison-server.md`: smoke run, then
-  pass A, then pass B overnight) ("after" is `70633be2a`); the runner's `main` still pins `8bb398875`, which no remote
-  branch holds since the force-push: get the PR merged or move the pin.
+  3 files x 3 repeats, laptop). **Steps 4-5 (`9bbb874`, `414bc3e`; `D-638`-`D-640`):** bucket stages in a run file,
+  `run_folder.py --timeout`, no comparison reader (analysed by hand), and the comparison's matrices in
+  `benchmark-results/colgen/comparison-2026-12/`, not in the runner. **Steps 6-8 (`b6ad917`, `bf5d0df`, a third
+  staged; `D-644`-`D-646`):** a batch names each round (`run_file.py --round`), so the same command again does what is
+  left; `--retry-timeouts`, `--retry-crashes`, a `STOP` file. **The comparison ran on the home server
+  (`comparison-server.md`):** smoke and pass A done (the two versions agree on every pair; one case, `R201_50`
+  forward, is 6.8 % slower on rcspp-2 in round 1), pass B at 102 of 136 runs. **Next:** the analysis of the repeats,
+  by hand; a talk on a larger dataset on rcspp-2 (`runner-next.md` §7, proposed); the runner's `main` still pins
+  `8bb398875`, which no remote branch holds since the force-push: get the PR merged or move the pin.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);
@@ -309,7 +312,7 @@ Colleague-facing summaries (2026-10-21): French <https://claude.ai/artifact/CZfD
 | `examples-pr.md` | PR #152's description (L4.1, the Python VRP example), as posted | before editing #152's description |
 | `vehicle-types-pr.md` | PR #153's description (L4.2, several vehicle types), as posted | before editing #153's description |
 | `docs-pr.md` | PR #154's description (L4.3, the docs test, the hand-written loop out), as posted | before editing #154's description |
-| `runner-next.md` | `T-1.43`, `T-1.44`: the review's renames, the matrix and batch scripts, examples, rcspp-2's seconds, bucket stages, the batch's timeout, the runner as built (`D-628`-`D-640`, `F-292`) | before changing the runner's names or its record, or rcspp-2's statistics |
+| `runner-next.md` | `T-1.43`, `T-1.44`: the review's renames, the matrix and batch scripts, examples, rcspp-2's seconds, bucket stages, the batch's timeout, rounds, resume and the stop file, the runner as built (`D-628`-`D-646`, `F-292`) | before changing the runner's names or its record, or rcspp-2's statistics |
 | `runner-design.md` | `T-1.42`'s design talk: the two versions' differences, the YAML, the old formats kept, the record, the commit and digest, the generator, comparing two versions (not the runner's job), `F-289` | before coding the runner or changing its record |
 | `stabilization-review.md` | PR #150's review: checks run, findings `F-274`-`F-285` with fixes, what is sound | before fixing #150 |
 

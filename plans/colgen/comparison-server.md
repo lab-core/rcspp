@@ -9,18 +9,18 @@ the output back after each step.
 The old server clone (`~/rcspp`, the benchmark) is not touched: the runner has its own clone, `~/rcspp-runner`, and
 its own two environments. Its timings compare with each other (same machine, same load), not with the desktop's.
 
-| step | what | status |
-|---|---|---|
-| 0 | on the desktop: push `feat/runner` | to do: the remote is 2 commits behind (`9bbb874`, `414bc3e`) |
-| 1 | the checks | |
-| 2 | Python 3.14 | |
-| 3 | clone | |
-| 4 | the two environments | |
-| 5 | the matrices | |
-| 6 | the smoke run | |
-| 7 | pass A: one repeat | |
-| 8 | pass B: more repeats, overnight | |
-| 9 | the results back to the desktop | |
+| step | what                               | status                                                       |
+| ---- | ---------------------------------- | ------------------------------------------------------------ |
+| 0    | on the desktop: push `feat/runner` | done                                                         |
+| 1    | the checks                         | done                                                         |
+| 2    | Python 3.14                        | done                                                         |
+| 3    | clone                              | done                                                         |
+| 4    | the two environments               | done (the instances needed a `git lfs pull`, see step 4)     |
+| 5    | the matrices                       | done                                                         |
+| 6    | the smoke run                      | done 2026-12-10: 16 of 16, all pairs equal                   |
+| 7    | pass A: one repeat                 | done 2026-12-10: 34 of 34, all pairs equal                   |
+| 8    | pass B: more repeats               | running: 102 of 136 (round 3 of 4), by the batch before `b6ad917` |
+| 9    | the results back to the desktop    | smoke and pass A copied; pass B to copy                      |
 
 ## 0. On the desktop
 
@@ -98,6 +98,17 @@ cat .venv-1/rcspp-commit.json .venv-2/rcspp-commit.json | grep '"commit"'
 .venv-2/bin/python -m pytest -q
 ```
 
+The instances are git LFS files, and the setup pulls those of `external/rcspp-2` only. Check that they are real files
+(a pointer starts with `version https://git-lfs`), and pull `external/rcspp-1`'s too: `RC201_25` exists only there, and
+a run that names an instance finds the first real file among the submodules, so the two versions read the same one.
+The first run on the server stopped with `error: instance 'C101_25': ... is an LFS pointer, run git lfs pull there`:
+
+```bash
+head -c 40 external/rcspp-2/instances/C101_25.txt; echo      # the instance's title line, not "version https://..."
+git -C external/rcspp-2 lfs pull
+git -C external/rcspp-1 lfs pull
+```
+
 ## 5. The matrices
 
 From the desktop, into the clone's root (the runner's own repository does not hold them):
@@ -122,6 +133,7 @@ ls generated/smoke | wc -l; ls generated/comparison | wc -l
 
 ```bash
 tmux new -s runs
+cd ~/rcspp-runner
 systemd-run --user --scope -p MemoryMax=5G -p MemorySwapMax=0 \
   .venv-2/bin/python scripts/run_folder.py generated/smoke --output runs/smoke --repeats 2 --timeout 600 \
   --python .venv-1/bin/python --python .venv-2/bin/python 2>&1 | tee ~/smoke.log
@@ -185,10 +197,32 @@ cases the machine cannot do. Decide pass B from what A took.
 
 ## 8. Pass B: more repeats
 
-The same command with `--repeats 4`, into the same `--output`: the run folders count on from `-r2`, so the five
-repeats of the plan (`--repeats 5` all together) end up in one folder. Overnight, in `tmux`, with the log
-`~/comparison-b.log`. Leave the machine alone (no other jobs) and note its load in the morning: every run records it
-in `metadata.json` (`load`).
+What was run (the batch before `b6ad917`, where `--repeats 4` means four more, numbered on from `-r2`), in `tmux`:
+
+```bash
+systemd-run --user --scope -p MemoryMax=5G -p MemorySwapMax=0 \
+  .venv-2/bin/python scripts/run_folder.py generated/comparison --output runs/comparison --repeats 4 --timeout 2100 \
+  --python .venv-1/bin/python --python .venv-2/bin/python 2>&1 | tee ~/comparison-b.log
+```
+
+Leave the machine alone (no other jobs) and note its load: every run records it in `metadata.json` (`load`). **Do not
+`git pull` the runner's clone while it runs:** each run starts `run_file.py` from the clone's files.
+
+### With the newer batch (`b6ad917`, `bf5d0df`, `D-644`-`D-646`)
+
+After pass B, `git pull` in the clone (the branch `feat/runner`), and use the batch as a resume:
+
+- `--repeats N` is the total: the rounds `r1` to `rN`. A round with a `result.json` is skipped, so the same command
+  again does what is left; the old folders (`...-r1` to `...-r5`) are read as they are.
+- A run that stopped with the batch (interrupted, or left going) is run again, its old folder moved to
+  `runs/comparison/retried/`; one killed by `--timeout` or that crashed is skipped unless `--retry-timeouts` or
+  `--retry-crashes` is given. The batch prints `N to run, M already done, K skipped` before it starts.
+- To stop and keep the run in progress: `touch runs/comparison/STOP` (the batch removes it and exits). Start the same
+  command again to go on. Ctrl-C ends the run in progress at once, and that run is run again.
+
+```bash
+touch runs/comparison/STOP
+```
 
 ## 9. The results back
 
