@@ -7,7 +7,7 @@ from Python with rcspp's graphs. It shows the three ways to extend rcspp's resou
 |---|---|---|
 | 1. `src/scaled_addition_extension_function.cpp` | One new function of an existing type: `ScaledAdditionExtensionFunction`, an extension function of a `real` resource that adds `factor * arc value`. | `RCSPP_REGISTER_FUNCTION` |
 | 2. `src/fuel_resource.cpp` | A resource of an existing type (`real`) whose four functions are all new: `FuelExtension`, `FuelFeasibility`, `FuelCost`, `FuelDominance`. | `RCSPP_REGISTER_FUNCTION`, once per class |
-| 3. `src/my_float_resource.cpp` | A new resource type, `MyFloatResource` (`NumericalResource<float>`), named `"my_float"` in Python. | `RCSPP_REGISTER_RESOURCE_TYPE` |
+| 3. `src/my_float_resource.cpp` | A new resource type, `MyFloatResource` (`NumericalResource<float>`), named `"my_float"` in Python, and a graph class that combines it with `real` and `int`. | `RCSPP_REGISTER_RESOURCE_TYPE`, `RCSPP_REGISTER_GRAPH` |
 
 In rcspp, a resource is a value type (`real`, `int`, ...) and four functions (extension,
 feasibility, cost, dominance). A new function is all that most models need (examples 1 and 2): it
@@ -15,6 +15,16 @@ is passed to `add_real_resource` like a built-in one, and runs at the same speed
 (example 3) is only needed for a new kind of value. Importing the module then adds
 `ResourceGraph.add_my_float_resource`, the built-in functions for the type, and a graph class for
 `real` + `my_float`.
+
+A graph class is compiled for a fixed list of resource types, so a model can only combine the
+types of a class that was compiled. rcspp's own classes cover its built-in types; they cannot
+include a type it does not know. For a model with `real` + `int` + `my_float`, the example adds
+that class with `RCSPP_REGISTER_GRAPH(rcspp::RealResource, rcspp::IntResource, MyFloatResource)`,
+in the same source file as the type. List the built-in types first, in the order `real`, `int`,
+`real_set`, `int_set`, `bitset`, then the extension's types in alphabetical order of their
+Python names: the import refuses a class in another order. Each class adds about 30 seconds to
+the build, so list only the combinations that are used. A model's resources may be a subset of a
+class's: the solve then uses the smallest class that has all of them.
 
 Each function class derives from one of rcspp's function bases, of one resource type, and can
 override any of its virtual methods. Example 1 also overrides `directional_resource_kind()`, so

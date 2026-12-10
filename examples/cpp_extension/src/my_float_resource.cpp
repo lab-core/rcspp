@@ -9,5 +9,11 @@
 using MyFloatResource = rcspp::NumericalResource<float>;
 
 // In Python: ResourceGraph.add_my_float_resource, and the built-in functions for it
-// (AdditionExtensionFunction(), MinMaxFeasibilityFunction(...), ...).
+// (AdditionExtensionFunction(), MinMaxFeasibilityFunction(...), ...). It also binds the graph of
+// real + my_float.
 RCSPP_REGISTER_RESOURCE_TYPE(MyFloatResource, "my_float");
+
+// One more graph, for the models that also have an int resource: real + int + my_float. The
+// built-in types come first, in rcspp's order (real, int, real_set, int_set, bitset), then the
+// extension's types.
+RCSPP_REGISTER_GRAPH(rcspp::RealResource, rcspp::IntResource, MyFloatResource);

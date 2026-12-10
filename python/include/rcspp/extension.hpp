@@ -22,6 +22,10 @@
 ///
 /// The module that `rcspp_add_extension()` generates imports `rcspp._core`, then binds every
 /// registered class as a subclass of the function base it derives from.
+///
+/// A new resource type is registered with RCSPP_REGISTER_RESOURCE_TYPE, which also binds a graph
+/// of `real` + the type. RCSPP_REGISTER_GRAPH binds other graphs with the type, such as `real` +
+/// `int` + the type.
 
 #pragma once
 
@@ -119,6 +123,37 @@ inline std::string python_name(const std::string& cpp_name) {
     return cpp_name.substr(pos + 2);
 }
 
+// MARK: Graph classes
+
+/// @brief True for the resource types rcspp._core binds (real, int, real_set, int_set, bitset).
+template <typename ResourceType>
+inline constexpr bool is_builtin_resource_v = false;
+
+#define RCSPP_EXTENSION_BUILTIN(py_name, scalar, ResourceType) \
+    template <>                                                \
+    inline constexpr bool is_builtin_resource_v<ResourceType> = true;
+RCSPP_ALL_RESOURCES(RCSPP_EXTENSION_BUILTIN)
+#undef RCSPP_EXTENSION_BUILTIN
+
+/// @brief True for a resource type that RCSPP_REGISTER_RESOURCE_TYPE registered earlier in the
+///        same source file (the macro sets it).
+template <typename ResourceType>
+inline constexpr bool is_extension_resource_v = false;
+
+/// @brief The first type of a graph is its cost: it must be `RealResource`.
+template <typename First, typename... Rest>
+inline constexpr bool real_first_v = std::is_same_v<First, RealResource>;
+
+/// @brief Every type is built in, or registered in this source file.
+template <typename... ResourceTypes>
+inline constexpr bool known_types_v =
+    ((is_builtin_resource_v<ResourceTypes> || is_extension_resource_v<ResourceTypes>) && ...);
+
+/// @brief At least one type is the extension's: a graph of built-in types only is already in
+///        rcspp._core, and binding it a second time would fail at import.
+template <typename... ResourceTypes>
+inline constexpr bool has_extension_type_v = (is_extension_resource_v<ResourceTypes> || ...);
+
 }  // namespace rcspp::extension
 
 #define RCSPP_EXTENSION_CONCAT_INNER(a, b) a##b
@@ -144,6 +179,7 @@ inline std::string python_name(const std::string& cpp_name) {
 ///        the type to rcspp's ResourceGraph (`add_<name>_resource`) when it is imported.
 ///
 /// Use at global namespace scope: `RCSPP_REGISTER_RESOURCE_TYPE(MyFloatResource, "my_float");`.
+/// For a graph with other types too (`real` + `int` + the new type), add RCSPP_REGISTER_GRAPH.
 #define RCSPP_REGISTER_RESOURCE_TYPE(Type, name)                                                  \
     template <>                                                                                   \
     inline constexpr const char* py_type_name<Type>() {                                           \
@@ -153,6 +189,8 @@ inline std::string python_name(const std::string& cpp_name) {
     inline constexpr const char* add_resource_method_name<Type>() {                               \
         return "add_" name "_resource";                                                           \
     }                                                                                             \
+    template <>                                                                                   \
+    inline constexpr bool rcspp::extension::is_extension_resource_v<Type> = true;                 \
     [[maybe_unused]] static const bool RCSPP_EXTENSION_CONCAT(rcspp_registered_type_, __LINE__) = \
         ::rcspp::extension::add_resource_type(name, [](pybind11::module_& m) {                    \
             using Value = ::rcspp::extension::NumericalValue<Type>::type;                         \
@@ -160,3 +198,40 @@ inline std::string python_name(const std::string& cpp_name) {
             ::rcspp::python::bind_numerical_functions<Type, Value>(m, name);                      \
             bind_auto_rg<::rcspp::RealResource, Type>(m);                                         \
         })
+
+/// @brief Registers one more graph class: the extension module binds a graph of these resource
+///        types, so that a Python model can combine the extension's types with others.
+///
+/// RCSPP_REGISTER_RESOURCE_TYPE already binds the graph of `real` + the new type. List any other
+/// combination the models need, one macro per combination:
+///
+/// @code
+/// RCSPP_REGISTER_RESOURCE_TYPE(MyFloatResource, "my_float");
+/// RCSPP_REGISTER_GRAPH(rcspp::RealResource, rcspp::IntResource, MyFloatResource);
+/// @endcode
+///
+/// Rules (the first three are checked when the extension compiles, the last one when it is
+/// imported):
+/// - `rcspp::RealResource` comes first: it is the cost.
+/// - At least one type is the extension's own. Each built-in combination is already in rcspp.
+/// - The macro is in the same source file as the RCSPP_REGISTER_RESOURCE_TYPE of the extension's
+///   types, after it.
+/// - The types follow Python's order: first the built-in ones in the order real, int, real_set,
+///   int_set, bitset, then the extension's own in alphabetical order of their Python names. Each
+///   graph class stores one value per type in this order: another order would put an arc's values
+///   in the wrong types, so the import refuses it.
+///
+/// Each graph class takes about as long to compile as the extension's first graph (about 30 s
+/// with MSVC), so list only the combinations that are used.
+#define RCSPP_REGISTER_GRAPH(...)                                                                  \
+    static_assert(::rcspp::extension::real_first_v<__VA_ARGS__>,                                   \
+                  "RCSPP_REGISTER_GRAPH: the first type must be rcspp::RealResource, the cost");   \
+    static_assert(::rcspp::extension::known_types_v<__VA_ARGS__>,                                  \
+                  "RCSPP_REGISTER_GRAPH: a type is neither built in nor registered with "          \
+                  "RCSPP_REGISTER_RESOURCE_TYPE earlier in this source file");                     \
+    static_assert(::rcspp::extension::has_extension_type_v<__VA_ARGS__>,                           \
+                  "RCSPP_REGISTER_GRAPH: list at least one of the extension's types (a graph "     \
+                  "of built-in types only belongs to rcspp)");                                     \
+    [[maybe_unused]] static const bool RCSPP_EXTENSION_CONCAT(rcspp_registered_graph_, __LINE__) = \
+        ::rcspp::extension::add_registration(                                                      \
+            [](pybind11::module_& m) { ::bind_auto_rg<__VA_ARGS__>(m); })

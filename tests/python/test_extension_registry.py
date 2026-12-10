@@ -59,8 +59,9 @@ def fake_extension():
     graph._RG_CLASS.update(saved[2])
     graph._TYPE_NAMES = saved[3]
     resource._FUNCTION_MODULES[:] = saved[4]
-    if hasattr(ResourceGraph, "add_fake_int_resource"):
-        delattr(ResourceGraph, "add_fake_int_resource")
+    for name in ("fake_int", "alpha", "zeta"):
+        if hasattr(ResourceGraph, f"add_{name}_resource"):
+            delattr(ResourceGraph, f"add_{name}_resource")
 
 
 def test_a_registered_type_is_solved_with_the_module_graph_class(fake_extension):
@@ -94,6 +95,22 @@ def test_a_registered_type_is_solved_with_the_module_graph_class(fake_extension)
 
     assert result.solutions[0].cost == pytest.approx(4.0)
     assert isinstance(rg._graph, _FakeIntGraph)
+
+
+def test_a_graph_class_with_its_types_out_of_order_is_refused(fake_extension):
+    # ResourceGraph<FakeInt, RealResource>: real must come first.
+    fake_extension._fake_int_real_resource_graph = _FakeIntGraph
+
+    with pytest.raises(ValueError, match="real, fake_int"):
+        graph._register_extension(fake_extension, ["fake_int"])
+
+
+def test_the_types_of_an_extension_are_added_in_alphabetical_order(fake_extension):
+    # The C++ registrations of two types in two source files run in an unspecified order.
+    graph._register_extension(fake_extension, ["zeta", "alpha"])
+
+    assert _resource_types.ALL[-2:] == ["alpha", "zeta"]
+    assert _resource_types.canonical("zeta", "real", "alpha") == ("real", "alpha", "zeta")
 
 
 def test_a_built_in_type_name_cannot_be_registered(fake_extension):
