@@ -1174,8 +1174,8 @@ TEST(Bidirectional, ResultCarriesTheExtendedLabelsInEveryDirection) {
     for (const auto& params : {forward, backward, test_util::bidirectional(forward)}) {
         auto algorithm = graph->create_algorithm<strategy::Simple>(params);
         const SolveResult result = graph->solve(algorithm.get());
-        EXPECT_GT(result.extended_labels, 0U) << to_string(params.direction);
-        EXPECT_EQ(result.extended_labels, algorithm->get_number_of_extended_labels())
+        EXPECT_GT(result.number_of_extended_labels, 0U) << to_string(params.direction);
+        EXPECT_EQ(result.number_of_extended_labels, algorithm->get_number_of_extended_labels())
             << to_string(params.direction);
     }
 }
@@ -1187,7 +1187,7 @@ TEST(Bidirectional, GreedyCountsItsExtendedLabels) {
 
     const SolveResult result = graph->solve<strategy::Greedy>(AlgorithmBaseParams{});
     ASSERT_FALSE(result.solutions.empty());
-    EXPECT_GT(result.extended_labels, 0U);
+    EXPECT_GT(result.number_of_extended_labels, 0U);
 }
 
 /// @brief The default `release_after_solve` frees the backward containers too.

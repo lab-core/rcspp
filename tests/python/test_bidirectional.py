@@ -217,25 +217,25 @@ def test_the_result_counts_the_extended_labels():
 
     for direction in ("forward", "backward"):
         result = _time_window_graph(windows, arcs).solve(algorithm="simple", direction=direction)
-        assert result.extended_labels > 0, direction
+        assert result.number_of_extended_labels > 0, direction
 
     result = _time_window_graph(windows, arcs).solve(
         direction="bidirectional",
         params=_bidirectional_params(20.0, critical_resource_index=1),
     )
-    assert result.extended_labels > 0
+    assert result.number_of_extended_labels > 0
 
     for algorithm in ("greedy", "bound_guided_greedy", "dominance_dive"):
         result = _time_window_graph(windows, arcs).solve(algorithm=algorithm)
         assert result.solutions, algorithm
-        assert result.extended_labels > 0, algorithm
+        assert result.number_of_extended_labels > 0, algorithm
 
     params = AlgorithmParams()
     params.max_iterations = 5
     for algorithm in ("tabu", "dominance_tabu", "dominance_improving_tabu"):
         result = _time_window_graph(windows, arcs).solve(algorithm=algorithm, params=params)
         assert result.solutions, algorithm
-        assert result.extended_labels > 0, algorithm
+        assert result.number_of_extended_labels > 0, algorithm
 
 
 def test_half_way_point_reaches_the_algorithm():

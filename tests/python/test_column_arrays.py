@@ -31,8 +31,15 @@ from rcspp.resource import (  # noqa: E402
     ValueDominanceFunction,
 )
 
-_FLOAT_ARRAYS = ("costs", "reduced_costs", "values")
-_INTEGER_ARRAYS = ("starts", "row_indices", "path_starts", "arc_ids", "node_starts", "node_ids")
+_FLOAT_ARRAYS = ("column_costs", "reduced_costs", "row_coefficients")
+_INTEGER_ARRAYS = (
+    "column_starts",
+    "row_indices",
+    "path_arc_starts",
+    "path_arc_ids",
+    "path_node_starts",
+    "path_node_ids",
+)
 
 
 def _solution(
@@ -90,15 +97,15 @@ def test_keeps_the_paths_below_the_threshold_in_arrays() -> None:
     arrays = result.column_arrays(0.0)
 
     assert len(arrays) == 2
-    np.testing.assert_array_equal(arrays.costs, [10.0, 12.0])
+    np.testing.assert_array_equal(arrays.column_costs, [10.0, 12.0])
     np.testing.assert_array_equal(arrays.reduced_costs, [-3.0, -1.0])
-    np.testing.assert_array_equal(arrays.starts, [0, 2, 3])
+    np.testing.assert_array_equal(arrays.column_starts, [0, 2, 3])
     np.testing.assert_array_equal(arrays.row_indices, [0, 2, 1])
-    np.testing.assert_array_equal(arrays.values, [1.0, 1.0, 1.0])
-    np.testing.assert_array_equal(arrays.path_starts, [0, 3, 5])
-    np.testing.assert_array_equal(arrays.arc_ids, [4, 5, 6, 8, 9])
-    np.testing.assert_array_equal(arrays.node_starts, [0, 4, 7])
-    np.testing.assert_array_equal(arrays.node_ids, [0, 1, 3, 9, 0, 2, 9])
+    np.testing.assert_array_equal(arrays.row_coefficients, [1.0, 1.0, 1.0])
+    np.testing.assert_array_equal(arrays.path_arc_starts, [0, 3, 5])
+    np.testing.assert_array_equal(arrays.path_arc_ids, [4, 5, 6, 8, 9])
+    np.testing.assert_array_equal(arrays.path_node_starts, [0, 4, 7])
+    np.testing.assert_array_equal(arrays.path_node_ids, [0, 1, 3, 9, 0, 2, 9])
     assert arrays.best_reduced_cost == -3.0
     assert not arrays.proven
 
@@ -107,22 +114,29 @@ def test_the_best_reduced_cost_is_the_threshold_when_no_path_is_below() -> None:
     arrays = _result(_solution(2.0, 1.0, [], [], [])).column_arrays(1.0)
 
     assert len(arrays) == 0
-    np.testing.assert_array_equal(arrays.starts, [0])
+    np.testing.assert_array_equal(arrays.column_starts, [0])
     assert arrays.best_reduced_cost == 1.0
 
 
 def _assert_no_columns(arrays: ColumnArrays) -> None:
-    """Arrays of no column: empty, a single 0 in each starts, each array of its dtype."""
+    """Arrays of no column: empty, a single 0 in each starts array, each array of its dtype."""
     for name in _FLOAT_ARRAYS:
         assert getattr(arrays, name).dtype == np.float64, name
 
     for name in _INTEGER_ARRAYS:
         assert getattr(arrays, name).dtype == np.int64, name
 
-    for name in ("costs", "reduced_costs", "row_indices", "values", "arc_ids", "node_ids"):
+    for name in (
+        "column_costs",
+        "reduced_costs",
+        "row_indices",
+        "row_coefficients",
+        "path_arc_ids",
+        "path_node_ids",
+    ):
         assert getattr(arrays, name).shape == (0,), name
 
-    for name in ("starts", "path_starts", "node_starts"):
+    for name in ("column_starts", "path_arc_starts", "path_node_starts"):
         np.testing.assert_array_equal(getattr(arrays, name), [0])
 
 
@@ -152,7 +166,7 @@ def test_rows_are_sorted_and_a_repeated_row_merged() -> None:
     arrays = result.column_arrays(0.0)
 
     np.testing.assert_array_equal(arrays.row_indices, [3, 7])
-    np.testing.assert_array_equal(arrays.values, [2.0, 1.5])
+    np.testing.assert_array_equal(arrays.row_coefficients, [2.0, 1.5])
 
 
 def test_a_real_solve_gives_its_solutions_columns() -> None:
@@ -166,9 +180,13 @@ def test_a_real_solve_gives_its_solutions_columns() -> None:
 
     for position, solution in enumerate(result):
         assert arrays.reduced_costs[position] == solution.cost
-        assert arrays.costs[position] == solution.column.cost
-        nodes = arrays.node_ids[arrays.node_starts[position] : arrays.node_starts[position + 1]]
-        arcs = arrays.arc_ids[arrays.path_starts[position] : arrays.path_starts[position + 1]]
+        assert arrays.column_costs[position] == solution.column.cost
+        nodes = arrays.path_node_ids[
+            arrays.path_node_starts[position] : arrays.path_node_starts[position + 1]
+        ]
+        arcs = arrays.path_arc_ids[
+            arrays.path_arc_starts[position] : arrays.path_arc_starts[position + 1]
+        ]
         assert nodes.tolist() == list(solution.path_node_ids)
         assert arcs.tolist() == list(solution.path_arc_ids)
 
@@ -177,12 +195,12 @@ def test_an_array_outlives_its_column_arrays() -> None:
     result = _result(_solution(-3.0, 10.0, [(0, 1.0), (2, 1.0)], [4, 5, 6], [0, 1, 3, 9]))
     arrays = result.column_arrays(0.0)
     row_indices = arrays.row_indices
-    node_ids = arrays.node_ids
+    path_node_ids = arrays.path_node_ids
     del arrays, result
     gc.collect()
 
     np.testing.assert_array_equal(row_indices, [0, 2])
-    np.testing.assert_array_equal(node_ids, [0, 1, 3, 9])
+    np.testing.assert_array_equal(path_node_ids, [0, 1, 3, 9])
 
 
 def test_the_arrays_outlive_their_solve_and_graph() -> None:
@@ -190,32 +208,32 @@ def test_the_arrays_outlive_their_solve_and_graph() -> None:
     result = graph.solve()
     expected = [solution.column.cost for solution in result]
     arrays = result.column_arrays(math.inf)
-    costs = arrays.costs
-    node_ids = arrays.node_ids
+    column_costs = arrays.column_costs
+    path_node_ids = arrays.path_node_ids
     del graph, result
     gc.collect()
 
-    np.testing.assert_array_equal(arrays.costs, expected)
+    np.testing.assert_array_equal(arrays.column_costs, expected)
     del arrays
     gc.collect()
 
-    np.testing.assert_array_equal(costs, expected)
-    assert node_ids[0] == 0
+    np.testing.assert_array_equal(column_costs, expected)
+    assert path_node_ids[0] == 0
 
 
 def _built(**changes: Any) -> ColumnArrays:
     """Two columns built in Python: rows 0, 2 and row 1, each with a path; *changes* replace
     any argument."""
     arguments: dict[str, Any] = {
-        "costs": np.array([10.0, 12.0]),
+        "column_costs": np.array([10.0, 12.0]),
         "reduced_costs": np.array([-3.0, -1.0]),
-        "starts": np.array([0, 2, 3]),
+        "column_starts": np.array([0, 2, 3]),
         "row_indices": np.array([0, 2, 1]),
-        "values": np.array([1.0, 1.0, 1.0]),
-        "path_starts": np.array([0, 2, 3]),
-        "arc_ids": np.array([4, 5, 8]),
-        "node_starts": np.array([0, 3, 5]),
-        "node_ids": np.array([0, 1, 9, 0, 9]),
+        "row_coefficients": np.array([1.0, 1.0, 1.0]),
+        "path_arc_starts": np.array([0, 2, 3]),
+        "path_arc_ids": np.array([4, 5, 8]),
+        "path_node_starts": np.array([0, 3, 5]),
+        "path_node_ids": np.array([0, 1, 9, 0, 9]),
     }
     arguments.update(changes)
     return ColumnArrays(**arguments)
@@ -225,34 +243,34 @@ def test_columns_built_in_python_keep_their_arrays() -> None:
     arrays = _built(best_reduced_cost=-4.0, proven=True)
 
     assert len(arrays) == 2
-    np.testing.assert_array_equal(arrays.costs, [10.0, 12.0])
+    np.testing.assert_array_equal(arrays.column_costs, [10.0, 12.0])
     np.testing.assert_array_equal(arrays.reduced_costs, [-3.0, -1.0])
-    np.testing.assert_array_equal(arrays.starts, [0, 2, 3])
+    np.testing.assert_array_equal(arrays.column_starts, [0, 2, 3])
     np.testing.assert_array_equal(arrays.row_indices, [0, 2, 1])
-    np.testing.assert_array_equal(arrays.values, [1.0, 1.0, 1.0])
-    np.testing.assert_array_equal(arrays.path_starts, [0, 2, 3])
-    np.testing.assert_array_equal(arrays.arc_ids, [4, 5, 8])
-    np.testing.assert_array_equal(arrays.node_starts, [0, 3, 5])
-    np.testing.assert_array_equal(arrays.node_ids, [0, 1, 9, 0, 9])
+    np.testing.assert_array_equal(arrays.row_coefficients, [1.0, 1.0, 1.0])
+    np.testing.assert_array_equal(arrays.path_arc_starts, [0, 2, 3])
+    np.testing.assert_array_equal(arrays.path_arc_ids, [4, 5, 8])
+    np.testing.assert_array_equal(arrays.path_node_starts, [0, 3, 5])
+    np.testing.assert_array_equal(arrays.path_node_ids, [0, 1, 9, 0, 9])
     assert arrays.best_reduced_cost == -4.0
     assert arrays.proven
 
 
 def test_columns_built_in_python_get_their_rows_in_order() -> None:
-    arrays = _built(row_indices=np.array([7, 3, 7]), starts=np.array([0, 3, 3]))
+    arrays = _built(row_indices=np.array([7, 3, 7]), column_starts=np.array([0, 3, 3]))
 
-    np.testing.assert_array_equal(arrays.starts, [0, 2, 2])
+    np.testing.assert_array_equal(arrays.column_starts, [0, 2, 2])
     np.testing.assert_array_equal(arrays.row_indices, [3, 7])
-    np.testing.assert_array_equal(arrays.values, [1.0, 2.0])
+    np.testing.assert_array_equal(arrays.row_coefficients, [1.0, 2.0])
 
 
 def test_columns_built_in_python_need_no_path() -> None:
     arrays = ColumnArrays([1.0], [-2.0], [0, 1], [4], [1.0])
 
-    np.testing.assert_array_equal(arrays.path_starts, [0, 0])
-    assert arrays.arc_ids.size == 0
-    np.testing.assert_array_equal(arrays.node_starts, [0, 0])
-    assert arrays.node_ids.size == 0
+    np.testing.assert_array_equal(arrays.path_arc_starts, [0, 0])
+    assert arrays.path_arc_ids.size == 0
+    np.testing.assert_array_equal(arrays.path_node_starts, [0, 0])
+    assert arrays.path_node_ids.size == 0
     assert arrays.best_reduced_cost == -2.0
     assert not arrays.proven
 
@@ -265,11 +283,11 @@ def test_no_columns_built_in_python_has_no_best() -> None:
 
 
 def test_columns_built_in_python_are_copied() -> None:
-    costs = np.array([10.0, 12.0])
-    arrays = _built(costs=costs, row_indices=np.array([0, 2, 1], dtype=np.int32))
-    costs[0] = 99.0
+    column_costs = np.array([10.0, 12.0])
+    arrays = _built(column_costs=column_costs, row_indices=np.array([0, 2, 1], dtype=np.int32))
+    column_costs[0] = 99.0
 
-    assert arrays.costs[0] == 10.0
+    assert arrays.column_costs[0] == 10.0
     assert arrays.row_indices.dtype == np.int64
 
 
@@ -329,15 +347,27 @@ def test_empty_arrays_stay_read_only(make: Callable[[], ColumnArrays], name: str
     ("changes", "message"),
     [
         ({"reduced_costs": np.array([-3.0])}, "reduced_costs must hold one entry per column"),
-        ({"values": np.array([1.0, 1.0])}, "values must hold one entry per row index"),
-        ({"starts": np.array([0, 3])}, "starts must hold one entry per column plus one"),
-        ({"starts": np.array([1, 2, 3])}, "starts must start at 0"),
-        ({"starts": np.array([0, 2, 1])}, "starts must start at 0, never fall, and end at 3"),
+        (
+            {"row_coefficients": np.array([1.0, 1.0])},
+            "row_coefficients must hold one entry per row index",
+        ),
+        (
+            {"column_starts": np.array([0, 3])},
+            "column_starts must hold one entry per column plus one",
+        ),
+        ({"column_starts": np.array([1, 2, 3])}, "column_starts must start at 0"),
+        (
+            {"column_starts": np.array([0, 2, 1])},
+            "column_starts must start at 0, never fall, and end at 3",
+        ),
         ({"row_indices": np.array([0, -2, 1])}, "row_indices must not be negative"),
         ({"row_indices": np.array([0.0, 2.0, 1.0])}, "row_indices must hold integers"),
-        ({"costs": np.array([[10.0, 12.0]])}, "costs must be one-dimensional"),
-        ({"arc_ids": None}, "path_starts and arc_ids go together"),
-        ({"node_ids": np.array([0, 1, 9])}, "node_starts must start at 0, never fall, and end"),
+        ({"column_costs": np.array([[10.0, 12.0]])}, "column_costs must be one-dimensional"),
+        ({"path_arc_ids": None}, "path_arc_starts and path_arc_ids go together"),
+        (
+            {"path_node_ids": np.array([0, 1, 9])},
+            "path_node_starts must start at 0, never fall, and end",
+        ),
     ],
 )
 def test_columns_built_in_python_that_do_not_fit_are_refused(

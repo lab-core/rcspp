@@ -519,7 +519,7 @@ class Algorithm {
         /// @param result The result about to be returned; never null.
         virtual void annotate(SolveResult* result) const {
             result->memory_pressure_triggered = memory_pressure_triggered_;
-            result->extended_labels = number_of_extended_labels_;
+            result->number_of_extended_labels = number_of_extended_labels_;
         }
 
         /// @brief Called by @ref check_memory each time a periodic memory check finds the
