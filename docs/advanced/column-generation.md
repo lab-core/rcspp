@@ -32,7 +32,9 @@ find only negative-RC columns.
 `rcspp.column_generation` runs the whole loop: it solves the master LP, prices its duals on
 resource graphs, adds the columns found, and stops when no column improves.  The master is your
 own LP model, built in highspy or gurobipy; the package adds its columns and reads its duals.
-The sections after this one show the loop written by hand, with the library's parts.
+Two complete examples, the vehicle routing problem with time windows with one vehicle type or
+several, are in the repository's `examples/python/` (see `examples/python/vrp/README.md`).  The
+sections after this one show the library's other pricing parts.
 
 ### A run
 
@@ -98,8 +100,8 @@ pricer = GraphPricer(graph, [PricingStage("greedy"), PricingStage("simple")])
 cg.add_pricer(pricer, convexity_row=3)
 result = cg.run(solve_integer=True)
 
-print(result.status, result.objective)                  # Optimal 37.5
-print(result.integer_status, result.integer_objective)  # Optimal 44.0
+print(result.status, result.objective)                  # ColumnGenerationStatus.Optimal 37.5
+print(result.integer_status, result.integer_objective)  # SolverStatus.Optimal 44.0
 
 for column in cg.columns:
     print(column.id, column.cost, column.path_node_ids)  # 3 24.0 [0, 1, 2, 4] ...
@@ -109,7 +111,24 @@ for column in cg.columns:
 
 `ColumnGeneration(model)` takes a `highspy.Highs` or a `gurobipy.Model` as it is, and works on it
 through `HighspyMasterSolver` or `GurobipyMasterSolver` (`pip install rcspp[highspy]` or
-`rcspp[gurobipy]`).
+`rcspp[gurobipy]`).  The example's master, in gurobipy:
+
+<!-- docs test: gurobipy master -->
+```python
+import gurobipy as gp
+
+# The master, your own LP: each customer served once (rows 0 to 2), at most 3 vehicles
+# (row 3), and a dear slack per customer, so that the first LP is feasible.
+model = gp.Model()
+model.Params.OutputFlag = 0
+rows = [model.addLConstr(gp.LinExpr(), gp.GRB.EQUAL, 1.0) for _ in range(customers)]
+model.addLConstr(gp.LinExpr(), gp.GRB.LESS_EQUAL, 3.0)
+
+for row in rows:
+    model.addVar(obj=1000.0, column=gp.Column([1.0], [row]))
+
+model.Params.TimeLimit = 60.0  # for the integer solve
+```
 
 - **The rows are yours**, numbered from 0 in the model's order; a graph's arc rows refer to them.
   Do not delete rows during a run.
@@ -251,6 +270,7 @@ run, or reset it when `context.priced_duals is None`.
 
 Neame's smoothing, for example, prices a mix of the duals priced last and the LP's:
 
+<!-- docs test: fragment -->
 ```python
 from rcspp.column_generation import ColumnGeneration, ColumnGenerationParams
 
@@ -268,6 +288,8 @@ def neame(alpha):
     return stabilization
 
 
+# On a new model, built as in the first example: after its integer solve, that one is no
+# longer an LP.
 cg = ColumnGeneration(model, ColumnGenerationParams(stabilization=neame(0.5)))
 ```
 
@@ -312,6 +334,7 @@ read-only: copy it to change it.  The reduced costs
 leave out the convexity dual, which the threshold already holds.  It can still search a graph with the engine,
 and give the proof its own rule:
 
+<!-- docs test: fragment -->
 ```python
 from rcspp.column_generation import Pricer, PricingRequest, PricingResult
 
@@ -331,58 +354,10 @@ class MyPricer(Pricer):
 
 ## Your own loop
 
-The package is built on the parts below; use them directly for a loop of your own.
-
-### Minimal Python CG loop
-
-```python
-import math
-from rcspp.graph import ResourceGraph
-from rcspp.resource import (
-    AdditionExtensionFunction, MinMaxFeasibilityFunction,
-    ValueCostFunction, ValueDominanceFunction,
-)
-
-# Build graph
-rg = ResourceGraph()
-rg.add_real_resource(
-    AdditionExtensionFunction(),
-    MinMaxFeasibilityFunction(0.0, math.inf),
-    ValueCostFunction(),
-    ValueDominanceFunction(),
-)
-
-n_customers = 5
-for i in range(n_customers + 2):
-    rg.add_node(i, source=(i == 0), sink=(i == n_customers + 1))
-
-for i in range(n_customers + 1):
-    for j in range(1, n_customers + 2):
-        if i != j:
-            dist = distance_matrix[i][j]
-            # Row: this arc "visits" customer j → constraint index j-1
-            rg.add_arc(
-                (dist,), i, j, cost=dist,
-                rows=[(j - 1, 1.0)] if 1 <= j <= n_customers else [],
-            )
-
-# CG loop
-duals = [0.0] * n_customers
-
-while True:
-    rg.update_reduced_costs(duals, cost_index=0)
-    result = rg.solve(upper_bound=-1e-9)
-
-    if not result.solutions:
-        break   # LP optimal
-
-    for sol in result.solutions:
-        master.add_column(sol.column)
-
-    duals = master.solve_and_get_duals()
-```
-
----
+The parts below are for a loop of your own, with a graph `rg` whose arcs carry the master's rows
+and a master of yours.  Their blocks are sketches over your own objects (`rg`, `master`,
+`n_customers`...): they do not run as they are.  The package does not use `PricingPool` yet:
+it keeps every column it generates in the model.
 
 ### `PricingPool` — column pool with activity tracking
 
