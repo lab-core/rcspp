@@ -19,7 +19,8 @@ and `external/rcspp-2` (`8bb398875`).
 - **F-289:** rcspp-2 has no LP-only time and no per-run search time. `D-572`'s overhead (total - LP - search) cannot be
   read from its statistics. What exists: each stage's own `seconds` in `PricerInfo.stages` (the search, summed by the
   hook) and `master_seconds` (LP and column adds together). The rule is to restate on total - master (with adds) -
-  search at the speed gate; not decided here.
+  search at the speed gate; not decided here. **Closed (2026-12-10, `D-632`, `F-293`):** rcspp-2's statistics give
+  the LP alone, the adds and the search, and the runner reads them (`runner-next.md` section 7).
 - pyright runs in `.venv-2` only: the names only rcspp-1 has (`MasterProblem`, ...) do not exist there. A driver for
   rcspp-1 reaches them through the module object, typed `Any`.
 - pytest is in `.venv-2` only: the integration test starts each venv's interpreter as a subprocess on `C101_5`.

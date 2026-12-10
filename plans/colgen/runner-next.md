@@ -103,8 +103,9 @@ null without the hook).
 
 ## 7. As built: the runner (2026-12-10, `feat/runner`, `T-1.43`)
 
-Seven commits on `510310e`, in the user's review order, each left uncommitted until approved; none pushed (the user
-pushes). 140 tests (121 before), pyright and pre-commit clean.
+Seven commits on `510310e`, in the user's review order, each left uncommitted until approved; the user pushed them
+(`origin/feat/runner` at `24959da`, seen 2026-12-10), the eighth (`026a579`, below) is not pushed. 140 tests (121
+before), 142 at the eighth, pyright and pre-commit clean.
 
 | commit | what |
 |---|---|
@@ -130,5 +131,39 @@ What differs from sections 2-4:
 - **Not exercised:** `setup_venvs.py`'s call to `write_stamp.py` (a rebuild of both environments); `write_stamp.py`
   itself was run on both submodules and wrote the same commit and dirty flag as before.
 
-**Left for `T-1.43`:** step 3 of section 6, the runner reads rcspp-2's new statistics (the `rcspp-2` submodule moves
-to PR #154's head, `70633be2a`, section 5), then `F-289` closes; then the comparison run's talk.
+### Step 3: the new statistics (`026a579`, 2026-12-10)
+
+The `rcspp-2` submodule moves to PR #154's head, `70633be2a` (`.venv-2` rebuilt on it: only that venv, by `pip
+uninstall rcspp`, `pip install external/rcspp-2[highspy]` and `scripts/write_stamp.py`, not the whole setup script, which
+would also recompile rcspp-1), and the drivers read the library's seconds. The pin and the driver are one commit: with
+the pin alone, the newer driver would have read `master_seconds` (now the LP alone) as `master_and_add_seconds`, with
+no test failing.
+
+| result field | from rcspp-2 |
+|---|---|
+| `master_seconds`, `column_add_seconds` | the same names |
+| `master_and_add_seconds` | their sum |
+| `pricer_call_seconds` | `pricing_seconds` |
+| `pricing_seconds` (the old meaning: calls and adds) | `pricing_seconds + column_add_seconds` |
+| `search_seconds` | `search_seconds`, no hook needed |
+| `solve_seconds` | `total_seconds` (rcspp-1's too: both drivers read the library's) |
+| `overhead_seconds` (empty before) | `total_seconds - master_seconds - search_seconds` |
+| `other_seconds` | `total_seconds - master_seconds - (pricing_seconds + column_add_seconds)` |
+
+The iteration lines' times follow the same mapping. The runner's own wall clock around the library call is
+`metadata.call_seconds` (the name agreed with the user; the integer solve included when asked), beside `wall_seconds`.
+`tests/test_drivers.py` checks the relations above in both versions; 142 tests.
+
+- **F-293 (2026-12-10; closes `F-289`):** the overhead and the search can now be read from both versions with the same
+  names. Is rcspp-2's `search_seconds` the same quantity as rcspp-1's (a graph pricer's stage also counts extracting its
+  columns in rcspp-2)? 3 files (`R201_25`, `RC201_25`, `C201_50`, `ng_size` 8, no integer solve) x 3 repeats x both
+  versions on the laptop, the same iterations: the search is 99.5% of the pricers' calls on both, and the two versions'
+  medians agree within a few percent in both directions (`C201_50` 1.25 s against 1.22 s, `RC201_25` 0.224 against
+  0.225, `R201_25` 0.196 against 0.246, rcspp-2 first); the adds are about half as long on rcspp-2 (0.0016 against
+  0.0027 s on `R201_25`) and so is the overhead. No systematic gap shows at this noise; the laptop is not the timing
+  reference, so the home server's run settles it.
+
+**Left for `T-1.43`:** the comparison run's talk (section 6 item 4; "after" is `70633be2a`, the head of #154, which
+holds the whole stack with the statistics). The runner's `main` still pins `8bb398875` for rcspp-2, which the force-push
+left on no remote branch (its copies: local `backup/colgen-statistics-2026-12-10/*` in `../rcspp-dev`): move `main`'s pin
+by getting the draft PR merged, or by a small PR of its own (the user's call).

@@ -150,11 +150,14 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   **Next:** the runner's chat reads the statistics (`T-1.43` step 3), its `rcspp-2` pin moves to #154's `70633be2a`.
 - **The runner after the review (`T-1.43`, 2026-12-10, `runner-next.md` §1-4 and §7, `D-635`-`D-637`):** 7 commits on
   `feat/runner` (draft PR `lab-core/rcspp-runner` #1, `510310e` to `24959da`), uncommitted until the user approved each,
-  not pushed: `spec` to `config`, the `_api` drivers (docstrings say why two), the generator to `scripts/make_runs.py`,
+  pushed by the user: `spec` to `config`, the `_api` drivers (docstrings say why two), the generator to `scripts/make_runs.py`,
   `scripts/run_folder.py` (repeats, interpreters), `--output` on the three commands that write, every command a script
   in `scripts/` and no `__main__.py`, `make_parser()` in each, `examples/run.yaml` and a README quickstart; 140 tests.
-  **Next:** step 3, the runner's `rcspp-2` pin to `70633be2a` and its reading of the new statistics (`F-289` closes),
-  then the comparison run's talk.
+  **Step 3 done (`026a579`, not pushed):** the `rcspp-2` pin to `70633be2a` (only `.venv-2` rebuilt) and the drivers
+  read the new statistics (`master_seconds`, `column_add_seconds`, `search_seconds`, `overhead_seconds`,
+  `metadata.call_seconds`), 142 tests; `F-289` closed (`F-293`: the two versions' search agrees within a few percent on
+  3 files x 3 repeats, laptop). **Next:** the comparison run's talk ("after" is `70633be2a`); the runner's `main` still
+  pins `8bb398875`, which no remote branch holds since the force-push: get the PR merged or move the pin.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);
