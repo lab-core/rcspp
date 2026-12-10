@@ -154,6 +154,27 @@ inline constexpr bool known_types_v =
 template <typename... ResourceTypes>
 inline constexpr bool has_extension_type_v = (is_extension_resource_v<ResourceTypes> || ...);
 
+/// @brief More than two types: the graph of `real` + one extension type is bound by
+///        RCSPP_REGISTER_RESOURCE_TYPE, and binding it a second time would fail at import.
+template <typename... ResourceTypes>
+inline constexpr bool more_than_one_other_type_v = sizeof...(ResourceTypes) > 2;
+
+/// @brief Binds the graph of these resource types in the extension module.
+///
+/// Throws an ImportError with the macro's name when the module already has the class: pybind11
+/// would only say that a type is already registered.
+template <typename... ResourceTypes>
+void bind_registered_graph(pybind11::module_& m) {
+    const std::string class_name = "_" + ::auto_mix_name<ResourceTypes...>() + "_resource_graph";
+    if (pybind11::hasattr(m, class_name.c_str())) {
+        throw pybind11::import_error("RCSPP_REGISTER_GRAPH: the graph class " + class_name +
+                                     " is registered twice in this extension. List each "
+                                     "combination once.");
+    }
+
+    ::bind_auto_rg<ResourceTypes...>(m);
+}
+
 }  // namespace rcspp::extension
 
 #define RCSPP_EXTENSION_CONCAT_INNER(a, b) a##b
@@ -210,16 +231,18 @@ inline constexpr bool has_extension_type_v = (is_extension_resource_v<ResourceTy
 /// RCSPP_REGISTER_GRAPH(rcspp::RealResource, rcspp::IntResource, MyFloatResource);
 /// @endcode
 ///
-/// Rules (the first three are checked when the extension compiles, the last one when it is
+/// Rules (the first four are checked when the extension compiles, the last two when it is
 /// imported):
 /// - `rcspp::RealResource` comes first: it is the cost.
 /// - At least one type is the extension's own. Each built-in combination is already in rcspp.
+/// - More than two types: `real` + one new type is bound by RCSPP_REGISTER_RESOURCE_TYPE.
 /// - The macro is in the same source file as the RCSPP_REGISTER_RESOURCE_TYPE of the extension's
 ///   types, after it.
 /// - The types follow Python's order: first the built-in ones in the order real, int, real_set,
 ///   int_set, bitset, then the extension's own in alphabetical order of their Python names. Each
 ///   graph class stores one value per type in this order: another order would put an arc's values
 ///   in the wrong types, so the import refuses it.
+/// - Each combination is listed once: the import refuses a repeated one.
 ///
 /// Each graph class takes about as long to compile as the extension's first graph (about 30 s
 /// with MSVC), so list only the combinations that are used.
@@ -232,6 +255,10 @@ inline constexpr bool has_extension_type_v = (is_extension_resource_v<ResourceTy
     static_assert(::rcspp::extension::has_extension_type_v<__VA_ARGS__>,                           \
                   "RCSPP_REGISTER_GRAPH: list at least one of the extension's types (a graph "     \
                   "of built-in types only belongs to rcspp)");                                     \
+    static_assert(::rcspp::extension::more_than_one_other_type_v<__VA_ARGS__>,                     \
+                  "RCSPP_REGISTER_GRAPH: real + one type is already bound by "                     \
+                  "RCSPP_REGISTER_RESOURCE_TYPE; list at least one more type");                    \
     [[maybe_unused]] static const bool RCSPP_EXTENSION_CONCAT(rcspp_registered_graph_, __LINE__) = \
-        ::rcspp::extension::add_registration(                                                      \
-            [](pybind11::module_& m) { ::bind_auto_rg<__VA_ARGS__>(m); })
+        ::rcspp::extension::add_registration([](pybind11::module_& m) {                            \
+            ::rcspp::extension::bind_registered_graph<__VA_ARGS__>(m);                             \
+        })
