@@ -265,8 +265,8 @@ static std::vector<T> copy_numbers(const py::object& given, const char* name, bo
     return std::vector<T>(converted.data(), converted.data() + converted.size());
 }
 
-// Checks one CSR cut: one start per column plus one, from 0, never falling, ending at the length
-// of what it cuts.
+// Checks one cut by column: one start per column plus one, from 0, never falling, ending at the
+// length of what it cuts.
 static void check_starts(const std::vector<int64_t>& starts, size_t columns, size_t length,
                          const char* name) {
     const std::string prefix = std::string("ColumnArrays: ") + name;
@@ -289,7 +289,7 @@ static void check_not_negative(const std::vector<int64_t>& ids, const char* name
     }
 }
 
-// One CSR cut of ids given by Python, or, with neither array, no ids for any column.
+// One cut by column of ids given by Python, or, with neither array, no ids for any column.
 static void read_ids(const std::optional<py::object>& starts_in,
                      const std::optional<py::object>& ids_in, size_t columns,
                      const char* starts_name, const char* ids_name, std::vector<int64_t>& starts,
@@ -581,8 +581,10 @@ void init_graph(py::module_& m) {
                       "other; cut by path_node_starts.")
         .def_readonly("best_reduced_cost",
                       &ColumnArrays::best_reduced_cost,
-                      "The lowest reduced cost of any path of the solve, kept or not; the "
-                      "threshold when none is lower.")
+                      "The lowest reduced cost of any path of the solve, kept or not. From "
+                      "SolveResult.column_arrays(threshold), the threshold when no path is lower. "
+                      "From the constructor without a best_reduced_cost, the lowest of "
+                      "reduced_costs, +inf when there is no column.")
         .def_readonly("proven", &ColumnArrays::proven, "The solve's SolveResult.proven.")
         .def("__len__", [](const ColumnArrays& arrays) { return arrays.column_costs.size(); });
 

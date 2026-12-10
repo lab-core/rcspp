@@ -443,7 +443,7 @@ New features are summarised, with a pointer to where they are documented.
   searches, and `DiversificationSearch` the work of its inner solves.
 - **A solve's paths as column arrays, in one call** (Python): `SolveResult.column_arrays(threshold)`
   returns a `ColumnArrays` of the paths whose reduced cost is below `threshold`: their costs and
-  reduced costs, their rows in CSR form (sorted, a repeated row summed), their arcs and nodes, the
+  reduced costs, their rows in CSC form (sorted, a repeated row summed), their arcs and nodes, the
   best reduced cost found and whether the solve proved it. No Python object per path, and no copy of
   the arrays. `ColumnArrays(...)` builds the same from numpy arrays, checked, for a pricer written in
   Python. The arrays are read-only, so the checks they passed hold.

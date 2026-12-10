@@ -359,7 +359,7 @@ class ColumnArrays:
     @property
     def best_reduced_cost(self) -> float:
         """
-        The lowest reduced cost of any path of the solve, kept or not; the threshold when none is lower.
+        The lowest reduced cost of any path of the solve, kept or not. From SolveResult.column_arrays(threshold), the threshold when no path is lower. From the constructor without a best_reduced_cost, the lowest of reduced_costs, +inf when there is no column.
         """
 
     @property
