@@ -14,6 +14,7 @@ from enum import Enum, auto
 from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
+import numpy.typing as npt
 
 # The LP solvers' packages are imported only to type the model a user passes. The annotations
 # naming them are never evaluated (the __future__ import above), or Python before 3.14 would
@@ -27,11 +28,19 @@ from .master_solver import MasterSolver, SolverStatus
 from .master_solvers import GurobipyMasterSolver, HighspyMasterSolver
 from .params import ColumnGenerationParams
 from .pricer import Pricer, PricingRequest, PricingResult
+from .stabilization import StabilizationContext
 from .statistics import IterationInfo, PricerInfo, Statistics
 from .types import FloatArray, IntArray
 
 #: Where the progress log goes (``ColumnGenerationParams.log_frequency``).
 logger = logging.getLogger("rcspp.column_generation")
+
+# Mispricings in a row after which the loop prices the LP's duals itself: a safety net for a
+# stabilization that never returns None.
+_MAX_MISPRICINGS = 10
+
+# The columns of a batch the stabilized check drops whole: read-only, so one serves all.
+_NO_COLUMNS = ColumnArrays([], [], [0], [], [])
 
 
 class ColumnGenerationStatus(Enum):
@@ -234,11 +243,13 @@ class ColumnGeneration:
         Raises:
             NotImplementedError: When ``solve_integer`` is true and the master solver has no
                 integer solve, before the loop starts.
-            ValueError: When the master solver's duals are not one value per row; from the
-                provided master solvers, when the model is no longer an LP.
+            ValueError: When the master solver's duals are not one value per row, or the
+                stabilization's not one finite value per row; from the provided master
+                solvers, when the model is no longer an LP.
             IndexError: When a pricer's convexity row is not a row of the master.
             TypeError: When a solve of the master solver answers anything but a
-                :class:`SolverStatus`.
+                :class:`SolverStatus`, or the stabilization anything but ``None`` or an array
+                of floats.
         """
         # Checked first: an error after a long loop would waste it.
         if solve_integer and type(self._solver).solve_integer is MasterSolver.solve_integer:
@@ -301,9 +312,15 @@ class ColumnGeneration:
 
         status = ColumnGenerationStatus.SolverError
         objective: float | None = None
-        iterations = generated_columns = 0
+        iterations = generated_columns = mispricings = 0
         wants_info = params.on_iteration is not None or params.log_frequency > 0
         last_info: IterationInfo | None = None
+
+        # The last round priced, which the stabilization sees; and whether its fallback
+        # warned yet.
+        priced_duals: FloatArray | None = None
+        priced_pricers: tuple[PricerInfo, ...] = ()
+        warned = False
 
         while True:
             # Limits.
@@ -326,38 +343,85 @@ class ColumnGeneration:
                 status = _STATUS_AFTER_FAILED_SOLVE[solver_status]
                 break
 
-            # Read its value and duals.
+            # Read its value and duals. A stabilization sees them again after the next solve: a
+            # copy then, since a master solver may fill the same array at each solve.
             iterations += 1
             objective = solver.objective()
-            duals = np.asarray(solver.duals(), dtype=np.float64)
+
+            if params.stabilization is None:
+                duals = np.asarray(solver.duals(), dtype=np.float64)
+            else:
+                duals = np.array(solver.duals(), dtype=np.float64)
+
             iteration_master_seconds = time.perf_counter() - master_start
+            self._check_duals(duals)
 
-            if duals.ndim != 1:
-                raise ValueError("MasterSolver.duals: expected one value per row")
+            # Price and add the columns found, in rounds while the stabilization's duals add
+            # none: the pricers' time and their searches', and the master's in adding the
+            # columns.
+            lp_duals = _read_only(duals)
+            iteration_mispricings = 0
+            iteration_pricing_seconds = iteration_search_seconds = adding_seconds = 0.0
 
-            # The duals give the number of rows, which a convexity row must be one of.
-            for _, row in self._pricers:
-                if row is not None and not 0 <= row < len(duals):
-                    raise IndexError(
-                        f"ColumnGeneration: the convexity row {row} is not a row of the master "
-                        f"({len(duals)} rows)"
-                    )
+            while True:
+                # The duals to price: the stabilization's, or the LP's when it returns None or
+                # after too many mispricings.
+                stabilized: FloatArray | None = None
 
-            # Price the duals and add the columns found: the pricers' time and their searches',
-            # and the master's in adding the columns.
-            (
-                new_columns,
-                proven,
-                pricers,
-                iteration_pricing_seconds,
-                iteration_search_seconds,
-                adding_seconds,
-            ) = self._price(duals, start, reduced_cost_tolerance, wants_info)
+                if params.stabilization is not None:
+                    if iteration_mispricings < _MAX_MISPRICINGS:
+                        context = StabilizationContext(
+                            iteration=iterations,
+                            lp_duals=lp_duals,
+                            lp_objective=objective,
+                            mispricings=iteration_mispricings,
+                            priced_duals=priced_duals,
+                            pricers=priced_pricers,
+                        )
+                        stabilized = _stabilized_duals(params.stabilization(context), duals)
+                    elif not warned:
+                        logger.warning(
+                            "iteration %d: %d mispricings in a row, pricing at the LP's duals; "
+                            "the stabilization should return None sooner",
+                            iterations,
+                            _MAX_MISPRICINGS,
+                        )
+                        warned = True
+
+                # The pricers get read-only duals: what they price is what the next
+                # stabilization sees.
+                priced_duals = lp_duals if stabilized is None else _read_only(stabilized)
+                new_columns, proven, pricers, seconds, searched, added = self._price(
+                    priced_duals,
+                    None if stabilized is None else lp_duals,
+                    start,
+                    reduced_cost_tolerance,
+                    wants_info or params.stabilization is not None,
+                )
+                adding_seconds += added
+                iteration_pricing_seconds += seconds
+                iteration_search_seconds += searched
+                priced_pricers = pricers
+
+                # A round at the LP's duals, or one that added columns, ends the iteration.
+                if stabilized is None or new_columns > 0:
+                    break
+
+                # A mispricing: the same LP, priced again while time is left.
+                iteration_mispricings += 1
+
+                if time.perf_counter() - start >= params.timeout_s:
+                    break
+
             master_seconds += iteration_master_seconds
             column_add_seconds += adding_seconds
             pricing_seconds += iteration_pricing_seconds
             search_seconds += iteration_search_seconds
             generated_columns += new_columns
+            mispricings += iteration_mispricings
+
+            # Only a round at the LP's duals proves them optimal for the full master.
+            converged = stabilized is None and new_columns == 0 and proven
 
             if wants_info:
                 last_info = IterationInfo(
@@ -369,6 +433,7 @@ class ColumnGeneration:
                     master_seconds=iteration_master_seconds,
                     column_add_seconds=adding_seconds,
                     pricing_seconds=iteration_pricing_seconds,
+                    mispricings=iteration_mispricings,
                     pricers=pricers,
                     duals=duals.copy(),
                 )
@@ -379,7 +444,6 @@ class ColumnGeneration:
                 # The user's hook may stop the run; on an iteration that proved the LP optimal,
                 # the run keeps its proof.
                 if params.on_iteration is not None and params.on_iteration(last_info) is True:
-                    converged = new_columns == 0 and proven
                     status = (
                         ColumnGenerationStatus.Optimal
                         if converged
@@ -391,16 +455,17 @@ class ColumnGeneration:
             if new_columns > 0:
                 continue
 
-            # Unproven: the run's time limit may have cut pricing short.
-            if not proven:
-                status = (
-                    ColumnGenerationStatus.TimeLimit
-                    if time.perf_counter() - start >= params.timeout_s
-                    else ColumnGenerationStatus.NotProven
-                )
+            if converged:
+                status = ColumnGenerationStatus.Optimal
                 break
 
-            status = ColumnGenerationStatus.Optimal
+            # Unproven, or mispricings until the time was up: the run's time limit may have
+            # cut pricing short.
+            status = (
+                ColumnGenerationStatus.TimeLimit
+                if time.perf_counter() - start >= params.timeout_s
+                else ColumnGenerationStatus.NotProven
+            )
             break
 
         result = ColumnGenerationResult(
@@ -409,6 +474,7 @@ class ColumnGeneration:
             iterations=iterations,
             statistics=Statistics(
                 generated_columns=generated_columns,
+                mispricings=mispricings,
                 total_seconds=time.perf_counter() - start,
                 master_seconds=master_seconds,
                 column_add_seconds=column_add_seconds,
@@ -426,24 +492,54 @@ class ColumnGeneration:
 
         return result
 
+    def _check_duals(self, duals: FloatArray) -> None:
+        """Checks the master solver's duals: one per row, and every pricer's convexity
+        row among those rows.
+
+        Raises:
+            ValueError: When the duals are not one value per row.
+            IndexError: When a convexity row is not a row of the master.
+        """
+        if duals.ndim != 1:
+            raise ValueError("MasterSolver.duals: expected one value per row")
+
+        # The duals give the number of rows, which a convexity row must be one of.
+        for _, row in self._pricers:
+            if row is not None and not 0 <= row < len(duals):
+                raise IndexError(
+                    f"ColumnGeneration: the convexity row {row} is not a row of the master "
+                    f"({len(duals)} rows)"
+                )
+
     def _price(
         self,
         duals: FloatArray,
+        lp_duals: FloatArray | None,
         start: float,
         reduced_cost_tolerance: float,
         wants_info: bool,
     ) -> tuple[int, bool, tuple[PricerInfo, ...], float, float, float]:
-        """Prices every pricer once and adds what they find: the number of columns added,
-        whether pricing proved that no column improves, what each pricer did when
-        ``wants_info`` (empty otherwise), the time of the pricers' calls, that of their
-        searches (their stages') and that of the master solver adding the columns."""
+        """Prices every pricer once at ``duals`` and adds what they find: the number of
+        columns added, whether pricing proved that no column improves at ``duals``, what
+        each pricer did when ``wants_info`` (empty otherwise), the time of the pricers'
+        calls, that of their searches (their stages') and that of the master solver adding
+        the columns.
+
+        When ``duals`` are stabilized, ``lp_duals`` are the LP's: only the columns that
+        improve at them are added.
+
+        Raises:
+            TypeError: When a pricer's columns are not a :class:`ColumnArrays`.
+            ValueError: When a column already has an entry in its pricer's convexity row.
+        """
         pricers: list[PricerInfo] = []
         new_columns = 0
         proven = True
         pricing_seconds = search_seconds = adding_seconds = 0.0
 
         for index, (pricer, convexity) in enumerate(self._pricers):
-            # A column improves when its reduced cost, convexity dual included, is negative.
+            # A column improves when its reduced cost, convexity dual included, is negative: the
+            # pricer's reduced costs are at the duals priced, and so is its convexity dual.
             convexity_dual = float(duals[convexity]) if convexity is not None else 0.0
             pricing_start = time.perf_counter()
             request = PricingRequest(
@@ -456,29 +552,40 @@ class ColumnGeneration:
             pricing_seconds += seconds
             search_seconds += sum(stage.seconds for stage in priced.stages)
 
+            # Checked: a pricer written in Python may return anything.
+            columns = priced.columns
+
+            if not isinstance(cast(object, columns), ColumnArrays):
+                raise TypeError(
+                    f"PricingResult.columns: expected a ColumnArrays, got {type(columns).__name__}"
+                )
+
+            # The loop puts the convexity entry in: checked before any column is dropped, so
+            # that a broken pricer is caught whatever the duals.
+            if convexity is not None and (columns.row_indices == convexity).any():
+                raise ValueError(
+                    "ColumnGeneration: a column already has an entry in its pricer's convexity row"
+                )
+
+            # Stabilized duals: a column that does not improve at the LP's would not move the
+            # LP now.
+            if lp_duals is not None:
+                columns = _improving(columns, lp_duals, convexity, reduced_cost_tolerance)
+
             if wants_info:
-                pricers.append(_pricer_info(priced, convexity_dual, seconds))
+                pricers.append(_pricer_info(priced, len(columns), convexity_dual, seconds))
 
             proven = proven and priced.proved
 
-            new_columns += len(priced.columns)
-            adding_seconds += self._add_columns(index, priced.columns)
+            new_columns += len(columns)
+            adding_seconds += self._add_columns(index, columns)
 
         return new_columns, proven, tuple(pricers), pricing_seconds, search_seconds, adding_seconds
 
     def _add_columns(self, pricer: int, columns: ColumnArrays) -> float:
         """Adds a pricer's columns to the model in one master solver call, each with a 1
-        in the pricer's convexity row, and records them; returns the time of that call.
-
-        Raises:
-            TypeError: When ``columns`` is not a :class:`ColumnArrays`.
-            ValueError: When a column already has an entry in the convexity row.
-        """
-        if not isinstance(columns, ColumnArrays):  # pyright: ignore[reportUnnecessaryIsInstance]
-            raise TypeError(
-                f"PricingResult.columns: expected a ColumnArrays, got {type(columns).__name__}"
-            )
-
+        in the pricer's convexity row, and records them; returns the time of that
+        call."""
         if len(columns) == 0:
             return 0.0
 
@@ -488,11 +595,6 @@ class ColumnGeneration:
         convexity = self._pricers[pricer][1]
 
         if convexity is not None:
-            if (row_indices == convexity).any():
-                raise ValueError(
-                    "ColumnGeneration: a column already has an entry in its pricer's convexity row"
-                )
-
             starts, row_indices, values = _with_convexity_entries(
                 starts, row_indices, values, convexity
             )
@@ -547,16 +649,132 @@ def _with_convexity_entries(
     return new_starts, all_rows, all_values
 
 
+# MARK: Stabilization
+
+
+def _read_only(array: FloatArray) -> FloatArray:
+    """A view of ``array`` that cannot be written through: no copy."""
+    view = array.view()
+    view.flags.writeable = False
+    return view
+
+
+def _stabilized_duals(answer: object, lp_duals: FloatArray) -> FloatArray | None:
+    """The duals the stabilization answered, checked and copied (the user may change
+    their array later): ``None`` for the LP's own, when it answered ``None`` or the LP's
+    duals by value.
+
+    Raises:
+        TypeError: When ``answer`` is not ``None`` or an array of numbers (integers or
+            floats).
+        ValueError: When it does not have one value per row, or a value is not finite.
+    """
+    if answer is None:
+        return None
+
+    # Numbers only: numpy would also read strings, booleans and complex numbers as floats.
+    try:
+        given = np.asarray(answer)
+    except (TypeError, ValueError):
+        given = None
+
+    if given is None or given.dtype.kind not in "iuf":
+        dtype = "" if given is None else f" (dtype {given.dtype})"
+        raise TypeError(
+            "ColumnGenerationParams.stabilization: expected None or an array of floats, got "
+            f"{type(answer).__name__}{dtype}"
+        )
+
+    duals = np.array(given, dtype=np.float64, copy=True)
+
+    rows = len(lp_duals)
+
+    if duals.shape != (rows,):
+        raise ValueError(
+            f"ColumnGenerationParams.stabilization: expected one dual per row ({rows}), got "
+            f"shape {duals.shape}"
+        )
+
+    if not np.isfinite(duals).all():
+        raise ValueError("ColumnGenerationParams.stabilization: the duals must be finite")
+
+    return None if np.array_equal(duals, lp_duals) else duals
+
+
+def _improving(
+    columns: ColumnArrays, lp_duals: FloatArray, convexity_row: int | None, tolerance: float
+) -> ColumnArrays:
+    """The columns whose reduced cost at ``lp_duals``, convexity dual included, is below
+    minus ``tolerance``: ``columns`` itself when all are."""
+    count = len(columns)
+    row_indices = columns.row_indices
+
+    # A row out of range is the master solver's to refuse, with its own message.
+    if count == 0 or (len(row_indices) > 0 and row_indices.max() >= len(lp_duals)):
+        return columns
+
+    # From the costs the master pays, not from the pricer's reduced costs: summed per
+    # column by bincount, which an empty column (a path without rows) does not trouble.
+    owners = np.repeat(np.arange(count), np.diff(columns.starts))
+    dual_sums = np.bincount(owners, weights=columns.values * lp_duals[row_indices], minlength=count)
+    reduced_costs = columns.costs - dual_sums
+
+    if convexity_row is not None:
+        reduced_costs -= lp_duals[convexity_row]
+
+    kept = reduced_costs < -tolerance
+
+    if kept.all():
+        return columns
+
+    # All dropped, as at a mispricing: no new arrays.
+    if not kept.any():
+        return _NO_COLUMNS
+
+    return _kept(columns, kept)
+
+
+def _kept(columns: ColumnArrays, kept: npt.NDArray[np.bool_]) -> ColumnArrays:
+    """The columns where ``kept`` is true, with their entries, arcs and nodes."""
+    starts, entries = _cut(columns.starts, kept)
+    path_starts, arcs = _cut(columns.path_starts, kept)
+    node_starts, nodes = _cut(columns.node_starts, kept)
+    return ColumnArrays(
+        columns.costs[kept],
+        columns.reduced_costs[kept],
+        starts,
+        columns.row_indices[entries],
+        columns.values[entries],
+        path_starts=path_starts,
+        arc_ids=columns.arc_ids[arcs],
+        node_starts=node_starts,
+        node_ids=columns.node_ids[nodes],
+        proven=columns.proven,
+    )
+
+
+def _cut(starts: IntArray, kept: npt.NDArray[np.bool_]) -> tuple[IntArray, npt.NDArray[np.bool_]]:
+    """For compressed sparse arrays cut by ``starts``, the starts of the columns kept
+    and which of the items to keep."""
+    lengths = np.diff(starts)
+    new_starts = np.zeros(np.count_nonzero(kept) + 1, dtype=np.int64)
+    np.cumsum(lengths[kept], out=new_starts[1:])
+    return new_starts, np.repeat(kept, lengths)
+
+
 # MARK: Statistics and the log
 
 
-def _pricer_info(priced: PricingResult, convexity_dual: float, seconds: float) -> PricerInfo:
-    """What a pricer did, from its answer."""
+def _pricer_info(
+    priced: PricingResult, added: int, convexity_dual: float, seconds: float
+) -> PricerInfo:
+    """What a pricer did, from its answer and the number of its columns added."""
     # With columns, the best reduced cost of the call is that of the best column.
     columns = priced.columns
     return PricerInfo(
         status=priced.status,
-        new_columns=len(columns),
+        proved=priced.proved,
+        new_columns=added,
         min_reduced_cost=(columns.best_reduced_cost - convexity_dual if len(columns) > 0 else None),
         seconds=seconds,
         stages=priced.stages,
@@ -574,10 +792,10 @@ def _log_start(pricers: int, columns: int, timeout_s: float) -> None:
 
 
 def _log_iteration(info: IterationInfo) -> None:
-    """One line of the progress log."""
+    """One line of the progress log; the mispricings only when there were some."""
     logger.info(
         "iteration %d  %.2f s  master %.3f s  adds %.3f s  pricing %.3f s  columns +%d / %d  "
-        "LP value %.6g",
+        "LP value %.6g%s",
         info.iteration,
         info.elapsed_seconds,
         info.master_seconds,
@@ -586,15 +804,17 @@ def _log_iteration(info: IterationInfo) -> None:
         info.new_columns,
         info.total_columns,
         info.objective,
+        f"  mispricings {info.mispricings}" if info.mispricings > 0 else "",
     )
 
 
 def _log_end(result: ColumnGenerationResult) -> None:
-    """The last line of the progress log: how the run ended."""
+    """The last line of the progress log: how the run ended; the mispricings only when there
+    were some."""
     statistics = result.statistics
     logger.info(
         "%s after %d iterations, %.2f s (master %.2f s, adds %.2f s, pricing %.2f s of which "
-        "search %.2f s), %d columns generated, LP value %s",
+        "search %.2f s), %d columns generated, LP value %s%s",
         result.status.name,
         result.iterations,
         statistics.total_seconds,
@@ -604,6 +824,7 @@ def _log_end(result: ColumnGenerationResult) -> None:
         statistics.search_seconds,
         statistics.generated_columns,
         "-" if result.objective is None else f"{result.objective:.6g}",
+        f", mispricings {statistics.mispricings}" if statistics.mispricings > 0 else "",
     )
 
 

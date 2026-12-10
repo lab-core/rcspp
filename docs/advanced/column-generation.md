@@ -183,7 +183,7 @@ its adding the columns (`column_add_seconds`), of the pricers' calls (`pricing_s
 searches in them (`search_seconds`: the sum of their stages' time, 0 from a pricer without
 stages) and of the integer solve (`integer_seconds`, beside the total).  What the total leaves
 after the master, the column adds and the search is the loop's own work, the pricers' work
-around their searches, the `on_iteration` hook and the log.
+around their searches, the `on_iteration` hook, the stabilization and the log.
 `cg.columns` lists the generated columns: each one's index in the model (`id`), its pricer, its
 cost and its path.
 
@@ -193,14 +193,90 @@ cost and its path.
 
 `ColumnGenerationParams(on_iteration=hook)` calls `hook(info)` after each iteration (an LP solve,
 then pricing and the columns added).  `info`, an `IterationInfo`, gives the LP value, the columns
-added and the total, the times, the duals, and what each pricer did (`PricerInfo`: its status, its
-columns, its best reduced cost, its time and its stages).  Returning `True` stops the run with the
+added and the total, the times, the duals, and what each pricer did (`PricerInfo`: its status,
+whether it proved that no column below its threshold is missing, its columns, its best reduced cost,
+its time and its stages).  Returning `True` stops the run with the
 status `Stopped`, or `Optimal` when that iteration proved the LP optimal; change the model if you
 need to, then `run()` again.
 
 `ColumnGenerationParams(log_frequency=n)` logs a line when the run starts, every `n` iterations
 and at the end, and one before and after the integer solve, to the logger
 `rcspp.column_generation` at level INFO.
+
+### Stabilization
+
+The LP's duals often swing from one iteration to the next, and column generation then takes
+many iterations to settle.  A stabilization prices other duals instead, near the ones that worked
+before: `ColumnGenerationParams(stabilization=choose)` calls `choose(context)` before each round of
+pricing.  It returns the duals to price, one per row (any array of floats: the loop copies it),
+or `None` for the LP's own.  None is provided: you write the method.
+
+`context`, a `StabilizationContext`, gives the iteration, the LP's duals (`lp_duals`) and value,
+the mispricings so far at this iteration, the duals of the last round priced (`priced_duals`,
+`None` before the run's first round) and what each pricer did in that round (`pricers`, as
+`PricerInfo`s).  Its arrays are read-only: copy one to change it.  They never change afterwards,
+whatever the master solver does with its own: keep one from round to round without a copy.
+
+What the loop guarantees, whatever the stabilization returns:
+
+- Each pricer gets the duals returned, and a threshold with its convexity dual taken from them:
+  its reduced costs are computed at those duals.
+- The loop adds only the columns whose reduced cost **at the LP's duals** is negative, from their
+  costs and entries; the others would not move the LP now and are dropped.
+- A round that adds no column is a **mispricing**: the LP is not solved again, and the
+  stabilization is called again with the same LP and `mispricings` one higher.
+- Only a round at the LP's duals (`None`, or the same values) proves the LP optimal: a proof at
+  other duals is a proof about those, not about the LP's.  A round at the LP's duals is
+  not checked: its columns are added as the pricers return them.
+- After 10 mispricings in a row, the loop prices the LP's duals itself and warns once per run on
+  the logger `rcspp.column_generation`; the stabilization is called again from the next
+  iteration.  Return `None` sooner than that.  The limit is there so that a stabilization cannot
+  stall a run, and it is not an option: a method that needs more than 10 rounds should move
+  toward the LP's duals faster, since each mispricing costs a whole round of pricing.
+- So the run always ends: the stabilization decides how fast, not whether.
+
+An iteration is still an LP solve: `on_iteration` and the log see each LP once, after its last
+round, with that round's pricers, and `IterationInfo.mispricings` counts its mispricings.
+`Statistics.mispricings` counts the run's; the log shows them when there are some.  Each round's
+pricers get the run's time left; a time limit reached during mispricings ends the run
+`TimeLimit`.  With a heuristic first stage, the stabilized duals may keep giving columns the LP's
+duals reject, so the exact stage never runs: return `None` after a few mispricings, or the
+fallback ends it.
+
+The stabilization's answer is checked: anything but `None` or an array of floats raises a
+`TypeError`, an array that is not one finite value per row a `ValueError`; an exception in it
+ends the run and is raised from `run()`.  `run()` again starts the context afresh (no
+`priced_duals`), but the stabilization keeps any state it holds itself: build a new one for each
+run, or reset it when `context.priced_duals is None`.
+
+Neame's smoothing, for example, prices a mix of the duals priced last and the LP's:
+
+```python
+from rcspp.column_generation import ColumnGeneration, ColumnGenerationParams
+
+
+def neame(alpha):
+    """Neame's smoothing: price at alpha * the duals priced last + (1 - alpha) * the LP's."""
+
+    def stabilization(context):
+        # The run's first round, and after a few mispricings: the LP's own duals.
+        if context.priced_duals is None or context.mispricings >= 3:
+            return None
+
+        return alpha * context.priced_duals + (1.0 - alpha) * context.lp_duals
+
+    return stabilization
+
+
+cg = ColumnGeneration(model, ColumnGenerationParams(stabilization=neame(0.5)))
+```
+
+After a mispricing, the duals priced last are already a mix, so smoothing them again moves
+toward the LP's duals: each mispricing brings the next round closer, and the method needs no
+state of its own.  Wentges' smoothing is not Neame's with another `alpha`: it mixes the LP's
+duals with those of the best Lagrangian bound so far, and that bound needs the right-hand sides
+of your rows and the bounds of your own variables, which the loop does not know.  Write it with
+your model's numbers in your stabilization.
 
 ### The integer solve
 
@@ -231,7 +307,8 @@ A pricer of your own subclasses `Pricer`: `price(duals, request)` returns a `Pri
 its columns as a `ColumnArrays` (built from numpy arrays: `ColumnArrays(costs, reduced_costs,
 starts, row_indices, values)`) and `proved=True` when it proves that no column below
 `request.reduced_cost_threshold` exists beyond those returned.  Only `PricingResult.proved`
-counts: `ColumnArrays(proven=...)` is information, which the loop never reads.  The reduced costs
+counts: `ColumnArrays(proven=...)` is information, which the loop never reads.  `duals` is
+read-only: copy it to change it.  The reduced costs
 leave out the convexity dual, which the threshold already holds.  It can still search a graph with the engine,
 and give the proof its own rule:
 

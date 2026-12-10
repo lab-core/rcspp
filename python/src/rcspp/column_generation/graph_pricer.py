@@ -203,7 +203,7 @@ class GraphPricer(Pricer):
         """Prices the duals: one per master row.
 
         Args:
-            duals: The duals.
+            duals: The duals, read-only.
             request: The threshold and the time limit.
 
         Returns:
