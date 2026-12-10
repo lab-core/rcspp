@@ -25,7 +25,7 @@ from the repo's existing set. "Still on stacks" = also present at the tips of th
 | I-18 | `docs(python): ResourceGraph.solve's docstring omits the tabu search` | documentation | created: #106 (2026-11-23) | the roadmap pass's engine sweep |
 | I-19 | `docs: pages that disagree with the code, and features with no docs` | documentation | created: #109 (2026-11-23; checked on `main` @ `ef4532d7`) | `T-1.21` (`features-and-options.md` K) |
 | I-20 | `feat(python): a typed exception for a refused model; the resource functions Python cannot reach` | enhancement | created: #110 (2026-11-23; checked on `main` @ `ef4532d7`) | `T-1.21` (H.6; F.2-F.5, low priority) |
-| I-61 | `feat(column-generation): statistics that split the LP solves from the column adds and give the search time of a run` | enhancement | draft (2026-12-09), not filed | `F-289`, `F-292`, `D-631` |
+| I-61 | `feat(column-generation): statistics that split the LP solves from the column adds and give the search time of a run` | enhancement | draft (2026-12-09), not filed and not to be (`D-633`) | `F-289`, `F-292`, `D-632` |
 | I-60 | comment on #105: `the color reset is written after the line break` | — | draft (2026-11-26) | `F-160`, `F-111` |
 
 ## Files
