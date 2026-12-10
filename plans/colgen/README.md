@@ -136,8 +136,8 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   `feat/runner`). **The user's review (evening, `runner-next.md`):** `config` and `matrix` for `spec` and `study`, the
   `_api` driver names, the matrix and a batch script outside `src/rcspp_runner`, examples and a quickstart
   (`D-628`-`D-630`, accepted); rcspp-2's statistics split the master and give the search (`D-631`, proposed, `F-292`,
-  draft `I-61`). **Next (2026-12-10):** `T-1.43` the runner's changes, `T-1.44` rcspp-2's statistics, then the talk
-  about the comparison run.
+  draft `I-61`). **2026-12-10:** `T-1.43`'s code and `T-1.44` are done (paragraphs below); next: the runner reads
+  rcspp-2's new statistics, then the talk about the comparison run.
 - **rcspp-2's statistics (`T-1.44`, 2026-12-10, `runner-next.md` §5, `D-632`-`D-634`):** decided with the user:
   `master_seconds` the LP alone, `column_add_seconds`, a run-level `search_seconds`, `total_seconds` without the
   integer solve; `I-61` not filed. **Done, pushed (2026-12-10, at the user's request):** the commit `bbfd63dd5` on
@@ -148,6 +148,13 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   Heads: #144 `bbfd63dd5`, #150 `5b9dfb239`, #152 `676611e55`, #153 `30660b820`, #154 `70633be2a`; 728 tests
   pass at #154's head (package, docs, examples). The PR texts' hashes updated.
   **Next:** the runner's chat reads the statistics (`T-1.43` step 3), its `rcspp-2` pin moves to #154's `70633be2a`.
+- **The runner after the review (`T-1.43`, 2026-12-10, `runner-next.md` §1-4 and §7, `D-635`-`D-637`):** 7 commits on
+  `feat/runner` (draft PR `lab-core/rcspp-runner` #1, `510310e` to `24959da`), uncommitted until the user approved each,
+  not pushed: `spec` to `config`, the `_api` drivers (docstrings say why two), the generator to `scripts/make_runs.py`,
+  `scripts/run_folder.py` (repeats, interpreters), `--output` on the three commands that write, every command a script
+  in `scripts/` and no `__main__.py`, `make_parser()` in each, `examples/run.yaml` and a README quickstart; 140 tests.
+  **Next:** step 3, the runner's `rcspp-2` pin to `70633be2a` and its reading of the new statistics (`F-289` closes),
+  then the comparison run's talk.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);
@@ -287,7 +294,7 @@ Colleague-facing summaries (2026-10-21): French <https://claude.ai/artifact/CZfD
 | `examples-pr.md` | PR #152's description (L4.1, the Python VRP example), as posted | before editing #152's description |
 | `vehicle-types-pr.md` | PR #153's description (L4.2, several vehicle types), as posted | before editing #153's description |
 | `docs-pr.md` | PR #154's description (L4.3, the docs test, the hand-written loop out), as posted | before editing #154's description |
-| `runner-next.md` | `T-1.43`, `T-1.44`: the review's renames, the matrix and batch scripts, examples, rcspp-2's seconds (`D-628`-`D-631`, `F-292`, `I-61`) | before changing the runner's names or its record, or rcspp-2's statistics |
+| `runner-next.md` | `T-1.43`, `T-1.44`: the review's renames, the matrix and batch scripts, examples, rcspp-2's seconds, the runner as built (`D-628`-`D-637`, `F-292`) | before changing the runner's names or its record, or rcspp-2's statistics |
 | `runner-design.md` | `T-1.42`'s design talk: the two versions' differences, the YAML, the old formats kept, the record, the commit and digest, the generator, comparing two versions (not the runner's job), `F-289` | before coding the runner or changing its record |
 | `stabilization-review.md` | PR #150's review: checks run, findings `F-274`-`F-285` with fixes, what is sound | before fixing #150 |
 

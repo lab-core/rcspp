@@ -2,8 +2,9 @@
 
 The runner (`runner-design.md`, `T-1.42`) is written and open as a draft PR, `lab-core/rcspp-runner` #1 (branch
 `feat/runner`, 8 signed commits, 121 tests, pyright and pre-commit clean, nothing on `main`). The user read the code and
-asked for changes before the comparison run. Nothing below is coded yet. `D-628`-`D-630` are the user's answers
-(accepted); `D-631` is a proposal for rcspp-2 and stays **proposed**.
+asked for changes before the comparison run. `D-628`-`D-630` are the user's answers (accepted). **Sections 1-4 are
+coded (2026-12-10): 7 commits on `feat/runner`, section 7.** Section 5 (`T-1.44`) was decided and coded in another
+chat (`D-632`-`D-634`).
 
 ## 1. What the user decided
 
@@ -12,7 +13,10 @@ asked for changes before the comparison run. Nothing below is coded yet. `D-628`
 | names | `spec` becomes `config`, `study` becomes `matrix`; the drivers get an `_api` suffix (`D-628`) |
 | the matrix and the batch | not the runner's job: two scripts outside `src/rcspp_runner` (`D-629`) |
 | examples | an example run file and an example matrix, a quickstart in the README (`D-630`) |
-| the seconds | write them down as a task; the rcspp-2 changes are made tomorrow too (`D-631`, `T-1.44`) |
+| the seconds | write them down as a task; the rcspp-2 changes are made tomorrow too (`D-631`, then `D-632`-`D-634`, `T-1.44`) |
+| where the output goes | `--output` on the three commands that write (`D-635`, 2026-12-10, section 7) |
+| where the commands are | every command a script in `scripts/`, no `__main__.py` (`D-636`, section 7) |
+| the parsers | one `make_parser()` per script (`D-637`, section 7) |
 
 ## 2. The renames (`D-628`)
 
@@ -90,8 +94,41 @@ null without the hook).
 
 1. The runner: `config` rename, the driver renames and docstrings, `study.py` to `scripts/make_runs.py`, then
    `scripts/run_folder.py`, the examples and the quickstart; one commit each, on `feat/runner` (the draft PR).
+   **Done (2026-12-10), with three additions the user asked for: section 7.**
 2. rcspp-2: the three statistics changes (`T-1.44`, `D-632`; `I-61` not filed, `D-633`): coded on #144, uncommitted.
 3. The runner reads the new statistics (the seconds), and the plan's `F-289` is closed.
 4. Then the talk about the comparison run: the 100-customer matrix (the instances are real files in both submodules),
    3 to 5 repeats, the fields that mean the same in both (`runner-design.md` section 8). Open: which commit counts as
    "after" (`8bb398875` may be only part of the v2 stack).
+
+## 7. As built: the runner (2026-12-10, `feat/runner`, `T-1.43`)
+
+Seven commits on `510310e`, in the user's review order, each left uncommitted until approved; none pushed (the user
+pushes). 140 tests (121 before), pyright and pre-commit clean.
+
+| commit | what |
+|---|---|
+| `0e498e9` | `spec` to `config` everywhere: files, classes (`RunConfig`, `GraphConfig`, ...), functions, and the record's keys `config` and `config_digest` (the whole `spec` key, not only the digest) |
+| `ed4fbc2` | the drivers `model_api.py` and `master_problem_api.py`; the package docstring says why there are two (who owns the LP) and that `load_driver` picks by API, in API terms: no plan words, the repository is public |
+| `c236fd7` | `study.py` to `scripts/make_runs.py`, `Study` to `Matrix`, "point" to "run", `generated/<matrix>/`, `studies/ng-and-pricing.yaml` to `examples/matrix.yaml`, `--output` (`D-635`) |
+| `e243ca0` | `scripts/run_folder.py` (order, failures, Ctrl-C), `--output` on `run` and the batch (`D-635`) |
+| `6c96c03` | `run` and `stamp` out of `__main__.py` into `run_file.py` and `write_stamp.py` (`D-636`) |
+| `5931331` | `make_parser()` in all five scripts, `positive_int`, blank lines and `# MARK:` separators added to `setup_venvs.py` (`D-637`) |
+| `24959da` | `examples/run.yaml` (every key, run on both versions: Optimal, 191.8136, 50 iterations each), `tests/test_examples.py`, the README's quickstart, `AGENT.md`'s layout |
+
+What differs from sections 2-4:
+
+- **`__main__.py` is gone**, not trimmed to `stamp` and `run` (section 3's last sentence on the `study` subcommand):
+  `D-636`. A script is run as `python scripts/run_file.py FILE`; `run_folder.py` runs `run_file.py` beside it.
+- **The matrix example is `examples/matrix.yaml`**, no `matrices/` folder; its test is in `tests/test_examples.py`, with
+  one that keeps `examples/run.yaml` complete (its keys must equal the config's fields, so a new key fails the test
+  until the example shows it).
+- **The batch** takes `--python` once per interpreter (`action="append"`), runs each by the full path `shutil.which`
+  gives (a relative path with slashes does not start on Windows: found by the first real run), refuses before running
+  when the folder has no run file or an interpreter is missing (exit 2), and on Ctrl-C waits for the run in progress
+  (it writes its interrupted record) and stops; that path is tested with a fake, not with a real Ctrl-C.
+- **Not exercised:** `setup_venvs.py`'s call to `write_stamp.py` (a rebuild of both environments); `write_stamp.py`
+  itself was run on both submodules and wrote the same commit and dirty flag as before.
+
+**Left for `T-1.43`:** step 3 of section 6, the runner reads rcspp-2's new statistics (the `rcspp-2` submodule moves
+to PR #154's head, `70633be2a`, section 5), then `F-289` closes; then the comparison run's talk.
