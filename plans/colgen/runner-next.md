@@ -104,7 +104,7 @@ null without the hook).
 ## 7. As built: the runner (2026-12-10, `feat/runner`, `T-1.43`)
 
 Seven commits on `510310e`, in the user's review order, each left uncommitted until approved; the user pushed them
-(`origin/feat/runner` at `24959da`, seen 2026-12-10), the eighth (`026a579`, below) is not pushed. 140 tests (121
+(`origin/feat/runner` at `24959da`, seen 2026-12-10), the eighth (`026a579`, below) was pushed later. 140 tests (121
 before), 142 at the eighth, pyright and pre-commit clean.
 
 | commit | what |
@@ -163,7 +163,35 @@ The iteration lines' times follow the same mapping. The runner's own wall clock 
   0.0027 s on `R201_25`) and so is the overhead. No systematic gap shows at this noise; the laptop is not the timing
   reference, so the home server's run settles it.
 
-**Left for `T-1.43`:** the comparison run's talk (section 6 item 4; "after" is `70633be2a`, the head of #154, which
-holds the whole stack with the statistics). The runner's `main` still pins `8bb398875` for rcspp-2, which the force-push
-left on no remote branch (its copies: local `backup/colgen-statistics-2026-12-10/*` in `../rcspp-dev`): move `main`'s pin
-by getting the draft PR merged, or by a small PR of its own (the user's call).
+### Steps 4-5: bucket stages, the batch's timeout and the matrices (`9bbb874`, `414bc3e`, 2026-12-10)
+
+The user asked what else the runner did not support for the comparison. Two things were added, one was refused, one
+was found:
+
+| point | answer |
+|---|---|
+| bucket stages (`D-638`, `9bbb874`) | the stage keys `bucket_width`, `bucket_resource_pos`, `sort_resource_pos` select `BucketAlgorithmParams`; `examples/run.yaml`'s second stage is bucketed |
+| a hung run (`D-639`, `414bc3e`) | `run_folder.py --timeout SECONDS` |
+| a comparison reader | not written (`D-640`): analysed by hand |
+| the artificial start | not in rcspp-2, so the runner only has `single-customer`: the old comparison's iteration counts (artificial start) are not comparable with these |
+
+- **Bucket stages:** resource positions are 0 cost, 1 time, 2 load; the exact stages of the comparison return at most
+  1000 columns a round (`max_solutions`), as a bucket stage otherwise returns every negative path and the machine runs
+  out of memory (`F-256`); the bidirectional halves meet at half the depot's closing time (C1 618, R2 500, RC2 480;
+  C201 would be 1695, no bucket pricing is planned for it).
+- **The matrices** `comparison.yaml` (17 runs, 34 with both versions: 10 instances, pricings forward, buckets-c, -r,
+  -rc, minus the pairs that do not belong) and `smoke.yaml` (8 runs) are in
+  `benchmark-results/colgen/comparison-2026-12/`, with what was checked (`D-640`). The steps on the home server are in
+  `comparison-server.md`. 34 runs in the first pass, not 36: C201_50 has the forward pricing only (its depot closes at
+  3390).
+- **Rehearsal on the laptop (Windows):** the smoke matrix, 8 runs x 2 versions: 16 of 16 finished, iterations, columns
+  and LP value equal on all pairs, 52 s.
+- **Not exercised on Linux:** the runner never ran there (`bin/python`, `resource.getrusage` for the peak memory, the
+  kill): the server's smoke run tests it.
+
+**Left for `T-1.43`:** the comparison run itself (the user, on the home server: `comparison-server.md`; "after" is
+`70633be2a`, the head of #154, which holds the whole stack with the statistics), then its analysis, by hand; the
+speed rule (`D-572`) is not changed for these numbers: that waits for them. The runner's `main` still pins
+`8bb398875` for rcspp-2, which the force-push left on no remote branch (its copies: local
+`backup/colgen-statistics-2026-12-10/*` in `../rcspp-dev`): move `main`'s pin by getting the draft PR
+merged, or by a small PR of its own (the user's call).
