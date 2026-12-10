@@ -89,7 +89,13 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   `feature/column-generation-v2`); its second review's fixes pushed at `52d207462` (read-only column arrays,
   their ownership and empty results tested, numpy declared, an ASCII header). L1 and L2 are PR #144 (`D-575`),
   rebased onto them (`8f9988d66`); its second review's fixes are 6 commits to `026e175b4` (`D-578`, `D-579`),
-  force-pushed 2026-12-08, both PRs' descriptions updated. **Next:** the PRs' next review.
+  force-pushed 2026-12-08, both PRs' descriptions updated. **#143's third review (2026-12-10, `D-641`-`D-643`):**
+  pamun1's 10 comments and Copilot's (fixed already by `a7993c7bd`), 3 commits in `../rcspp-dev` on #143's branch,
+  not pushed: `8f402884c` (the LP names, `number_of_extended_labels`, the field docs, a comment each for no pickle
+  and the GIL), `3316c542f` (`DiversificationSearch` counts its inner solves), `247f3aba0` (the `Solution` cost
+  docs, CSC, `best_reduced_cost`); 396 Python and 795 C++ tests pass. `../rcspp-dev` is on #143's branch, its
+  bindings built for it (not for #154). **Next:** the user's push, then #144 and above rebased onto it with the
+  renames (ask first, `D-373`), the runner's `rcspp-2` pin, the replies on #143's threads.
 - **Stabilization (`refactor.md` L3.2, `T-2.4`, 2026-12-08): code done, reviewed twice, fixed, PR #150 (draft,
   into #144's branch).** Designed in `stabilization.md` (`D-580`-`D-588`); reviews and fixes in
   `stabilization-review.md` (`F-274`-`F-288`, all validated and fixed in 8 commits); rebased onto #144's `d48135a33`
