@@ -168,11 +168,10 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   `benchmark-results/colgen/comparison-2026-12/`, not in the runner. **Steps 6-8 (`b6ad917`, `bf5d0df`, a third
   staged; `D-644`-`D-646`):** a batch names each round (`run_file.py --round`), so the same command again does what is
   left; `--retry-timeouts`, `--retry-crashes`, a `STOP` file. **The comparison ran on the home server
-  (`comparison-server.md`):** smoke and pass A done (the two versions agree on every pair; one case, `R201_50`
-  forward, is 6.8 % slower on rcspp-2 in round 1), pass B at 102 of 136 runs. **Next:** the analysis of the repeats,
-  by hand; the dataset on rcspp-2 (`D-647`, tier 1 matrices in `benchmark-results/colgen/dataset-2026-12/`, to run
-  after pass B); the runner's `main` still pins `8bb398875`, which no remote branch holds since the force-push: get
-  the PR merged or move the pin.
+  (`comparison-server.md`):** 170 runs, all Optimal, the two versions equal in iterations, columns and LP value and in
+  seconds within the noise (`comparison-results.md`). **Next:** the dataset on rcspp-2 (`D-647`, tier 1 matrices in
+  `benchmark-results/colgen/dataset-2026-12/`, to run after pass B); the runner's `main` still pins `8bb398875`, which
+  no remote branch holds since the force-push: get the PR merged or move the pin.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);
@@ -286,6 +285,7 @@ Colleague-facing summaries (2026-10-21): French <https://claude.ai/artifact/CZfD
 | `benchmark-review.md` | the read of PR #97: checks run, blockers, should-fix, test gaps, docs, proposal | before fixing #97 |
 | `benchmark-solutions.md` | the runner's solutions: `--overwrite`, `solution.json`, the integer solve, the instance's resolved solution, per-iteration data | before step 5's fixup, the integer solve or per-iteration data |
 | `measurements.md` | the measurement scripts for the 2026-10-30 presentation: matrix, runner requirements, facts, environment | before writing or running them |
+| `comparison-results.md` | the runner comparison's results: rcspp-1 `a6a3ba08c` against rcspp-2 `70633be2a`, 17 cases, 170 runs | before quoting the comparison's numbers |
 | `comparison-server.md` | the runner comparison on the home server (`T-1.43`): checks, Python 3.14, the two environments, the smoke run, passes A and B, the results back | running the runner's comparison of rcspp-1 and rcspp-2 on the server |
 | `server-setup.md` | the home server (`T-1.24`): the machine, choices, every setup step from scratch, updating, log | setting up or updating a benchmark machine |
 | `overnight-runs.md` | the night of 2026-11-20/21: `T-1.19` on the laptop, `T-1.18` on the server, commands, next TOMLs | before starting or reading those runs |

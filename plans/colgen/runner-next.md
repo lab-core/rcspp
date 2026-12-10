@@ -211,17 +211,14 @@ so the batch must survive a stop. The user spotted that "first free `k`" breaks 
 - **Marking a kill needs the folder:** that is why the round is named by the batch: it knows the folder of the run it
   killed (the open point of the earlier talk).
 
-### First look at the comparison (round 1, 2026-12-10; the 17 cases on the home server)
+### The comparison, result (pass B done, 2026-12-10; `comparison-results.md`)
 
-Smoke 16 of 16 and pass A 34 of 34 finished; the two versions agree on status, iterations, columns and LP value in all
-33 pairs. The seconds, by `solve_seconds`: within 5 % of each other on every case but one; the search is 70-98 % of the
-total, the LP time is equal, the adds and the overhead are about half as long on rcspp-2 (under 2 % of the total on
-the cases of 3 s or more). **One pair outside the rule `max(5 %, 0.25 s)`:** `R201_50` with the exact forward pricing,
-rcspp-2 53.6 s against 50.2 s (+6.8 %), in the five rounds of 1000 columns; one repeat, so the rounds of pass B settle
-it. Outside the library call, rcspp-1 spends 3.4 s against 0.6 s (R201, 60,133 columns) between `call_seconds` and
-`wall_seconds` (the driver's solution extraction or the record's writing, not looked at). The peak memory is 18 % higher
-on rcspp-2 on the two 100-customer bucket cases. The analysis of the repeats is a plan document of its own once pass B
-is done; the speed rule (`D-572`) is not changed before it.
+The 17 cases, both versions, five rounds: 170 runs, all `Optimal`. Same status, iterations, columns and LP value in every
+case; the medians of `solve_seconds` within `max(5 %, 0.25 s)` in all 17 cases, rcspp-2 faster in 70 of 85 pairs
+(the adds and the overhead are about half as long); the first look's `R201_50` forward gap (+6.8 %) was noise (the
+five rounds give 50.1-53.9 s and 49.7-53.6 s). The peak memory is 15-18 % higher on rcspp-2 on the two 100-customer
+bucket cases, and the time outside the library call 5 times longer with rcspp-1 on them (the driver). The speed rule
+(`D-572`) is not changed.
 
 ### The next dataset (`D-647`, accepted 2026-12-10)
 
@@ -246,10 +243,9 @@ design is `D-647`; the matrices and the steps are in `benchmark-results/colgen/d
 - **Not supported by the runner:** the artificial start, stabilization, column management beyond `max_solutions`, Gurobi
   on the server (the setup installs HiGHS only).
 
-**Left for `T-1.43`:** the comparison run's analysis, by hand (pass B was at 102 of 136 runs, round 3 of 4, on
-2026-12-10; the setup and the runs are in `comparison-server.md`; "after" is `70633be2a`, the head of #154, which holds
-the whole stack with the statistics), the third commit, the dataset's talk; the
-speed rule (`D-572`) is not changed for these numbers: that waits for them. The runner's `main` still pins
-`8bb398875` for rcspp-2, which the force-push left on no remote branch (its copies: local
-`backup/colgen-statistics-2026-12-10/*` in `../rcspp-dev`): move `main`'s pin by getting the draft PR
-merged, or by a small PR of its own (the user's call).
+**Left for `T-1.43`:** the dataset's tier 1 (the comparison is analysed, `comparison-results.md`; "after" is
+`70633be2a`, the head of #154, which holds the whole stack with the statistics), the usage and output documents of the
+runner; whether the speed rule (`D-572`) stands is not decided by the comparison's numbers. The runner's `main` still
+pins `8bb398875` for rcspp-2, which the force-push left on no remote branch (its copies: local
+`backup/colgen-statistics-2026-12-10/*` in `../rcspp-dev`): move `main`'s pin by getting the draft PR merged, or by a
+small PR of its own (the user's call).
