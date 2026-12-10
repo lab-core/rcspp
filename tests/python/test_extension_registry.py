@@ -18,8 +18,10 @@ from rcspp.graph import ResourceGraph
 from rcspp.resource import (
     AdditionExtensionFunction,
     MinMaxFeasibilityFunction,
+    SubsetDominanceFunction,
     TrivialCostFunction,
     TrivialFeasibilityFunction,
+    UnionExtensionFunction,
     ValueCostFunction,
     ValueDominanceFunction,
 )
@@ -103,6 +105,92 @@ def test_a_graph_class_with_its_types_out_of_order_is_refused(fake_extension):
 
     with pytest.raises(ValueError, match="real, fake_int"):
         graph._register_extension(fake_extension, ["fake_int"])
+
+
+def test_a_refused_extension_leaves_the_registry_as_it_was(fake_extension):
+    fake_extension._fake_int_real_resource_graph = _FakeIntGraph
+    types_before = list(_resource_types.ALL)
+    classes_before = dict(graph._RG_CLASS)
+
+    with pytest.raises(ValueError):
+        graph._register_extension(fake_extension, ["fake_int"])
+
+    assert _resource_types.ALL == types_before
+    assert "fake_int" not in _resource_types._ORDER
+    assert graph._RG_CLASS == classes_before
+    assert not hasattr(ResourceGraph, "add_fake_int_resource")
+    assert fake_extension not in resource._FUNCTION_MODULES
+
+    # The same import, once the class is right, is not met by "already registered".
+    del fake_extension._fake_int_real_resource_graph
+    graph._register_extension(fake_extension, ["fake_int"])
+
+    assert hasattr(ResourceGraph, "add_fake_int_resource")
+
+
+def test_a_name_twice_in_one_extension_leaves_the_registry_as_it_was(fake_extension):
+    types_before = list(_resource_types.ALL)
+
+    with pytest.raises(ValueError, match="already registered"):
+        graph._register_extension(fake_extension, ["alpha", "alpha"])
+
+    assert _resource_types.ALL == types_before
+    assert not hasattr(ResourceGraph, "add_alpha_resource")
+
+
+def test_a_model_uses_the_smallest_graph_class_that_has_all_its_types(fake_extension):
+    # An extension that lists only real + int + fake_int, as a fake class of three types.
+    del fake_extension._real_fake_int_resource_graph
+    fake_extension._real_int_fake_int_resource_graph = _FakeIntGraph
+    graph._register_extension(fake_extension, ["fake_int"])
+
+    rg = ResourceGraph()
+    rg.add_real_resource(
+        AdditionExtensionFunction(),
+        TrivialFeasibilityFunction(),
+        ValueCostFunction(),
+        ValueDominanceFunction(),
+    )
+    rg.add_fake_int_resource(
+        AdditionExtensionFunction(),
+        MinMaxFeasibilityFunction(0, 5),
+        TrivialCostFunction(),
+        ValueDominanceFunction(),
+    )
+    rg._ensure_graph()
+
+    assert rg._graph_canonical == ("real", "int", "fake_int")
+
+
+def test_a_combination_with_no_graph_class_says_to_list_it_in_the_extension(fake_extension):
+    # The extension has real + fake_int only: no class has int_set too, and rcspp's own classes
+    # cannot hold fake_int.
+    graph._register_extension(fake_extension, ["fake_int"])
+
+    rg = ResourceGraph()
+    rg.add_real_resource(
+        AdditionExtensionFunction(),
+        TrivialFeasibilityFunction(),
+        ValueCostFunction(),
+        ValueDominanceFunction(),
+    )
+    rg.add_fake_int_resource(
+        AdditionExtensionFunction(),
+        MinMaxFeasibilityFunction(0, 5),
+        TrivialCostFunction(),
+        ValueDominanceFunction(),
+    )
+    rg.add_int_set_resource(
+        UnionExtensionFunction(),
+        TrivialFeasibilityFunction(),
+        TrivialCostFunction(),
+        SubsetDominanceFunction(),
+    )
+
+    with pytest.raises(ValueError, match="RCSPP_REGISTER_GRAPH") as error:
+        rg._ensure_graph()
+
+    assert "('real', 'int_set', 'fake_int')" in str(error.value)
 
 
 def test_the_types_of_an_extension_are_added_in_alphabetical_order(fake_extension):

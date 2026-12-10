@@ -16,7 +16,7 @@ import networkx as nx
 
 from . import _core as _ext
 from . import resource
-from ._resource_types import ALL, add_type, canonical
+from ._resource_types import ALL, CONTAINER, NUMERICAL, add_type, canonical
 from .resource import _GenericFunctionDescriptor
 
 # String → Algorithm enum mapping (populated lazily after _ext is imported)
@@ -68,19 +68,26 @@ _ALL_RESOURCE_TYPES = ALL
 _TYPE_NAMES: list[str] = sorted(ALL, key=len, reverse=True)
 
 
-def _parse_rg_class(attr: str) -> tuple[str, ...] | None:
+def _parse_rg_class(attr: str, type_names=None) -> tuple[str, ...] | None:
     """Parse a _*_resource_graph attribute name into its Python type names, in the order
     the name lists them (the order of the C++ class's template arguments).
 
+    *type_names* are the known types (default: the registry's, ``_TYPE_NAMES``).
+
     Returns None when the name contains a C++ type not in the Python registry
     """
+    if type_names is None:
+        type_names = _TYPE_NAMES
+    else:
+        type_names = sorted(type_names, key=len, reverse=True)
+
     suffix = "_resource_graph"
     if not (attr.startswith("_") and attr.endswith(suffix)):
         return None
     inner = attr[1 : -len(suffix)]
     py_types: list[str] = []
     while inner:
-        for name in _TYPE_NAMES:
+        for name in type_names:
             if inner == name:
                 py_types.append(name)
                 inner = ""
@@ -99,8 +106,11 @@ def _parse_rg_class(attr: str) -> tuple[str, ...] | None:
 _RG_CLASS: dict[tuple[str, ...], type] = {}
 
 
-def _add_graph_classes(module) -> None:
-    """Add the ``_*_resource_graph`` classes of *module* to the class lookup.
+def _graph_classes(module, type_names) -> dict[tuple[str, ...], type]:
+    """The ``_*_resource_graph`` classes of *module* whose types are all in
+    *type_names*, by their types. *type_names* lists the known types in canonical order.
+
+    Nothing is registered: the caller adds the classes once everything is checked.
 
     Raises:
         ValueError: If a class lists its types in another order than the canonical one. The
@@ -108,13 +118,14 @@ def _add_graph_classes(module) -> None:
             ResourceGraph sends the values in the canonical order: a class with another order
             would put each value in the wrong type.
     """
-    known = set(ALL)
+    rank = {name: i for i, name in enumerate(type_names)}
+    classes = {}
     for attr in dir(module):
-        written = _parse_rg_class(attr)
-        if written is None or not all(t in known for t in written):
+        written = _parse_rg_class(attr, type_names)
+        if written is None:
             continue
 
-        types = canonical(*written)
+        types = tuple(sorted(written, key=rank.__getitem__))
         if written != types:
             raise ValueError(
                 f"{module.__name__}.{attr} lists its resource types as {', '.join(written)}. "
@@ -122,11 +133,12 @@ def _add_graph_classes(module) -> None:
                 f"built-in types first, then the extension's types in alphabetical order."
             )
 
-        if types not in _RG_CLASS:
-            _RG_CLASS[types] = getattr(module, attr)
+        classes[types] = getattr(module, attr)
+
+    return classes
 
 
-_add_graph_classes(_ext.graph)
+_RG_CLASS.update(_graph_classes(_ext.graph, ALL))
 
 
 class ResourceGraph:
@@ -212,11 +224,19 @@ class ResourceGraph:
                 ((combo, cls) for combo, cls in _RG_CLASS.items() if requested <= frozenset(combo)),
                 key=lambda x: len(x[0]),
             )
-            if not candidates:  # pragma: no cover
-                raise ValueError(
+            if not candidates:
+                message = (
                     f"No C++ ResourceGraph is bound for resource combination {types!r}. "
                     f"Available combinations: {sorted(_RG_CLASS)}"
                 )
+                if not requested <= frozenset(NUMERICAL + CONTAINER):
+                    message += (
+                        ". A graph class is compiled for a fixed list of types: the extension "
+                        "that adds the new type must list this combination with "
+                        "RCSPP_REGISTER_GRAPH (built-in types first, then the extension's "
+                        "types in alphabetical order)."
+                    )
+                raise ValueError(message)
             selected_combo, cls = candidates[0]
 
         self._graph_canonical = selected_combo
@@ -929,18 +949,29 @@ def _register_extension(module, type_names) -> None:
     order the extension's C++ registrations ran, which is not fixed across its source files; a
     fixed order lets the extension write the types of its graph classes in the same order.
 
+    Everything is checked before anything is registered, so a refused extension leaves the
+    registry as it was.
+
     Raises:
         ValueError: If a name is already a resource type, or if a graph class lists its types
-            in another order (``_add_graph_classes``).
+            in another order (``_graph_classes``).
     """
     global _TYPE_NAMES
 
-    for name in sorted(type_names):
+    names = sorted(type_names)
+    all_names = ALL + names
+    for name in names:
+        if all_names.count(name) > 1:
+            raise ValueError(f"Resource type {name!r} is already registered")
+
+    classes = _graph_classes(module, all_names)
+
+    for name in names:
         add_type(name)
         setattr(ResourceGraph, f"add_{name}_resource", _make_add_resource_method(name))
 
     _TYPE_NAMES = sorted(ALL, key=len, reverse=True)
-    _add_graph_classes(module)
+    _RG_CLASS.update(classes)
     resource._FUNCTION_MODULES.append(module)
 
 
