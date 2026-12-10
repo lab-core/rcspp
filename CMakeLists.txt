@@ -112,6 +112,45 @@ if(USE_PYTHON)
   add_subdirectory(python)
 endif()
 
+# Headers and CMake package in the wheel ---------------------------------------
+# A wheel ships the headers and a header-only CMake package under the Python package, so that
+# extensions can be compiled against the installed rcspp (find_package(rcspp)).
+if(SKBUILD)
+  include(CMakePackageConfigHelpers)
+
+  set(RCSPP_VERSION "${SKBUILD_PROJECT_VERSION}")
+  set(RCSPP_PYBIND11_VERSION "${pybind11_VERSION}")
+  set(_rcspp_cmake_dir "${CMAKE_BINARY_DIR}/rcspp-cmake")
+
+  configure_file(cmake/rcsppConfig.cmake.in "${_rcspp_cmake_dir}/rcsppConfig.cmake" @ONLY)
+  write_basic_package_version_file("${_rcspp_cmake_dir}/rcsppConfigVersion.cmake"
+    VERSION "${RCSPP_VERSION}"
+    COMPATIBILITY ExactVersion
+    ARCH_INDEPENDENT
+  )
+
+  # The library's headers, and the headers an extension adds (rcspp/extension.hpp), which need
+  # pybind11 and so are not part of the umbrella header.
+  install(DIRECTORY cpp/rcspp DESTINATION rcspp/include FILES_MATCHING PATTERN "*.hpp")
+  install(DIRECTORY python/include/rcspp DESTINATION rcspp/include FILES_MATCHING PATTERN "*.hpp")
+
+  # The example extension, for python -m rcspp.new_extension --example: its sources, tests,
+  # example.py and guides. Not its packaging files, which the command writes for the installed
+  # rcspp, nor its build folder.
+  install(DIRECTORY examples/cpp_extension/ DESTINATION rcspp/examples/cpp_extension
+    PATTERN "build" EXCLUDE
+    PATTERN "__pycache__" EXCLUDE
+    PATTERN ".pytest_cache" EXCLUDE
+    PATTERN "pyproject.toml" EXCLUDE
+    PATTERN "CMakeLists.txt" EXCLUDE
+  )
+  install(FILES
+      "${_rcspp_cmake_dir}/rcsppConfig.cmake"
+      "${_rcspp_cmake_dir}/rcsppConfigVersion.cmake"
+    DESTINATION rcspp/share/cmake/rcspp
+  )
+endif()
+
 # RCSPP tests --------------------------------------------------
 if(USE_TESTS)
   message("Building tests for RCSPP")

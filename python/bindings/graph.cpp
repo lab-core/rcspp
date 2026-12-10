@@ -8,9 +8,7 @@
 #include "graph_impl.hpp"
 
 // ─── SIGINT state ─────────────────────────────────────────────────────────────
-// Declared extern in graph_impl.hpp; defined here (one TU owns the storage).
-std::atomic<bool> g_py_interrupted{false};
-std::atomic<int> g_active_calls{0};
+// g_py_interrupted and g_active_calls are inline variables of graph_bindings.hpp.
 
 #ifndef _WIN32
 static struct sigaction g_old_sigint_sa = {};

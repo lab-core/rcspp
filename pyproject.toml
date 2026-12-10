@@ -7,7 +7,7 @@ build-backend = "scikit_build_core.build"
 
 [project]
 name = "rcspp"
-version = "0.0.2.dev1"
+version = "0.0.3.dev3"
 description = "Resource Constrained Shortest Path Problem library with C++ and Python bindings."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -37,6 +37,11 @@ Homepage = "https://github.com/lab-core/rcspp"
 Repository = "https://github.com/lab-core/rcspp"
 Issues = "https://github.com/lab-core/rcspp/issues"
 
+# Lets scikit-build-core find rcspp's CMake package (find_package(rcspp)) when it builds an
+# extension, with no path to pass.
+[project.entry-points."cmake.prefix"]
+rcspp = "rcspp"
+
 [tool.scikit-build]
 cmake.version = ">=3.26"
 build-dir = "build/{wheel_tag}"
@@ -47,7 +52,7 @@ cmake.args = [
 ]
 
 [tool.cibuildwheel]
-build = ["cp311-*", "cp312-*"]
+build = ["cp311-*", "cp312-*", "cp313-*", "cp314-*"]
 skip = ["pp*", "*-musllinux_*", "*-win32", "*_i686"]
 build-verbosity = 1
 test-command = "python -c \"import rcspp; from rcspp.graph import ResourceGraph\""

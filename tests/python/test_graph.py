@@ -495,6 +495,15 @@ def test_parse_rg_class_non_matching_name():
     assert _parse_rg_class("_") is None
 
 
+def test_parse_rg_class_keeps_the_order_of_the_name():
+    """_parse_rg_class returns the types in the order the name lists them, so that a
+    class whose C++ template arguments are out of order can be refused."""
+    from rcspp.graph import _parse_rg_class
+
+    assert _parse_rg_class("_real_int_set_resource_graph") == ("real", "int_set")
+    assert _parse_rg_class("_int_set_real_resource_graph") == ("int_set", "real")
+
+
 # ── _ensure_graph error paths ─────────────────────────────────────────────────
 
 

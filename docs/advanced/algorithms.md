@@ -1727,7 +1727,7 @@ A strategy that belongs in the library is one more descriptor in
   strategy as an assembly", and a short section;
 - `CHANGELOG.md`;
 - in Python, if it should be reachable from there: a `SolverAlgorithm` value and its entry in the
-  dispatch table (`python/bindings/graph_impl.hpp`); the enum's `.value(...)` and the docstrings
+  dispatch table (`python/include/rcspp/python/graph_bindings.hpp`); the enum's `.value(...)` and the docstrings
   that list the algorithms (`python/bindings/graph.cpp`); the name in `_ALGORITHM_MAP`
   (`python/src/rcspp/graph.py`); the stub (`python/src/rcspp/_core/graph.pyi`); and a test in
   `tests/python/`. A new value goes at the end, and a retired one is never reused.
