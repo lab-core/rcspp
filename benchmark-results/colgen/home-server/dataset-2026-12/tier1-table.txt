@@ -1,0 +1,157 @@
+runs 101 statuses {'Optimal': 78, 'TimeLimit': 23}
+source commits {'70633be2a'}
+runner commits {'a582cca'}
+exit codes {0: 101}
+start 2026-12-10T22:20:35.731+00:00 end 2026-12-11T03:04:33.430+00:00
+solve_seconds in all: 4.71 h
+largest overshoot of the 600 s limit: 1.04 s
+peak memory, largest: 672 MB
+
+family  files  optimal  full  full optimal  hours  share in time-limit runs  search  master  add  overhead
+C1         20       20     9             9   0.12                      0.00   0.919   0.077 0.001     0.004
+C2         14        8     8             3   1.41                      0.71   0.735   0.264 0.000     0.001
+R1         26       26    12            12   0.13                      0.00   0.953   0.045 0.001     0.003
+R2         16        6    11             1   1.75                      0.95   0.986   0.014 0.000     0.000
+RC1        14       14     8             8   0.08                      0.00   0.963   0.035 0.001     0.003
+RC2        11        4     8             1   1.22                      0.96   0.987   0.013 0.000     0.000
+
+tabu: 5320 calls, 942 s, 32890 columns; 2370 calls gave none, 511 s
+tabu statuses {'MaxSolutions': 1130, 'Truncated': 4181, 'Complete': 9}
+exact: 2361 calls, 14437 s, 1870875 columns
+exact statuses {'Complete': 2341, 'Timeout': 20}
+
+runs at the time limit: iterations, exact calls, the first exact call, the last stage
+C202       200 it  150 exact calls, first    5.3 s Complete , last Timeout       0 columns    0.2 s
+C203_75    146 it  105 exact calls, first    4.8 s Complete , last Complete   1000 columns    1.6 s
+C203        59 it   17 exact calls, first   34.2 s Complete , last Timeout     260 columns    8.7 s
+C204        30 it    3 exact calls, first   85.0 s Complete , last Timeout    1000 columns  324.9 s
+C207       132 it   79 exact calls, first   39.7 s Complete , last Complete   1000 columns    1.6 s
+C208       132 it   80 exact calls, first   12.6 s Complete , last Complete   1000 columns    2.4 s
+R202        38 it    6 exact calls, first   81.7 s Complete , last Timeout     926 columns   17.1 s
+R203        25 it    1 exact calls, first  594.0 s Timeout  , last Timeout    1000 columns  594.0 s
+R204        28 it    1 exact calls, first  590.7 s Timeout  , last Timeout    1000 columns  590.7 s
+R205        16 it    1 exact calls, first  598.4 s Timeout  , last Timeout    1000 columns  598.4 s
+R206        18 it    1 exact calls, first  596.7 s Timeout  , last Timeout    1000 columns  596.7 s
+R207        20 it    1 exact calls, first  595.4 s Timeout  , last Timeout    1000 columns  595.4 s
+R208        24 it    1 exact calls, first  591.1 s Timeout  , last Timeout    1000 columns  591.1 s
+R209        18 it    1 exact calls, first  596.5 s Timeout  , last Timeout    1000 columns  596.5 s
+R210        26 it    2 exact calls, first  436.5 s Complete , last Timeout    1000 columns  157.4 s
+R211        25 it    1 exact calls, first  591.6 s Timeout  , last Timeout    1000 columns  591.6 s
+RC202       48 it   15 exact calls, first   47.3 s Complete , last Timeout     584 columns   11.0 s
+RC203       28 it    3 exact calls, first  149.7 s Complete , last Timeout    1000 columns  150.7 s
+RC204       24 it    1 exact calls, first  593.2 s Timeout  , last Timeout    1000 columns  593.2 s
+RC205       39 it   13 exact calls, first   75.7 s Complete , last Timeout     905 columns   33.4 s
+RC206       22 it    2 exact calls, first   81.1 s Complete , last Timeout    1000 columns  515.7 s
+RC207       19 it    1 exact calls, first  596.2 s Timeout  , last Timeout    1000 columns  596.2 s
+RC208       21 it    1 exact calls, first  594.8 s Timeout  , last Timeout    1000 columns  594.8 s
+
+tier 2's rule: the full instance nearest the median solve_seconds among those that finished, and the slowest
+C1  finished  9  median   18.82  nearest C108 18.82 (distance 0.00), C107 14.87 (distance 3.95)  slowest C104 169.7
+C2  finished  3  median  244.22  nearest C205 244.22 (distance 0.00), C201 175.60 (distance 68.62)  slowest C206 587.5
+R1  finished 12  median   25.00  nearest R103 17.60 (distance 7.40), R111 32.40 (distance 7.40)  slowest R112 104.7
+R2  finished  1  median  208.96  nearest R201 208.96 (distance 0.00)  slowest R201 209.0
+RC1 finished  8  median   19.44  nearest RC103 26.49 (distance 7.05), RC106 12.39 (distance 7.05)  slowest RC104 90.6
+RC2 finished  1  median  144.64  nearest RC201 144.64 (distance 0.00)  slowest RC201 144.6
+
+instance   size  status    iter    columns  solve  search  master    add  overhead  MB  objective
+C101_5        5  Optimal      3         22    0.0     0.0     0.0   0.00     0.00   64      42.42
+C101_10      10  Optimal     14        156    0.1     0.1     0.0   0.00     0.01   65      58.33
+C101_25      25  Optimal     44        517    0.7     0.6     0.0   0.01     0.02   67     191.81
+C101_50      50  Optimal     68       1465    2.1     1.9     0.1   0.02     0.05   73     363.25
+C101_75      75  Optimal    114       3581    6.2     5.6     0.5   0.03     0.13   80     650.35
+C101        100  Optimal    172       5258   13.0    11.8     0.9   0.06     0.27   87     828.94
+C102_10      10  Optimal     14       1927    0.3     0.2     0.0   0.00     0.01   69      57.25
+C102_25      25  Optimal     24       6875    1.1     0.9     0.2   0.01     0.02   79     190.74
+C102_75      75  Optimal     46      13802   10.2     9.0     1.2   0.02     0.07  101     650.35
+C102        100  Optimal     54      19508   26.9    23.9     2.9   0.03     0.11  122     828.94
+C103_50      50  Optimal     44      16967    9.4     8.1     1.2   0.02     0.06  107     362.17
+C103_75      75  Optimal     51      17688   22.2    20.3     1.9   0.02     0.08  114     650.34
+C103        100  Optimal     65      24596   55.3    51.1     4.0   0.03     0.13  133     828.06
+C104        100  Optimal     64      23715  169.7   164.6     5.0   0.03     0.14  147     824.78
+C105_75      75  Optimal     42      11271    5.6     4.6     1.0   0.02     0.06   95     650.35
+C105        100  Optimal     43      12995    9.7     8.1     1.5   0.02     0.08  102     828.94
+C106        100  Optimal     52      18875   14.1    11.6     2.4   0.03     0.10  112     828.94
+C107        100  Optimal     53      18413   14.9    11.7     3.0   0.03     0.10  114     828.94
+C108        100  Optimal     50      18708   18.8    16.0     2.7   0.02     0.10  116     828.94
+C109        100  Optimal     47      19337   38.6    34.7     3.8   0.02     0.09  123     828.94
+C201_50      50  Optimal    140      36467   24.1    13.4    10.5   0.09     0.18  201     361.80
+C201_75      75  Optimal    146      72133   80.5    32.9    47.3   0.14     0.29  319     511.09
+C201        100  Optimal    205      97175  175.6    69.5   105.6   0.20     0.48  414     591.56
+C202_50      50  Optimal    103      55395   63.1    37.8    25.1   0.10     0.19  266     361.80
+C202_75      75  Optimal    146      89950  195.0   114.6    80.1   0.16     0.34  386     511.09
+C202        100  TimeLimit  200     148712  600.1   334.1   265.4   0.29     0.63  404     591.56
+C203_75      75  TimeLimit  146     105354  600.1   481.2   118.5   0.18     0.37  316     515.99
+C203        100  TimeLimit   59      16733  600.2   593.3     6.7   0.03     0.12  191     928.38
+C204        100  TimeLimit   30       3445  600.5   600.2     0.3   0.01     0.05  268    1056.49
+C205_75      75  Optimal    168      75357  116.3    54.1    61.8   0.16     0.34  343     511.09
+C205        100  Optimal    190     101116  244.2   116.8   127.0   0.20     0.48  415     588.88
+C206        100  Optimal    226     164102  587.5   303.0   283.8   0.33     0.70  672     588.49
+C207        100  TimeLimit  132      79479  600.1   492.0   107.7   0.14     0.34  272     635.15
+C208        100  TimeLimit  132      80470  600.1   497.0   102.7   0.15     0.36  292     619.99
+R101_5        5  Optimal      3         11    0.0     0.0     0.0   0.00     0.00   64     156.35
+R101_10      10  Optimal      4         29    0.0     0.0     0.0   0.00     0.00   64     261.30
+R101_15      15  Optimal      4         43    0.0     0.0     0.0   0.00     0.00   65     383.81
+R101_25      25  Optimal      8        108    0.0     0.0     0.0   0.00     0.00   66     618.33
+R101_50      50  Optimal     26        367    0.4     0.4     0.0   0.01     0.02   72    1046.70
+R101_75      75  Optimal     53       1089    1.6     1.4     0.1   0.02     0.06   79    1429.12
+R101        100  Optimal    102       2444    5.8     5.3     0.4   0.03     0.14   85    1636.39
+R102_50      50  Optimal     23       2006    1.2     1.1     0.1   0.01     0.02   74     911.44
+R102_75      75  Optimal     24       4707    2.4     2.2     0.2   0.01     0.03   82    1272.32
+R102        100  Optimal     40       9158    8.7     7.9     0.7   0.01     0.07   94    1472.81
+R103_50      50  Optimal     20       3822    1.5     1.4     0.1   0.01     0.02   77     771.59
+R103_75      75  Optimal     29       6969    5.1     4.6     0.5   0.01     0.04   87    1017.27
+R103        100  Optimal     41      10566   17.6    16.0     1.5   0.02     0.07  101    1211.11
+R104        100  Optimal     48      12324   57.7    55.5     2.2   0.02     0.09  118     961.74
+R105_50      50  Optimal     16       1413    0.7     0.6     0.0   0.00     0.01   73     900.94
+R105_75      75  Optimal     21       3803    2.0     1.7     0.2   0.01     0.03   81    1165.06
+R105        100  Optimal     28       6073    5.1     4.5     0.6   0.01     0.05   90    1352.27
+R106        100  Optimal     36      10518   15.8    14.2     1.5   0.01     0.06  101    1232.46
+R107_50      50  Optimal     23       4487    2.4     2.2     0.2   0.01     0.02   80     708.77
+R107_75      75  Optimal     31       8035    9.0     8.2     0.7   0.01     0.04   92     916.56
+R107        100  Optimal     42      11005   37.2    35.3     1.8   0.02     0.08  109    1059.07
+R108        100  Optimal     48      13348   97.6    94.9     2.6   0.02     0.09  128     917.48
+R109        100  Optimal     37       9418   12.9    11.5     1.3   0.02     0.07  101    1137.57
+R110        100  Optimal     47       9149   34.6    33.0     1.5   0.02     0.09  107    1059.63
+R111        100  Optimal     44      11841   32.4    30.3     2.0   0.02     0.08  110    1038.96
+R112        100  Optimal     42      11550  104.7   102.7     2.0   0.02     0.08  133     930.68
+R201_25      25  Optimal     19       3042    0.5     0.4     0.1   0.01     0.01   72     461.30
+R201_50      50  Optimal     37      13094    5.3     3.8     1.4   0.02     0.04  105     794.34
+R201_75      75  Optimal     65      33018   44.9    28.8    16.0   0.05     0.12  178     997.49
+R201        100  Optimal     98      58669  209.0   146.2    62.5   0.07     0.23  277    1140.13
+R202_25      25  Optimal     24       5958    1.6     1.4     0.2   0.01     0.02   82     411.49
+R202_50      50  Optimal     57      27100   47.6    40.6     6.9   0.04     0.08  159     698.56
+R202        100  TimeLimit   38       6345  600.2   599.2     1.0   0.02     0.07  265    1565.16
+R203        100  TimeLimit   25       1385  600.9   600.7     0.1   0.01     0.04  391    1839.62
+R204        100  TimeLimit   28       1473  600.7   600.5     0.2   0.01     0.05  367    1146.55
+R205        100  TimeLimit   16       1251  600.9   600.8     0.0   0.01     0.03  439    2541.63
+R206        100  TimeLimit   18       1303  601.0   600.9     0.1   0.01     0.03  460    2194.31
+R207        100  TimeLimit   20       1354  601.0   600.8     0.1   0.01     0.03  415    1739.90
+R208        100  TimeLimit   24       1416  600.9   600.7     0.2   0.01     0.04  400    1216.28
+R209        100  TimeLimit   18       1297  601.0   600.9     0.1   0.01     0.03  442    1983.72
+R210        100  TimeLimit   26       2428  600.5   600.3     0.2   0.01     0.04  364    1617.16
+R211        100  TimeLimit   25       1437  600.9   600.7     0.2   0.01     0.04  426    1277.22
+RC101_50     50  Optimal     18       2241    0.8     0.7     0.0   0.01     0.01   75     851.78
+RC101_75     75  Optimal     22       3546    1.8     1.6     0.1   0.01     0.03   81    1338.86
+RC101       100  Optimal     28       6184    4.1     3.6     0.5   0.01     0.04   90    1588.81
+RC102_50     50  Optimal     22       3514    1.9     1.9     0.1   0.01     0.02   78     724.11
+RC102_75     75  Optimal     27       4559    3.6     3.4     0.2   0.01     0.04   85    1199.53
+RC102       100  Optimal     39       8657   10.6     9.7     0.8   0.02     0.07   96    1409.89
+RC103_75     75  Optimal     30       7670    8.3     7.8     0.4   0.01     0.04   93    1021.92
+RC103       100  Optimal     41      10778   26.5    25.1     1.4   0.02     0.08  111    1228.43
+RC104       100  Optimal     49      13207   90.6    88.5     2.0   0.03     0.10  137    1102.62
+RC105_75     75  Optimal     26       4572    3.2     3.0     0.2   0.01     0.03   85    1193.57
+RC105       100  Optimal     32       6989    7.7     7.0     0.6   0.01     0.05   93    1478.04
+RC106       100  Optimal     35       7964   12.4    11.5     0.8   0.02     0.06   98    1323.28
+RC107       100  Optimal     39       7900   30.3    29.3     0.9   0.02     0.08  110    1186.27
+RC108       100  Optimal     50      12579   78.8    77.1     1.6   0.03     0.10  136    1076.83
+RC201_12     12  Optimal     13       1365    0.2     0.2     0.0   0.00     0.01   69     446.01
+RC201_50     50  Optimal     37      14653    5.4     4.0     1.4   0.02     0.05  107     682.65
+RC201_75     75  Optimal     61      25832   25.6    18.7     6.8   0.04     0.10  143    1050.71
+RC201       100  Optimal     85      47163  144.6   103.7    40.7   0.07     0.20  234    1250.35
+RC202       100  TimeLimit   48      14985  600.2   595.5     4.6   0.03     0.10  209    1452.38
+RC203       100  TimeLimit   28       3418  600.4   600.1     0.3   0.01     0.05  318    1506.32
+RC204       100  TimeLimit   24       1405  600.8   600.6     0.1   0.01     0.04  353    1400.08
+RC205       100  TimeLimit   39      13198  600.2   597.3     2.9   0.02     0.08  212    1570.37
+RC206       100  TimeLimit   22       2318  600.6   600.5     0.1   0.01     0.04  319    2451.86
+RC207       100  TimeLimit   19       1290  600.9   600.8     0.1   0.01     0.03  400    2129.28
+RC208       100  TimeLimit   21       1361  600.9   600.8     0.1   0.01     0.04  422    1588.83

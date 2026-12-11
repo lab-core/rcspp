@@ -1,0 +1,13 @@
+2026-12-10 22:32:37,564 rcspp.column_generation INFO run started: 1 pricers, 0 generated columns so far, time limit 600 s
+2026-12-10 22:32:38,117 rcspp.column_generation INFO iteration 10  0.55 s  master 0.002 s  adds 0.000 s  pricing 0.152 s  columns +7 / 187  LP value 790.034
+2026-12-10 22:32:40,069 rcspp.column_generation INFO iteration 20  2.51 s  master 0.004 s  adds 0.000 s  pricing 0.157 s  columns +2 / 1267  LP value 643.716
+2026-12-10 22:32:46,012 rcspp.column_generation INFO iteration 30  8.45 s  master 0.101 s  adds 0.000 s  pricing 0.164 s  columns +5 / 4301  LP value 568.721
+2026-12-10 22:32:51,307 rcspp.column_generation INFO iteration 40  13.74 s  master 0.043 s  adds 0.001 s  pricing 0.909 s  columns +1000 / 9330  LP value 502.359
+2026-12-10 22:32:56,893 rcspp.column_generation INFO iteration 50  19.33 s  master 0.327 s  adds 0.000 s  pricing 0.168 s  columns +2 / 14340  LP value 453.499
+2026-12-10 22:33:05,103 rcspp.column_generation INFO iteration 60  27.54 s  master 0.423 s  adds 0.001 s  pricing 0.391 s  columns +1000 / 23341  LP value 409.717
+2026-12-10 22:33:13,220 rcspp.column_generation INFO iteration 70  35.66 s  master 0.182 s  adds 0.001 s  pricing 0.407 s  columns +1000 / 33341  LP value 387.92
+2026-12-10 22:33:22,460 rcspp.column_generation INFO iteration 80  44.90 s  master 0.536 s  adds 0.001 s  pricing 0.563 s  columns +1000 / 43116  LP value 374.96
+2026-12-10 22:33:31,466 rcspp.column_generation INFO iteration 90  53.90 s  master 0.360 s  adds 0.001 s  pricing 0.370 s  columns +291 / 50503  LP value 370.224
+2026-12-10 22:33:38,831 rcspp.column_generation INFO iteration 100  61.27 s  master 0.556 s  adds 0.001 s  pricing 0.305 s  columns +84 / 55287  LP value 361.797
+2026-12-10 22:33:40,647 rcspp.column_generation INFO iteration 103  63.08 s  master 0.420 s  adds 0.000 s  pricing 0.297 s  columns +0 / 55395  LP value 361.797
+2026-12-10 22:33:40,647 rcspp.column_generation INFO Optimal after 103 iterations, 63.08 s (master 25.10 s, adds 0.10 s, pricing 37.83 s of which search 37.79 s), 55395 columns generated, LP value 361.797

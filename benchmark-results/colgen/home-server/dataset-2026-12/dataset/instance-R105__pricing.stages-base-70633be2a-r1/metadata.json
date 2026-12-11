@@ -1,0 +1,113 @@
+{
+  "outcome": "finished",
+  "start": "2026-12-10T23:54:57.014+00:00",
+  "config_digest": "3a8e7b927a45e4b699dda6e0967abd25a8e4d46f0a536f4591bbbfa5a665f9e9",
+  "config": {
+    "instance": "R105",
+    "name": "instance-R105__pricing.stages-base",
+    "graph": {
+      "ng_size": 8
+    },
+    "master": {
+      "solver": "highspy",
+      "threads": 1,
+      "options": {}
+    },
+    "pricing": {
+      "stages": [
+        {
+          "algorithm": "tabu",
+          "params": {
+            "max_solutions": 20,
+            "max_iterations": 1000
+          }
+        },
+        {
+          "algorithm": "simple",
+          "params": {
+            "direction": "bidirectional",
+            "bucket_width": 4,
+            "bucket_resource_pos": 1,
+            "half_way_point": 115,
+            "critical_resource_index": 1,
+            "max_solutions": 1000
+          }
+        }
+      ]
+    },
+    "start": "single-customer",
+    "limits": {
+      "max_iterations": null,
+      "timeout_s": 600.0
+    },
+    "reduced_cost_tolerance": 1e-09,
+    "solve_integer": false,
+    "record": {
+      "iterations": [
+        "times",
+        "pricers",
+        "duals"
+      ],
+      "solution": true,
+      "process": true,
+      "log_frequency": 10
+    }
+  },
+  "instance": {
+    "path": "/home/leo/rcspp-runner/external/rcspp-1/instances/R105.txt",
+    "sha256": "3cfe414279d3aa38f8827a92e1194cf3a13ff6e67da4c59041f994d0ab30075a"
+  },
+  "runner": {
+    "commit": "a582cca8618d82b338a9d94579036922b92e92bd",
+    "uncommitted_changes": true,
+    "changes_digest": "880ef18622fd"
+  },
+  "source": {
+    "commit": "70633be2a235156150e3d8194b2be49ac60cba38",
+    "describe": "70633be2a",
+    "uncommitted_changes": false,
+    "changes_digest": null,
+    "install_digest": "54d77e9deacac3be88567f80ddb7d87bc3ccf9f58598bf4665ae9dc03af9415b",
+    "stamp_matches_install": true
+  },
+  "machine": {
+    "hostname": "leo",
+    "system": "Linux-6.8.0-151-generic-x86_64-with-glibc2.39",
+    "processor": "Intel(R) Celeron(R) CPU 2950M @ 2.00GHz",
+    "physical_cores": 2,
+    "logical_cores": 2,
+    "memory_bytes": 8236949504
+  },
+  "argv": [
+    "/home/leo/rcspp-runner/scripts/run_file.py",
+    "/home/leo/rcspp-runner/generated/tier1/instance-R105__pricing.stages-base.yaml",
+    "--round",
+    "1",
+    "--output",
+    "/home/leo/rcspp-runner/runs/dataset"
+  ],
+  "call_seconds": 5.144738946997677,
+  "load": {
+    "interval_seconds": 1.0,
+    "samples": 7,
+    "other_processor_percent_mean": 1.5023474177879073,
+    "other_processor_percent_max": 3.5353535342696545,
+    "memory_used_bytes_mean": 910345947,
+    "memory_used_bytes_max": 916180992,
+    "frequency_mhz_mean": 1653.8347857142858,
+    "frequency_mhz_min": 1397.6565,
+    "on_battery": null
+  },
+  "end": "2026-12-10T23:55:02.391+00:00",
+  "wall_seconds": 5.331857904995559,
+  "processor_seconds": 5.99,
+  "versions": {
+    "python": "3.14.10",
+    "rcspp": "0.0.2.dev1",
+    "numpy": "2.5.5",
+    "highspy": "1.16.1",
+    "highspy_highs": "1.16.1",
+    "highs": "1.16.1"
+  },
+  "exit_code": 0
+}

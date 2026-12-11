@@ -1,0 +1,27 @@
+name: instance-C105_75__pricing.stages-base
+master:
+  solver: highspy
+  threads: 1
+graph:
+  ng_size: 8
+limits:
+  timeout_s: 600
+record:
+  iterations:
+  - times
+  - pricers
+  - duals
+  log_frequency: 10
+instance: C105_75
+pricing:
+  stages:
+  - algorithm: tabu
+    max_solutions: 20
+    max_iterations: 1000
+  - algorithm: simple
+    direction: bidirectional
+    bucket_width: 21
+    bucket_resource_pos: 1
+    half_way_point: 618
+    critical_resource_index: 1
+    max_solutions: 1000
