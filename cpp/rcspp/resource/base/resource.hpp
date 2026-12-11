@@ -225,6 +225,15 @@ class Resource : public ResourcePrototype<Resource<ResourceType>, ResourceType> 
             }
         }
 
+        /// @brief Whether this component's extension adds a penalty to the label's cost
+        ///        (@c ExtensionFunction::adds_penalty), as recorded when the resource was added to
+        ///        a graph.
+        ///
+        /// @return @c true for a penalising component.
+        [[nodiscard]] auto adds_penalty() const -> bool {
+            return this->feasibility_function_->extension_adds_penalty();
+        }
+
         /// @brief What this resource's cost function computes.
         ///
         /// Read by @c JoinCheck: an accumulating component whose cost is its value must have an

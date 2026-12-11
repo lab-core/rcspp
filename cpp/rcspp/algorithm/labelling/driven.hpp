@@ -198,12 +198,12 @@ class Driven : public Base {
 
         /// @brief Copies the path into @ref last_run if @ref record_solution is noting this
         ///        label, then records the path as the base does.
-        void record_path(double cost, std::vector<size_t> path_arc_ids,
-                         size_t end_node_id) override {
+        void record_path(double cost, std::vector<size_t> path_arc_ids, size_t end_node_id,
+                         double penalty = 0.0) override {
             if (noting_) {
                 run_.arc_ids = path_arc_ids;
             }
-            Base::record_path(cost, std::move(path_arc_ids), end_node_id);
+            Base::record_path(cost, std::move(path_arc_ids), end_node_id, penalty);
         }
 
     private:

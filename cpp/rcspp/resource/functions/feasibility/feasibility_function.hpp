@@ -141,6 +141,19 @@ class FeasibilityFunction {
         /// @return What @c ExtensionFunction::is_clamped answered for the paired function.
         [[nodiscard]] bool is_extension_clamped() const { return extension_clamped_; }
 
+        /// @brief Records whether the paired extension function adds a penalty to the label's
+        ///        cost (@c ExtensionFunction::adds_penalty). Called by
+        ///        @c ResourceGraph::add_resource, not by hand.
+        ///
+        /// @param adds Whether the paired extension function adds a penalty.
+        void set_extension_adds_penalty(bool adds) { extension_adds_penalty_ = adds; }
+
+        /// @brief Whether the paired extension function adds a penalty to the label's cost;
+        ///        @c false until the resource is added to a graph.
+        ///
+        /// @return What @c ExtensionFunction::adds_penalty answered for the paired function.
+        [[nodiscard]] bool extension_adds_penalty() const { return extension_adds_penalty_; }
+
         /// @brief Whether this function needs the label's set to exclude the node the label sits
         ///        on, which backward only an @c ArcEndpoints extension guarantees.
         ///
@@ -210,7 +223,8 @@ class FeasibilityFunction {
         /// @brief The paired extension function's directional resource kind, set by add_resource
         ///        and copied into every per-node clone.
         DirectionalResourceKind directional_resource_kind_ = DirectionalResourceKind::Unspecified;
-        bool extension_clamped_ = false;  ///< see @ref is_extension_clamped
+        bool extension_clamped_ = false;       ///< see @ref is_extension_clamped
+        bool extension_adds_penalty_ = false;  ///< see @ref extension_adds_penalty
 };
 
 /// @brief Thrown by a composed function whose backward members (@c is_back_feasible and

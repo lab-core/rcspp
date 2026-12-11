@@ -10,6 +10,7 @@
 #include <mutex>  // NOLINT
 #include <optional>
 #include <stdexcept>
+#include <string>
 #include <tuple>
 #include <type_traits>
 #include <utility>
@@ -28,6 +29,7 @@
 #include "rcspp/resource/composition/resource_type_composition.hpp"
 #include "rcspp/resource/concrete/numerical_resource.hpp"
 #include "rcspp/resource/resource_traits.hpp"
+#include "rcspp/utils/utils.hpp"
 #include "rcspp/validation/pre_solve_plan.hpp"
 
 namespace rcspp {
@@ -69,11 +71,17 @@ class ResourceGraph : public Graph<ResourceTypeComposition<ResourceTypes...>> {
         /// it; the model checks validate it before a backward or bidirectional solve, and callers
         /// may assert @c declares_directional_resource_kind_v themselves.
         ///
+        /// An extension that adds a penalty (@c ExtensionFunction::adds_penalty) needs a
+        /// whole-label extension that passes it on (@c ExtensionFunction::handles_penalties, as
+        /// @c CompositionExtensionFunction does).
+        ///
         /// @tparam ResourceType The component's resource type.
         /// @param extension_function   How an arc modifies the resource.
         /// @param feasibility_function Whether a value is within bounds.
         /// @param cost_function        The resource's contribution to the objective.
         /// @param dominance_function   Whether one value makes another redundant.
+        /// @throws std::invalid_argument when the extension adds a penalty that the graph's
+        ///         whole-label extension does not handle.
         template <typename ResourceType>
         void add_resource(std::unique_ptr<ExtensionFunction<ResourceType>> extension_function,
                           std::unique_ptr<FeasibilityFunction<ResourceType>> feasibility_function,
@@ -83,6 +91,7 @@ class ResourceGraph : public Graph<ResourceTypeComposition<ResourceTypes...>> {
                 component_type_index_v<ResourceType, ResourceTypes...>;
             using ResourceFactoryType = ResourceFactory<ResourceType>;
 
+            require_penalties_handled(*extension_function);
             pass_directional_resource_kind(*extension_function,
                                            feasibility_function.get(),
                                            dominance_function.get());
@@ -118,6 +127,7 @@ class ResourceGraph : public Graph<ResourceTypeComposition<ResourceTypes...>> {
             ResourceType resource_base_prototype =
                 std::apply(create_prototype, default_resource_initializer);
 
+            require_penalties_handled(*extension_function);
             pass_directional_resource_kind(*extension_function,
                                            feasibility_function.get(),
                                            dominance_function.get());
@@ -545,7 +555,8 @@ class ResourceGraph : public Graph<ResourceTypeComposition<ResourceTypes...>> {
             : resource_factory_(std::move(factory)), connectivity_matrix_(this) {}
 
         /// @brief Tells a resource's dominance and feasibility functions how its extension function
-        ///        extends backwards, and the feasibility function whether it clamps.
+        ///        extends backwards, and the feasibility function whether it clamps or adds a
+        ///        penalty.
         ///
         /// The extension's directional resource kind decides how the other functions read the
         /// resource backward: the dominance function reverses where @ref reverses_back_dominance
@@ -554,7 +565,8 @@ class ResourceGraph : public Graph<ResourceTypeComposition<ResourceTypes...>> {
         /// both.
         ///
         /// @param extension_function   The resource's extension function.
-        /// @param feasibility_function Receives the kind, and whether the extension clamps.
+        /// @param feasibility_function Receives the kind, whether the extension clamps, and
+        ///                             whether it adds a penalty.
         /// @param dominance_function   Receives whether the backward order reverses.
         template <typename ResourceType>
         static void pass_directional_resource_kind(
@@ -565,6 +577,31 @@ class ResourceGraph : public Graph<ResourceTypeComposition<ResourceTypes...>> {
             dominance_function->set_back_dominance_reversed(reverses_back_dominance(kind));
             feasibility_function->set_directional_resource_kind(kind);
             feasibility_function->set_extension_clamped(extension_function.is_clamped());
+            feasibility_function->set_extension_adds_penalty(extension_function.adds_penalty());
+        }
+
+        /// @brief Refuses an extension that adds a penalty (@c ExtensionFunction::adds_penalty)
+        ///        when the graph's whole-label extension does not pass the penalties on
+        ///        (@c ExtensionFunction::handles_penalties): they would be dropped silently.
+        ///
+        /// @param extension_function The component's extension function.
+        /// @throws std::invalid_argument in that case.
+        template <typename ResourceType>
+        void require_penalties_handled(
+            const ExtensionFunction<ResourceType>& extension_function) const {
+            if (extension_function.adds_penalty() &&
+                !resource_factory_.extension_handles_penalties()) {
+                throw std::invalid_argument(
+                    "ResourceGraph::add_resource: the extension function " +
+                    short_type_name(extension_function) +
+                    " adds a penalty to the cost (ExtensionFunction::adds_penalty), but the "
+                    "graph's whole-label extension function " +
+                    resource_factory_.extension_function_name() +
+                    " does not declare that it passes penalties on "
+                    "(ExtensionFunction::handles_penalties), so they would be dropped; use "
+                    "CompositionExtensionFunction, or add them in yours (Extender::"
+                    "extend_with_penalty, Resource::add_penalty) and declare it");
+            }
         }
 
         /// @brief The feasibility preprocessor as a solve runs it: its removals are kept for good,

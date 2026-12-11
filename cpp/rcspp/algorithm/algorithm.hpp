@@ -431,6 +431,7 @@ class Algorithm {
                 return;
             }
             cost_declared_additive_ = is_cost_additive(graph);
+            model_adds_penalties_ = adds_penalties(graph);
             share_shortfall_ =
                 cost_declared_additive_ ? detail::find_share_shortfall(graph) : std::nullopt;
             completion_bound_valid_ = cost_declared_additive_ && !share_shortfall_.has_value();
@@ -458,6 +459,15 @@ class Algorithm {
         /// @throws std::invalid_argument when the cost is not declared additive, or an arc was
         ///         seen adding less than its share.
         void require_valid_completion_bound() const {
+            if (!cost_declared_additive_ && model_adds_penalties_) {
+                throw std::invalid_argument(
+                    "prune_by_threshold needs an additive cost, so that the cost still to pay "
+                    "from a node is bounded by the sum of the arcs' shares: a component's "
+                    "extension adds a penalty to the cost (ExtensionFunction::adds_penalty), "
+                    "which depends on the value the arc extends, so an arc's share, measured "
+                    "from a start value, does not bound what it charges later; turn the prune "
+                    "off");
+            }
             if (!cost_declared_additive_) {
                 throw std::invalid_argument(
                     "prune_by_threshold needs an additive cost, so that the cost still to pay "
@@ -696,6 +706,23 @@ class Algorithm {
             return true;
         }
 
+        /// @brief Whether a component of @p graph's model adds a penalty to the cost
+        ///        (@c Resource::adds_penalties, read off any node's resource), which makes the
+        ///        cost not additive (@ref is_cost_additive). For the messages.
+        static bool adds_penalties(const Graph<ResourceType>& graph) {
+            if constexpr (requires(const Resource<ResourceType>& resource) {
+                              resource.adds_penalties();
+                          }) {
+                for (const size_t node_id : graph.get_node_ids()) {
+                    const auto* node = graph.get_node(node_id);
+                    if (node != nullptr && node->resource != nullptr) {
+                        return node->resource->adds_penalties();
+                    }
+                }
+            }
+            return false;
+        }
+
         /// @brief Relieves memory pressure on one search.
         ///
         /// In order: lowers the per-node quota to @c memory_pressure_max_labels_per_node (never
@@ -843,9 +870,14 @@ class Algorithm {
                 return;
             }
 
+            double penalty = 0.0;
+            if constexpr (requires { end_label.get_resource().get_penalty(); }) {
+                penalty = end_label.get_resource().get_penalty();
+            }
             record_path(end_label.get_cost(),
                         this->get_path_arc_ids(end_label),
-                        end_label.get_end_node()->id);
+                        end_label.get_end_node()->id,
+                        penalty);
         }
 
         /// @brief Build and record a Solution from an explicit path.
@@ -857,8 +889,10 @@ class Algorithm {
         /// @param cost         Total cost of the path.
         /// @param path_arc_ids Arc ids of the path, in traversal order.
         /// @param end_node_id  Id of the node the path ends at.
-        virtual void record_path(double cost, std::vector<size_t> path_arc_ids,
-                                 size_t end_node_id) {
+        /// @param penalty      The penalties the path's extensions charged
+        ///                     (@c ExtensionFunction::adds_penalty), added to the column's cost.
+        virtual void record_path(double cost, std::vector<size_t> path_arc_ids, size_t end_node_id,
+                                 double penalty = 0.0) {
             if (cost >= upper_bound_) {
                 return;
             }
@@ -885,6 +919,7 @@ class Algorithm {
                     row_map[row.index] += row.coefficient;
                 }
             }
+            column.cost += penalty;
             path_node_ids.push_back(end_node_id);
             column.rows.reserve(row_map.size());
             for (auto& [idx, coef] : row_map) {
@@ -984,6 +1019,7 @@ class Algorithm {
         /// @brief Whether a prune may add the completion bound
         ///        (@ref refresh_completion_bound_validity).
         bool completion_bound_valid_ = false;
+        bool model_adds_penalties_ = false;    ///< see @ref adds_penalties
         bool cost_declared_additive_ = false;  ///< see @ref is_cost_additive
         /// @brief Where an arc was seen adding less than its share, if anywhere.
         std::optional<detail::ShareShortfall> share_shortfall_;
