@@ -890,8 +890,8 @@ is the boundary label the join pairs.
 An algorithm asked for a direction it does not support throws `std::invalid_argument`: when
 `ResourceGraph::create_algorithm` builds it, or, for one you constructed yourself, when it solves
 (`Algorithm::supported_directions()` lists what it supports). A backward search keeps its labels in
-the container you pass, turned backward: `LabelList` and `LabelBuckets` each declare
-`with_direction<TargetDirection>()`, an empty copy of themselves that compares in direction
+the container you pass, turned backward: `LabelList` (in either order) and `LabelBuckets` each
+declare `with_direction<TargetDirection>()`, an empty copy of themselves that compares in direction
 `TargetDirection`. A container of your own that does not declare it is refused for a backward
 search. `create_algorithm<Strategy>(params)` returns a
 `std::unique_ptr<Algorithm<ResourceType, LabelContainerType>>`: the class that searches is built
@@ -1116,7 +1116,8 @@ a dominating label usually costs about as much as the label it dominates, so it 
 tests. `back_cost_order_tolerance()` makes the same promise for `check_back_dominance`, which a
 backward search uses. Both are empty by default: the container then tests every stored label, as
 in storing order (in another order, so a scan that finds a dominating label may stop after another
-number of tests).
+number of tests). The default `CompositionDominanceFunction` needs no declaration: its promise is
+inferred ("The promise inferred", below). A function of your own declares it, as here:
 
 <!-- docs-check: skip -->
 
@@ -1171,6 +1172,55 @@ changes; `size()` counts the labels without building it. An algorithm kept from 
 a graph with as many nodes allocates nothing for the containers, unless a node keeps more labels
 than it ever did. A container derived from `LabelList` (as `LabelBuckets`) keeps the storing
 order.
+
+**The promise inferred.** `CompositionDominanceFunction`, the default, declares no tolerance, but
+its dominance needs every component's (`requires_component_dominance()`), so the promise is
+inferred from the components and the cost function
+(`CostFunction::component_wise_cost_order_tolerance`):
+
+- each component tells what its dominance says of its cost (`Resource::component_cost_order_tolerance`): 0
+  for a zero cost (`TrivialCostFunction`), whatever the dominance; for a cost that is the value
+  (`ValueCostFunction`), the dominance's `value_order_tolerance()`, which `ValueDominanceFunction`
+  declares (machine epsilon for a `double` value, 0 for an integer one, as `value_leq` compares);
+  nothing for any other cost or dominance. Backward, a dominance that swaps its comparison (a
+  limit, `set_back_dominance_reversed`) tells nothing;
+- `ComponentCostFunction`, the graph's default cost, passes on the tolerance of the one component
+  it reads;
+- `CompositionCostFunction` passes on the tolerance of its one nonzero cost among zero costs, and
+  tells nothing when two components or more have a cost that is not zero: each dominance holds
+  within its tolerance, but the rounding of the sum, which grows with the costs' magnitudes, may
+  break the promise by more than the ulp the container allows. Declare a tolerance for such a model
+  yourself when you know one.
+
+So the default model (`presets::add_cost_resource`, the graph's default cost and dominance), the
+VRP example and the Python graphs have their promise without a line of code, once they keep their
+labels in a `LabelList` in cost order (below). A declaration comes first. A function derived from
+`CompositionDominanceFunction` infers nothing, since it may test
+otherwise; one whose test is as strict, or stricter, overrides `requires_component_dominance()` to
+return `true`. Likewise a class derived from `ValueDominanceFunction`, `ComponentCostFunction` or
+`CompositionCostFunction` passes on no promise. A cost function of your own that declares
+`CostKind::Value` must return exactly the value: the inference relies on it. A single-resource
+dominance function of your own declares `value_order_tolerance()` when its dominance implies
+`a.get_value() <= b.get_value() + eps`. `RCSPP_VERIFY_COST_ORDER` checks an inferred promise as it
+does a declared one, and its message says which it was.
+
+**Choosing it.** A `LabelList` in storing order stays the container a search uses when none is
+given. A model chooses the cost order through its params' container, in C++
+(`AlgorithmParams<LabelList<R>>(LabelList<R>(LabelOrder::Cost))`, which leaves the algorithm's type
+as it is), and in Python on the params:
+
+<!-- docs-check: skip -->
+
+```python
+params = rcspp.graph.AlgorithmParams()
+params.label_container = rcspp.graph.LabelContainer.CostOrdered
+result = graph.solve("pulling", params=params)
+```
+
+`BucketAlgorithmParams` keep `LabelBuckets`, and a solve with them refuses another
+`label_container`. Without a promise the list in cost order tests every stored label, as in storing
+order, and on the nurse pricing problems of rcspp-benchmark it was not slower: in cost order a scan
+meets a dominating label sooner, so it made fewer tests.
 
 ## How the labelling algorithms are built
 
