@@ -563,3 +563,9 @@ New features are summarised, with a pointer to where they are documented.
 - The Python bindings hold the GIL while they release the array `_add_rows_bulk` returns.
 - The Windows wheel build no longer pins the "Visual Studio 17 2022" generator, which the current
   GitHub runner image does not have.
+- **`LabelBuckets` keeps each bucket's lower edge where the bucket opened.** The edge followed the
+  bucket's cheapest label, so it moved when a cheaper label arrived and when that label was erased,
+  and some labels lay below their bucket's edge. `is_dominated` then skipped buckets holding their
+  dominators, and a search kept and extended labels that `LabelList` discards. Results were exact;
+  a search with `LabelBuckets` now extends as many labels as one with `LabelList` (on Solomon's
+  R211, 5,458,869 instead of 6,147,359).
