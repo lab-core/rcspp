@@ -85,6 +85,7 @@
 #include "rcspp/graph/row.hpp"
 #include "rcspp/label/label.hpp"
 #include "rcspp/label/label_buckets.hpp"
+#include "rcspp/label/label_dominance.hpp"
 #include "rcspp/label/label_factory.hpp"
 #include "rcspp/label/label_list.hpp"
 #include "rcspp/label/label_pool.hpp"

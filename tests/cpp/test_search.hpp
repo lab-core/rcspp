@@ -86,7 +86,8 @@ static_assert(parts::LabelSchedule<RecordingSchedule, Composed>);
 static_assert(parts::Observer<RecordingObserver, Composed>);
 
 /// @brief A list that erases a label by the stored label, as a container without list positions
-///        would (a cost-ordered one finds the label by the label), and counts those erasures.
+///        does (a LabelList in cost order finds the label by the label), and counts those
+///        erasures.
 class ErasingByStoredLabel : public List {
     public:
         explicit ErasingByStoredLabel(size_t* erased) : erased_(erased) {}
@@ -276,13 +277,14 @@ TEST(Search, ApplyCarriesOutEachVerdict) {
     EXPECT_TRUE(fixture.pool().check_ref_count_consistency());
 }
 
-/// @brief A container that declares erase_label(const StoredLabel&) is handed the stored label, by
-///        the take rule's erase and by the search's; a LabelList, which does not, is handed the
-///        position.
+/// @brief A container that declares erase_label(const StoredLabel&), as a LabelList does, is handed
+///        the stored label, by the take rule's erase and by the search's; a LabelBuckets, which
+///        does not, is handed the position.
 TEST(Search, AContainerThatErasesByTheStoredLabelIsHandedIt) {
     namespace st = search_test;
     using detail::Verdict;
-    static_assert(!st::ErasesByStoredLabel<st::List>);
+    static_assert(st::ErasesByStoredLabel<st::List>);
+    static_assert(!st::ErasesByStoredLabel<st::Buckets>);
     static_assert(st::ErasesByStoredLabel<st::ErasingByStoredLabel>);
     size_t erased = 0;
     st::Fixture<ForwardDirection, st::ErasingByStoredLabel> fixture(
