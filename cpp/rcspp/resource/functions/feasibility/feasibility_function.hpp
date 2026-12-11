@@ -72,6 +72,17 @@ class FeasibilityFunction {
             return is_feasible(resource);
         }
 
+        /// @brief Whether every value is feasible, forward and backward: @c is_feasible and
+        ///        @c is_back_feasible return @c true for any value, at any node.
+        ///
+        /// A resource reads it once, when it is bound to this function, and then answers its
+        /// feasibility tests without calling the function. False by default;
+        /// @c TrivialFeasibilityFunction declares it. A function that declares it must never
+        /// return @c false from either test: its tests are not called.
+        ///
+        /// @return @c true if every value is feasible.
+        [[nodiscard]] virtual auto always_feasible() const -> bool { return false; }
+
         /// @brief Whether a forward and a backward label meeting at this node fit together for this
         ///        resource. Called by the join only when @c join_rule() is @c Custom.
         ///

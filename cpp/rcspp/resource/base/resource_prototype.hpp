@@ -19,6 +19,12 @@
 
 namespace rcspp {
 
+/// @brief Selects the constructor of a resource that shares another resource's function objects
+///        and the flags it cached for them (@c ResourcePrototype::copy).
+struct SharedFunctionsOf {
+        explicit SharedFunctionsOf() = default;
+};
+
 /// @brief CRTP base class that provides common state and behaviour for resource objects.
 ///
 /// `ResourcePrototype` stores the resource value together with its associated dominance,
@@ -50,7 +56,7 @@ class ResourcePrototype {
               feasibility_function_(nullptr),
               cost_function_(nullptr),
               node_id_(0) {
-            cache_join_rule();
+            cache_bound_flags();
         }
 
         /// @brief Constructs a resource with a copied value and exclusively-owned function objects.
@@ -73,7 +79,7 @@ class ResourcePrototype {
               feasibility_function_(unique_feasibility_function_.get()),
               cost_function_(unique_cost_function_.get()),
               node_id_(node_id) {
-            cache_join_rule();
+            cache_bound_flags();
         }
 
         /// @brief Constructs a resource with a moved value and exclusively-owned function objects.
@@ -96,7 +102,7 @@ class ResourcePrototype {
               feasibility_function_(unique_feasibility_function_.get()),
               cost_function_(unique_cost_function_.get()),
               node_id_(node_id) {
-            cache_join_rule();
+            cache_bound_flags();
         }
 
         /// @brief Constructs a default-value resource with exclusively-owned function objects.
@@ -117,7 +123,7 @@ class ResourcePrototype {
               feasibility_function_(unique_feasibility_function_.get()),
               cost_function_(unique_cost_function_.get()),
               node_id_(node_id) {
-            cache_join_rule();
+            cache_bound_flags();
         }
 
         /// @brief Constructs a resource with a copied value and borrowed (non-owning) function
@@ -140,7 +146,7 @@ class ResourcePrototype {
               feasibility_function_(feasibility_function),
               cost_function_(cost_function),
               node_id_(node_id) {
-            cache_join_rule();
+            cache_bound_flags();
         }
 
         /// @brief Constructs a resource with a moved value and borrowed (non-owning) function
@@ -160,7 +166,7 @@ class ResourcePrototype {
               feasibility_function_(feasibility_function),
               cost_function_(cost_function),
               node_id_(node_id) {
-            cache_join_rule();
+            cache_bound_flags();
         }
 
         /// @brief Constructs a default-value resource with borrowed (non-owning) function objects.
@@ -177,7 +183,7 @@ class ResourcePrototype {
               feasibility_function_(feasibility_function),
               cost_function_(cost_function),
               node_id_(node_id) {
-            cache_join_rule();
+            cache_bound_flags();
         }
 
         /// @brief Copy constructor — deep-copies the value and clones owned function objects.
@@ -205,7 +211,7 @@ class ResourcePrototype {
               cost_function_(unique_cost_function_ ? unique_cost_function_.get()
                                                    : rhs_resource.cost_function_),
               node_id_(rhs_resource.get_node_id()) {
-            cache_join_rule();
+            cache_bound_flags();
         }
 
         /// @brief Move constructor — transfers ownership via copy-and-swap.
@@ -248,8 +254,10 @@ class ResourcePrototype {
             swap(first.feasibility_function_, second.feasibility_function_);
             swap(first.cost_function_, second.cost_function_);
             swap(first.node_id_, second.node_id_);
-            // The cached rule belongs to the feasibility function, so it moves with it.
+            // The cached flags belong to the functions, so they move with them.
             swap(first.join_rule_, second.join_rule_);
+            swap(first.always_feasible_, second.always_feasible_);
+            swap(first.zero_cost_, second.zero_cost_);
         }
 
         /// @brief Creates a deep copy of this resource, including cloned function objects.
@@ -330,13 +338,24 @@ class ResourcePrototype {
         ///
         /// @return A heap-allocated resource with a shallow copy of the function pointers.
         [[nodiscard]] auto copy() const -> std::unique_ptr<ResourceClass> {
-            auto new_resource = std::make_unique<ResourceClass>(dominance_function_,
-                                                                feasibility_function_,
-                                                                cost_function_,
-                                                                node_id_);
-
-            return new_resource;
+            // The same function objects, so the flags cached for them: a new label (a copy of its
+            // node's resource) needs no virtual call to bind.
+            return std::make_unique<ResourceClass>(SharedFunctionsOf{}, downcast());
         }
+
+        /// @brief A resource with a default value that borrows @p source's function objects and
+        ///        the flags @p source cached for them, without asking the functions again.
+        ///
+        /// @param source The resource whose function objects are shared.
+        ResourcePrototype(SharedFunctionsOf /*tag*/, const ResourceClass& source)
+            : value_(),
+              dominance_function_(source.dominance_function_),
+              feasibility_function_(source.feasibility_function_),
+              cost_function_(source.cost_function_),
+              node_id_(source.node_id_),
+              join_rule_(source.join_rule_),
+              always_feasible_(source.always_feasible_),
+              zero_cost_(source.zero_cost_) {}
 
         /// @brief Resets this resource to the initial state for a given node.
         ///
@@ -362,13 +381,23 @@ class ResourcePrototype {
         /// @param resource Source resource whose function pointers are adopted.
         void reset(const ResourceClass& resource) {
             value_.reset();
+            reset_bindings(resource);
+        }
 
+        /// @brief Rebinds the function-object pointers from another resource, as @ref reset does,
+        ///        but keeps the stored value: for a label whose extension will overwrite it.
+        ///
+        /// @param resource Source resource whose function pointers are adopted.
+        void reset_bindings(const ResourceClass& resource) {
             node_id_ = resource.node_id_;
 
             dominance_function_ = resource.dominance_function_;
             feasibility_function_ = resource.feasibility_function_;
             cost_function_ = resource.cost_function_;
-            join_rule_ = resource.join_rule_;  // the same function object, so the same rule
+            // The same function objects, so the same cached flags.
+            join_rule_ = resource.join_rule_;
+            always_feasible_ = resource.always_feasible_;
+            zero_cost_ = resource.zero_cost_;
         }
 
     protected:
@@ -390,11 +419,33 @@ class ResourcePrototype {
         /// function pointer is set.
         JoinRule join_rule_ = JoinRule::Unspecified;
 
+        /// @brief Whether @c feasibility_function_ declares every value feasible
+        ///        (@c FeasibilityFunction::always_feasible), cached at bind time: the resource then
+        ///        answers @c is_feasible and @c is_back_feasible without calling it. Always false
+        ///        for a composition.
+        bool always_feasible_ = false;
+
+        /// @brief Whether @c cost_function_ declares a zero cost (@c CostKind::Zero), cached at
+        ///        bind time: the resource then answers @c get_cost without calling it. Always false
+        ///        for a composition.
+        bool zero_cost_ = false;
+
     private:
-        /// @brief Refreshes @ref join_rule_ from the currently bound feasibility function.
-        void cache_join_rule() {
+        /// @brief Refreshes the cached flags (@ref join_rule_, @ref always_feasible_,
+        ///        @ref zero_cost_) from the currently bound functions.
+        void cache_bound_flags() {
             join_rule_ = feasibility_function_ != nullptr ? feasibility_function_->join_rule()
                                                           : JoinRule::Unspecified;
+            always_feasible_ = false;
+            if constexpr (requires { feasibility_function_->always_feasible(); }) {
+                always_feasible_ =
+                    feasibility_function_ != nullptr && feasibility_function_->always_feasible();
+            }
+            zero_cost_ = false;
+            if constexpr (requires { cost_function_->cost_kind(); }) {
+                zero_cost_ =
+                    cost_function_ != nullptr && cost_function_->cost_kind() == CostKind::Zero;
+            }
         }
 
         [[nodiscard]] ResourceClass& downcast() { return static_cast<ResourceClass&>(*this); }

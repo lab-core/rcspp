@@ -48,7 +48,9 @@ class ExtenderPrototype {
                           const size_t arc_id)
             : value_(std::move(resource_value)),
               extension_function_(std::move(extension_function)),
-              arc_id_(arc_id) {}
+              arc_id_(arc_id) {
+            cache_overwrites_value();
+        }
 
         /// @brief Constructs an extender by unpacking a tuple into the resource-value constructor.
         ///
@@ -68,7 +70,9 @@ class ExtenderPrototype {
                   },
                   resource_initializer)),
               extension_function_(std::move(extension_function)),
-              arc_id_(arc_id) {}
+              arc_id_(arc_id) {
+            cache_overwrites_value();
+        }
 
         /// @brief Constructs a default-value extender with the given extension function.
         ///
@@ -76,7 +80,9 @@ class ExtenderPrototype {
         /// @param arc_id             Identifier of the associated arc.
         ExtenderPrototype(std::unique_ptr<ExtensionFunction<ResourceType>> extension_function,
                           const size_t arc_id)
-            : value_(), extension_function_(std::move(extension_function)), arc_id_(arc_id) {}
+            : value_(), extension_function_(std::move(extension_function)), arc_id_(arc_id) {
+            cache_overwrites_value();
+        }
 
         /// @brief Creates a deep copy of this extender.
         ///
@@ -133,12 +139,30 @@ class ExtenderPrototype {
                                                   : "no extension function";
         }
 
+        /// @brief Whether this arc's extension writes the whole extended value, cached when the
+        ///        extender was built: @c ExtensionFunction::overwrites_value for a resource type,
+        ///        @c ExtensionFunction::extends_each_component for a composition.
+        ///
+        /// @return @c true if a label extended along this arc need not be reset first.
+        [[nodiscard]] auto overwrites_value() const -> bool { return overwrites_value_; }
+
     protected:
         ResourceType value_;
         std::unique_ptr<ExtensionFunction<ResourceType>> extension_function_;
 
     private:
         const size_t arc_id_;
+        bool overwrites_value_ = false;
+
+        void cache_overwrites_value() {
+            if (extension_function_ == nullptr) {
+                overwrites_value_ = false;
+            } else if constexpr (requires { extension_function_->overwrites_value(); }) {
+                overwrites_value_ = extension_function_->overwrites_value();
+            } else {
+                overwrites_value_ = extension_function_->extends_each_component();
+            }
+        }
 
         [[nodiscard]] ExtenderClass& downcast() { return static_cast<ExtenderClass&>(*this); }
 

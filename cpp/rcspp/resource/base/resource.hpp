@@ -91,6 +91,13 @@ class Resource : public ResourcePrototype<Resource<ResourceType>, ResourceType> 
             : Prototype(std::move(dominance_function), std::move(feasibility_function),
                         std::move(cost_function), node_id) {}
 
+        /// @brief A resource with a default value sharing @p source's function objects and the
+        ///        flags it cached for them (@c ResourcePrototype::copy).
+        ///
+        /// @param tag    Selects this constructor.
+        /// @param source The resource whose function objects are shared.
+        Resource(SharedFunctionsOf tag, const Resource& source) : Prototype(tag, source) {}
+
         /// @brief Copy constructor.
         ///
         /// @param rhs_resource Resource to copy.
@@ -168,12 +175,28 @@ class Resource : public ResourcePrototype<Resource<ResourceType>, ResourceType> 
                                                                         delta);
         }
 
+        /// @brief Resets this resource to @p node_resource's state for an extension along the arc
+        ///        of @p extender: as @c reset(node_resource), but keeping the value when the
+        ///        extension writes it whole (@c ExtensionFunction::overwrites_value).
+        ///
+        /// @param node_resource The resource of the node the extension arrives at.
+        /// @param extender      The extender of the arc it is extended along.
+        template <typename ExtenderType>
+        void reset_for_extension(const Resource& node_resource, const ExtenderType& extender) {
+            if (extender.overwrites_value()) {
+                this->reset_bindings(node_resource);
+            } else {
+                this->reset(node_resource);
+            }
+        }
+
         // Return resource cost
         /// @brief Returns the scalar cost associated with this resource's current value.
         ///
         /// @return Cost as computed by the configured `CostFunction`.
         [[nodiscard]] auto get_cost() const -> double {
-            return this->cost_function_->get_cost(this->value_);
+            // A zero cost (CostKind::Zero, cached when bound) needs no call.
+            return this->zero_cost_ ? 0.0 : this->cost_function_->get_cost(this->value_);
         }
 
         /// @brief Whether this component's cost is additive: the cost of a path is the sum of
@@ -244,7 +267,8 @@ class Resource : public ResourcePrototype<Resource<ResourceType>, ResourceType> 
         ///
         /// @return `true` when the resource is feasible in the forward direction.
         [[nodiscard]] auto is_feasible() const -> bool {
-            return this->feasibility_function_->is_feasible(this->value_);
+            // A function that declares every value feasible (cached when bound) needs no call.
+            return this->always_feasible_ || this->feasibility_function_->is_feasible(this->value_);
         }
 
         /// @brief Returns `true` if this resource satisfies all backward-direction feasibility
@@ -252,7 +276,8 @@ class Resource : public ResourcePrototype<Resource<ResourceType>, ResourceType> 
         ///
         /// @return `true` when the resource is feasible in the backward direction.
         [[nodiscard]] auto is_back_feasible() const -> bool {
-            return this->feasibility_function_->is_back_feasible(this->value_);
+            return this->always_feasible_ ||
+                   this->feasibility_function_->is_back_feasible(this->value_);
         }
 
         /// @brief Whether this forward resource and @p back_resource, meeting at the same node, fit

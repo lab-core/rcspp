@@ -53,6 +53,31 @@ class LabelPool {
                 std::make_unique<LabelFactory<ResourceType>>(*label_factory_));
         }
 
+        /// @brief A label for an extension along @p arc to @p end_node: a reused one keeps the
+        ///        values the extension writes whole (@c LabelFactory::reset_label_for_extension);
+        ///        a new one is a copy of the node's resource.
+        Label<ResourceType>& get_next_label_for_extension(const Node<ResourceType>* end_node,
+                                                          const Arc<ResourceType>& arc) {
+            Label<ResourceType>* label_ptr = nullptr;
+            if (!available_labels_.empty()) {
+                label_ptr = available_labels_.back();
+                available_labels_.pop_back();
+                LabelFactory<ResourceType>::reset_label_for_extension(label_ptr,
+                                                                      nb_labels_,
+                                                                      end_node,
+                                                                      arc);
+                ++nb_reused_labels_;
+            } else {
+                label_ptr = &emplace_label(end_node, nullptr, nullptr);
+                ++nb_created_labels_;
+            }
+            ++nb_labels_;
+            label_ptr->prev_label = nullptr;
+            label_ptr->ref_count = 0;
+            label_ptr->pending_release = false;
+            return *label_ptr;
+        }
+
         Label<ResourceType>& get_next_label(const Node<ResourceType>* end_node,
                                             const Arc<ResourceType>* in_arc = nullptr,
                                             const Arc<ResourceType>* out_arc = nullptr) {

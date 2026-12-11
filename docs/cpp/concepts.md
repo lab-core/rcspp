@@ -96,6 +96,16 @@ Built-in implementations:
 | `DifferenceExtensionFunction<T>` | `result = current ∖ arc_value` (containers only) |
 | `NgPathExtensionFunction<T>` | `result = (current ∪ {node left}) ∩ ng[node arrived]` — derived from the arc's endpoints, so `arc_value` is ignored |
 
+A label for an extension is often a reused one, whose values are reset (to their type's default)
+before the extension writes into them. An extension function that writes the whole value, from
+`current` and `arc_value` alone, says so by overriding `bool overwrites_value() const` to return
+`true`: such a component is then not reset first. The built-in extensions above declare it on the
+library's value types; `TrivialExtensionFunction`, which leaves the value as it is, does not, and
+neither does a class derived from one of them unless it declares it itself (one derived from
+`TimeWindowExtensionFunction`, `CapacityExtensionFunction` or `NgPathExtensionFunction` keeps it:
+their steps are final). A function that declares it must write the whole value, every field the
+value's `reset` clears, in `extend` and `extend_back`.
+
 ### Feasibility function
 
 Returns `true` when a label's resource value is still within bounds.
@@ -119,6 +129,12 @@ Built-in implementations:
 | `SizeFeasibilityFunction<T>(min, max)` | `min ≤ container.size() ≤ max` |
 | `IntersectionFeasibilityFunction<T>` | `current ∩ arc_value ≠ ∅` |
 | `ReachableFeasibilityFunction<T>` | A node in its `checked_nodes` is entered only if the label's set already holds it |
+
+A function that finds every value feasible, forward and backward, says so by overriding
+`bool always_feasible() const` to return `true`: a resource bound to it then answers its feasibility
+tests without calling it. `TrivialFeasibilityFunction` declares it (a class derived from it does
+not, since it may test otherwise). Likewise, a cost function that declares `CostKind::Zero`
+(`TrivialCostFunction`) is not called for its cost: it must return 0.
 
 ### Dominance function
 
