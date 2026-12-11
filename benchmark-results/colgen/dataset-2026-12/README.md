@@ -7,7 +7,7 @@ that made them are here.
 
 | tier | what | runs | status |
 |---|---|---|---|
-| 1 | the census: the base configuration on every instance file, full and shorter | 101 | matrices written, steps in `plans/colgen/dataset-server.md`, not run |
+| 1 | the census: the base configuration on every instance file, full and shorter | 101 | run 2026-12-10/11 (4.7 h): 78 Optimal, 23 TimeLimit; `plans/colgen/dataset-results.md`; the 23 run again with longer limits from 2026-12-11 (`D-648`) |
 | 2 | the configurations on about 12 instances (2 for each family, chosen from tier 1) | about 240 | to write after tier 1 |
 | 3 | the five chains on every full instance, `ng_size` 8 | about 280 | if the time allows |
 
@@ -47,5 +47,8 @@ into `runs/dataset` on the server, and the results come back to
 
 ## Choosing tier 2's instances
 
-By a rule, from tier 1: in each family, the instance nearest the median `solve_seconds` among the full instances
-that finished, and the slowest one that finished.
+By a rule, from tier 1: in each family, the instance nearest the median `solve_seconds` among the full instances that
+finished, and the slowest one that finished. **Tier 1's result shows the rule needs changes (`Q-162`, not decided):** it
+gives one instance for R2 and for RC2 (one finished each), two instances tie at the median in R1 and RC1, and it never
+picks an instance on which the base fails. `tier1_table.py RUNS` prints tier 1's tables and the rule's choice; its
+output for the server's run is in `home-server/dataset-2026-12/tier1-table.txt`.

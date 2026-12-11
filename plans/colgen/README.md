@@ -171,9 +171,19 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   (`comparison-server.md`):** 170 runs, all Optimal, the two versions equal in iterations, columns and LP value and in
   seconds within the noise (`comparison-results.md`). **The runner's documents (`754d37d`):** `docs/usage.md`,
   `run-file.md`, `output.md`, with tests that keep them in step; the PR #1 description rewritten. **Next:** the
-  dataset on rcspp-2 (`D-647`; tier 1 matrices in `benchmark-results/colgen/dataset-2026-12/`, the steps in
-  `dataset-server.md`, to run on the server); the runner's `main` still pins `8bb398875`, which
-  no remote branch holds since the force-push: get the PR merged or move the pin.
+  dataset's results (below); the runner's `main` still pins `8bb398875`, which no remote branch holds since the
+  force-push: get the PR merged or move the pin.
+- **The dataset's tier 1 (`T-1.43`, `D-647`, `D-648`, 2026-12-11):** `dataset-results.md`; steps in
+  `dataset-server.md`; matrices and `tier1_table.py` in `benchmark-results/colgen/dataset-2026-12/`, the 101 runs and
+  their tables in `benchmark-results/colgen/home-server/dataset-2026-12/`. **Ran on the server (2026-12-10/11, 4.7 h):
+  78 Optimal, 23 TimeLimit**, none killed or crashed, rcspp-2 `70633be2a`, runner `a582cca`. All of series 1 is solved;
+  of series 2 only `R201`, `RC201` and in C2 `C201`, `C205`, `C206` finish at 100 customers; 11 runs (R203-R209, R211,
+  RC204, RC207, RC208) spend the whole 600 s in their first exact call (`F-295`); the search is 92 to 99% of the time
+  except in C2, where HiGHS takes 26% (`F-296`); tabu gives nothing in 45% of its calls (`F-297`). The tier 2 rule
+  gives about 10 instances and ties at the median in R1 and RC1 (`Q-162`, open, with the proposals). **The 23 are run
+  again on the server since 2026-12-11 (`D-648`, step 9 of `dataset-server.md`)**: A the 11 near misses at 4 h, then B
+  the 12 others at 1 h, into `runs/dataset-long`; **not back yet**. **Next:** the long runs' results (analyse with
+  `tier1_table.py`, commit as `dataset-long/`), the answer on `Q-162`, then tier 2's matrices.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);
@@ -289,6 +299,7 @@ Colleague-facing summaries (2026-10-21): French <https://claude.ai/artifact/CZfD
 | `measurements.md` | the measurement scripts for the 2026-10-30 presentation: matrix, runner requirements, facts, environment | before writing or running them |
 | `comparison-results.md` | the runner comparison's results: rcspp-1 `a6a3ba08c` against rcspp-2 `70633be2a`, 17 cases, 170 runs | before quoting the comparison's numbers |
 | `dataset-server.md` | the dataset's tier 1 on the home server (`D-647`): the update, the instances, the matrices, the batch, the progress, stop and resume, the results back | running the dataset's tier 1 on the server |
+| `dataset-results.md` | the dataset's tier 1 on the server: provenance, what finished by family, where the time goes, the 23 time-limit runs, tier 2's rule and its problems, the long runs (`D-648`) | before choosing tier 2's instances, or quoting tier 1's numbers |
 | `comparison-server.md` | the runner comparison on the home server (`T-1.43`): checks, Python 3.14, the two environments, the smoke run, passes A and B, the results back | running the runner's comparison of rcspp-1 and rcspp-2 on the server |
 | `server-setup.md` | the home server (`T-1.24`): the machine, choices, every setup step from scratch, updating, log | setting up or updating a benchmark machine |
 | `overnight-runs.md` | the night of 2026-11-20/21: `T-1.19` on the laptop, `T-1.18` on the server, commands, next TOMLs | before starting or reading those runs |

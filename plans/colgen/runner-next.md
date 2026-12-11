@@ -257,9 +257,10 @@ another small problem, with capacity 500). The design is `D-647`; the matrices a
 - **Not supported by the runner:** the artificial start, stabilization, column management beyond `max_solutions`, Gurobi
   on the server (the setup installs HiGHS only).
 
-**Left for `T-1.43`:** the dataset's tier 1 (the steps are in `dataset-server.md`; the comparison is analysed,
-`comparison-results.md`; "after" is `70633be2a`, the head of #154, which holds the whole stack with the statistics);
-whether the speed rule (`D-572`) stands is not decided by the comparison's numbers. The runner's `main` still
-pins `8bb398875` for rcspp-2, which the force-push left on no remote branch (its copies: local
-`backup/colgen-statistics-2026-12-10/*` in `../rcspp-dev`): move `main`'s pin by getting the draft PR merged, or by a
-small PR of its own (the user's call).
+**Tier 1 ran (2026-12-10/11, `dataset-results.md`):** 78 of 101 Optimal, 23 TimeLimit, none killed or crashed; the 23
+are run again with longer limits (`D-648`, `dataset-server.md` step 9). **Left for `T-1.43`:** the long runs' results,
+tier 2's instances (`Q-162`), tier 3 (the comparison is analysed, `comparison-results.md`; "after" is `70633be2a`, the
+head of #154, which holds the whole stack with the statistics); whether the speed rule (`D-572`) stands is not decided
+by the comparison's numbers. The runner's `main` still pins `8bb398875` for rcspp-2, which the force-push left on no
+remote branch (its copies: local `backup/colgen-statistics-2026-12-10/*` in `../rcspp-dev`): move `main`'s pin by
+getting the draft PR merged, or by a small PR of its own (the user's call).

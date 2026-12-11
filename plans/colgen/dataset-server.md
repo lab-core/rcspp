@@ -14,14 +14,15 @@ on 100 customers, took 250 s). The first families give the scale.
 
 | step | what                                   | status      |
 | ---- | -------------------------------------- | ----------- |
-| 1    | nothing else is running                | to do       |
-| 2    | update the clone                       | to do       |
-| 3    | the instances are real files           | to do       |
-| 4    | the matrices                           | to do       |
-| 5    | the dry run, and one small run         | to do       |
-| 6    | tier 1                                 | to do       |
+| 1    | nothing else is running                | done        |
+| 2    | update the clone                       | done        |
+| 3    | the instances are real files           | done        |
+| 4    | the matrices                           | done        |
+| 5    | the dry run, and one small run         | done        |
+| 6    | tier 1                                 | done (2026-12-10/11, 4.7 h) |
 | 7    | the progress, stop and resume          |             |
-| 8    | the results back to the desktop        |             |
+| 8    | the results back to the desktop        | done (`dataset-results.md`) |
+| 9    | the long runs of the 23 time-limit runs | started 2026-12-11 |
 
 ## 1. Nothing else is running
 
@@ -201,6 +202,44 @@ tar xzf dataset-tier1.tgz -C c:/dev/rcspp/benchmark-results/colgen/home-server/d
 Then the analysis: the `solve_seconds` by instance and family, the instances that did not finish, and the choice of
 tier 2's instances by the rule in the dataset's README (in each family, the full instance nearest the median
 `solve_seconds` among those that finished, and the slowest one that finished).
+
+## 9. The long runs (`D-648`)
+
+The 23 runs of tier 1 that ended `TimeLimit` again with a longer library limit, in a folder of their own. Not
+`--retry-timeouts`: a run at its library limit is `finished`, the flag is for runs the batch killed, and a run file with
+another limit has another config digest (the batch would stop on it). So: copies of the 23 run files with
+`limits.timeout_s` changed, and `runs/dataset-long` as the output. A holds the 11 that did many iterations (4 h, kill
+at 14,700 s), B the 12 whose first exact call took the whole 600 s (1 h, kill at 3,900 s); the cap of 5 GB stays.
+
+```bash
+cd ~/rcspp-runner
+mkdir -p generated/long-a generated/long-b
+for n in C202 C203 C203_75 C204 C207 C208 R202 RC202 RC203 RC205 RC206; do
+  cp generated/tier1/instance-${n}__pricing.stages-base.yaml generated/long-a/
+done
+for n in R203 R204 R205 R206 R207 R208 R209 R210 R211 RC204 RC207 RC208; do
+  cp generated/tier1/instance-${n}__pricing.stages-base.yaml generated/long-b/
+done
+sed -i 's/^  timeout_s: 600$/  timeout_s: 14400/' generated/long-a/*.yaml
+sed -i 's/^  timeout_s: 600$/  timeout_s: 3600/'  generated/long-b/*.yaml
+grep -c 'timeout_s: 14400' generated/long-a/*.yaml | grep -vc ':1$'    # 0
+grep -c 'timeout_s: 3600'  generated/long-b/*.yaml | grep -vc ':1$'    # 0
+
+tmux new -s long
+systemd-run --user --scope -p MemoryMax=5G -p MemorySwapMax=0 \
+  .venv-2/bin/python scripts/run_folder.py generated/long-a --output runs/dataset-long --timeout 14700 \
+  2>&1 | tee ~/dataset-long-a.log
+# when it ends:
+systemd-run --user --scope -p MemoryMax=5G -p MemorySwapMax=0 \
+  .venv-2/bin/python scripts/run_folder.py generated/long-b --output runs/dataset-long --timeout 3900 \
+  2>&1 | tee ~/dataset-long-b.log
+```
+
+Started by the user on 2026-12-11 (the `sed` lines were not checked against a generated file first). `touch
+runs/dataset-long/STOP` ends a batch after the run in progress; the same command goes on. The worst case is 44 h (A)
+and 12 h (B). Memory is the risk: a run that reaches the cap ends `crashed`, and the label count of the first exact
+calls grew with their time. When both end, step 8 with `runs/dataset-long` (the logs too), into
+`benchmark-results/colgen/home-server/dataset-2026-12/dataset-long/`.
 
 ## Things that can go wrong
 
