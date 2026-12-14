@@ -186,8 +186,8 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   `tier1_table.py`, commit as `dataset-long/`), the answer on `Q-162`, then tier 2's matrices.
 - **The reviews of #143, #144, #150 (`T-1.45`, 2026-12-14, `D-649`-`D-657`):** pamun1's comments summarized and
   decided with the user; plan in `review-143-144-150.md` (#143 one commit, #144 rebased then 11, #150 5, then #152-#154,
-  the runner, the replies). #143's commit pushed (`5fb15894e`); #144 rebased onto it, renamed (`7282ec0ac`), commit 1
-  `f03c1d405`, commit 2 uncommitted in `../rcspp-dev`. **Next:** the user's review of #144's commit 2.
+  the runner, the replies). #143: `5fb15894e`, `7744d2fb5` pushed; #144 rebased onto it, commits R,
+  1, 2 in, 3 (HiGHS retries) uncommitted in `../rcspp-dev`. **Next:** the user's review of #144's commit 3.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);
