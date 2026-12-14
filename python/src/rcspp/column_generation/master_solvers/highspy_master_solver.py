@@ -107,11 +107,14 @@ class HighspyMasterSolver(MasterSolver):
       to continuous before running again.
     - **The solves:** what an LP solve and the integer solve do to the model (the generated
       columns' types, the options), :meth:`solve` and :meth:`solve_integer` say.
-    - **Status:** "infeasible or unbounded" is solved again once without presolve to tell the
-      two apart. An LP solve that ends with an error or an unknown status, or that HiGHS
-      refused to run, is solved again once from scratch on a cleared solver, within what is
-      left of its time limit (:attr:`retried_solves` counts them): a warm-started dual simplex
-      can fail on large costs where a solve from scratch does not.
+    - **Retries** (``retry_solves``, on by default): "infeasible or unbounded" is solved
+      again once without presolve to tell the two apart, and the model's own ``presolve``
+      option is put back after it; to never presolve, set that option on the model. An LP
+      solve that ends with an error or an unknown status, or that HiGHS refused to run, is
+      solved again once from scratch on a cleared solver, within what is left of its time
+      limit (:attr:`retried_solves` counts them): a warm-started dual simplex can fail on
+      large costs where a solve from scratch does not. Without retries, every solve's status
+      is HiGHS's own.
     - **Ctrl-C:** HiGHS does not stop on Ctrl-C. The master solver holds it back during a
       solve, so that it never reaches a callback handler (an exception that leaves one breaks
       the model for good), and passes it to the program's handler (``KeyboardInterrupt`` by
@@ -120,12 +123,13 @@ class HighspyMasterSolver(MasterSolver):
 
     Args:
         model: The user's master, an LP.
+        retry_solves: Whether a solve that fails as above is solved again.
 
     Raises:
         ValueError: When the model has an integer, semi-continuous or semi-integer column.
     """
 
-    def __init__(self, model: highspy.Highs) -> None:
+    def __init__(self, model: highspy.Highs, retry_solves: bool = True) -> None:
         try:
             import highspy  # noqa: F401  # pyright: ignore[reportUnusedImport]
         except ImportError as error:
@@ -136,6 +140,7 @@ class HighspyMasterSolver(MasterSolver):
         super().__init__()
 
         self._model = model
+        self._retry_solves = retry_solves
 
         if self._has_integer_columns():
             raise ValueError(
@@ -261,7 +266,9 @@ class HighspyMasterSolver(MasterSolver):
         integer solve too, until the next LP solve; the user's own columns are left as they
         are. The solve sets no option: it runs under the user's, ``time_limit`` included,
         which HiGHS's MIP solver compares with a clock of its own. Set a time limit on the
-        model first: Ctrl-C waits for the end of the solve.
+        model first: Ctrl-C waits for the end of the solve. An "infeasible or unbounded"
+        answer is solved again without presolve, with the whole ``time_limit`` again, so the
+        integer solve can take up to twice it; ``retry_solves=False`` turns that off.
 
         Returns:
             The solver's status.
@@ -355,8 +362,8 @@ class HighspyMasterSolver(MasterSolver):
         return status
 
     def _run(self, integer: bool) -> SolverStatus:
-        """Runs HiGHS; an LP that failed runs again from scratch, and an "infeasible or
-        unbounded" answer without presolve."""
+        """Runs HiGHS; with retries on, an LP that failed runs again from scratch, and
+        an "infeasible or unbounded" answer without presolve."""
         import highspy
 
         outcome = self._run_once()
@@ -369,17 +376,22 @@ class HighspyMasterSolver(MasterSolver):
         # also gives one when simplex wrongly detects cycling after many rounds of added
         # columns) and a refused run are solved again the same way. The retry has what is left
         # of the solve's time limit.
-        if not integer and status in (
-            highspy.HighsModelStatus.kSolveError,
-            highspy.HighsModelStatus.kUnknown,
-            highspy.HighsModelStatus.kNotset,
+        if (
+            self._retry_solves
+            and not integer
+            and status
+            in (
+                highspy.HighsModelStatus.kSolveError,
+                highspy.HighsModelStatus.kUnknown,
+                highspy.HighsModelStatus.kNotset,
+            )
         ):
             self._retried_solves += 1
             self._model.clearSolver()
             outcome = self._run_once()
             status = outcome if outcome is not None else highspy.HighsModelStatus.kSolveError
 
-        if status == highspy.HighsModelStatus.kUnboundedOrInfeasible:
+        if self._retry_solves and status == highspy.HighsModelStatus.kUnboundedOrInfeasible:
             with _temporary_options(self._model, presolve="off"):
                 outcome = self._run_once()
 

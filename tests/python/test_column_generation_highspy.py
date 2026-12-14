@@ -480,6 +480,30 @@ def test_the_integer_solve_is_not_solved_again() -> None:
     assert calls == ["run presolve=choose"] and solver.retried_solves == 0
 
 
+def test_the_integer_solve_retries_infeasible_or_unbounded_without_presolve() -> None:
+    # The retry has the whole time limit again: the integer solve can take twice it.
+    model = script_lp_by_rows()
+    solver = HighspyMasterSolver(model)
+    calls = patch_statuses(model, highspy.HighsModelStatus.kUnboundedOrInfeasible)
+    solver.solve_integer()
+    assert calls == ["run presolve=choose", "run presolve=off"]
+
+
+@pytest.mark.parametrize(
+    ("failure", "status"),
+    [("kUnboundedOrInfeasible", SolverStatus.Other), ("kSolveError", SolverStatus.Other)],
+)
+@pytest.mark.parametrize("integer", [False, True])
+def test_without_retries_every_status_is_highs_own(
+    failure: str, status: SolverStatus, integer: bool
+) -> None:
+    model = script_lp_by_rows()
+    solver = HighspyMasterSolver(model, retry_solves=False)
+    calls = patch_statuses(model, getattr(highspy.HighsModelStatus, failure))
+    assert (solver.solve_integer() if integer else solver.solve()) == status
+    assert calls == ["run presolve=choose"] and solver.retried_solves == 0
+
+
 def cover_mip(rows: int, columns: int, rows_per_column: int) -> tuple[Any, HighspyMasterSolver]:
     """A random cover MIP: every row covered at least once by columns of
     random costs, each in `rows_per_column` rows. The columns are generated ones, made
