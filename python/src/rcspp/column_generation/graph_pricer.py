@@ -6,6 +6,7 @@
 # The pricer reads the graph's buffers and resolves its stages as ResourceGraph.solve does.
 # pyright: reportPrivateUsage=false
 
+import copy
 import math
 import operator
 import time
@@ -61,28 +62,6 @@ class PricingStage:
     algorithm: str | Algorithm = "simple"
     params: AlgorithmParams | BucketAlgorithmParams | None = None
     direction: str | SearchDirection | None = None
-
-
-def _copied(params: Any) -> Any:
-    """A copy of search parameters: their classes have no copy of their own.
-
-    Only the attributes that can be set are copied; a read-only property is computed.
-    """
-    kind = params.__class__
-    copy = kind()
-
-    for name in dir(params):
-        if name.startswith("_") or callable(getattr(params, name)):
-            continue
-
-        attribute = getattr(kind, name, None)
-
-        if isinstance(attribute, property) and attribute.fset is None:
-            continue
-
-        setattr(copy, name, getattr(params, name))
-
-    return copy
 
 
 def _algorithm_search(algorithm: Algorithm, params: Any, direction: SearchDirection) -> _Search:
@@ -284,7 +263,7 @@ class GraphPricer(Pricer):
                 status=searched.status,
                 new_columns=len(result.columns),
                 seconds=time.perf_counter() - stage_start,
-                extended_labels=searched.extended_labels,
+                number_of_extended_labels=searched.number_of_extended_labels,
                 bidirectional=searched.bidirectional,
             )
         )
@@ -303,7 +282,7 @@ class GraphPricer(Pricer):
         if isinstance(params, BucketAlgorithmParams):
             params = params._to_cpp(self._internals._full_registration_order)
 
-        params = _copied(params)
+        params = copy.copy(params)
 
         # The tabu searches refuse the default number of iterations: they log an error and
         # search nothing, so the stage would hand every call over to the next one.

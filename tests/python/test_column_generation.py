@@ -67,7 +67,7 @@ def test_the_request_is_frozen() -> None:
 
 def test_a_pricing_result() -> None:
     result = layer.PricingResult()
-    assert len(result.columns) == 0 and result.columns.starts.tolist() == [0]
+    assert len(result.columns) == 0 and result.columns.column_starts.tolist() == [0]
     assert not result.proved and result.status == layer.PricingStatus.Unknown
 
     # Each result has its own empty columns.
@@ -76,7 +76,7 @@ def test_a_pricing_result() -> None:
     result = layer.PricingResult(
         columns=one_column(5.0, 0, -1.0), status=layer.PricingStatus.Optimal
     )
-    assert result.columns.costs.tolist() == [5.0] and len(result.columns) == 1
+    assert result.columns.column_costs.tolist() == [5.0] and len(result.columns) == 1
 
 
 # MARK: The master solver
@@ -160,7 +160,7 @@ def test_a_python_pricer() -> None:
     pricer = Pricing()
     result = pricer.price(np.array([1.0]), layer.PricingRequest(reduced_cost_threshold=-1.0))
     assert result.status == layer.PricingStatus.Optimal
-    assert result.columns.costs.tolist() == [5.0]
+    assert result.columns.column_costs.tolist() == [5.0]
     assert result.columns.reduced_costs.tolist() == [-1.0]
 
 

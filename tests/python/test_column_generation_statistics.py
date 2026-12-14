@@ -318,14 +318,14 @@ def test_a_graph_pricer_gives_its_stages_and_their_counts() -> None:
         (pricer,) = info.pricers
         (stage,) = pricer.stages
         assert stage.stage == 0 and stage.new_columns == pricer.new_columns
-        assert stage.extended_labels is not None
+        assert stage.number_of_extended_labels is not None
         assert stage.bidirectional is None
 
     # The first search finds a path, so it extends labels; the last one, where no path beats
     # the threshold, may find nothing to extend once the graph is reduced.
     first = seen[0].pricers
     assert first[0].new_columns > 0
-    labels = first[0].stages[0].extended_labels
+    labels = first[0].stages[0].number_of_extended_labels
     assert labels is not None and labels > 0
 
     # The run's search is its stages' time, within the pricing's.

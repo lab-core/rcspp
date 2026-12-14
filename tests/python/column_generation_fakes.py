@@ -62,10 +62,10 @@ def make_columns(paths: Sequence[Path]) -> ColumnArrays:
         starts,
         np.array([row for row, _ in entries], dtype=np.int64),
         np.array([value for _, value in entries], dtype=np.float64),
-        path_starts=np.arange(len(paths) + 1),
-        arc_ids=np.zeros(len(paths), dtype=np.int64),
-        node_starts=np.arange(0, 2 * len(paths) + 1, 2),
-        node_ids=np.tile([0, 1], len(paths)),
+        path_arc_starts=np.arange(len(paths) + 1),
+        path_arc_ids=np.zeros(len(paths), dtype=np.int64),
+        path_node_starts=np.arange(0, 2 * len(paths) + 1, 2),
+        path_node_ids=np.tile([0, 1], len(paths)),
     )
 
 

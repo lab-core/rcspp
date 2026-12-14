@@ -50,9 +50,9 @@ class PricingStageInfo:
     new_columns: int
     #: Time of the stage's search, in seconds.
     seconds: float
-    #: Labels the search extended (:attr:`SolveResult.extended_labels`); ``None`` from a
+    #: Labels the search extended (:attr:`SolveResult.number_of_extended_labels`); ``None`` from a
     #: pricer that does not count them.
-    extended_labels: int | None = None
+    number_of_extended_labels: int | None = None
     #: A bidirectional search's half-way point and join; ``None`` from another search.
     bidirectional: BidirectionalStats | None = None
 

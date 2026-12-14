@@ -198,9 +198,9 @@ class ColumnGeneration:
         columns: list[MasterColumn] = []
 
         for pricer, first, batch in self._batches:
-            costs = batch.costs.tolist()
-            node_starts, node_ids = batch.node_starts.tolist(), batch.node_ids.tolist()
-            path_starts, arc_ids = batch.path_starts.tolist(), batch.arc_ids.tolist()
+            costs = batch.column_costs.tolist()
+            node_starts, node_ids = batch.path_node_starts.tolist(), batch.path_node_ids.tolist()
+            arc_starts, arc_ids = batch.path_arc_starts.tolist(), batch.path_arc_ids.tolist()
 
             for position, cost in enumerate(costs):
                 columns.append(
@@ -209,7 +209,7 @@ class ColumnGeneration:
                         pricer=pricer,
                         cost=cost,
                         path_node_ids=node_ids[node_starts[position] : node_starts[position + 1]],
-                        path_arc_ids=arc_ids[path_starts[position] : path_starts[position + 1]],
+                        path_arc_ids=arc_ids[arc_starts[position] : arc_starts[position + 1]],
                     )
                 )
 
@@ -482,9 +482,9 @@ class ColumnGeneration:
         if len(columns) == 0:
             return 0.0
 
-        starts = columns.starts
+        column_starts = columns.column_starts
         row_indices = columns.row_indices
-        values = columns.values
+        row_coefficients = columns.row_coefficients
         convexity = self._pricers[pricer][1]
 
         if convexity is not None:
@@ -493,12 +493,14 @@ class ColumnGeneration:
                     "ColumnGeneration: a column already has an entry in its pricer's convexity row"
                 )
 
-            starts, row_indices, values = _with_convexity_entries(
-                starts, row_indices, values, convexity
+            column_starts, row_indices, row_coefficients = _with_convexity_entries(
+                column_starts, row_indices, row_coefficients, convexity
             )
 
         adding_start = time.perf_counter()
-        first = self._solver.add_columns(columns.costs, starts, row_indices, values)
+        first = self._solver.add_columns(
+            columns.column_costs, column_starts, row_indices, row_coefficients
+        )
         adding_seconds = time.perf_counter() - adding_start
 
         self._batches.append((pricer, first, columns))
