@@ -454,20 +454,22 @@ New features are summarised, with a pointer to where they are documented.
   `MasterSolver` subclass of four methods (`add_columns`, `solve`, `duals`, `objective`).
 
   ```python
-  from rcspp.column_generation import ColumnGeneration, GraphPricer, PricingStage
+  from rcspp.column_generation import ColumnGeneration
 
   cg = ColumnGeneration(model)  # the user's highspy or gurobipy LP
-  cg.add_pricer(GraphPricer(graph, [PricingStage("greedy"), PricingStage("simple")]), convexity_row=0)
+  cg.add_graph_pricer(graph, ["greedy", "simple"], convexity_row=0)
   result = cg.run(end_with_mip=True)
   ```
 
   - **Pricers:** `GraphPricer` writes the reduced costs into a `ResourceGraph` whose arcs carry
     master rows and runs its stages, cheapest first, until one finds a path or proves none
-    exists. A stage is a `PricingStage` (an algorithm, its params, a direction) or a function
-    of the user's; a stage proves when its search's result does (`SolveResult.proven`), which
-    a heuristic does only when it tried every path. A pricer written in Python subclasses
-    `Pricer`, returns a `ColumnArrays` and decides its own proof. A pricer's convexity row (a
-    fleet size, say) gets a 1 in each of its columns, and its dual is the pricer's threshold.
+    exists. A stage is a `PricingStage` (an algorithm, its params, a direction), an algorithm's
+    name, or a function of the user's (`StageFunction`); one stage or a sequence of them
+    (`add_graph_pricer(graph, stages)` builds the pricer); a stage proves when its search's
+    result does (`SolveResult.proven`), which a heuristic does only when it tried every path.
+    A pricer written in Python subclasses `Pricer`, returns a `ColumnArrays` and decides its own
+    proof. A pricer's convexity row (a fleet size, say) gets a 1 in each of its columns, and its
+    dual is the pricer's threshold.
   - **The run** ends `Optimal` only when every pricer proved that no improving column exists;
     otherwise `NotProven`, or on a limit (`timeout_s`, `max_iterations`), an infeasible or
     unbounded master, or `on_iteration` returning `True` (`Stopped`, unless that iteration

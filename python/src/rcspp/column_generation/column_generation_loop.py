@@ -23,6 +23,8 @@ if TYPE_CHECKING:
     import highspy
 
 from .._core.graph import ColumnArrays
+from ..graph import ResourceGraph
+from .graph_pricer import GraphPricer, Stages
 from .master_solver import MasterSolver, SolverStatus
 from .master_solvers import GurobipyMasterSolver, HighspyMasterSolver
 from .params import ColumnGenerationParams
@@ -195,6 +197,30 @@ class ColumnGeneration:
 
         self._pricers.append((pricer, convexity_row))
         return len(self._pricers) - 1
+
+    def add_graph_pricer(
+        self,
+        graph: ResourceGraph,
+        stages: Stages | None = None,
+        convexity_row: int | None = None,
+    ) -> int:
+        """Adds a :class:`GraphPricer` over ``graph``: ``add_pricer(GraphPricer(graph,
+        stages), convexity_row)``.
+
+        Args:
+            graph: The pricing graph, as :class:`GraphPricer` takes it.
+            stages: An algorithm's name, a :class:`PricingStage`, a :class:`StageFunction`,
+                or a sequence of them; one ``simple`` stage by default.
+            convexity_row: As :meth:`add_pricer` takes it.
+
+        Returns:
+            The pricer's index, which :attr:`MasterColumn.pricer` gives.
+
+        Raises:
+            TypeError: As :class:`GraphPricer` and :meth:`add_pricer` raise it.
+            ValueError: As :class:`GraphPricer` raises it.
+        """
+        return self.add_pricer(GraphPricer(graph, stages), convexity_row)
 
     @property
     def columns(self) -> list[MasterColumn]:

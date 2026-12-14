@@ -456,9 +456,6 @@ def test_wrong_types_are_refused() -> None:
     with pytest.raises(TypeError, match="cost_index must be an integer"):
         GraphPricer(two_path_graph(), cost_index=0.5)  # type: ignore[arg-type]
 
-    with pytest.raises(TypeError, match="PricingStage"):
-        GraphPricer(two_path_graph(), ["simple"])  # type: ignore[list-item]
-
 
 def test_the_stages_are_one_simple_stage_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
     stage = PricingStage()
@@ -471,6 +468,48 @@ def test_the_stages_are_one_simple_stage_by_default(monkeypatch: pytest.MonkeyPa
 
     # Exact: its proof proves.
     assert result.proven and result.status == PricingStatus.Optimal
+
+
+def test_a_name_is_a_stage_with_the_defaults() -> None:
+    assert GraphPricer(two_path_graph(), "greedy").stages == (PricingStage("greedy"),)
+    pricer = GraphPricer(two_path_graph(), Algorithm.Greedy)
+    assert pricer.stages == (PricingStage(Algorithm.Greedy),)
+
+
+def test_one_stage_needs_no_list() -> None:
+    stage = PricingStage("greedy", direction="backward")
+    assert GraphPricer(two_path_graph(), stage).stages == (stage,)
+
+    def search(graph: ResourceGraph, request: StageRequest) -> SolveResult:
+        return graph.solve("simple", request.upper_bound)
+
+    assert GraphPricer(two_path_graph(), search).stages == (search,)
+
+
+def test_a_list_mixes_names_stages_and_functions(monkeypatch: pytest.MonkeyPatch) -> None:
+    def search(graph: ResourceGraph, request: StageRequest) -> SolveResult:
+        raise LookupError("the function's turn")
+
+    stage = PricingStage("simple")
+    pricer = GraphPricer(two_path_graph(), ("greedy", search, stage))
+    assert pricer.stages == (PricingStage("greedy"), search, stage)
+
+    # In turn: the name's search, which proves nothing, then the function.
+    searches = Searches(not_a_proof())
+    monkeypatch.setattr(pricer.graph, "solve", searches)
+
+    with pytest.raises(LookupError, match="^the function's turn$"):
+        pricer.price(np.array([1.0, 1.0]), threshold(-0.5))
+
+    assert searches.algorithms == [Algorithm.Greedy] and pricer.last_stage_index == 1
+
+
+def test_a_name_is_checked_when_the_pricer_is_built() -> None:
+    with pytest.raises(ValueError, match="^Unknown algorithm 'gredy'"):
+        GraphPricer(two_path_graph(), "gredy")
+
+    with pytest.raises(ValueError, match="^Unknown algorithm 'gredy'"):
+        GraphPricer(two_path_graph(), ["simple", "gredy"])
 
 
 # MARK: Stages with their own search
@@ -612,7 +651,13 @@ def test_the_next_stage_returns_what_it_finds() -> None:
 def test_a_stage_is_a_pricing_stage_or_a_function() -> None:
     not_a_stage: Any = 42
 
-    with pytest.raises(
-        TypeError, match="^GraphPricer: a stage must be a PricingStage or a function$"
-    ):
+    message = (
+        "^GraphPricer: a stage must be an algorithm's name, a PricingStage or a function, "
+        "got int$"
+    )
+
+    with pytest.raises(TypeError, match=message):
         GraphPricer(two_path_graph(), [PricingStage(), not_a_stage])
+
+    with pytest.raises(TypeError, match=message):
+        GraphPricer(two_path_graph(), not_a_stage)

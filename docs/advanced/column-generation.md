@@ -43,7 +43,7 @@ import highspy
 import numpy as np
 
 from rcspp import presets
-from rcspp.column_generation import ColumnGeneration, GraphPricer, PricingStage
+from rcspp.column_generation import ColumnGeneration
 from rcspp.graph import ResourceGraph
 
 demands = [4.0, 5.0, 6.0]
@@ -94,8 +94,7 @@ for row in range(customers):
 model.setOptionValue("time_limit", 60.0)  # for the final MIP
 
 cg = ColumnGeneration(model)
-pricer = GraphPricer(graph, [PricingStage("greedy"), PricingStage("simple")])
-cg.add_pricer(pricer, convexity_row=3)
+cg.add_graph_pricer(graph, ["greedy", "simple"], convexity_row=3)
 result = cg.run(end_with_mip=True)
 
 print(result.status, result.objective)                  # Optimal 37.5
@@ -137,20 +136,23 @@ are the negated values of the model: a maximizing model whose own value is -4 gi
 
 ### Pricers and stages
 
-`cg.add_pricer(pricer, convexity_row=None)` adds a pricer; call it once per pricing problem
-(vehicle types, depots...).  A pricer's convexity row, if any, bounds how many of its paths the
-solution uses (row 3 above): each of its columns gets a 1 in that row, and the row's dual is the
-pricer's threshold.
+`cg.add_pricer(pricer, convexity_row=None)` adds a pricer, and `cg.add_graph_pricer(graph, stages,
+convexity_row=None)` a `GraphPricer(graph, stages)`, as above; call one of them once per pricing
+problem (vehicle types, depots...).  A pricer's convexity row, if any, bounds how many of its
+paths the solution uses (row 3 above): each of its columns gets a 1 in that row, and the row's
+dual is the pricer's threshold.
 
 `GraphPricer(graph, stages)` prices a `ResourceGraph` whose arcs carry rows.  At each call it
 writes the reduced costs into the graph's cost component, then runs its stages from the first: it
 stops at the first stage that finds a path below the threshold, or whose search proves that none
-exists.  Order the stages from the cheapest to the most exact.  A stage is:
+exists.  Order the stages from the cheapest to the most exact: `stages` is one stage or a
+sequence of them, one `simple` stage by default.  A stage is:
 
 - a `PricingStage(algorithm, params, direction)`: an algorithm with the arguments of
   `ResourceGraph.solve`; a tabu stage needs a finite `params.max_iterations`;
-- or a function `stage(graph, request)` of yours, e.g. several calls of `solve`: it searches the
-  graph as the `StageRequest` asks and returns one of its `SolveResult`s.
+- an algorithm's name (`"greedy"`), for a `PricingStage` with the defaults;
+- or a function `stage(graph, request)` of yours (a `StageFunction`), e.g. several calls of
+  `solve`: it searches the graph as the `StageRequest` asks and returns one of its `SolveResult`s.
 
 A stage proves that no path below the threshold exists, beyond those it returned, when its
 search's result says so (`SolveResult.proven`).  The engine sets it for every algorithm: a search

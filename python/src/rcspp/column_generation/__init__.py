@@ -25,7 +25,7 @@ from .column_generation_loop import (
     ColumnGenerationStatus,
     MasterColumn,
 )
-from .graph_pricer import GraphPricer, PricingStage, StageRequest
+from .graph_pricer import GraphPricer, PricingStage, StageFunction, StageRequest, Stages
 from .master_solver import MasterSolver, SolverStatus
 from .master_solvers import GurobipyMasterSolver, HighspyMasterSolver
 from .params import ColumnGenerationParams
@@ -58,6 +58,8 @@ __all__ = [
     "PricingStageInfo",
     "PricingStatus",
     "SolverStatus",
+    "StageFunction",
     "StageRequest",
+    "Stages",
     "Statistics",
 ]

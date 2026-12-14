@@ -12,9 +12,9 @@ import copy
 import math
 import operator
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any, TypeAlias, cast
+from typing import Any, Protocol, TypeAlias, cast
 
 from .._core.graph import Algorithm, AlgorithmParams, SearchDirection, SolveResult
 from ..graph import BucketAlgorithmParams, ResourceGraph, _algorithm, _chosen_direction
@@ -42,10 +42,18 @@ class StageRequest:
     cost_index: int = 0
 
 
-# A stage as a function: ``search(graph, request)`` searches ``graph`` as ``request`` asks.
-# Like any stage, it proves when the result it returns does (``SolveResult.proven``), which
-# the engine sets: return a result for the graph as the pricer gave it.
-_Search: TypeAlias = Callable[[ResourceGraph, StageRequest], SolveResult]
+class StageFunction(Protocol):
+    """A stage as a function of the user's: ``stage(graph, request)`` searches ``graph``
+    as the :class:`StageRequest` asks, honoring every field, and returns a
+    :class:`SolveResult`.
+
+    Like any stage, it proves when the result it returns does (``SolveResult.proven``),
+    which the engine sets: return a result for the graph as the pricer gave it.
+    """
+
+    def __call__(self, graph: ResourceGraph, request: StageRequest, /) -> SolveResult:
+        """Searches ``graph`` as ``request`` asks."""
+        ...
 
 
 @dataclass(frozen=True)
@@ -69,7 +77,45 @@ class PricingStage:
     direction: str | SearchDirection | None = None
 
 
-def _algorithm_search(algorithm: Algorithm, params: Any, direction: SearchDirection) -> _Search:
+# The stages a pricer takes: an algorithm's name, a stage, a stage function, or a sequence of
+# them. Strings, so that the docs' mocked Algorithm is never put in a union.
+_Stage: TypeAlias = "str | Algorithm | PricingStage | StageFunction"
+Stages: TypeAlias = "_Stage | Sequence[_Stage]"
+
+
+def _as_stages(stages: Stages | None, caller: str) -> tuple[PricingStage | StageFunction, ...]:
+    """The stages as a tuple: a name or an ``Algorithm`` becomes a :class:`PricingStage`, one
+    stage a tuple of one, ``None`` one ``simple`` stage."""
+    if stages is None:
+        return (PricingStage(),)
+
+    # A string is a sequence too: of letters.
+    given: list[object] = (
+        list(stages) if isinstance(stages, Sequence) and not isinstance(stages, str) else [stages]
+    )
+
+    if not given:
+        raise ValueError(f"{caller}: no stage")
+
+    resolved: list[PricingStage | StageFunction] = []
+
+    for stage in given:
+        if isinstance(stage, (str, Algorithm)):
+            resolved.append(PricingStage(stage))
+        elif isinstance(stage, PricingStage) or callable(stage):
+            resolved.append(cast(PricingStage | StageFunction, stage))
+        else:
+            raise TypeError(
+                f"{caller}: a stage must be an algorithm's name, a PricingStage or a function, "
+                f"got {type(stage).__name__}"
+            )
+
+    return tuple(resolved)
+
+
+def _algorithm_search(
+    algorithm: Algorithm, params: Any, direction: SearchDirection
+) -> StageFunction:
     """The search of an algorithm stage: ``solve`` with ``params``, its time limit capped by
     the request's."""
     timeout_s = params.timeout_s
@@ -104,26 +150,27 @@ class GraphPricer(Pricer):
     a proof, one cut short by its budget is not, and neither is a tabu search once it has
     made an arc tabu.
 
-    A stage is a :class:`PricingStage`, or a function of the user's, e.g. several calls of
-    ``solve``: ``stage(graph, request)`` searches ``graph`` as the :class:`StageRequest`
-    asks, honoring every field, and returns a :class:`SolveResult`, whose ``proven`` is the
-    stage's proof. Return a result for the graph as the pricer gave it: a search on a graph
-    changed by the function proves nothing about the pricer's. To decide the proof yourself,
-    write a :class:`Pricer` subclass: its :attr:`PricingResult.proven` is yours to set.
+    A stage is a :class:`PricingStage`, an algorithm's name for one with the defaults, or a
+    :class:`StageFunction` of the user's, e.g. several calls of ``solve``: ``stage(graph,
+    request)`` searches ``graph`` as the :class:`StageRequest` asks, honoring every field,
+    and returns a :class:`SolveResult`, whose ``proven`` is the stage's proof. Return a
+    result for the graph as the pricer gave it: a search on a graph changed by the function
+    proves nothing about the pricer's. To decide the proof yourself, write a :class:`Pricer`
+    subclass: its :attr:`PricingResult.proven` is yours to set.
 
     The pricer keeps the graph alive; do not solve the graph elsewhere during a run.
 
     Args:
         graph: The pricing graph; its first resource is the real cost.
-        stages: The stages, from the cheapest to the most exact; one ``simple`` stage by
-            default.
+        stages: The stages, from the cheapest to the most exact: one stage, or a sequence of
+            them (``["greedy", "simple"]``); one ``simple`` stage by default.
         cost_index: The cost component that holds the reduced costs.
         preprocess: Whether each search reduces the graph first.
 
     Raises:
         TypeError: When ``graph`` is not a :class:`~rcspp.graph.ResourceGraph`, a stage is
-            neither a :class:`PricingStage` nor callable, or ``cost_index`` is not an
-            integer.
+            neither a name, a :class:`PricingStage` nor callable, or ``cost_index`` is not
+            an integer.
         ValueError: For a negative ``cost_index``, no stage, a stage whose algorithm or
             direction the graph refuses, or a ``tabu`` stage without a finite
             ``params.max_iterations``.
@@ -132,7 +179,7 @@ class GraphPricer(Pricer):
     def __init__(
         self,
         graph: ResourceGraph,
-        stages: Sequence[PricingStage | _Search] | None = None,
+        stages: Stages | None = None,
         cost_index: int = 0,
         preprocess: bool = True,
     ) -> None:
@@ -147,13 +194,7 @@ class GraphPricer(Pricer):
         if cost_index < 0:
             raise ValueError(f"GraphPricer: cost_index must be non-negative, got {cost_index}")
 
-        given: list[object] = list(stages) if stages is not None else [PricingStage()]
-
-        if not given:
-            raise ValueError("GraphPricer: no stage")
-
-        if not all(isinstance(stage, PricingStage) or callable(stage) for stage in given):
-            raise TypeError("GraphPricer: a stage must be a PricingStage or a function")
+        resolved = _as_stages(stages, "GraphPricer")
 
         # The graph's internals are not annotated.
         self._internals = cast(Any, graph)
@@ -163,7 +204,7 @@ class GraphPricer(Pricer):
         self._graph = graph
         self._cost_index = cost_index
         self._preprocess = preprocess
-        self._stages = tuple(cast(list[PricingStage | _Search], given))
+        self._stages = resolved
         self._searches = [self._resolved(stage) for stage in self._stages]
         self._last_stage_index: int | None = None
 
@@ -173,8 +214,9 @@ class GraphPricer(Pricer):
         return self._graph
 
     @property
-    def stages(self) -> tuple[PricingStage | _Search, ...]:
-        """The stages, from the cheapest to the most exact."""
+    def stages(self) -> tuple[PricingStage | StageFunction, ...]:
+        """The stages, from the cheapest to the most exact; a name given for one is a
+        :class:`PricingStage`."""
         return self._stages
 
     @property
@@ -237,7 +279,7 @@ class GraphPricer(Pricer):
     def _search(
         self,
         index: int,
-        search: _Search,
+        search: StageFunction,
         request: PricingRequest,
         start: float,
         stage_infos: list[PricingStageInfo],
@@ -274,7 +316,7 @@ class GraphPricer(Pricer):
         )
         return result
 
-    def _resolved(self, stage: PricingStage | _Search) -> _Search:
+    def _resolved(self, stage: PricingStage | StageFunction) -> StageFunction:
         """The stage as a search: the user's function, or its algorithm's (as
         ``ResourceGraph.solve`` resolves it)."""
         # The user's function, its answer checked by _search.

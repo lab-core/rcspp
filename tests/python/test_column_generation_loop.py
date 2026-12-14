@@ -904,7 +904,8 @@ def two_path_graph() -> ResourceGraph:
     return graph
 
 
-def test_column_generation_from_scratch_with_a_graph_pricer() -> None:
+@pytest.mark.parametrize("given", ["pricer", "graph", "graph and stages"])
+def test_column_generation_from_scratch_with_a_graph_pricer(given: str) -> None:
     # Rows "cover row 0 >= 1" and "cover row 1 >= 1", each covered at first by a variable of the
     # user's model, which the master does not see.
     solver = ScriptedMasterSolver()
@@ -920,7 +921,15 @@ def test_column_generation_from_scratch_with_a_graph_pricer() -> None:
         return SolverStatus.Optimal
 
     solver.on_solve = solve
-    cg.add_pricer(GraphPricer(two_path_graph()))
+
+    # A GraphPricer, or the graph add_graph_pricer makes one of.
+    if given == "pricer":
+        assert cg.add_pricer(GraphPricer(two_path_graph())) == 0
+    elif given == "graph":
+        assert cg.add_graph_pricer(two_path_graph()) == 0
+    else:
+        assert cg.add_graph_pricer(two_path_graph(), ["simple"]) == 0
+
     result = cg.run()
 
     # A first (it dominates B while both rows are covered at the start cost), then B, then the
@@ -976,6 +985,15 @@ def test_bad_pricers_and_convexity_rows_are_refused() -> None:
 
     with pytest.raises(TypeError, match="must be an integer"):
         loop.add_pricer(ScriptedPricer(), 0.0)  # pyright: ignore[reportArgumentType]
+
+    # A graph pricer's stages and row are checked as GraphPricer and add_pricer check them.
+    with pytest.raises(ValueError, match="^Unknown algorithm 'gredy'"):
+        loop.add_graph_pricer(two_path_graph(), "gredy")
+
+    float_row: Any = 0.0
+
+    with pytest.raises(TypeError, match="must be an integer"):
+        loop.add_graph_pricer(two_path_graph(), convexity_row=float_row)
 
     # A numpy integer is one.
     numpy_row: Any = np.int64(0)
