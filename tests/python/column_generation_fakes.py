@@ -71,7 +71,7 @@ def make_columns(paths: Sequence[Path]) -> ColumnArrays:
 
 def proven_none() -> PricingResult:
     """No column, and a proof that none is missing."""
-    return PricingResult(proved=True, status=PricingStatus.Optimal)
+    return PricingResult(proven=True, status=PricingStatus.Optimal)
 
 
 class ReceivedColumn(NamedTuple):

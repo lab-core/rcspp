@@ -471,10 +471,12 @@ class ColumnGeneration:
             if wants_info:
                 pricers.append(_pricer_info(priced, convexity_dual, seconds))
 
-            proven = proven and priced.proved
-
             new_columns += len(priced.columns)
             adding_seconds += self._add_columns(index, priced.columns)
+
+            # A pricer that leaves its proof to its columns, checked above, proves as they say.
+            proves = priced.proven if priced.proven is not None else priced.columns.proven
+            proven = proven and proves
 
         return new_columns, proven, tuple(pricers), pricing_seconds, search_seconds, adding_seconds
 
@@ -566,12 +568,15 @@ def _with_convexity_entries(
 
 def _pricer_info(priced: PricingResult, convexity_dual: float, seconds: float) -> PricerInfo:
     """What a pricer did, from its answer."""
-    # With columns, the best reduced cost of the call is that of the best column.
+    # With columns, the best reduced cost of the call is that of the best column; a pricer's
+    # best_reduced_cost may be another number, a bound over the paths it did not return.
     columns = priced.columns
     return PricerInfo(
         status=priced.status,
         new_columns=len(columns),
-        min_reduced_cost=(columns.best_reduced_cost - convexity_dual if len(columns) > 0 else None),
+        min_reduced_cost=(
+            float(columns.reduced_costs.min()) - convexity_dual if len(columns) > 0 else None
+        ),
         seconds=seconds,
         stages=priced.stages,
     )

@@ -68,7 +68,8 @@ def test_the_request_is_frozen() -> None:
 def test_a_pricing_result() -> None:
     result = layer.PricingResult()
     assert len(result.columns) == 0 and result.columns.column_starts.tolist() == [0]
-    assert not result.proved and result.status == layer.PricingStatus.Unknown
+    assert result.proven is None and not result.columns.proven
+    assert result.status == layer.PricingStatus.Unknown
 
     # Each result has its own empty columns.
     assert layer.PricingResult().columns is not result.columns

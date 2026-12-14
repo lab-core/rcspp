@@ -205,18 +205,18 @@ def test_the_iteration_hook_can_stop_the_run() -> None:
 
 
 @pytest.mark.parametrize(
-    ("proved", "status"),
+    ("proves", "status"),
     [(True, ColumnGenerationStatus.Optimal), (False, ColumnGenerationStatus.Stopped)],
 )
 def test_the_hook_stopping_the_iteration_without_columns_keeps_its_proof(
-    proved: bool, status: ColumnGenerationStatus
+    proves: bool, status: ColumnGenerationStatus
 ) -> None:
     # The second iteration finds no column, and proves it or not; the hook stops it.
     toy = CoverOneRow()
 
     def respond(duals: FloatArray, request: PricingRequest) -> PricingResult:
         result = toy.pricer.respond_with_path(duals, request)
-        result.proved = result.proved and proved
+        result.proven = result.proven and proves
         return result
 
     toy.pricer.respond = respond
@@ -446,19 +446,19 @@ def test_a_second_run_continues_from_the_columns_it_has() -> None:
 # MARK: What proves convergence
 
 
-def test_proved_decides_whatever_the_status() -> None:
+def test_proven_decides_whatever_the_status() -> None:
     assert run_with_answer(proven_none()).status == ColumnGenerationStatus.Optimal
 
     for status in PricingStatus:
-        result = run_with_answer(PricingResult(proved=True, status=status))
+        result = run_with_answer(PricingResult(proven=True, status=status))
         assert result.status == ColumnGenerationStatus.Optimal
 
 
 @pytest.mark.parametrize(
     "answer",
     [
-        PricingResult(proved=True, status=PricingStatus.Infeasible),
-        PricingResult(proved=True, status=PricingStatus.NotApplicable),
+        PricingResult(proven=True, status=PricingStatus.Infeasible),
+        PricingResult(proven=True, status=PricingStatus.NotApplicable),
     ],
 )
 def test_a_second_pricer_without_a_path_does_not_block_the_proof(answer: PricingResult) -> None:
@@ -473,9 +473,37 @@ def test_a_second_pricer_without_a_path_does_not_block_the_proof(answer: Pricing
     "answer",
     [PricingResult(status=status) for status in PricingStatus] + [PricingResult()],
 )
-def test_a_status_without_proved_proves_nothing(answer: PricingResult) -> None:
+def test_a_status_without_proven_proves_nothing(answer: PricingResult) -> None:
     result = run_with_answer(answer)
     assert result.status == ColumnGenerationStatus.NotProven
+
+
+def proven_columns(proven: bool) -> ColumnArrays:
+    """No column, and the columns' own flag."""
+    return ColumnArrays([], [], [0], [], [], proven=proven)
+
+
+@pytest.mark.parametrize(
+    ("answer", "status"),
+    [
+        # Left at None, the result proves as its columns say.
+        (PricingResult(columns=proven_columns(True)), ColumnGenerationStatus.Optimal),
+        (PricingResult(columns=proven_columns(False)), ColumnGenerationStatus.NotProven),
+        # Set, it overrides them, either way.
+        (
+            PricingResult(columns=proven_columns(True), proven=False),
+            ColumnGenerationStatus.NotProven,
+        ),
+        (
+            PricingResult(columns=proven_columns(False), proven=True),
+            ColumnGenerationStatus.Optimal,
+        ),
+    ],
+)
+def test_the_columns_prove_unless_the_result_says_otherwise(
+    answer: PricingResult, status: ColumnGenerationStatus
+) -> None:
+    assert run_with_answer(answer).status == status
 
 
 def test_every_pricer_is_priced_and_all_must_prove() -> None:

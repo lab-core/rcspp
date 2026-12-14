@@ -24,7 +24,7 @@ from column_generation_fakes import (  # noqa: E402
     proven_none,
 )
 
-from rcspp._core.graph import AlgorithmStatus  # noqa: E402
+from rcspp._core.graph import AlgorithmStatus, ColumnArrays  # noqa: E402
 from rcspp.column_generation import (  # noqa: E402
     ColumnGeneration,
     ColumnGenerationParams,
@@ -204,6 +204,33 @@ def test_each_pricer_says_what_it_did() -> None:
     assert first[0].stages == ()
     assert second[0].new_columns == 0
     assert second[0].min_reduced_cost is None
+
+
+def test_the_best_reduced_cost_is_that_of_the_columns_returned() -> None:
+    # A pricer's best_reduced_cost may be another number, a bound over the paths it did not
+    # return: the statistics read the columns' reduced costs.
+    toy = Toy()
+
+    def respond(duals: FloatArray, request: PricingRequest) -> PricingResult:
+        result = Toy.respond(duals, request)
+        found = result.columns
+
+        if len(found) > 0:
+            result.columns = ColumnArrays(
+                found.column_costs,
+                found.reduced_costs,
+                found.column_starts,
+                found.row_indices,
+                found.row_coefficients,
+                best_reduced_cost=-500.0,
+            )
+
+        return result
+
+    toy.pricer.respond = respond
+    seen: list[IterationInfo] = []
+    toy.loop(ColumnGenerationParams(on_iteration=seen.append)).run()
+    assert seen[0].pricers[0].min_reduced_cost == PATH_COST - START_COST - CONVEXITY_DUAL
 
 
 def test_the_duals_are_the_ones_priced_and_a_copy() -> None:

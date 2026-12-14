@@ -411,7 +411,7 @@ class OwnProof(Pricer):
         self.graph.update_reduced_costs(duals, 0)
         searched = self.graph.solve("simple", request.reduced_cost_threshold)
         columns = searched.column_arrays(request.reduced_cost_threshold)
-        return PricingResult(columns=columns, proved=self.proves)
+        return PricingResult(columns=columns, proven=self.proves)
 
 
 @pytest.mark.parametrize(

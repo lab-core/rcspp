@@ -109,7 +109,7 @@ class GraphPricer(Pricer):
     asks, honoring every field, and returns a :class:`SolveResult`, whose ``proven`` is the
     stage's proof. Return a result for the graph as the pricer gave it: a search on a graph
     changed by the function proves nothing about the pricer's. To decide the proof yourself,
-    write a :class:`Pricer` subclass: its :attr:`PricingResult.proved` is yours to set.
+    write a :class:`Pricer` subclass: its :attr:`PricingResult.proven` is yours to set.
 
     The pricer keeps the graph alive; do not solve the graph elsewhere during a run.
 
@@ -192,7 +192,7 @@ class GraphPricer(Pricer):
 
         Returns:
             The paths below the threshold as columns, each with its original cost, rows and
-            path. ``proved`` when the last stage's search is a proof, the status then
+            path. ``proven`` when the last stage's search is a proof, the status then
             ``Optimal``, and ``SolverLimit`` otherwise. One :class:`PricingStageInfo` per
             stage run.
 
@@ -228,7 +228,7 @@ class GraphPricer(Pricer):
             result = self._search(index, self._searches[index], request, start, stage_infos)
             out_of_time = time.perf_counter() - start >= request.timeout_s
 
-            if index == last or len(result.columns) > 0 or result.proved or out_of_time:
+            if index == last or len(result.columns) > 0 or result.proven or out_of_time:
                 result.stages = tuple(stage_infos)
                 return result
 
@@ -314,6 +314,6 @@ def _to_pricing_result(searched: SolveResult, threshold: float) -> PricingResult
     (``searched.proven``)."""
     return PricingResult(
         columns=searched.column_arrays(threshold),
-        proved=searched.proven,
+        proven=searched.proven,
         status=PricingStatus.Optimal if searched.proven else PricingStatus.SolverLimit,
     )

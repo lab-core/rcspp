@@ -15,7 +15,7 @@ from .types import FloatArray
 
 
 class PricingStatus(Enum):
-    """How a pricing call ended, for the statistics: :attr:`PricingResult.proved`, not
+    """How a pricing call ended, for the statistics: :attr:`PricingResult.proven`, not
     the status, says whether the call proved that no improving column exists."""
 
     #: The search finished: no column better than those returned exists.
@@ -71,13 +71,15 @@ class PricingResult:
     #: The new columns: a graph search's ``SolveResult.column_arrays(threshold)``, or a
     #: :class:`ColumnArrays` built from numpy arrays.
     columns: ColumnArrays = field(default_factory=_no_columns)
-    #: Whether no column below the request's threshold exists beyond those returned. The
-    #: loop adds the columns and solves the master again; when no pricer returns a column,
-    #: the run is optimal only if every pricer proved it, and ends ``NotProven`` otherwise
-    #: (``TimeLimit`` when its time is up). A :class:`~rcspp.column_generation.GraphPricer`
-    #: stage proves when its search's ``SolveResult.proven`` does. Only this field counts:
-    #: the ``proven`` of a :class:`ColumnArrays` is information, which the loop never reads.
-    proved: bool = False
+    #: Whether no column below the request's threshold exists beyond those returned;
+    #: ``None`` (the default) for the columns' own flag, ``columns.proven``, which a graph
+    #: search's ``column_arrays`` sets from the search. Set it to give the proof a rule of
+    #: your own without building the columns again. The loop adds the columns and solves the
+    #: master again; when no pricer returns a column, the run is optimal only if every
+    #: pricer proved it, and ends ``NotProven`` otherwise (``TimeLimit`` when its time is
+    #: up). A :class:`~rcspp.column_generation.GraphPricer` stage proves when its search's
+    #: ``SolveResult.proven`` does.
+    proven: bool | None = None
     #: How the call ended, for the statistics.
     status: PricingStatus = PricingStatus.Unknown
     #: The stages the call ran, in order, the last one the stage it ended with; empty from a
@@ -103,5 +105,5 @@ class Pricer(ABC):
 
         Returns:
             The columns found, whether no other column below the threshold exists
-            (:attr:`PricingResult.proved`), the status and the stages run.
+            (:attr:`PricingResult.proven`), the status and the stages run.
         """

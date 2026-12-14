@@ -230,11 +230,12 @@ in place of the model.
 
 A pricer of your own subclasses `Pricer`: `price(duals, request)` returns a `PricingResult` with
 its columns as a `ColumnArrays` (built from numpy arrays: `ColumnArrays(column_costs, reduced_costs,
-column_starts, row_indices, row_coefficients)`) and `proved=True` when it proves that no column below
-`request.reduced_cost_threshold` exists beyond those returned.  Only `PricingResult.proved`
-counts: `ColumnArrays(proven=...)` is information, which the loop never reads.  The reduced costs
-leave out the convexity dual, which the threshold already holds.  It can still search a graph with the engine,
-and give the proof its own rule:
+column_starts, row_indices, row_coefficients, proven=...)`).  `proven=True` says that no column
+below `request.reduced_cost_threshold` exists beyond those returned; the columns of a graph search
+(`SolveResult.column_arrays`) carry the search's own.  `PricingResult(proven=...)` overrides the
+columns' flag, without building them again; left at `None`, the columns' flag counts.  The reduced
+costs leave out the convexity dual, which the threshold already holds.  A pricer can still search a
+graph with the engine, and give the proof its own rule:
 
 ```python
 from rcspp.column_generation import Pricer, PricingRequest, PricingResult
@@ -248,7 +249,7 @@ class MyPricer(Pricer):
         self.graph.update_reduced_costs(duals, 0)
         searched = self.graph.solve("simple", request.reduced_cost_threshold)
         columns = searched.column_arrays(request.reduced_cost_threshold)
-        return PricingResult(columns=columns, proved=searched.proven and my_own_rule())
+        return PricingResult(columns=columns, proven=searched.proven and my_own_rule())
 ```
 
 ---

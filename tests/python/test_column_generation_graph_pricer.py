@@ -121,7 +121,7 @@ def test_returns_the_paths_below_the_threshold_as_columns() -> None:
     # Reduced costs: A 3 - 10 = -7, B 5 - 0 = 5.
     result = pricer.price(np.array([10.0, 0.0]), threshold(0.0))
 
-    assert result.proved and result.status == PricingStatus.Optimal
+    assert result.proven and result.status == PricingStatus.Optimal
     columns = result.columns
     assert len(columns) == 1
     assert columns.reduced_costs.tolist() == [-7.0]
@@ -135,7 +135,7 @@ def test_nothing_below_the_threshold_is_a_proof() -> None:
     pricer = GraphPricer(two_path_graph())
     result = pricer.price(np.array([1.0, 1.0]), threshold(-0.5))
 
-    assert result.proved and result.status == PricingStatus.Optimal
+    assert result.proven and result.status == PricingStatus.Optimal
     assert len(result.columns) == 0
 
 
@@ -157,13 +157,13 @@ def test_a_stage_that_finds_columns_stops_the_call_and_proves_only_if_its_search
     stages = [budgeted("dominance_dive", 2), PricingStage("simple")]
     result = GraphPricer(two_path_graph(), stages).price(np.array([10.0, 0.0]), threshold(0.0))
     assert len(result.columns) == 1
-    assert not result.proved and result.status == PricingStatus.SolverLimit
+    assert not result.proven and result.status == PricingStatus.SolverLimit
 
     # A dive that tried every path: a proof, as the engine says.
     stages = [PricingStage("greedy"), PricingStage("simple")]
     result = GraphPricer(two_path_graph(), stages).price(np.array([10.0, 0.0]), threshold(0.0))
     assert len(result.columns) == 1
-    assert result.proved and result.status == PricingStatus.Optimal
+    assert result.proven and result.status == PricingStatus.Optimal
 
 
 def test_a_stage_that_finds_nothing_without_a_proof_hands_over_to_the_next() -> None:
@@ -173,7 +173,7 @@ def test_a_stage_that_finds_nothing_without_a_proof_hands_over_to_the_next() -> 
     # The greedy stage ran out of labels; the simple one found the column, and proves it.
     assert pricer.last_stage_index == 1
     assert len(result.columns) == 1
-    assert result.proved and result.status == PricingStatus.Optimal
+    assert result.proven and result.status == PricingStatus.Optimal
 
 
 def test_a_dive_that_tries_every_path_proves_and_ends_the_call() -> None:
@@ -181,7 +181,7 @@ def test_a_dive_that_tries_every_path_proves_and_ends_the_call() -> None:
     result = pricer.price(np.array([1.0, 1.0]), threshold(-0.5))
 
     assert pricer.last_stage_index == 0
-    assert result.proved and result.status == PricingStatus.Optimal
+    assert result.proven and result.status == PricingStatus.Optimal
 
 
 def test_every_call_starts_from_the_first_stage(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -202,7 +202,7 @@ def test_a_stage_that_proves_ends_the_call(monkeypatch: pytest.MonkeyPatch) -> N
     result = pricer.price(np.array([1.0, 1.0]), threshold(-0.5))
 
     assert searches.algorithms == [Algorithm.Simple]
-    assert result.proved and result.status == PricingStatus.Optimal
+    assert result.proven and result.status == PricingStatus.Optimal
 
 
 def test_a_bucket_stage_and_its_params() -> None:
@@ -241,7 +241,7 @@ def test_a_search_that_is_not_a_proof_proves_nothing(monkeypatch: pytest.MonkeyP
         )
         monkeypatch.setattr(pricer.graph, "solve", Searches(answer))
         result = pricer.price(np.array([1.0, 1.0]), threshold(-0.5))
-        assert not result.proved and result.status == PricingStatus.SolverLimit
+        assert not result.proven and result.status == PricingStatus.SolverLimit
 
 
 def test_a_path_at_the_threshold_is_not_a_column() -> None:
@@ -329,7 +329,7 @@ def test_a_call_out_of_time_does_not_run_the_next_stage(monkeypatch: pytest.Monk
 
 def test_a_real_search_with_no_time_left_proves_nothing() -> None:
     result = GraphPricer(two_path_graph()).price(np.array([1.0, 1.0]), threshold(-0.5, 0.0))
-    assert not result.proved and result.status == PricingStatus.SolverLimit
+    assert not result.proven and result.status == PricingStatus.SolverLimit
 
 
 def test_the_params_are_copied_when_the_pricer_is_built(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -470,7 +470,7 @@ def test_the_stages_are_one_simple_stage_by_default(monkeypatch: pytest.MonkeyPa
     assert searches.algorithms == [Algorithm.Simple]
 
     # Exact: its proof proves.
-    assert result.proved and result.status == PricingStatus.Optimal
+    assert result.proven and result.status == PricingStatus.Optimal
 
 
 # MARK: Stages with their own search
@@ -493,7 +493,7 @@ def test_a_function_stage_is_asked_what_the_call_asks() -> None:
     result = pricer.price(np.array([10.0, 0.0]), threshold(-1.0, timeout_s=5.0))
 
     assert result.columns.column_costs.tolist() == [COST_A]
-    assert result.proved and result.status == PricingStatus.Optimal
+    assert result.proven and result.status == PricingStatus.Optimal
     (request,) = requests
     assert request.upper_bound == -1.0 and 0.0 < request.timeout_s <= 5.0
     assert not request.preprocess and request.cost_index == 0
@@ -503,7 +503,7 @@ def test_a_tabu_stage_proves_nothing_once_it_made_an_arc_tabu() -> None:
     # Both paths improve: the tabu search finds them, and each makes arcs tabu.
     result = GraphPricer(two_path_graph(), [budgeted("tabu", 100)]).price(np.array([10.0, 10.0]))
     assert len(result.columns) == 2
-    assert not result.proved and result.status == PricingStatus.SolverLimit
+    assert not result.proven and result.status == PricingStatus.SolverLimit
 
 
 def test_a_function_stage_proves_what_its_result_proves() -> None:
@@ -514,10 +514,10 @@ def test_a_function_stage_proves_what_its_result_proves() -> None:
         return SolveResult()  # not a proof
 
     # Nothing found, by a search that is a proof.
-    assert GraphPricer(two_path_graph(), [search]).price(np.array([1.0, 1.0])).proved
+    assert GraphPricer(two_path_graph(), [search]).price(np.array([1.0, 1.0])).proven
 
     result = GraphPricer(two_path_graph(), [nothing]).price(np.array([1.0, 1.0]))
-    assert not result.proved and result.status == PricingStatus.SolverLimit
+    assert not result.proven and result.status == PricingStatus.SolverLimit
 
 
 def test_the_paths_a_search_returns_at_the_threshold_are_not_columns() -> None:
@@ -535,7 +535,7 @@ def test_the_paths_a_search_returns_at_the_threshold_are_not_columns() -> None:
 
     assert found == [-2.0]
     assert len(result.columns) == 0
-    assert result.proved and result.status == PricingStatus.Optimal
+    assert result.proven and result.status == PricingStatus.Optimal
 
 
 def test_a_function_stage_that_returns_something_else_is_refused() -> None:
@@ -602,7 +602,7 @@ def test_the_next_stage_returns_what_it_finds() -> None:
     result = pricer.price(np.array([10.0, 0.0]), threshold(-0.5))
 
     assert result.columns.column_costs.tolist() == [COST_A]
-    assert result.proved and result.status == PricingStatus.Optimal
+    assert result.proven and result.status == PricingStatus.Optimal
 
     # The default options reach the stage.
     (request,) = requests
