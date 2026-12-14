@@ -481,9 +481,9 @@ New features are summarised, with a pointer to where they are documented.
     (columns, and the time of the loop, of the master solver's LP solves and of its adding the
     columns, of the pricers and of their searches, and of the final MIP, which the loop's time
     leaves out); `cg.columns`, each generated column's index in the model (`column_id`), its
-    pricer, cost and path; `on_iteration` and a log
-    (`log_frequency`) that see each iteration's times, columns, duals and what each pricer and
-    stage did.
+    pricer, cost and path, and `cg.column_arrays()`, all of them as arrays; `cg.master_solver`;
+    `on_iteration` and a log (`log_frequency`) that see each iteration's times, columns, duals
+    and what each pricer and stage did.
   - **The master solvers** keep the model an LP (integer variables are refused, and an LP solve
     raises `ValueError` on a variable marked integer since: mark them after the last run), set
     only the time limit of each LP solve and put the user's back, take maximizing models, and

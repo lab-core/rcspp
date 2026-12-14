@@ -370,7 +370,8 @@ class ColumnGeneration:
 
         Its :meth:`~MasterSolver.duals` are those of the last LP solve as the pricers saw
         them (negated for a maximizing model); after a run that added columns since, or after
-        the final MIP, they may raise, as :meth:`MasterSolver.duals` allows.
+        the final MIP, they may raise, as :meth:`MasterSolver.duals` allows. It is for
+        reading: columns added through it are not in :attr:`columns`.
         """
         return self._master_solver
 

@@ -7,8 +7,7 @@ Pricing runs rcspp's C++ search; the master's LP is solved through ``highspy`` o
 A :class:`HighspyMasterSolver` and a :class:`GurobipyMasterSolver` work on the user's ``highspy``
 or ``gurobipy`` model itself; each imports its LP solver's package when it is used, so that
 importing this package does not load it. The API is written for Python: abstract base classes,
-properties and frozen option records. It has the classes and calls of the C++ column generation
-example (``examples/column_generation``), and imports nothing of it.
+properties and frozen option records.
 
 A master solver or a pricer written in Python is a subclass of :class:`MasterSolver` or
 :class:`Pricer`. A :class:`GraphPricer` prices a :class:`~rcspp.graph.ResourceGraph`, and a

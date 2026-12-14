@@ -191,6 +191,8 @@ class GurobipyMasterSolver(MasterSolver):
                 "running again"
             )
 
+        # With the model's log on, Gurobi logs a "Set parameter" line for each of these
+        # parameters, set and put back: up to four lines per solve, among its own.
         with _temporary_parameters(self._model, TimeLimit=max(0.0, timeout_s)):
             # After columns are added the last basis stays primal feasible, so primal simplex
             # resumes from it; a method the user chose is kept.
