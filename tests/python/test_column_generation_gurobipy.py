@@ -268,6 +268,11 @@ def test_the_loop_takes_the_model_as_is() -> None:
     assert result.status == layer.ColumnGenerationStatus.Optimal
     assert result.objective == pytest.approx(3.75, abs=TOLERANCE)
 
+    # The master solver built over it, with the last LP's duals.
+    solver = loop.master_solver
+    assert isinstance(solver, layer.GurobipyMasterSolver) and solver.model is model
+    assert solver.duals().tolist() == pytest.approx([row.Pi for row in rows], abs=TOLERANCE)
+
 
 def test_a_maximizing_model_is_seen_as_a_minimization() -> None:
     model = new_model()

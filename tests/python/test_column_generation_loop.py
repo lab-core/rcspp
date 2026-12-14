@@ -434,6 +434,15 @@ def test_the_loop_keeps_the_params_it_was_given() -> None:
     assert toy.pricer.requests[0].reduced_cost_threshold == -1e-4
 
 
+def test_the_master_solver_given_is_the_loops() -> None:
+    toy = CoverOneRow()
+    loop = toy.loop()
+    assert loop.master_solver is toy.solver
+
+    with pytest.raises(AttributeError):
+        loop.master_solver = toy.solver  # type: ignore[misc]
+
+
 def test_a_second_run_continues_from_the_columns_it_has() -> None:
     toy = CoverOneRow()
     loop = toy.loop()

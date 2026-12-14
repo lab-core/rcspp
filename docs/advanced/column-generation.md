@@ -122,7 +122,9 @@ through `HighspyMasterSolver` or `GurobipyMasterSolver` (`pip install rcspp[high
 - **The options are yours**: an LP solve sets only its time limit, and puts yours back after it.
   Gurobi's LP solves use primal simplex while `Method` is automatic.
 - **After the run**, the model holds the generated columns: continuous, or integer when the
-  final MIP came last.
+  final MIP came last.  `cg.master_solver` is the master solver built over it: its
+  `duals()` are the last LP's as the pricers saw them, and HiGHS's counts its
+  `number_of_retried_solves`.
 - **Ctrl-C** ends the run with `KeyboardInterrupt`.  Under HiGHS it waits for the end of the
   current solve.
 

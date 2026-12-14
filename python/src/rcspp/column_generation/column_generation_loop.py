@@ -156,7 +156,7 @@ class ColumnGeneration:
         if not isinstance(cast(object, params), ColumnGenerationParams):
             raise TypeError("ColumnGeneration: expected ColumnGenerationParams")
 
-        self._solver = _master_solver(model)
+        self._master_solver = _as_master_solver(model)
         self._params = params
 
         # Each pricer and its convexity row.
@@ -273,10 +273,10 @@ class ColumnGeneration:
                 :class:`SolverStatus`.
         """
         # Checked first: an error after a long loop would waste it.
-        if end_with_mip and type(self._solver).solve_integer is MasterSolver.solve_integer:
+        if end_with_mip and type(self._master_solver).solve_integer is MasterSolver.solve_integer:
             raise NotImplementedError(
                 f"ColumnGeneration.run: end_with_mip=True needs an integer solve, and "
-                f"{type(self._solver).__name__} does not override MasterSolver.solve_integer"
+                f"{type(self._master_solver).__name__} does not override MasterSolver.solve_integer"
             )
 
         start = time.perf_counter()
@@ -295,10 +295,10 @@ class ColumnGeneration:
             _log_final_mip_start(self._number_of_columns)
 
         final_mip_start = time.perf_counter()
-        final_mip_status = _checked(self._solver.solve_integer(), "solve_integer")
+        final_mip_status = _checked(self._master_solver.solve_integer(), "solve_integer")
 
         # A solve stopped by its time limit usually has a solution too; +inf means none.
-        value = self._solver.objective()
+        value = self._master_solver.objective()
         final_mip_objective = value if math.isfinite(value) else None
         final_mip_seconds = time.perf_counter() - final_mip_start
 
@@ -320,11 +320,23 @@ class ColumnGeneration:
         """The options."""
         return self._params
 
+    @property
+    def master_solver(self) -> MasterSolver:
+        """The master solver the loop works through: the one given, or the
+        :class:`HighspyMasterSolver` or :class:`GurobipyMasterSolver` built over the model
+        given (its :attr:`~HighspyMasterSolver.number_of_retried_solves`, say).
+
+        Its :meth:`~MasterSolver.duals` are those of the last LP solve as the pricers saw
+        them (negated for a maximizing model); after a run that added columns since, or after
+        the final MIP, they may raise, as :meth:`MasterSolver.duals` allows.
+        """
+        return self._master_solver
+
     # MARK: Inside
 
     def _iterate(self, start: float) -> ColumnGenerationResult:
         """The loop itself: solve, price, add columns, until convergence or a limit."""
-        params, solver = self._params, self._solver
+        params, solver = self._params, self._master_solver
         master_seconds = column_add_seconds = pricing_seconds = search_seconds = 0.0
 
         # Never below the LP solver's own tolerance, or a column it leaves out would come back
@@ -544,7 +556,7 @@ class ColumnGeneration:
             )
 
         adding_start = time.perf_counter()
-        first = self._solver.add_columns(
+        first = self._master_solver.add_columns(
             columns.column_costs, column_starts, row_indices, row_coefficients
         )
         adding_seconds = time.perf_counter() - adding_start
@@ -554,7 +566,7 @@ class ColumnGeneration:
         return adding_seconds
 
 
-def _master_solver(model: object) -> MasterSolver:
+def _as_master_solver(model: object) -> MasterSolver:
     """The master solver over ``model``: a highspy or gurobipy model gets the provided
     one, found by the modules of its class (a subclass of the user's too), without
     importing either package; a master solver is its own."""

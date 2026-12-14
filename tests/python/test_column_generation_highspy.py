@@ -725,6 +725,12 @@ def test_the_loop_takes_the_model_as_is() -> None:
         assert result.status == layer.ColumnGenerationStatus.Optimal
         assert result.objective == pytest.approx(3.75)
 
+        # The master solver built over it, with the last LP's duals.
+        solver = loop.master_solver
+        assert isinstance(solver, HighspyMasterSolver) and solver.model is model
+        assert solver.number_of_retried_solves == 0
+        assert solver.duals().tolist() == pytest.approx(list(model.getSolution().row_dual))
+
 
 def test_the_class_is_the_one_of_the_package() -> None:
     assert layer.HighspyMasterSolver is HighspyMasterSolver

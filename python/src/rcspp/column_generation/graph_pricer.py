@@ -114,7 +114,7 @@ def _as_stages(stages: Stages | None, caller: str) -> tuple[PricingStage | Stage
 
 
 def _algorithm_search(
-    algorithm: Algorithm, params: Any, direction: SearchDirection
+    algorithm: Algorithm, params: AlgorithmParams, direction: SearchDirection
 ) -> StageFunction:
     """The search of an algorithm stage: ``solve`` with ``params``, its time limit capped by
     the request's."""
@@ -324,12 +324,14 @@ class GraphPricer(Pricer):
             return stage
 
         algorithm = _algorithm(stage.algorithm)
-        params = stage.params if stage.params is not None else AlgorithmParams()
+        given = stage.params if stage.params is not None else AlgorithmParams()
 
-        if isinstance(params, BucketAlgorithmParams):
-            params = params._to_cpp(self._internals._full_registration_order)
+        # A bucket stage's resources are resolved against the graph's: its C++ params, a
+        # bucket AlgorithmParams.
+        if isinstance(given, BucketAlgorithmParams):
+            given = cast(AlgorithmParams, given._to_cpp(self._internals._full_registration_order))
 
-        params = copy.copy(params)
+        params = copy.copy(given)
 
         # The tabu searches refuse the default number of iterations: they log an error and
         # search nothing, so the stage would hand every call over to the next one.
