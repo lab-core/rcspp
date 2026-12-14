@@ -7,7 +7,7 @@ statistics, where each time is counted, and the progress log."""
 import logging
 import os
 import sys
-import time
+from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
@@ -134,33 +134,40 @@ def test_the_times_of_an_iteration_add_up_to_the_runs() -> None:
     assert pricing == pytest.approx(result.statistics.pricing_seconds)
 
 
-def test_each_time_is_counted_where_it_is_spent() -> None:
-    # The master solver takes 50 ms to add columns, a pricer 30 ms per call.
+def test_each_time_is_counted_where_it_is_spent(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A scripted clock: an LP solve takes 1 s, adding columns 5 s, a pricing call 3 s, and
+    # nothing else any time.
+    clock = [0.0]
+    module = sys.modules[ColumnGeneration.__module__]
+    monkeypatch.setattr(module, "time", SimpleNamespace(perf_counter=lambda: clock[0]))
     toy = Toy()
     add = toy.solver.add_columns
 
+    def slow_solve(lp: ScriptedMasterSolver) -> SolverStatus:
+        clock[0] += 1.0
+        return Toy.solve(lp)
+
     def slow_add(*arguments: Any) -> int:
-        time.sleep(0.05)
+        clock[0] += 5.0
         return add(*arguments)
 
     def slow_respond(duals: FloatArray, request: PricingRequest) -> PricingResult:
-        time.sleep(0.03)
+        clock[0] += 3.0
         return Toy.respond(duals, request)
 
+    toy.solver.on_solve = slow_solve
     toy.solver.add_columns = slow_add  # type: ignore[method-assign]
     toy.pricer.respond = slow_respond
     seen: list[IterationInfo] = []
     statistics = toy.loop(ColumnGenerationParams(on_iteration=seen.append)).run().statistics
 
     # One batch of columns, added at the first iteration, and not counted in the LP's time;
-    # two pricing calls.
-    assert seen[0].column_add_seconds >= 0.05 > seen[1].column_add_seconds
-    assert seen[0].master_seconds < seen[0].column_add_seconds
-    assert 0.06 <= statistics.pricing_seconds < 0.1
-    assert statistics.column_add_seconds >= 0.05 > statistics.master_seconds
-    assert statistics.total_seconds >= (
-        statistics.master_seconds + statistics.column_add_seconds + statistics.pricing_seconds
-    )
+    # two LP solves and two pricing calls.
+    assert [info.column_add_seconds for info in seen] == [5.0, 0.0]
+    assert [info.master_seconds for info in seen] == [1.0, 1.0]
+    assert [info.pricing_seconds for info in seen] == [3.0, 3.0]
+    assert (statistics.master_seconds, statistics.column_add_seconds) == (2.0, 5.0)
+    assert (statistics.pricing_seconds, statistics.total_seconds) == (6.0, 13.0)
 
 
 def test_the_search_is_the_sum_of_the_stages_without_a_hook() -> None:

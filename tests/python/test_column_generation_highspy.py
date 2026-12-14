@@ -529,9 +529,13 @@ def test_the_integer_solve_keeps_the_users_time_limit_after_lp_solves() -> None:
     model, solver = cover_mip(rows=300, columns=6000, rows_per_column=8)
     model.setOptionValue("time_limit", 0.2)
 
-    for _ in range(10):
+    # LP solves until HiGHS's clock is past the limit, however fast the machine.
+    for _ in range(1000):
         model.clearSolver()
         assert solver.solve() == SolverStatus.Optimal
+
+        if model.getRunTime() > 0.2:
+            break
 
     assert model.getRunTime() > 0.2
 
