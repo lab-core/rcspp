@@ -189,7 +189,8 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   the runner, the replies). #143: `5fb15894e`, `7744d2fb5` pushed, CI green; #144 rebased onto it,
   commits R, 1-5 in (4 `f66ed6606`, one proof flag, `D-658`; 5 `a3a91fce0`, the names, `D-652`,
   `run(end_with_mip=...)` by `D-659`), 6 (a pricer from any form) written, uncommitted in `../rcspp-dev`.
-  **Next:** the user's review of #144's commit 6 (`add_pricer(graph, convexity_row, stages=...)`).
+  **Next:** the user's review of #144's commit 6 (`add_pricer(pricer)` or `add_pricer(graph, stages)`,
+  overloads, `convexity_row` keyword-only).
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);
