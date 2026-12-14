@@ -684,8 +684,19 @@ void init_graph(py::module_& m) {
         .def_readwrite("index", &Row::index)
         .def_readwrite("coefficient", &Row::coefficient);
 
+    // copy.copy and copy.deepcopy copy the C++ struct, every field included, also those Python
+    // does not see (should_stop). The params hold no Python object, so the deep copy ignores memo.
     py::class_<PyAlgorithmParams>(m, "AlgorithmParams")
         .def(py::init<>())
+        .def(
+            "__copy__",
+            [](const PyAlgorithmParams& params) { return params; },
+            "A copy of every field, independent of these params.")
+        .def(
+            "__deepcopy__",
+            [](const PyAlgorithmParams& params, const py::dict& /*memo*/) { return params; },
+            py::arg("memo"),
+            "A copy of every field, independent of these params: the same as __copy__.")
         .def("check", &PyAlgorithmParams::check)
         .def("could_be_non_optimal", &PyAlgorithmParams::could_be_non_optimal)
         .def_readwrite("max_solutions", &PyAlgorithmParams::max_solutions)
@@ -852,8 +863,18 @@ void init_graph(py::module_& m) {
                        "paths for each. The default, 1073741823 (no limit), keeps every label "
                        "dominance keeps.");
 
+    // Its own copies: the base class's would return only the AlgorithmParams part.
     py::class_<PyBucketAlgorithmParams, PyAlgorithmParams>(m, "BucketAlgorithmParams")
         .def(py::init<>())
+        .def(
+            "__copy__",
+            [](const PyBucketAlgorithmParams& params) { return params; },
+            "A copy of every field, the bucket fields included, independent of these params.")
+        .def(
+            "__deepcopy__",
+            [](const PyBucketAlgorithmParams& params, const py::dict& /*memo*/) { return params; },
+            py::arg("memo"),
+            "A copy of every field, independent of these params: the same as __copy__.")
         .def_readwrite("bucket_width", &PyBucketAlgorithmParams::bucket_width)
         .def_readwrite("bucket_resource_index", &PyBucketAlgorithmParams::bucket_resource_index)
         .def_readwrite("sort_resource_index", &PyBucketAlgorithmParams::sort_resource_index)

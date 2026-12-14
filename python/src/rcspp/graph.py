@@ -12,6 +12,7 @@ NetworkX integration.
 
 from __future__ import annotations
 
+import copy
 import math
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
@@ -1011,6 +1012,19 @@ class BucketAlgorithmParams:
             super().__setattr__(name, value)
         else:
             setattr(self._cpp, name, value)
+
+    def __copy__(self) -> BucketAlgorithmParams:
+        """A copy of these params, independent of them: the C++ params are copied too,
+        where Python's default copy would share them.
+
+        Returns:
+            The copy.
+        """
+        params = BucketAlgorithmParams.__new__(BucketAlgorithmParams)
+        params._bucket_resource_pos = self._bucket_resource_pos
+        params._sort_resource_pos = self._sort_resource_pos
+        params._cpp = copy.copy(self._cpp)
+        return params
 
     def _to_cpp(self, full_registration_order: list[str]) -> Any:
         """Resolve resource positions and return the underlying C++ params object.

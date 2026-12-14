@@ -437,6 +437,16 @@ class Row:
 
 class AlgorithmParams:
     return_dominated_solutions: bool
+    def __copy__(self) -> AlgorithmParams:
+        """
+        A copy of every field, independent of these params.
+        """
+
+    def __deepcopy__(self, memo: dict) -> AlgorithmParams:
+        """
+        A copy of every field, independent of these params: the same as __copy__.
+        """
+
     def __init__(self) -> None: ...
     def check(self) -> None: ...
     def could_be_non_optimal(self) -> bool: ...
@@ -659,6 +669,16 @@ class AlgorithmParams:
 
 class BucketAlgorithmParams(AlgorithmParams):
     bucket_resource_type: str
+    def __copy__(self) -> BucketAlgorithmParams:
+        """
+        A copy of every field, the bucket fields included, independent of these params.
+        """
+
+    def __deepcopy__(self, memo: dict) -> BucketAlgorithmParams:
+        """
+        A copy of every field, independent of these params: the same as __copy__.
+        """
+
     def __init__(self) -> None: ...
     @property
     def bucket_resource_index(self) -> int: ...

@@ -452,6 +452,11 @@ New features are summarised, with a pointer to where they are documented.
   `DEFAULT_PRICE_THRESHOLD`. The docs no longer import from the private `rcspp._core`.
 - **`AlgorithmParams.prune_by_incumbent` in Python.** The C++ field was not bound, so Python
   users could not turn pruning by the incumbent on.
+- **Algorithm parameters can be copied** (Python): `copy.copy` and `copy.deepcopy` of
+  `AlgorithmParams` and `BucketAlgorithmParams` copy every field, also those Python does not see
+  (the C++ `should_stop` callback), and a bucket copy stays a `BucketAlgorithmParams`. A copy of
+  `rcspp.graph.BucketAlgorithmParams` has C++ parameters of its own, where Python's default copy
+  shared them.
 
 ### Fixed
 
