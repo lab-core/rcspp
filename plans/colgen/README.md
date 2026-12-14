@@ -184,6 +184,9 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   again on the server since 2026-12-11 (`D-648`, step 9 of `dataset-server.md`)**: A the 11 near misses at 4 h, then B
   the 12 others at 1 h, into `runs/dataset-long`; **not back yet**. **Next:** the long runs' results (analyse with
   `tier1_table.py`, commit as `dataset-long/`), the answer on `Q-162`, then tier 2's matrices.
+- **The reviews of #143, #144, #150 (`T-1.45`, 2026-12-14, `D-649`-`D-657`):** pamun1's comments summarized and
+  decided with the user; plan in `review-143-144-150.md` (#143 one commit, #144 rebased then 11, #150 5, then #152-#154,
+  the runner, the replies). No code yet. **Next:** #143's `__copy__` commit in `../rcspp-dev`.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);
@@ -330,6 +333,7 @@ Colleague-facing summaries (2026-10-21): French <https://claude.ai/artifact/CZfD
 | `runner-next.md` | `T-1.43`, `T-1.44`: the review's renames, the matrix and batch scripts, examples, rcspp-2's seconds, bucket stages, the batch's timeout, rounds, resume and the stop file, the runner as built (`D-628`-`D-647`, `F-292`) | before changing the runner's names or its record, or rcspp-2's statistics |
 | `runner-design.md` | `T-1.42`'s design talk: the two versions' differences, the YAML, the old formats kept, the record, the commit and digest, the generator, comparing two versions (not the runner's job), `F-289` | before coding the runner or changing its record |
 | `stabilization-review.md` | PR #150's review: checks run, findings `F-274`-`F-285` with fixes, what is sound | before fixing #150 |
+| `review-143-144-150.md` | the reviews of #143, #144, #150: order, every commit per PR with the comments it answers, after the code, status | working on those reviews |
 
 ## Project conventions that apply here
 
