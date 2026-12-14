@@ -276,7 +276,7 @@ def test_every_feature_together_gives_the_lp_and_a_plan(
     loop = ColumnGeneration(model.solver(), params)
     loop.add_pricer(large, large_row)
     loop.add_pricer(small, small_row)
-    result = loop.run(solve_integer=True)
+    result = loop.run(end_with_mip=True)
 
     # The LP of every route, reached by pricing from the user's start alone.
     assert result.status == ColumnGenerationStatus.Optimal
@@ -287,8 +287,8 @@ def test_every_feature_together_gives_the_lp_and_a_plan(
     assert seen[-1].objective == pytest.approx(lp, rel=TOLERANCE)
 
     # The plan over the columns found costs at least the best plan, and at least the LP.
-    assert result.integer_status == SolverStatus.Optimal
-    plan = result.integer_objective
+    assert result.final_mip_status == SolverStatus.Optimal
+    plan = result.final_mip_objective
     assert plan is not None
     assert plan >= best_plan() - TOLERANCE
     assert plan >= lp - TOLERANCE

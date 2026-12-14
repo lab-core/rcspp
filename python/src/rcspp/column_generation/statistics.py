@@ -16,9 +16,9 @@ class Statistics:
     """Counters and times of one run."""
 
     #: Columns added by the pricers during the run.
-    generated_columns: int
-    #: Wall-clock time of the loop, in seconds, without the integer solve
-    #: (:attr:`integer_seconds`). What the master, the column adds and the search leave is the
+    number_of_generated_columns: int
+    #: Wall-clock time of the loop, in seconds, without the final MIP
+    #: (:attr:`final_mip_seconds`). What the master, the column adds and the search leave is the
     #: loop's own work, the pricers' own work around their searches, the ``on_iteration`` hook
     #: and the log.
     total_seconds: float
@@ -34,9 +34,9 @@ class Statistics:
     #: (:attr:`PricingStageInfo.seconds`), part of :attr:`pricing_seconds`. A pricer without
     #: stages adds nothing to it.
     search_seconds: float
-    #: Time of the integer solve (``run(solve_integer=True)``) and of its objective read, in
+    #: Time of the final MIP (``run(end_with_mip=True)``) and of its objective read, in
     #: seconds; 0 without it.
-    integer_seconds: float = 0.0
+    final_mip_seconds: float = 0.0
 
 
 @dataclass(frozen=True, eq=False, kw_only=True)
@@ -46,7 +46,7 @@ class PricerInfo:
     #: How its call ended.
     status: PricingStatus
     #: Columns it returned.
-    new_columns: int
+    number_of_new_columns: int
     #: The most negative reduced cost of the columns it returned, its convexity dual included;
     #: ``None`` when it returned none.
     min_reduced_cost: float | None
@@ -65,9 +65,9 @@ class IterationInfo:
     #: Value of the master LP at this iteration.
     objective: float
     #: Columns the pricers added at this iteration.
-    new_columns: int
+    number_of_new_columns: int
     #: Columns the loop generated so far, this iteration's included.
-    total_columns: int
+    number_of_columns: int
     #: Time since the run started, in seconds.
     elapsed_seconds: float
     #: Time in the master solver's LP solve at this iteration, in seconds: the solve, and

@@ -25,7 +25,7 @@ class ColumnGenerationParams:
             by less out of its basis, and pricing would return it again and again. For costs
             far from 1, use a larger tolerance.
         log_frequency: Log a line every this many iterations, the last one too, one when
-            the run starts and one when it ends, and one before and after the integer solve,
+            the run starts and one when it ends, and one before and after the final MIP,
             to the logger ``rcspp.column_generation`` at level INFO; 0 (the default) logs
             nothing.
         on_iteration: Called after every complete iteration (an LP solve, then pricing and

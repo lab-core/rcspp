@@ -91,7 +91,11 @@ class Doubler(layer.MasterSolver):
         self.rows = rows
 
     def add_columns(
-        self, costs: FloatArray, starts: IntArray, row_indices: IntArray, values: FloatArray
+        self,
+        column_costs: FloatArray,
+        column_starts: IntArray,
+        row_indices: IntArray,
+        row_coefficients: FloatArray,
     ) -> int:
         return 0
 

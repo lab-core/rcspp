@@ -135,9 +135,9 @@ def test_converges_to_the_path() -> None:
     result = toy.loop().run()
 
     assert result.status == ColumnGenerationStatus.Optimal
-    assert result.iterations == 2
+    assert result.number_of_iterations == 2
     assert result.objective == PATH_COST
-    assert result.statistics.generated_columns == 1
+    assert result.statistics.number_of_generated_columns == 1
     assert result.statistics.total_seconds >= 0.0
 
     # The rows are the model's; the columns came through add_columns.
@@ -177,8 +177,8 @@ def test_the_iteration_hook_keeps_what_it_is_given() -> None:
     toy.loop(params).run()
 
     assert [info.iteration for info in seen] == [1, 2]
-    assert [info.new_columns for info in seen] == [1, 0]
-    assert [info.total_columns for info in seen] == [1, 1]
+    assert [info.number_of_new_columns for info in seen] == [1, 0]
+    assert [info.number_of_columns for info in seen] == [1, 1]
     assert seen[1].objective == PATH_COST
     assert seen[1].elapsed_seconds >= seen[0].elapsed_seconds >= 0.0
 
@@ -195,7 +195,7 @@ def test_the_iteration_hook_can_stop_the_run() -> None:
 
     # Stopped after the first complete iteration: its column is in, not yet solved over.
     assert result.status == ColumnGenerationStatus.Stopped
-    assert result.iterations == 1 and result.objective == START_COST
+    assert result.number_of_iterations == 1 and result.objective == START_COST
     assert len(loop.columns) == 1
 
     # Run again: it goes on from that column.
@@ -220,11 +220,13 @@ def test_the_hook_stopping_the_iteration_without_columns_keeps_its_proof(
         return result
 
     toy.pricer.respond = respond
-    loop = toy.loop(ColumnGenerationParams(on_iteration=lambda info: info.new_columns == 0))
+    loop = toy.loop(
+        ColumnGenerationParams(on_iteration=lambda info: info.number_of_new_columns == 0)
+    )
     result = loop.run()
 
     assert result.status == status
-    assert result.iterations == 2 and result.objective == PATH_COST
+    assert result.number_of_iterations == 2 and result.objective == PATH_COST
 
 
 @pytest.mark.parametrize("answer", [True, np.True_])
@@ -232,14 +234,14 @@ def test_true_or_numpys_true_stops_the_run(answer: Any) -> None:
     # numpy's True is what a hook that compares the duals returns.
     toy = CoverOneRow()
     result = toy.loop(ColumnGenerationParams(on_iteration=lambda info: answer)).run()
-    assert result.status == ColumnGenerationStatus.Stopped and result.iterations == 1
+    assert result.status == ColumnGenerationStatus.Stopped and result.number_of_iterations == 1
 
 
 @pytest.mark.parametrize("answer", [None, False, np.False_, 1, "yes"])
 def test_only_true_stops_the_run(answer: Any) -> None:
     toy = CoverOneRow()
     result = toy.loop(ColumnGenerationParams(on_iteration=lambda info: answer)).run()
-    assert result.status == ColumnGenerationStatus.Optimal and result.iterations == 2
+    assert result.status == ColumnGenerationStatus.Optimal and result.number_of_iterations == 2
 
 
 def test_the_iteration_limit_stops_the_run() -> None:
@@ -247,14 +249,14 @@ def test_the_iteration_limit_stops_the_run() -> None:
     result = toy.loop(ColumnGenerationParams(max_iterations=1)).run()
 
     assert result.status == ColumnGenerationStatus.IterationLimit
-    assert result.iterations == 1
+    assert result.number_of_iterations == 1
 
 
 def test_no_iteration_allowed_solves_nothing() -> None:
     toy = CoverOneRow()
     result = toy.loop(ColumnGenerationParams(max_iterations=0)).run()
     assert result.status == ColumnGenerationStatus.IterationLimit
-    assert result.iterations == 0 and toy.solver.solve_calls == []
+    assert result.number_of_iterations == 0 and toy.solver.solve_calls == []
 
 
 def test_timers_measure_the_lp_solves_and_the_pricing() -> None:
@@ -317,7 +319,7 @@ def test_a_run_without_time_stops_before_the_first_solve() -> None:
     result = toy.loop(ColumnGenerationParams(timeout_s=0.0)).run()
 
     assert result.status == ColumnGenerationStatus.TimeLimit
-    assert result.iterations == 0 and result.objective is None
+    assert result.number_of_iterations == 0 and result.objective is None
     assert toy.solver.solve_calls == []
 
 
@@ -352,7 +354,7 @@ def test_a_failed_lp_solve_ends_the_run(
     result = toy.loop().run()
 
     assert result.status == run_status
-    assert result.iterations == 0 and result.objective is None
+    assert result.number_of_iterations == 0 and result.objective is None
     assert toy.pricer.requests == []
 
 
@@ -394,7 +396,7 @@ def test_a_starting_column_of_the_users_is_kept() -> None:
     result = loop.run()
 
     assert result.status == ColumnGenerationStatus.Optimal and result.objective == PATH_COST
-    assert len(toy.solver.columns) == 2 and [column.id for column in loop.columns] == [1]
+    assert len(toy.solver.columns) == 2 and [column.column_id for column in loop.columns] == [1]
 
 
 def test_the_reduced_cost_tolerance_is_never_below_the_solvers() -> None:
@@ -439,7 +441,7 @@ def test_a_second_run_continues_from_the_columns_it_has() -> None:
     result = loop.run()
 
     assert result.status == ColumnGenerationStatus.Optimal
-    assert result.iterations == 1 and result.statistics.generated_columns == 0
+    assert result.number_of_iterations == 1 and result.statistics.number_of_generated_columns == 0
     assert len(toy.solver.columns) == 1
 
 
@@ -547,17 +549,17 @@ def test_the_columns_found_go_to_the_pricer_that_found_them() -> None:
     cg.add_pricer(ScriptedPricer(respond("second", second_path)))
     result = cg.run()
 
-    assert result.iterations == 2 and result.statistics.generated_columns == 2
+    assert result.number_of_iterations == 2 and result.statistics.number_of_generated_columns == 2
 
     # Only the first pricer has a convexity row, which the master fills in its columns.
     assert [(column.cost, column.entries) for column in solver.columns] == [
         (3.0, [(0, 1.0), (2, 1.0)]),
         (4.0, [(1, 1.0)]),
     ]
-    assert [(column.pricer, column.id) for column in cg.columns] == [(0, 0), (1, 1)]
+    assert [(column.pricer, column.column_id) for column in cg.columns] == [(0, 0), (1, 1)]
 
 
-# MARK: The integer solve
+# MARK: The final MIP
 
 
 class WithoutIntegerSolve(ScriptedMasterSolver):
@@ -580,16 +582,16 @@ class SlowIntegerSolve(ScriptedMasterSolver):
 def test_the_time_of_the_integer_solve_is_counted() -> None:
     toy = CoverOneRow(SlowIntegerSolve())
     start = time.perf_counter()
-    result = toy.loop().run(solve_integer=True)
+    result = toy.loop().run(end_with_mip=True)
     wall_seconds = time.perf_counter() - start
     statistics = result.statistics
 
-    # In its own time, beside the loop's: the total leaves the integer solve out.
-    assert statistics.integer_seconds >= SlowIntegerSolve.SECONDS
+    # In its own time, beside the loop's: the total leaves the final MIP out.
+    assert statistics.final_mip_seconds >= SlowIntegerSolve.SECONDS
     loop_seconds = statistics.master_seconds + statistics.column_add_seconds
     assert statistics.total_seconds >= loop_seconds + statistics.pricing_seconds
     assert statistics.master_seconds < SlowIntegerSolve.SECONDS
-    assert statistics.total_seconds + statistics.integer_seconds <= wall_seconds
+    assert statistics.total_seconds + statistics.final_mip_seconds <= wall_seconds
 
 
 def test_without_the_flag_there_is_no_integer_solve() -> None:
@@ -597,39 +599,39 @@ def test_without_the_flag_there_is_no_integer_solve() -> None:
     result = toy.loop().run()
 
     assert toy.solver.integer_calls == 0
-    assert result.integer_status is None and result.integer_objective is None
-    assert result.statistics.integer_seconds == 0.0
+    assert result.final_mip_status is None and result.final_mip_objective is None
+    assert result.statistics.final_mip_seconds == 0.0
 
 
 def test_the_integer_solve_follows_the_loop() -> None:
     toy = CoverOneRow()
     toy.solver.integer_objective = 12.0
-    result = toy.loop().run(solve_integer=True)
+    result = toy.loop().run(end_with_mip=True)
 
-    # The loop's result is the LP's; the integer solve's comes beside it.
+    # The loop's result is the LP's; the final MIP's comes beside it.
     assert result.status == ColumnGenerationStatus.Optimal and result.objective == PATH_COST
-    assert result.integer_status == SolverStatus.Optimal and result.integer_objective == 12.0
+    assert result.final_mip_status == SolverStatus.Optimal and result.final_mip_objective == 12.0
     assert toy.solver.integer_calls == 1 and len(toy.solver.solve_calls) == 2
 
     statistics = result.statistics
-    assert 0.0 <= statistics.integer_seconds <= statistics.total_seconds
+    assert 0.0 <= statistics.final_mip_seconds <= statistics.total_seconds
 
 
 def test_the_integer_solve_runs_however_the_loop_ended() -> None:
     toy = CoverOneRow()
-    result = toy.loop(ColumnGenerationParams(max_iterations=0)).run(solve_integer=True)
+    result = toy.loop(ColumnGenerationParams(max_iterations=0)).run(end_with_mip=True)
 
     assert result.status == ColumnGenerationStatus.IterationLimit
-    assert result.integer_status == SolverStatus.Optimal and toy.solver.integer_calls == 1
+    assert result.final_mip_status == SolverStatus.Optimal and toy.solver.integer_calls == 1
 
 
 def test_an_integer_solve_stopped_by_its_time_limit_gives_its_best_solution() -> None:
     toy = CoverOneRow()
     toy.solver.integer_status = SolverStatus.TimeLimit
     toy.solver.integer_objective = 12.0
-    result = toy.loop().run(solve_integer=True)
+    result = toy.loop().run(end_with_mip=True)
 
-    assert result.integer_status == SolverStatus.TimeLimit and result.integer_objective == 12.0
+    assert result.final_mip_status == SolverStatus.TimeLimit and result.final_mip_objective == 12.0
 
 
 @pytest.mark.parametrize("status", [SolverStatus.TimeLimit, SolverStatus.Infeasible])
@@ -638,20 +640,20 @@ def test_an_integer_solve_without_a_solution_gives_no_objective(status: SolverSt
     toy = CoverOneRow()
     toy.solver.integer_status = status
     toy.solver.integer_objective = math.inf
-    result = toy.loop().run(solve_integer=True)
+    result = toy.loop().run(end_with_mip=True)
 
-    assert result.integer_status == status and result.integer_objective is None
+    assert result.final_mip_status == status and result.final_mip_objective is None
 
 
 def test_the_flag_without_an_integer_solve_fails_before_the_loop() -> None:
     toy = CoverOneRow(WithoutIntegerSolve())
     message = (
-        "^ColumnGeneration.run: solve_integer=True needs an integer solve, and "
+        "^ColumnGeneration.run: end_with_mip=True needs an integer solve, and "
         "WithoutIntegerSolve does not override MasterSolver.solve_integer$"
     )
 
     with pytest.raises(NotImplementedError, match=message):
-        toy.loop().run(solve_integer=True)
+        toy.loop().run(end_with_mip=True)
 
     assert toy.solver.solve_calls == []
 
@@ -662,7 +664,7 @@ def test_an_integer_status_that_is_not_a_solver_status_is_refused() -> None:
     message = "^MasterSolver.solve_integer: expected a SolverStatus, got str$"
 
     with pytest.raises(TypeError, match=message):
-        toy.loop().run(solve_integer=True)
+        toy.loop().run(end_with_mip=True)
 
 
 def test_the_log_shows_the_integer_solve_start_and_end(caplog: pytest.LogCaptureFixture) -> None:
@@ -670,13 +672,13 @@ def test_the_log_shows_the_integer_solve_start_and_end(caplog: pytest.LogCapture
     toy.solver.integer_objective = 12.0
 
     with caplog.at_level(logging.INFO, logger="rcspp.column_generation"):
-        toy.loop(ColumnGenerationParams(log_frequency=1)).run(solve_integer=True)
+        toy.loop(ColumnGenerationParams(log_frequency=1)).run(end_with_mip=True)
 
-    # The end of the loop, then the integer solve's start and end.
+    # The end of the loop, then the final MIP's start and end.
     *_, end, started, ended = (record.getMessage() for record in caplog.records)
     assert end.startswith("Optimal after 2 iterations")
-    assert started == "integer solve started: 1 generated columns"
-    assert re.fullmatch(r"integer solve Optimal, \d+\.\d\d s, value 12", ended)
+    assert started == "final MIP started: 1 generated columns"
+    assert re.fullmatch(r"final MIP Optimal, \d+\.\d\d s, value 12", ended)
 
 
 # MARK: Errors
@@ -836,9 +838,9 @@ def test_the_statistics_and_the_result_are_frozen_records() -> None:
     result = ColumnGenerationResult(
         status=ColumnGenerationStatus.Optimal,
         objective=3.0,
-        iterations=2,
+        number_of_iterations=2,
         statistics=Statistics(
-            generated_columns=1,
+            number_of_generated_columns=1,
             total_seconds=0.5,
             master_seconds=0.25,
             column_add_seconds=0.0625,
@@ -846,17 +848,20 @@ def test_the_statistics_and_the_result_are_frozen_records() -> None:
             search_seconds=0.03125,
         ),
     )
-    assert result.status == ColumnGenerationStatus.Optimal and result.iterations == 2
-    assert result.statistics.generated_columns == 1 and result.statistics.total_seconds == 0.5
+    assert result.status == ColumnGenerationStatus.Optimal and result.number_of_iterations == 2
+    assert (
+        result.statistics.number_of_generated_columns == 1
+        and result.statistics.total_seconds == 0.5
+    )
 
     with pytest.raises(TypeError):
         ColumnGenerationResult()  # type: ignore[call-arg]  # pyright: ignore[reportCallIssue]
 
     with pytest.raises(AttributeError):
-        result.iterations = 1  # type: ignore[misc]
+        result.number_of_iterations = 1  # type: ignore[misc]
 
     with pytest.raises(AttributeError):
-        result.statistics.generated_columns = 1  # type: ignore[misc]
+        result.statistics.number_of_generated_columns = 1  # type: ignore[misc]
 
 
 def test_the_statuses() -> None:
@@ -921,9 +926,9 @@ def test_column_generation_from_scratch_with_a_graph_pricer() -> None:
     # A first (it dominates B while both rows are covered at the start cost), then B, then the
     # proof.
     assert result.status == ColumnGenerationStatus.Optimal
-    assert result.iterations == 3
+    assert result.number_of_iterations == 3
     assert result.objective == COST_A + COST_B
-    assert result.statistics.generated_columns == 2
+    assert result.statistics.number_of_generated_columns == 2
     assert [column.cost for column in solver.columns] == [COST_A, COST_B]
 
 
@@ -996,12 +1001,12 @@ def test_a_batch_is_one_call_with_the_convexity_entry() -> None:
     # One call per pricer; the second pricer's column goes on from the first's.
     assert solver.add_columns_calls == 2
     first, second, third = solver.columns
-    assert (first.id, first.cost, first.entries) == (0, 7.0, [(0, 1.0), (3, 1.0)])
-    assert (second.id, second.entries) == (1, [(1, 1.0), (2, 2.0), (3, 1.0)])
-    assert (third.id, third.entries) == (2, [(2, 1.0)])
+    assert (first.column_id, first.cost, first.entries) == (0, 7.0, [(0, 1.0), (3, 1.0)])
+    assert (second.column_id, second.entries) == (1, [(1, 1.0), (2, 2.0), (3, 1.0)])
+    assert (third.column_id, third.entries) == (2, [(2, 1.0)])
 
     columns = loop.columns
-    assert [(column.id, column.pricer, column.cost) for column in columns] == [
+    assert [(column.column_id, column.pricer, column.cost) for column in columns] == [
         (0, 0, 7.0),
         (1, 0, 9.0),
         (2, 1, 1.0),
@@ -1015,7 +1020,7 @@ def test_a_column_id_is_its_index_in_the_model() -> None:
     add_columns(solver, [(1.0, [(0, 1.0)]), (1.0, [(0, 1.0)])])
     batch = make_columns([make_path(1.0, [(0, 1.0)], 0.0), make_path(2.0, [(0, 1.0)], 0.0)])
     loop = one_iteration(solver, (batch, None))
-    assert [column.id for column in loop.columns] == [2, 3]
+    assert [column.column_id for column in loop.columns] == [2, 3]
 
 
 def test_a_column_without_entries() -> None:
@@ -1069,7 +1074,7 @@ def test_random_columns_reach_the_solver_sorted_and_summed(convexity: bool) -> N
 
     assert [column.entries for column in solver.columns] == expected
     assert [column.cost for column in solver.columns] == [float(len(path.rows)) for path in paths]
-    assert [column.id for column in solver.columns] == list(range(40))
+    assert [column.column_id for column in solver.columns] == list(range(40))
 
 
 def test_bad_columns_are_refused_and_add_nothing() -> None:

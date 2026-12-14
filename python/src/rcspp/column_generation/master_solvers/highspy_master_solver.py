@@ -112,9 +112,9 @@ class HighspyMasterSolver(MasterSolver):
       option is put back after it; to never presolve, set that option on the model. An LP
       solve that ends with an error or an unknown status, or that HiGHS refused to run, is
       solved again once from scratch on a cleared solver, within what is left of its time
-      limit (:attr:`retried_solves` counts them): a warm-started dual simplex can fail on
-      large costs where a solve from scratch does not. Without retries, every solve's status
-      is HiGHS's own.
+      limit (:attr:`number_of_retried_solves` counts them): a warm-started dual simplex can
+      fail on large costs where a solve from scratch does not. Without retries, every solve's
+      status is HiGHS's own.
     - **Ctrl-C:** HiGHS does not stop on Ctrl-C. The master solver holds it back during a
       solve, so that it never reaches a callback handler (an exception that leaves one breaks
       the model for good), and passes it to the program's handler (``KeyboardInterrupt`` by
@@ -152,7 +152,7 @@ class HighspyMasterSolver(MasterSolver):
         # whether the last integer solve left them integer.
         self._generated: np.ndarray[Any, np.dtype[np.int32]] = np.zeros(0, dtype=np.int32)
         self._generated_integer = False
-        self._retried_solves = 0
+        self._number_of_retried_solves = 0
 
     @property
     def model(self) -> highspy.Highs:
@@ -160,14 +160,18 @@ class HighspyMasterSolver(MasterSolver):
         return self._model
 
     @property
-    def retried_solves(self) -> int:
+    def number_of_retried_solves(self) -> int:
         """How many LP solves failed and were solved again from scratch."""
-        return self._retried_solves
+        return self._number_of_retried_solves
 
     # MARK: The columns
 
     def add_columns(
-        self, costs: FloatArray, starts: IntArray, row_indices: IntArray, values: FloatArray
+        self,
+        column_costs: FloatArray,
+        column_starts: IntArray,
+        row_indices: IntArray,
+        row_coefficients: FloatArray,
     ) -> int:
         """Appends columns to the model.
 
@@ -178,24 +182,26 @@ class HighspyMasterSolver(MasterSolver):
         import highspy
 
         first: int = self._model.getNumCol()
-        count = len(costs)
+        count = len(column_costs)
 
         if count == 0:
             return first
 
-        check_columns(costs, starts, row_indices, values, self._model.getNumRow())
+        check_columns(
+            column_costs, column_starts, row_indices, row_coefficients, self._model.getNumRow()
+        )
 
         # HiGHS refuses some batches the shared checks let through; it then adds none of the
         # columns, and none is recorded.
         status = self._model.addCols(
             count,
-            self._sense_sign() * costs,
+            self._sense_sign() * column_costs,
             np.zeros(count),
             np.full(count, highspy.kHighsInf),
-            len(values),
-            starts[:-1].astype(np.int32),
+            len(row_coefficients),
+            column_starts[:-1].astype(np.int32),
             row_indices.astype(np.int32),
-            values,
+            row_coefficients,
         )
 
         if status == highspy.HighsStatus.kError:
@@ -386,7 +392,7 @@ class HighspyMasterSolver(MasterSolver):
                 highspy.HighsModelStatus.kNotset,
             )
         ):
-            self._retried_solves += 1
+            self._number_of_retried_solves += 1
             self._model.clearSolver()
             outcome = self._run_once()
             status = outcome if outcome is not None else highspy.HighsModelStatus.kSolveError

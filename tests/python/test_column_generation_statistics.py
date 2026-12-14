@@ -114,7 +114,7 @@ def run(**options: object) -> tuple[Toy, ColumnGenerationResult, list[IterationI
 def test_an_iteration_shows_its_times_its_pricers_and_its_duals() -> None:
     toy, result, seen = run()
 
-    assert result.iterations == 2 and len(seen) == 2
+    assert result.number_of_iterations == 2 and len(seen) == 2
 
     for info, duals in zip(seen, toy.pricer.seen_duals, strict=True):
         assert info.master_seconds >= 0.0 and info.column_add_seconds >= 0.0
@@ -173,7 +173,7 @@ def test_the_search_is_the_sum_of_the_stages_without_a_hook() -> None:
             PricingStageInfo(
                 stage=0,
                 status=AlgorithmStatus.Complete,
-                new_columns=len(result.columns),
+                number_of_new_columns=len(result.columns),
                 seconds=0.25,
             ),
         )
@@ -196,13 +196,13 @@ def test_each_pricer_says_what_it_did() -> None:
     first, second = (info.pricers for info in seen)
 
     assert first[0].status == PricingStatus.Optimal
-    assert first[0].new_columns == 1
+    assert first[0].number_of_new_columns == 1
     # The path's reduced cost 10 - 100, minus the convexity dual.
     assert first[0].min_reduced_cost == PATH_COST - START_COST - CONVEXITY_DUAL
     assert first[0].seconds >= 0.0
     # A pricer without stages lists none.
     assert first[0].stages == ()
-    assert second[0].new_columns == 0
+    assert second[0].number_of_new_columns == 0
     assert second[0].min_reduced_cost is None
 
 
@@ -344,14 +344,14 @@ def test_a_graph_pricer_gives_its_stages_and_their_counts() -> None:
     for info in seen:
         (pricer,) = info.pricers
         (stage,) = pricer.stages
-        assert stage.stage == 0 and stage.new_columns == pricer.new_columns
+        assert stage.stage == 0 and stage.number_of_new_columns == pricer.number_of_new_columns
         assert stage.number_of_extended_labels is not None
         assert stage.bidirectional is None
 
     # The first search finds a path, so it extends labels; the last one, where no path beats
     # the threshold, may find nothing to extend once the graph is reduced.
     first = seen[0].pricers
-    assert first[0].new_columns > 0
+    assert first[0].number_of_new_columns > 0
     labels = first[0].stages[0].number_of_extended_labels
     assert labels is not None and labels > 0
 

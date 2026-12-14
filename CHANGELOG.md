@@ -458,7 +458,7 @@ New features are summarised, with a pointer to where they are documented.
 
   cg = ColumnGeneration(model)  # the user's highspy or gurobipy LP
   cg.add_pricer(GraphPricer(graph, [PricingStage("greedy"), PricingStage("simple")]), convexity_row=0)
-  result = cg.run(solve_integer=True)
+  result = cg.run(end_with_mip=True)
   ```
 
   - **Pricers:** `GraphPricer` writes the reduced costs into a `ResourceGraph` whose arcs carry
@@ -472,13 +472,14 @@ New features are summarised, with a pointer to where they are documented.
     otherwise `NotProven`, or on a limit (`timeout_s`, `max_iterations`), an infeasible or
     unbounded master, or `on_iteration` returning `True` (`Stopped`, unless that iteration
     proved the LP optimal). `run()` again goes on from the columns it has.
-    `run(solve_integer=True)` then solves the model once more with the generated columns
-    integer, under the model's own settings, and gives `integer_status` and `integer_objective`, the best solution's value
-    (after a time limit too).
-  - **What it gives:** the result's status, LP value, iterations and `Statistics` (columns, and
-    the time of the loop, of the master solver's LP solves and of its adding the columns, of the pricers
-    and of their searches, and of the integer solve, which the loop's time leaves out); `cg.columns`, each
-    generated column's index in the model, its pricer, cost and path; `on_iteration` and a log
+    `run(end_with_mip=True)` then solves the model once more with the generated columns
+    integer, under the model's own settings, and gives `final_mip_status` and
+    `final_mip_objective`, the best solution's value (after a time limit too).
+  - **What it gives:** the result's status, LP value, number of iterations and `Statistics`
+    (columns, and the time of the loop, of the master solver's LP solves and of its adding the
+    columns, of the pricers and of their searches, and of the final MIP, which the loop's time
+    leaves out); `cg.columns`, each generated column's index in the model (`column_id`), its
+    pricer, cost and path; `on_iteration` and a log
     (`log_frequency`) that see each iteration's times, columns, duals and what each pricer and
     stage did.
   - **The master solvers** keep the model an LP (integer variables are refused, and an LP solve

@@ -266,7 +266,7 @@ class GraphPricer(Pricer):
             PricingStageInfo(
                 stage=index,
                 status=searched.status,
-                new_columns=len(result.columns),
+                number_of_new_columns=len(result.columns),
                 seconds=time.perf_counter() - stage_start,
                 number_of_extended_labels=searched.number_of_extended_labels,
                 bidirectional=searched.bidirectional,

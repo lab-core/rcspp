@@ -67,20 +67,19 @@ class ColumnGenerationResult:
     status: ColumnGenerationStatus
     #: Value of the last master LP solved (``None`` when none was), as a minimization: for a
     #: maximizing model, the negated value of the model (its own -4 gives 4.0), and so is
-    #: :attr:`integer_objective`.
+    #: :attr:`final_mip_objective`.
     objective: float | None
     #: Number of iterations: the completed LP solves (a failed last solve is not counted).
-    iterations: int
+    number_of_iterations: int
     #: Counters and times.
     statistics: Statistics
-    #: The integer solve's status, ``None`` when it was not asked for
-    #: (``run(solve_integer=True)``).
-    integer_status: SolverStatus | None = None
-    #: The value of the best solution the integer solve found, whatever its status (a time
-    #: limit reached with a solution, say): optimal only when ``integer_status`` is
+    #: The final MIP's status, ``None`` when it was not asked for (``run(end_with_mip=True)``).
+    final_mip_status: SolverStatus | None = None
+    #: The value of the best solution the final MIP found, whatever its status (a time
+    #: limit reached with a solution, say): optimal only when ``final_mip_status`` is
     #: ``SolverStatus.Optimal``. ``None`` when it found none, or was not asked for; the model
     #: holds the solution.
-    integer_objective: float | None = None
+    final_mip_objective: float | None = None
 
 
 @dataclass(frozen=True, eq=False)
@@ -88,7 +87,7 @@ class MasterColumn:
     """A column the loop generated, as :attr:`ColumnGeneration.columns` lists it."""
 
     #: Its index in the user's model.
-    id: int
+    column_id: int
     #: The index of its pricer, as :meth:`ColumnGeneration.add_pricer` returned it.
     pricer: int
     #: Its cost, as a minimization: for a maximizing model, the negated cost the column
@@ -212,7 +211,7 @@ class ColumnGeneration:
             for position, cost in enumerate(costs):
                 columns.append(
                     MasterColumn(
-                        id=first + position,
+                        column_id=first + position,
                         pricer=pricer,
                         cost=cost,
                         path_node_ids=node_ids[node_starts[position] : node_starts[position + 1]],
@@ -222,7 +221,7 @@ class ColumnGeneration:
 
         return columns
 
-    def run(self, solve_integer: bool = False) -> ColumnGenerationResult:
+    def run(self, end_with_mip: bool = False) -> ColumnGenerationResult:
         """Runs column generation until convergence or a limit.
 
         The model must stay an LP during a run: mark variables integer (the user's own, or
@@ -230,7 +229,7 @@ class ColumnGeneration:
         before running again.
 
         Args:
-            solve_integer: Then solves the model once more, however the loop ended, with the
+            end_with_mip: Then solves the model once more, however the loop ended, with the
                 generated columns integer (:meth:`MasterSolver.solve_integer`): a heuristic,
                 since the best plan may need columns the loop never generated. Only the
                 loop's columns become integer; the user's own variables (starting columns,
@@ -239,7 +238,7 @@ class ColumnGeneration:
                 generated columns stay integer until the next run's first LP solve.
 
         Raises:
-            NotImplementedError: When ``solve_integer`` is true and the master solver has no
+            NotImplementedError: When ``end_with_mip`` is true and the master solver has no
                 integer solve, before the loop starts.
             ValueError: When the master solver's duals are not one value per row; from the
                 provided master solvers, when the model is no longer an LP.
@@ -248,9 +247,9 @@ class ColumnGeneration:
                 :class:`SolverStatus`.
         """
         # Checked first: an error after a long loop would waste it.
-        if solve_integer and type(self._solver).solve_integer is MasterSolver.solve_integer:
+        if end_with_mip and type(self._solver).solve_integer is MasterSolver.solve_integer:
             raise NotImplementedError(
-                f"ColumnGeneration.run: solve_integer=True needs an integer solve, and "
+                f"ColumnGeneration.run: end_with_mip=True needs an integer solve, and "
                 f"{type(self._solver).__name__} does not override MasterSolver.solve_integer"
             )
 
@@ -262,31 +261,31 @@ class ColumnGeneration:
 
         result = self._iterate(start)
 
-        if not solve_integer:
+        if not end_with_mip:
             return result
 
-        # The integer solve may run long, under the model's own time limit.
+        # The final MIP may run long, under the model's own time limit.
         if logs:
-            _log_integer_start(self._number_of_columns)
+            _log_final_mip_start(self._number_of_columns)
 
-        integer_start = time.perf_counter()
-        integer_status = _checked(self._solver.solve_integer(), "solve_integer")
+        final_mip_start = time.perf_counter()
+        final_mip_status = _checked(self._solver.solve_integer(), "solve_integer")
 
         # A solve stopped by its time limit usually has a solution too; +inf means none.
         value = self._solver.objective()
-        integer_objective = value if math.isfinite(value) else None
-        integer_seconds = time.perf_counter() - integer_start
+        final_mip_objective = value if math.isfinite(value) else None
+        final_mip_seconds = time.perf_counter() - final_mip_start
 
-        statistics = replace(result.statistics, integer_seconds=integer_seconds)
+        statistics = replace(result.statistics, final_mip_seconds=final_mip_seconds)
         result = replace(
             result,
             statistics=statistics,
-            integer_status=integer_status,
-            integer_objective=integer_objective,
+            final_mip_status=final_mip_status,
+            final_mip_objective=final_mip_objective,
         )
 
         if logs:
-            _log_integer(integer_status, integer_seconds, integer_objective)
+            _log_final_mip(final_mip_status, final_mip_seconds, final_mip_objective)
 
         return result
 
@@ -308,7 +307,7 @@ class ColumnGeneration:
 
         status = ColumnGenerationStatus.SolverError
         objective: float | None = None
-        iterations = generated_columns = 0
+        iterations = number_of_generated_columns = 0
         wants_info = params.on_iteration is not None or params.log_frequency > 0
         last_info: IterationInfo | None = None
 
@@ -358,7 +357,7 @@ class ColumnGeneration:
             # Price the duals and add the columns found: the pricers' time and their searches',
             # and the master's in adding the columns.
             (
-                new_columns,
+                number_of_new_columns,
                 proven,
                 pricers,
                 iteration_pricing_seconds,
@@ -369,14 +368,14 @@ class ColumnGeneration:
             column_add_seconds += adding_seconds
             pricing_seconds += iteration_pricing_seconds
             search_seconds += iteration_search_seconds
-            generated_columns += new_columns
+            number_of_generated_columns += number_of_new_columns
 
             if wants_info:
                 last_info = IterationInfo(
                     iteration=iterations,
                     objective=objective,
-                    new_columns=new_columns,
-                    total_columns=self._number_of_columns,
+                    number_of_new_columns=number_of_new_columns,
+                    number_of_columns=self._number_of_columns,
                     elapsed_seconds=time.perf_counter() - start,
                     master_seconds=iteration_master_seconds,
                     column_add_seconds=adding_seconds,
@@ -391,7 +390,7 @@ class ColumnGeneration:
                 # The user's hook may stop the run; on an iteration that proved the LP optimal,
                 # the run keeps its proof.
                 if params.on_iteration is not None and _stops(params.on_iteration(last_info)):
-                    converged = new_columns == 0 and proven
+                    converged = number_of_new_columns == 0 and proven
                     status = (
                         ColumnGenerationStatus.Optimal
                         if converged
@@ -400,7 +399,7 @@ class ColumnGeneration:
                     break
 
             # New columns: solve again.
-            if new_columns > 0:
+            if number_of_new_columns > 0:
                 continue
 
             # Unproven: the run's time limit may have cut pricing short.
@@ -418,9 +417,9 @@ class ColumnGeneration:
         result = ColumnGenerationResult(
             status=status,
             objective=objective,
-            iterations=iterations,
+            number_of_iterations=iterations,
             statistics=Statistics(
-                generated_columns=generated_columns,
+                number_of_generated_columns=number_of_generated_columns,
                 total_seconds=time.perf_counter() - start,
                 master_seconds=master_seconds,
                 column_add_seconds=column_add_seconds,
@@ -450,7 +449,7 @@ class ColumnGeneration:
         ``wants_info`` (empty otherwise), the time of the pricers' calls, that of their
         searches (their stages') and that of the master solver adding the columns."""
         pricers: list[PricerInfo] = []
-        new_columns = 0
+        number_of_new_columns = 0
         proven = True
         pricing_seconds = search_seconds = adding_seconds = 0.0
 
@@ -471,14 +470,21 @@ class ColumnGeneration:
             if wants_info:
                 pricers.append(_pricer_info(priced, convexity_dual, seconds))
 
-            new_columns += len(priced.columns)
+            number_of_new_columns += len(priced.columns)
             adding_seconds += self._add_columns(index, priced.columns)
 
             # A pricer that leaves its proof to its columns, checked above, proves as they say.
             proves = priced.proven if priced.proven is not None else priced.columns.proven
             proven = proven and proves
 
-        return new_columns, proven, tuple(pricers), pricing_seconds, search_seconds, adding_seconds
+        return (
+            number_of_new_columns,
+            proven,
+            tuple(pricers),
+            pricing_seconds,
+            search_seconds,
+            adding_seconds,
+        )
 
     def _add_columns(self, pricer: int, columns: ColumnArrays) -> float:
         """Adds a pricer's columns to the model in one master solver call, each with a 1
@@ -573,7 +579,7 @@ def _pricer_info(priced: PricingResult, convexity_dual: float, seconds: float) -
     columns = priced.columns
     return PricerInfo(
         status=priced.status,
-        new_columns=len(columns),
+        number_of_new_columns=len(columns),
         min_reduced_cost=(
             float(columns.reduced_costs.min()) - convexity_dual if len(columns) > 0 else None
         ),
@@ -602,8 +608,8 @@ def _log_iteration(info: IterationInfo) -> None:
         info.master_seconds,
         info.column_add_seconds,
         info.pricing_seconds,
-        info.new_columns,
-        info.total_columns,
+        info.number_of_new_columns,
+        info.number_of_columns,
         info.objective,
     )
 
@@ -615,26 +621,26 @@ def _log_end(result: ColumnGenerationResult) -> None:
         "%s after %d iterations, %.2f s (master %.2f s, adds %.2f s, pricing %.2f s of which "
         "search %.2f s), %d columns generated, LP value %s",
         result.status.name,
-        result.iterations,
+        result.number_of_iterations,
         statistics.total_seconds,
         statistics.master_seconds,
         statistics.column_add_seconds,
         statistics.pricing_seconds,
         statistics.search_seconds,
-        statistics.generated_columns,
+        statistics.number_of_generated_columns,
         "-" if result.objective is None else f"{result.objective:.6g}",
     )
 
 
-def _log_integer_start(columns: int) -> None:
-    """The line of the progress log before the integer solve."""
-    logger.info("integer solve started: %d generated columns", columns)
+def _log_final_mip_start(columns: int) -> None:
+    """The line of the progress log before the final MIP."""
+    logger.info("final MIP started: %d generated columns", columns)
 
 
-def _log_integer(status: SolverStatus, seconds: float, objective: float | None) -> None:
-    """The line of the progress log after the integer solve."""
+def _log_final_mip(status: SolverStatus, seconds: float, objective: float | None) -> None:
+    """The line of the progress log after the final MIP."""
     logger.info(
-        "integer solve %s, %.2f s, value %s",
+        "final MIP %s, %.2f s, value %s",
         status.name,
         seconds,
         "-" if objective is None else f"{objective:.6g}",

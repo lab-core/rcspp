@@ -77,7 +77,7 @@ def proven_none() -> PricingResult:
 class ReceivedColumn(NamedTuple):
     """A column as the master solver received it."""
 
-    id: int
+    column_id: int
     cost: float
     entries: list[tuple[int, float]]
 
@@ -123,19 +123,26 @@ class ScriptedMasterSolver(MasterSolver):
         return self.make_rows(1, -math.inf, max_paths)
 
     def add_columns(
-        self, costs: FloatArray, starts: IntArray, row_indices: IntArray, values: FloatArray
+        self,
+        column_costs: FloatArray,
+        column_starts: IntArray,
+        row_indices: IntArray,
+        row_coefficients: FloatArray,
     ) -> int:
-        check_columns(costs, starts, row_indices, values, len(self.lower))
+        check_columns(column_costs, column_starts, row_indices, row_coefficients, len(self.lower))
         self.add_columns_calls += 1
         first = self.user_variables + len(self.columns)
 
-        for column in range(len(costs)):
-            entries = range(int(starts[column]), int(starts[column + 1]))
+        for column in range(len(column_costs)):
+            entries = range(int(column_starts[column]), int(column_starts[column + 1]))
             self.columns.append(
                 ReceivedColumn(
-                    id=first + column,
-                    cost=float(costs[column]),
-                    entries=[(int(row_indices[entry]), float(values[entry])) for entry in entries],
+                    column_id=first + column,
+                    cost=float(column_costs[column]),
+                    entries=[
+                        (int(row_indices[entry]), float(row_coefficients[entry]))
+                        for entry in entries
+                    ],
                 )
             )
 
@@ -245,14 +252,28 @@ def add_columns(solver: MasterSolver, columns: list[tuple[float, list[tuple[int,
     )
 
 
-# Batches of two columns of cost 1 on row 0 whose arrays do not fit together: the starts, row
-# indices and values of each, and the start of the error it raises.
+# Batches of two columns of cost 1 on row 0 whose arrays do not fit together: the column starts,
+# row indices and row coefficients of each, and the start of the error it raises.
 MALFORMED_BATCHES = [
-    pytest.param([0, 1], [0, 0], [1.0, 1.0], "starts must hold one entry", id="starts-too-short"),
-    pytest.param([0, 1, 2], [0, 0], [1.0], "values must hold one entry", id="values-too-short"),
-    pytest.param([1, 1, 2], [0, 0], [1.0, 1.0], "starts must start at 0", id="starts-not-at-0"),
-    pytest.param([0, 2, 1], [0, 0], [1.0, 1.0], "starts must start at 0", id="starts-falling"),
-    pytest.param([0, 1, 3], [0, 0], [1.0, 1.0], "starts must start at 0", id="starts-past-end"),
+    pytest.param(
+        [0, 1], [0, 0], [1.0, 1.0], "column_starts must hold one entry", id="starts-too-short"
+    ),
+    pytest.param(
+        [0, 1, 2],
+        [0, 0],
+        [1.0],
+        "row_coefficients must hold one entry",
+        id="coefficients-too-short",
+    ),
+    pytest.param(
+        [1, 1, 2], [0, 0], [1.0, 1.0], "column_starts must start at 0", id="starts-not-at-0"
+    ),
+    pytest.param(
+        [0, 2, 1], [0, 0], [1.0, 1.0], "column_starts must start at 0", id="starts-falling"
+    ),
+    pytest.param(
+        [0, 1, 3], [0, 0], [1.0, 1.0], "column_starts must start at 0", id="starts-past-end"
+    ),
 ]
 
 

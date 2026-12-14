@@ -49,7 +49,7 @@ class PricingStageInfo:
     #: How the stage's search ended.
     status: AlgorithmStatus
     #: Columns the stage returned (below the threshold).
-    new_columns: int
+    number_of_new_columns: int
     #: Time of the stage's search, in seconds.
     seconds: float
     #: Labels the search extended (:attr:`SolveResult.number_of_extended_labels`); ``None`` from a

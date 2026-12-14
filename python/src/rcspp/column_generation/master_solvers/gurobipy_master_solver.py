@@ -117,7 +117,11 @@ class GurobipyMasterSolver(MasterSolver):
     # MARK: The columns
 
     def add_columns(
-        self, costs: FloatArray, starts: IntArray, row_indices: IntArray, values: FloatArray
+        self,
+        column_costs: FloatArray,
+        column_starts: IntArray,
+        row_indices: IntArray,
+        row_coefficients: FloatArray,
     ) -> int:
         import gurobipy as gp
         from gurobipy import GRB
@@ -126,19 +130,21 @@ class GurobipyMasterSolver(MasterSolver):
         self._model.update()
         first: int = self._model.NumVars
         rows = self._model.getConstrs()
-        check_columns(costs, starts, row_indices, values, len(rows))
+        check_columns(column_costs, column_starts, row_indices, row_coefficients, len(rows))
 
         # One variable each: gurobipy has no batch call for columns with their coefficients
         # (addVars refuses column=, addMVar takes no coefficients), and addMVar followed by
         # one chgCoeff per entry is slower than this loop.
-        cost_list = (self._sense_sign() * costs).tolist()
-        start_list = starts.tolist()
+        cost_list = (self._sense_sign() * column_costs).tolist()
+        start_list = column_starts.tolist()
         row_list: list[int] = row_indices.tolist()
-        value_list = values.tolist()
+        coefficient_list = row_coefficients.tolist()
 
         for position, cost in enumerate(cost_list):
             begin, end = start_list[position], start_list[position + 1]
-            entries = gp.Column(value_list[begin:end], [rows[row] for row in row_list[begin:end]])
+            entries = gp.Column(
+                coefficient_list[begin:end], [rows[row] for row in row_list[begin:end]]
+            )
             self._columns.append(
                 self._model.addVar(
                     lb=0.0, ub=GRB.INFINITY, obj=cost, vtype=GRB.CONTINUOUS, column=entries

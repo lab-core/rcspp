@@ -267,7 +267,7 @@ def test_a_variable_marked_integer_between_runs_is_refused_until_continuous(mark
     assert loop.run().status == layer.ColumnGenerationStatus.Optimal
 
     # Marked integer, the column would make the LP solve a MIP, without duals.
-    index = 1 if marked == "the user's" else loop.columns[0].id
+    index = 1 if marked == "the user's" else loop.columns[0].column_id
     model.changeColIntegrality(index, highspy.HighsVarType.kInteger)
 
     with pytest.raises(ValueError, match="mark variables integer after the last run"):
@@ -386,7 +386,7 @@ def test_the_status_of_a_solve(highs_status: str, status: SolverStatus) -> None:
     solver = HighspyMasterSolver(model)
     patch_statuses(model, getattr(highspy.HighsModelStatus, highs_status))
     assert solver.solve() == status
-    assert solver.retried_solves == 0
+    assert solver.number_of_retried_solves == 0
 
 
 def test_infeasible_or_unbounded_is_solved_again_without_presolve() -> None:
@@ -413,7 +413,7 @@ def test_a_failed_lp_solve_is_solved_again_on_a_cleared_solver(failure: str) -> 
     calls = patch_statuses(model, getattr(highspy.HighsModelStatus, failure))
     assert solver.solve() == SolverStatus.Optimal
     assert calls == ["run presolve=choose", "clearSolver", "run presolve=choose"]
-    assert solver.retried_solves == 1
+    assert solver.number_of_retried_solves == 1
     assert solver.objective() == pytest.approx(3.75)
     assert solver.duals() == pytest.approx([1.5, 1.5, -0.5])
 
@@ -421,7 +421,7 @@ def test_a_failed_lp_solve_is_solved_again_on_a_cleared_solver(failure: str) -> 
     patch_statuses(model, highspy.HighsModelStatus.kSolveError)
     assert solver.solve() == SolverStatus.Optimal
     assert solver.solve() == SolverStatus.Optimal
-    assert solver.retried_solves == 2
+    assert solver.number_of_retried_solves == 2
 
 
 def test_the_retry_has_what_is_left_of_the_time_limit() -> None:
@@ -451,7 +451,7 @@ def test_a_solve_that_fails_twice_is_other() -> None:
     error = highspy.HighsModelStatus.kSolveError
     calls = patch_statuses(model, error, error)
     assert solver.solve() == SolverStatus.Other
-    assert calls.count("clearSolver") == 1 and solver.retried_solves == 1
+    assert calls.count("clearSolver") == 1 and solver.number_of_retried_solves == 1
 
 
 def test_a_run_that_highs_refuses_is_a_failed_solve() -> None:
@@ -469,7 +469,7 @@ def test_a_run_that_highs_refuses_is_a_failed_solve() -> None:
 
     model.run = run
     assert solver.solve() == SolverStatus.Optimal
-    assert solver.retried_solves == 1
+    assert solver.number_of_retried_solves == 1
 
 
 def test_the_integer_solve_is_not_solved_again() -> None:
@@ -477,7 +477,7 @@ def test_the_integer_solve_is_not_solved_again() -> None:
     solver = HighspyMasterSolver(model)
     calls = patch_statuses(model, highspy.HighsModelStatus.kSolveError)
     assert solver.solve_integer() == SolverStatus.Other
-    assert calls == ["run presolve=choose"] and solver.retried_solves == 0
+    assert calls == ["run presolve=choose"] and solver.number_of_retried_solves == 0
 
 
 def test_the_integer_solve_retries_infeasible_or_unbounded_without_presolve() -> None:
@@ -501,7 +501,7 @@ def test_without_retries_every_status_is_highs_own(
     solver = HighspyMasterSolver(model, retry_solves=False)
     calls = patch_statuses(model, getattr(highspy.HighsModelStatus, failure))
     assert (solver.solve_integer() if integer else solver.solve()) == status
-    assert calls == ["run presolve=choose"] and solver.retried_solves == 0
+    assert calls == ["run presolve=choose"] and solver.number_of_retried_solves == 0
 
 
 def cover_mip(rows: int, columns: int, rows_per_column: int) -> tuple[Any, HighspyMasterSolver]:
@@ -700,8 +700,8 @@ def test_a_run_over_the_master_solver() -> None:
 
     assert result.status == layer.ColumnGenerationStatus.Optimal
     (column,) = loop.columns
-    assert column.id == 3
-    assert entries(model)[:, column.id].tolist() == [1.0, 1.0, 0.0, 1.0]
+    assert column.column_id == 3
+    assert entries(model)[:, column.column_id].tolist() == [1.0, 1.0, 0.0, 1.0]
     assert result.objective == pytest.approx(1.0)
 
 

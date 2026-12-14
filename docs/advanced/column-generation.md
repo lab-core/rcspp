@@ -91,18 +91,18 @@ model.addRow(0.0, 3.0, 0, [], [])
 for row in range(customers):
     model.addCol(1000.0, 0.0, highspy.kHighsInf, 1, [row], [1.0])
 
-model.setOptionValue("time_limit", 60.0)  # for the integer solve
+model.setOptionValue("time_limit", 60.0)  # for the final MIP
 
 cg = ColumnGeneration(model)
 pricer = GraphPricer(graph, [PricingStage("greedy"), PricingStage("simple")])
 cg.add_pricer(pricer, convexity_row=3)
-result = cg.run(solve_integer=True)
+result = cg.run(end_with_mip=True)
 
 print(result.status, result.objective)                  # Optimal 37.5
-print(result.integer_status, result.integer_objective)  # Optimal 44.0
+print(result.final_mip_status, result.final_mip_objective)  # Optimal 44.0
 
 for column in cg.columns:
-    print(column.id, column.cost, column.path_node_ids)  # 3 24.0 [0, 1, 2, 4] ...
+    print(column.column_id, column.cost, column.path_node_ids)  # 3 24.0 [0, 1, 2, 4] ...
 ```
 
 ### The master: your model
@@ -114,16 +114,16 @@ through `HighspyMasterSolver` or `GurobipyMasterSolver` (`pip install rcspp[high
 - **The rows are yours**, numbered from 0 in the model's order; a graph's arc rows refer to them.
   Do not delete rows during a run.
 - **Your own variables** (starting columns, slacks, anything else) stay in the model, and the loop
-  ignores them: they are not in `cg.columns`, and the integer solve leaves them continuous.  The
+  ignores them: they are not in `cg.columns`, and the final MIP leaves them continuous.  The
   first LP must be feasible: add starting columns or slacks, as above.
 - **An LP**: integer, semi-continuous and semi-integer variables are refused (and, for Gurobi, SOS,
   general and quadratic constraints, several objectives and scenarios; a quadratic objective is
-  accepted), and the model must stay an LP during a run (see the integer solve below).  A
+  accepted), and the model must stay an LP during a run (see the final MIP below).  A
   maximizing model works too (below).
 - **The options are yours**: an LP solve sets only its time limit, and puts yours back after it.
   Gurobi's LP solves use primal simplex while `Method` is automatic.
 - **After the run**, the model holds the generated columns: continuous, or integer when the
-  integer solve came last.
+  final MIP came last.
 - **Ctrl-C** ends the run with `KeyboardInterrupt`.  Under HiGHS it waits for the end of the
   current solve.
 
@@ -131,7 +131,7 @@ through `HighspyMasterSolver` or `GurobipyMasterSolver` (`pip install rcspp[high
 
 The package sees every model as a minimization: the master solver negates the costs of the
 columns it adds, the objective and the duals.  So the graph's arc costs are the negated profits, and `result.objective`,
-`result.integer_objective` and the column costs (`MasterColumn.cost`, the pricers' `ColumnArrays`)
+`result.final_mip_objective` and the column costs (`MasterColumn.cost`, the pricers' `ColumnArrays`)
 are the negated values of the model: a maximizing model whose own value is -4 gives
 `result.objective == 4.0`.  The results are not converted back.
 
@@ -177,15 +177,15 @@ A run ends with one of these statuses (`ColumnGenerationStatus`):
 | `Stopped` | `on_iteration` returned `True` or numpy's `True` (on an iteration that proved the LP optimal, the run is `Optimal`) |
 | `SolverError` | an LP solve failed for another reason |
 
-The result also gives `objective` (the last LP's value), `iterations` and `statistics`:
-`generated_columns`, and the times of the loop (`total_seconds`, without the integer solve), of
+The result also gives `objective` (the last LP's value), `number_of_iterations` and `statistics`:
+`number_of_generated_columns`, and the times of the loop (`total_seconds`, without the final MIP), of
 the master solver's LP solves (`master_seconds`: the solves, the duals and objective read), of
 its adding the columns (`column_add_seconds`), of the pricers' calls (`pricing_seconds`), of the
 searches in them (`search_seconds`: the sum of their stages' time, 0 from a pricer without
-stages) and of the integer solve (`integer_seconds`, beside the total).  What the total leaves
+stages) and of the final MIP (`final_mip_seconds`, beside the total).  What the total leaves
 after the master, the column adds and the search is the loop's own work, the pricers' work
 around their searches, the `on_iteration` hook and the log.
-`cg.columns` lists the generated columns: each one's index in the model (`id`), its pricer, its
+`cg.columns` lists the generated columns: each one's index in the model (`column_id`), its pricer, its
 cost and its path.
 
 `cg.run()` again goes on from the columns it has, e.g. after a change to the model or a pricer.
@@ -200,13 +200,13 @@ status `Stopped`, or `Optimal` when that iteration proved the LP optimal; change
 need to, then `run()` again.
 
 `ColumnGenerationParams(log_frequency=n)` logs a line when the run starts, every `n` iterations
-and at the end, and one before and after the integer solve, to the logger
+and at the end, and one before and after the final MIP, to the logger
 `rcspp.column_generation` at level INFO.
 
-### The integer solve
+### The final MIP
 
-`cg.run(solve_integer=True)` solves the model once more after the loop, however it ended, with
-the generated columns integer, and gives `integer_status` and `integer_objective`: the value of
+`cg.run(end_with_mip=True)` solves the model once more after the loop, however it ended, with
+the generated columns integer, and gives `final_mip_status` and `final_mip_objective`: the value of
 the best solution found, whatever the status (a solve stopped by its time limit usually has one),
 `None` when it found none; the model holds the solution.  It is a heuristic: the best plan may need
 columns the loop never generated.  The solve runs under the model's own settings, so set a time
@@ -220,8 +220,8 @@ continuous again.
 
 ### Your own master solver or pricer
 
-Another LP solver plugs in as a `MasterSolver` subclass: `add_columns(costs, starts, row_indices,
-values)` (columns in compressed sparse column form, returning the first new column's index),
+Another LP solver plugs in as a `MasterSolver` subclass: `add_columns(column_costs, column_starts,
+row_indices, row_coefficients)` (columns in compressed sparse column form, returning the first new column's index),
 `solve(timeout_s)`, `duals()` and `objective()`; `dual_tolerance()` and `solve_integer()` are
 optional.  After `solve_integer()`, `objective()` gives the best solution's value whatever the
 status, or `math.inf` when there is none.  The master is seen as a minimization, with the duals as

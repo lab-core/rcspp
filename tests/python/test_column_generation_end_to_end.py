@@ -359,10 +359,10 @@ def test_the_restricted_master_mip_finds_the_best_plan(
 ) -> None:
     model = make_model()
     loop, _ = toy_with_every_route(model)
-    result = loop.run(solve_integer=True)
+    result = loop.run(end_with_mip=True)
 
-    assert result.integer_status == SolverStatus.Optimal
-    assert result.integer_objective == pytest.approx(Toy.best_plan, abs=TOLERANCE)
+    assert result.final_mip_status == SolverStatus.Optimal
+    assert result.final_mip_objective == pytest.approx(Toy.best_plan, abs=TOLERANCE)
     values = model.column_values(len(Toy.route_costs))
     assert values == pytest.approx(Toy.best_plan_values, abs=TOLERANCE)
 
@@ -373,7 +373,7 @@ def test_the_toy_from_scratch(make_model: Callable[[], UserModel]) -> None:
 
     assert result.status == ColumnGenerationStatus.Optimal
     assert result.objective == pytest.approx(Toy.lp, abs=TOLERANCE)
-    assert result.statistics.generated_columns > 0
+    assert result.statistics.number_of_generated_columns > 0
 
 
 def test_a_heuristic_stage_before_the_exact_one_gives_the_same_lp(
@@ -386,7 +386,7 @@ def test_a_heuristic_stage_before_the_exact_one_gives_the_same_lp(
     # Each iteration's new columns, and the stage the pricing call ended with.
     seen: list[tuple[int, int | None]] = []
     params = ColumnGenerationParams(
-        on_iteration=lambda info: seen.append((info.new_columns, pricer.last_stage_index))
+        on_iteration=lambda info: seen.append((info.number_of_new_columns, pricer.last_stage_index))
     )
     loop, pricer = loop_from_scratch(
         make_model(), graph, Toy.customers, stages=stages, params=params
@@ -394,8 +394,8 @@ def test_a_heuristic_stage_before_the_exact_one_gives_the_same_lp(
     result = loop.run()
 
     # The first pricing call ends with the tabu stage: it found columns on its own.
-    new_columns, stage = seen[0]
-    assert new_columns > 0 and stage == 0
+    number_of_new_columns, stage = seen[0]
+    assert number_of_new_columns > 0 and stage == 0
     assert result.status == ColumnGenerationStatus.Optimal
     assert result.objective == pytest.approx(Toy.lp, abs=TOLERANCE)
 

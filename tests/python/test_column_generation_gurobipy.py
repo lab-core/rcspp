@@ -189,7 +189,7 @@ def test_a_variable_marked_integer_between_runs_is_refused_until_continuous(mark
 
     # Marked integer, without an update, the variable would make the LP solve a MIP, without
     # duals.
-    index = 1 if marked == "the user's" else loop.columns[0].id
+    index = 1 if marked == "the user's" else loop.columns[0].column_id
     model.getVars()[index].VType = GRB.INTEGER
 
     with pytest.raises(ValueError, match="mark variables integer after the last run"):
@@ -249,7 +249,7 @@ def test_a_run_over_the_master_solver() -> None:
     assert result.objective == pytest.approx(1.0, abs=TOLERANCE)
     (column,) = loop.columns
     rows = model.getConstrs()
-    assert column.id == 3
+    assert column.column_id == 3
     assert model.getCoeff(rows[0], variable(solver, 3)) == 1.0
     assert model.getCoeff(rows[3], variable(solver, 3)) == 1.0
 

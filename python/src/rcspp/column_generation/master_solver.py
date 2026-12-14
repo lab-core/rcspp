@@ -42,13 +42,18 @@ class MasterSolver(ABC):
 
     @abstractmethod
     def add_columns(
-        self, costs: FloatArray, starts: IntArray, row_indices: IntArray, values: FloatArray
+        self,
+        column_costs: FloatArray,
+        column_starts: IntArray,
+        row_indices: IntArray,
+        row_coefficients: FloatArray,
     ) -> int:
         """Appends continuous columns within 0 and infinity, in compressed sparse column
-        form: column ``j`` costs ``costs[j]`` and has the entries
-        ``row_indices[starts[j]:starts[j + 1]]`` with the matching ``values`` (``starts``
-        has one more value than ``costs``, its last the number of entries). A batch the
-        solver cannot hold is refused as a whole and adds nothing.
+        form: column ``j`` costs ``column_costs[j]`` and has the entries
+        ``row_indices[column_starts[j]:column_starts[j + 1]]`` with the matching
+        ``row_coefficients`` (``column_starts`` has one more value than ``column_costs``, its
+        last the number of entries). A batch the solver cannot hold is refused as a whole and
+        adds nothing.
 
         Returns:
             The index of the first new column in the model; the others follow it.
@@ -100,7 +105,7 @@ class MasterSolver(ABC):
     def solve_integer(self) -> SolverStatus:
         """Solves the master with the generated columns integer, under the user's own
         settings (time limit, gap, threads); the next :meth:`solve` makes them
-        continuous again. Optional: ``ColumnGeneration.run(solve_integer=True)`` needs
+        continuous again. Optional: ``ColumnGeneration.run(end_with_mip=True)`` needs
         it.
 
         :meth:`objective` then gives the value of the best solution the solve found, or
