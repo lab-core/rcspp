@@ -120,6 +120,13 @@ def _checked(status: object, method: str) -> SolverStatus:
     return status
 
 
+def _stops(answer: object) -> bool:
+    """Whether the hook's answer stops the run: ``True``, or numpy's, which a hook that
+    compares the duals returns."""
+    # numpy's booleans are singletons, as Python's are.
+    return answer is True or answer is np.True_
+
+
 class ColumnGeneration:
     """The column generation loop: solve the master LP, price its duals, add columns.
 
@@ -335,6 +342,11 @@ class ColumnGeneration:
             if duals.ndim != 1:
                 raise ValueError("MasterSolver.duals: expected one value per row")
 
+            # A NaN dual makes every reduced cost that uses it NaN: the search keeps no path but
+            # still proves, and the run would end Optimal with no column.
+            if not np.isfinite(duals).all():
+                raise ValueError("MasterSolver.duals: the duals must be finite")
+
             # The duals give the number of rows, which a convexity row must be one of.
             for _, row in self._pricers:
                 if row is not None and not 0 <= row < len(duals):
@@ -378,7 +390,7 @@ class ColumnGeneration:
 
                 # The user's hook may stop the run; on an iteration that proved the LP optimal,
                 # the run keeps its proof.
-                if params.on_iteration is not None and params.on_iteration(last_info) is True:
+                if params.on_iteration is not None and _stops(params.on_iteration(last_info)):
                     converged = new_columns == 0 and proven
                     status = (
                         ColumnGenerationStatus.Optimal

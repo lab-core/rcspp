@@ -30,7 +30,7 @@ class ColumnGenerationParams:
             nothing.
         on_iteration: Called after every complete iteration (an LP solve, then pricing and
             the columns added) with an :class:`IterationInfo`, before the loop checks whether
-            to stop. Returning ``True`` stops the run, with the status ``Stopped``, or
+            to stop. Returning ``True`` (or numpy's) stops the run, with the status ``Stopped``, or
             ``Optimal`` on an iteration where no pricer found a column and every one proved
             it; any other answer (``None`` too) lets it go on. To change the model, stop,
             change it, and :meth:`ColumnGeneration.run` again. An exception in it ends the

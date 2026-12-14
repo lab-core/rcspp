@@ -227,7 +227,15 @@ def test_the_hook_stopping_the_iteration_without_columns_keeps_its_proof(
     assert result.iterations == 2 and result.objective == PATH_COST
 
 
-@pytest.mark.parametrize("answer", [None, False, 1, "yes"])
+@pytest.mark.parametrize("answer", [True, np.True_])
+def test_true_or_numpys_true_stops_the_run(answer: Any) -> None:
+    # numpy's True is what a hook that compares the duals returns.
+    toy = CoverOneRow()
+    result = toy.loop(ColumnGenerationParams(on_iteration=lambda info: answer)).run()
+    assert result.status == ColumnGenerationStatus.Stopped and result.iterations == 1
+
+
+@pytest.mark.parametrize("answer", [None, False, np.False_, 1, "yes"])
 def test_only_true_stops_the_run(answer: Any) -> None:
     toy = CoverOneRow()
     result = toy.loop(ColumnGenerationParams(on_iteration=lambda info: answer)).run()
@@ -698,6 +706,17 @@ def test_duals_of_the_wrong_shape_are_refused() -> None:
     solver.duals_answer = np.zeros((1, 1))
 
     with pytest.raises(ValueError, match="^MasterSolver.duals: expected one value per row$"):
+        toy.loop().run()
+
+
+@pytest.mark.parametrize("dual", [math.nan, math.inf, -math.inf])
+def test_duals_that_are_not_finite_are_refused(dual: float) -> None:
+    # A NaN dual makes the reduced costs NaN: the search would keep no path and still prove.
+    solver = MisbehavingMasterSolver()
+    toy = CoverOneRow(solver)
+    solver.duals_answer = [dual]
+
+    with pytest.raises(ValueError, match="^MasterSolver.duals: the duals must be finite$"):
         toy.loop().run()
 
 

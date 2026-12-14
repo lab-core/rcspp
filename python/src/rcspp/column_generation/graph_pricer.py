@@ -24,6 +24,9 @@ from .types import FloatArray
 # Algorithms whose max_iterations counts episodes, and must be finite.
 _EPISODIC = (Algorithm.Tabu, Algorithm.DominanceTabu, Algorithm.DominanceImprovingTabu)
 
+# Algorithms that search forward or backward, never bidirectional (ResourceGraph.solve).
+_ONE_WAY = (Algorithm.Greedy, Algorithm.BoundGuidedGreedy, *_EPISODIC)
+
 
 @dataclass(frozen=True, kw_only=True)
 class StageRequest:
@@ -294,7 +297,15 @@ class GraphPricer(Pricer):
                 f"({algorithm.name} refuses the default)"
             )
 
+        # The engine refuses the pair at the first search: in a run, after the first LP solve.
         direction = _chosen_direction(params, stage.direction)
+
+        if algorithm in _ONE_WAY and direction == SearchDirection.Bidirectional:
+            raise ValueError(
+                f"GraphPricer: {algorithm.name} cannot search bidirectional, only forward or "
+                "backward"
+            )
+
         return _algorithm_search(algorithm, params, direction)
 
 

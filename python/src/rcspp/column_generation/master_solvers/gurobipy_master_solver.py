@@ -60,9 +60,12 @@ class GurobipyMasterSolver(MasterSolver):
 
     - **Sense:** a maximizing model works too: the master solver negates the costs it adds,
       the objective and the duals, so that the master is seen as a minimization.
-    - **An LP:** the model has no integer, semi-continuous or semi-integer variable, SOS or
-      general constraint, and must stay an LP during a run: mark variables integer after the
-      last ``run()``, and back to continuous before running again.
+    - **An LP:** the model has no integer, semi-continuous or semi-integer variable, SOS,
+      general constraint or quadratic constraint, and not several objectives or scenarios
+      (Gurobi gives no duals for those), and must stay an LP during a run: mark variables
+      integer after the last ``run()``, and back to continuous before running again. A
+      quadratic objective is accepted, since Gurobi gives its duals; the generated columns'
+      costs stay linear.
     - **The solves:** what an LP solve and the integer solve do to the model (the generated
       columns' types, the parameters), :meth:`solve` and :meth:`solve_integer` say.
     - **Ctrl-C:** Gurobi catches it during a solve and stops with the status ``INTERRUPTED``;
@@ -89,10 +92,13 @@ class GurobipyMasterSolver(MasterSolver):
         # What the user created just before is pending until an update.
         model.update()
 
-        if model.IsMIP:
+        # IsMIP also covers several objectives and scenarios; IsQCP, which gives no duals
+        # without QCPDual, is not in it.
+        if model.IsMIP or model.IsQCP:
             raise ValueError(
                 "GurobipyMasterSolver: the model must be an LP, without integer, semi-continuous "
-                "or semi-integer variables, SOS or general constraints"
+                "or semi-integer variables, SOS, general or quadratic constraints, or several "
+                "objectives or scenarios"
             )
 
         self._model = model
@@ -170,12 +176,13 @@ class GurobipyMasterSolver(MasterSolver):
         # IsMIP sees the changes not yet updated only after an update.
         self._model.update()
 
-        if self._model.IsMIP:
+        if self._model.IsMIP or self._model.IsQCP:
             raise ValueError(
                 "GurobipyMasterSolver.solve: the model is no longer an LP (an integer, "
-                "semi-continuous or semi-integer variable, an SOS or a general constraint). It "
-                "must stay one during a run: mark variables integer after the last run(), and "
-                "back to continuous before running again"
+                "semi-continuous or semi-integer variable, an SOS, a general or quadratic "
+                "constraint, or several objectives or scenarios). It must stay one during a run: "
+                "mark variables integer after the last run(), and back to continuous before "
+                "running again"
             )
 
         with _temporary_parameters(self._model, TimeLimit=max(0.0, timeout_s)):

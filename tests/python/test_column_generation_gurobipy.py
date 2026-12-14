@@ -127,17 +127,52 @@ def test_a_model_that_is_not_an_lp_is_refused() -> None:
     def general_constraint(model: Any) -> None:
         model.addGenConstrAbs(model.addVar(), model.addVar(lb=-1.0))
 
-    for build in [integer, semi_continuous, special_ordered_set, general_constraint]:
+    def quadratic_constraint(model: Any) -> None:
+        # Gurobi gives no duals for it without QCPDual.
+        x = model.addVar()
+        model.addQConstr(x * x <= 4.0)
+
+    def several_objectives(model: Any) -> None:
+        x = model.addVar()
+        model.setObjectiveN(x, 0)
+        model.setObjectiveN(-x, 1)
+
+    def scenarios(model: Any) -> None:
+        model.NumScenarios = 2
+
+    builds = [
+        integer,
+        semi_continuous,
+        special_ordered_set,
+        general_constraint,
+        quadratic_constraint,
+        several_objectives,
+        scenarios,
+    ]
+
+    for build in builds:
         model = new_model()
         build(model)
 
         with pytest.raises(ValueError, match="must be an LP"):
             layer.GurobipyMasterSolver(model)
 
-    # A continuous variable of the user's is welcome.
+    # A continuous variable of the user's is welcome, and so is a quadratic objective, whose
+    # duals Gurobi gives.
     model = new_model()
-    model.addVar(vtype=GRB.CONTINUOUS)
+    x = model.addVar(vtype=GRB.CONTINUOUS)
+    model.setObjective(x * x)
     layer.GurobipyMasterSolver(model)
+
+
+def test_a_quadratic_constraint_added_between_runs_is_refused() -> None:
+    model = new_model()
+    solver = layer.GurobipyMasterSolver(model)
+    x = model.addVar()
+    model.addQConstr(x * x <= 4.0)
+
+    with pytest.raises(ValueError, match="no longer an LP"):
+        solver.solve()
 
 
 @pytest.mark.parametrize("marked", ["the user's", "a generated one"])

@@ -116,9 +116,10 @@ through `HighspyMasterSolver` or `GurobipyMasterSolver` (`pip install rcspp[high
 - **Your own variables** (starting columns, slacks, anything else) stay in the model, and the loop
   ignores them: they are not in `cg.columns`, and the integer solve leaves them continuous.  The
   first LP must be feasible: add starting columns or slacks, as above.
-- **An LP**: integer, semi-continuous and semi-integer variables are refused (and, for Gurobi, SOS
-  and general constraints), and the model must stay an LP during a run (see the integer solve
-  below).  A maximizing model works too (below).
+- **An LP**: integer, semi-continuous and semi-integer variables are refused (and, for Gurobi, SOS,
+  general and quadratic constraints, several objectives and scenarios; a quadratic objective is
+  accepted), and the model must stay an LP during a run (see the integer solve below).  A
+  maximizing model works too (below).
 - **The options are yours**: an LP solve sets only its time limit, and puts yours back after it.
   Gurobi's LP solves use primal simplex while `Method` is automatic.
 - **After the run**, the model holds the generated columns: continuous, or integer when the
@@ -173,7 +174,7 @@ A run ends with one of these statuses (`ColumnGenerationStatus`):
 | `RestrictedMasterInfeasible` | the master LP, with the columns it has, is infeasible: add starting columns or slacks |
 | `Unbounded` | the master LP is unbounded: look for a missing convexity row or bound |
 | `TimeLimit`, `IterationLimit` | `ColumnGenerationParams.timeout_s` or `max_iterations` was reached |
-| `Stopped` | `on_iteration` returned `True` (on an iteration that proved the LP optimal, the run is `Optimal`) |
+| `Stopped` | `on_iteration` returned `True` or numpy's `True` (on an iteration that proved the LP optimal, the run is `Optimal`) |
 | `SolverError` | an LP solve failed for another reason |
 
 The result also gives `objective` (the last LP's value), `iterations` and `statistics`:

@@ -22,6 +22,7 @@ from rcspp._core.graph import (  # noqa: E402
     AlgorithmParams,
     AlgorithmStatus,
     ColumnArrays,
+    SearchDirection,
     SolveResult,
 )
 from rcspp.column_generation import (  # noqa: E402
@@ -400,6 +401,29 @@ def test_refused_graphs_and_stages() -> None:
 
     with pytest.raises(ValueError, match="no stage"):
         GraphPricer(two_path_graph(), [])
+
+
+@pytest.mark.parametrize(
+    "algorithm",
+    ["greedy", Algorithm.BoundGuidedGreedy, "tabu", "dominance_tabu", "dominance_improving_tabu"],
+)
+def test_a_stage_that_cannot_search_bidirectional_is_refused_when_built(algorithm: Any) -> None:
+    # The engine would refuse it only at the first search: in a run, after the first LP solve.
+    params = AlgorithmParams()
+    params.max_iterations = 100
+
+    with pytest.raises(ValueError, match="cannot search bidirectional, only forward or backward"):
+        GraphPricer(two_path_graph(), [PricingStage(algorithm, params, "bidirectional")])
+
+    # From the params' direction too.
+    params.direction = SearchDirection.Bidirectional
+
+    with pytest.raises(ValueError, match="cannot search bidirectional"):
+        GraphPricer(two_path_graph(), [PricingStage(algorithm, params)])
+
+    # Forward and backward are fine.
+    for direction in ("forward", "backward"):
+        GraphPricer(two_path_graph(), [PricingStage(algorithm, params, direction)])
 
 
 def test_a_tabu_stage_needs_a_finite_number_of_iterations() -> None:
