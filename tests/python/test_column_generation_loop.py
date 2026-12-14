@@ -1038,7 +1038,87 @@ def test_a_batch_is_one_call_with_the_convexity_entry() -> None:
         (1, 0, 9.0),
         (2, 1, 1.0),
     ]
-    assert columns[1].path_node_ids == [0, 1] and columns[1].path_arc_ids == [0]
+    assert columns[1].path_node_ids == (0, 1) and columns[1].path_arc_ids == (0,)
+
+
+def test_the_generated_columns_as_arrays() -> None:
+    # Three pricers: one with a convexity row, one without, one whose column has no path.
+    solver = solver_with_rows(3)
+    convexity = solver.convexity_row(2.0)  # row 3
+    batch = make_columns(
+        [make_path(7.0, [(0, 1.0)], 0.0), make_path(9.0, [(1, 1.0), (2, 2.0)], -4.0)]
+    )
+    later = make_columns([make_path(1.0, [(2, 1.0)], 0.0)])
+    pathless = ColumnArrays([5.0], [-1.0], [0, 1], [0], [1.0])
+    loop = one_iteration(solver, (batch, convexity), (later, None), (pathless, None))
+
+    generated = loop.column_arrays()
+    columns = generated.columns
+    assert generated.column_ids.tolist() == [0, 1, 2, 3]
+    assert generated.pricers.tolist() == [0, 0, 1, 2]
+    assert columns.column_costs.tolist() == [7.0, 9.0, 1.0, 5.0]
+    assert columns.reduced_costs.tolist() == [0.0, -4.0, 0.0, -1.0]
+
+    # The rows as the pricers gave them, without the convexity row's 1.
+    assert columns.column_starts.tolist() == [0, 1, 3, 4, 5]
+    assert columns.row_indices.tolist() == [0, 1, 2, 2, 0]
+    assert columns.row_coefficients.tolist() == [1.0, 1.0, 2.0, 1.0, 1.0]
+
+    # The paths, the last column's empty: as loop.columns gives them.
+    for position, column in enumerate(loop.columns):
+        nodes = columns.path_node_starts[position : position + 2]
+        arcs = columns.path_arc_starts[position : position + 2]
+        assert tuple(columns.path_node_ids[nodes[0] : nodes[1]].tolist()) == column.path_node_ids
+        assert tuple(columns.path_arc_ids[arcs[0] : arcs[1]].tolist()) == column.path_arc_ids
+        assert (generated.column_ids[position], generated.pricers[position]) == (
+            column.column_id,
+            column.pricer,
+        )
+
+    assert loop.columns[3].path_node_ids == ()
+
+    # Read-only, as the columns' own arrays.
+    with pytest.raises(ValueError):
+        generated.column_ids[0] = 5
+
+    with pytest.raises(ValueError):
+        generated.pricers[0] = 1
+
+
+def test_the_columns_are_built_once() -> None:
+    loop = ColumnGeneration(solver_with_rows(1), ColumnGenerationParams(max_iterations=1))
+    loop.add_pricer(offering(make_columns([make_path(1.0, [(0, 1.0)], 0.0)])))
+    loop.run()
+    first = loop.columns
+
+    # A new list each time, of the same columns: changing it changes nothing in the loop.
+    again = loop.columns
+    assert again == first and again is not first and again[0] is first[0]
+    first.clear()
+    assert len(loop.columns) == 1
+
+    # The next run's column comes after them; the others are kept.
+    loop.run()
+    columns = loop.columns
+    assert [column.column_id for column in columns] == [0, 1] and columns[0] is again[0]
+
+
+def test_the_column_arrays_are_kept_until_new_columns_come() -> None:
+    loop = ColumnGeneration(solver_with_rows(1), ColumnGenerationParams(max_iterations=1))
+    empty = loop.column_arrays()
+    assert len(empty.columns) == 0 and empty.columns.column_starts.tolist() == [0]
+    assert empty.column_ids.tolist() == [] and empty.pricers.tolist() == []
+    assert loop.column_arrays() is empty
+
+    # Each run adds the pricer's column once more: a new object, then the same again.
+    loop.add_pricer(offering(make_columns([make_path(1.0, [(0, 1.0)], 0.0)])))
+    loop.run()
+    first = loop.column_arrays()
+    assert first is not empty and loop.column_arrays() is first
+    loop.run()
+    second = loop.column_arrays()
+    assert second is not first and second.column_ids.tolist() == [0, 1]
+    assert len(first.columns) == 1
 
 
 def test_a_column_id_is_its_index_in_the_model() -> None:
@@ -1178,4 +1258,4 @@ def test_the_columns_are_column_arrays() -> None:
     columns = ColumnArrays(np.array([2.0]), np.array([-1.0]), [0, 1], [0], [1.0])
     loop = one_iteration(solver, (columns, None))
     assert solver.columns[0].entries == [(0, 1.0)]
-    assert loop.columns[0].path_node_ids == [] and loop.columns[0].path_arc_ids == []
+    assert loop.columns[0].path_node_ids == () and loop.columns[0].path_arc_ids == ()

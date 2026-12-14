@@ -101,7 +101,7 @@ print(result.status, result.objective)                  # Optimal 37.5
 print(result.final_mip_status, result.final_mip_objective)  # Optimal 44.0
 
 for column in cg.columns:
-    print(column.column_id, column.cost, column.path_node_ids)  # 3 24.0 [0, 1, 2, 4] ...
+    print(column.column_id, column.cost, column.path_node_ids)  # 3 24.0 (0, 1, 2, 4) ...
 ```
 
 ### The master: your model

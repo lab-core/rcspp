@@ -104,10 +104,10 @@ class GurobipyMasterSolver(MasterSolver):
         self._model = model
 
         # The generated columns, in the order they were added.
-        self._columns: list[gp.Var] = []
+        self._generated_columns: list[gp.Var] = []
 
         # The last integer solve left the generated columns integer.
-        self._generated_integer = False
+        self._generated_columns_integer = False
 
     @property
     def model(self) -> gp.Model:
@@ -145,7 +145,7 @@ class GurobipyMasterSolver(MasterSolver):
             entries = gp.Column(
                 coefficient_list[begin:end], [rows[row] for row in row_list[begin:end]]
             )
-            self._columns.append(
+            self._generated_columns.append(
                 self._model.addVar(
                     lb=0.0, ub=GRB.INFINITY, obj=cost, vtype=GRB.CONTINUOUS, column=entries
                 )
@@ -176,7 +176,7 @@ class GurobipyMasterSolver(MasterSolver):
         """
         from gurobipy import GRB
 
-        self._make_generated_continuous()
+        self._make_generated_columns_continuous()
 
         # A variable marked integer since would make the solve a MIP, which gives no duals.
         # IsMIP sees the changes not yet updated only after an update.
@@ -213,9 +213,13 @@ class GurobipyMasterSolver(MasterSolver):
         """
         from gurobipy import GRB
 
-        if self._columns:
-            self._model.setAttr(GRB.Attr.VType, self._columns, [GRB.INTEGER] * len(self._columns))
-            self._generated_integer = True
+        if self._generated_columns:
+            self._model.setAttr(
+                GRB.Attr.VType,
+                self._generated_columns,
+                [GRB.INTEGER] * len(self._generated_columns),
+            )
+            self._generated_columns_integer = True
 
         return self._optimize()
 
@@ -255,15 +259,19 @@ class GurobipyMasterSolver(MasterSolver):
 
         return -1.0 if self._model.ModelSense == GRB.MAXIMIZE else 1.0
 
-    def _make_generated_continuous(self) -> None:
+    def _make_generated_columns_continuous(self) -> None:
         """Makes the generated columns continuous again, after an integer solve."""
         from gurobipy import GRB
 
-        if not self._generated_integer:
+        if not self._generated_columns_integer:
             return
 
-        self._model.setAttr(GRB.Attr.VType, self._columns, [GRB.CONTINUOUS] * len(self._columns))
-        self._generated_integer = False
+        self._model.setAttr(
+            GRB.Attr.VType,
+            self._generated_columns,
+            [GRB.CONTINUOUS] * len(self._generated_columns),
+        )
+        self._generated_columns_integer = False
 
     def _optimize(self) -> SolverStatus:
         """Optimizes; an "infeasible or unbounded" answer is solved again without dual

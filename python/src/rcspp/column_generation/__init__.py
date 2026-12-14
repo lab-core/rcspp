@@ -23,6 +23,7 @@ from .column_generation_loop import (
     ColumnGeneration,
     ColumnGenerationResult,
     ColumnGenerationStatus,
+    GeneratedColumns,
     MasterColumn,
 )
 from .graph_pricer import GraphPricer, PricingStage, StageFunction, StageRequest, Stages
@@ -44,6 +45,7 @@ __all__ = [
     "ColumnGenerationParams",
     "ColumnGenerationResult",
     "ColumnGenerationStatus",
+    "GeneratedColumns",
     "GraphPricer",
     "GurobipyMasterSolver",
     "HighspyMasterSolver",

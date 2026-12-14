@@ -96,9 +96,24 @@ class MasterColumn:
     #: has in the model (the graph's arc costs are then the negated profits).
     cost: float
     #: The nodes of its path; empty when the pricer gave none.
-    path_node_ids: list[int]
+    path_node_ids: tuple[int, ...]
     #: The arcs of its path; empty when the pricer gave none.
-    path_arc_ids: list[int]
+    path_arc_ids: tuple[int, ...]
+
+
+@dataclass(frozen=True, eq=False)
+class GeneratedColumns:
+    """Every column the loop generated, as :meth:`ColumnGeneration.column_arrays` gives
+    them: in the order they came in, as arrays, all read-only."""
+
+    #: The columns as their pricers returned them: their costs (as a minimization, as
+    #: :attr:`MasterColumn.cost`), their reduced costs when they were generated, their rows
+    #: without the convexity row's 1, and their paths.
+    columns: ColumnArrays
+    #: Each column's index in the user's model (:attr:`MasterColumn.column_id`).
+    column_ids: IntArray
+    #: Each column's pricer (:attr:`MasterColumn.pricer`).
+    pricers: IntArray
 
 
 # How a run ends when the master LP was not solved to optimality.
@@ -167,6 +182,12 @@ class ColumnGeneration:
         self._batches: list[tuple[int, int, ColumnArrays]] = []
         self._number_of_columns = 0
 
+        # The batches as columns, the first so many of them; joined as arrays, built at the
+        # first read after a batch came in.
+        self._master_columns: list[MasterColumn] = []
+        self._converted_batches = 0
+        self._generated_columns: GeneratedColumns | None = None
+
     def add_pricer(self, pricer: Pricer, convexity_row: int | None = None) -> int:
         """Adds a pricer.
 
@@ -225,11 +246,14 @@ class ColumnGeneration:
     @property
     def columns(self) -> list[MasterColumn]:
         """The columns the loop generated, in the order they came in: each with its
-        index in the user's model, its pricer, its cost and its path; built at each
-        read."""
-        columns: list[MasterColumn] = []
+        index in the user's model, its pricer, its cost and its path.
 
-        for pricer, first, batch in self._batches:
+        A new list at each read, of columns built once: only those that came in since
+        the last read are new.
+        """
+        columns = self._master_columns
+
+        for pricer, first, batch in self._batches[self._converted_batches :]:
             costs = batch.column_costs.tolist()
             node_starts, node_ids = batch.path_node_starts.tolist(), batch.path_node_ids.tolist()
             arc_starts, arc_ids = batch.path_arc_starts.tolist(), batch.path_arc_ids.tolist()
@@ -240,12 +264,30 @@ class ColumnGeneration:
                         column_id=first + position,
                         pricer=pricer,
                         cost=cost,
-                        path_node_ids=node_ids[node_starts[position] : node_starts[position + 1]],
-                        path_arc_ids=arc_ids[arc_starts[position] : arc_starts[position + 1]],
+                        path_node_ids=tuple(
+                            node_ids[node_starts[position] : node_starts[position + 1]]
+                        ),
+                        path_arc_ids=tuple(
+                            arc_ids[arc_starts[position] : arc_starts[position + 1]]
+                        ),
                     )
                 )
 
-        return columns
+        self._converted_batches = len(self._batches)
+        return list(columns)
+
+    def column_arrays(self) -> GeneratedColumns:
+        """Every column the loop generated, as :attr:`columns` lists them, but as
+        arrays:
+
+        cheap to read often (from an iteration hook, say), where :attr:`columns` builds one
+        object per column at each read. Built at the first call after new columns came in,
+        then the same object until more come.
+        """
+        if self._generated_columns is None:
+            self._generated_columns = _joined(self._batches)
+
+        return self._generated_columns
 
     def run(self, end_with_mip: bool = False) -> ColumnGenerationResult:
         """Runs column generation until convergence or a limit.
@@ -563,7 +605,52 @@ class ColumnGeneration:
 
         self._batches.append((pricer, first, columns))
         self._number_of_columns += len(columns)
+        self._generated_columns = None
         return adding_seconds
+
+
+def _joined(batches: list[tuple[int, int, ColumnArrays]]) -> GeneratedColumns:
+    """The batches as one set of arrays: each batch's starts shifted by the entries before
+    it, its model indices from its first."""
+    arrays = [batch for _, _, batch in batches]
+    columns = ColumnArrays(
+        _concatenated([batch.column_costs for batch in arrays], np.float64),
+        _concatenated([batch.reduced_costs for batch in arrays], np.float64),
+        _joined_starts([batch.column_starts for batch in arrays]),
+        _concatenated([batch.row_indices for batch in arrays], np.int64),
+        _concatenated([batch.row_coefficients for batch in arrays], np.float64),
+        path_arc_starts=_joined_starts([batch.path_arc_starts for batch in arrays]),
+        path_arc_ids=_concatenated([batch.path_arc_ids for batch in arrays], np.int64),
+        path_node_starts=_joined_starts([batch.path_node_starts for batch in arrays]),
+        path_node_ids=_concatenated([batch.path_node_ids for batch in arrays], np.int64),
+    )
+    column_ids = _concatenated(
+        [np.arange(first, first + len(batch)) for _, first, batch in batches], np.int64
+    )
+    pricers = _concatenated([np.full(len(batch), pricer) for pricer, _, batch in batches], np.int64)
+
+    # Read-only, as the columns' own arrays are.
+    column_ids.flags.writeable = False
+    pricers.flags.writeable = False
+    return GeneratedColumns(columns, column_ids, pricers)
+
+
+def _concatenated(parts: list[Any], dtype: Any) -> Any:
+    """The arrays one after the other, of ``dtype``; empty without any."""
+    return np.concatenate([np.zeros(0, dtype=dtype), *parts]).astype(dtype, copy=False)
+
+
+def _joined_starts(parts: list[IntArray]) -> IntArray:
+    """Start arrays of consecutive batches as one: each batch's shifted by the entries of
+    those before it, its leading 0 dropped."""
+    joined = [np.zeros(1, dtype=np.int64)]
+    offset = 0
+
+    for starts in parts:
+        joined.append(starts[1:] + offset)
+        offset += int(starts[-1])
+
+    return np.concatenate(joined)
 
 
 def _as_master_solver(model: object) -> MasterSolver:

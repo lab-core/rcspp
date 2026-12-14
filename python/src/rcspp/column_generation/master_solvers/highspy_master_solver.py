@@ -150,8 +150,10 @@ class HighspyMasterSolver(MasterSolver):
 
         # The model indices of the generated columns, in the order they were added, and
         # whether the last integer solve left them integer.
-        self._generated: np.ndarray[Any, np.dtype[np.int32]] = np.zeros(0, dtype=np.int32)
-        self._generated_integer = False
+        self._generated_column_ids: np.ndarray[Any, np.dtype[np.int32]] = np.zeros(
+            0, dtype=np.int32
+        )
+        self._generated_columns_integer = False
         self._number_of_retried_solves = 0
 
     @property
@@ -208,7 +210,7 @@ class HighspyMasterSolver(MasterSolver):
             raise ValueError("HighspyMasterSolver.add_columns: HiGHS refused the columns")
 
         added = np.arange(first, first + count, dtype=np.int32)
-        self._generated = np.concatenate([self._generated, added])
+        self._generated_column_ids = np.concatenate([self._generated_column_ids, added])
         return first
 
     # MARK: The solves
@@ -239,7 +241,7 @@ class HighspyMasterSolver(MasterSolver):
         """
         import highspy
 
-        self._make_generated_continuous()
+        self._make_generated_columns_continuous()
 
         # HiGHS compares the LP's time limit with a clock that counts all the model's solves.
         time_limit = self._model.getRunTime() + max(0.0, timeout_s)
@@ -281,12 +283,12 @@ class HighspyMasterSolver(MasterSolver):
         """
         import highspy
 
-        generated = self._generated
+        generated = self._generated_column_ids
 
         if len(generated) > 0:
             kinds = np.full(len(generated), highspy.HighsVarType.kInteger.value, np.uint8)
             self._model.changeColsIntegrality(len(generated), generated, kinds)
-            self._generated_integer = True
+            self._generated_columns_integer = True
 
         with _ctrl_c_held_back():
             return self._run(integer=True)
@@ -343,18 +345,18 @@ class HighspyMasterSolver(MasterSolver):
         integrality = self._model.getLp().integrality_
         return any(kind != highspy.HighsVarType.kContinuous for kind in integrality)
 
-    def _make_generated_continuous(self) -> None:
+    def _make_generated_columns_continuous(self) -> None:
         """Makes the generated columns continuous again, after an integer solve made
         them integer."""
         import highspy
 
-        if not self._generated_integer:
+        if not self._generated_columns_integer:
             return
 
-        generated = self._generated
+        generated = self._generated_column_ids
         kinds = np.full(len(generated), highspy.HighsVarType.kContinuous.value, np.uint8)
         self._model.changeColsIntegrality(len(generated), generated, kinds)
-        self._generated_integer = False
+        self._generated_columns_integer = False
 
     def _run_once(self) -> highspy.HighsModelStatus | None:
         """Runs HiGHS once; no status for a run HiGHS refused (it keeps the previous
