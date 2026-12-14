@@ -6,6 +6,8 @@
 # The pricer reads the graph's buffers and resolves its stages as ResourceGraph.solve does.
 # pyright: reportPrivateUsage=false
 
+from __future__ import annotations
+
 import copy
 import math
 import operator

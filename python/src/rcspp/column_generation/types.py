@@ -3,6 +3,8 @@
 #  SPDX-License-Identifier: MIT
 """The arrays the master solvers and the pricers exchange."""
 
+from __future__ import annotations
+
 from typing import Any, TypeAlias
 
 import numpy as np

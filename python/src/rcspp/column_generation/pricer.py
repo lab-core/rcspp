@@ -3,6 +3,8 @@
 #  SPDX-License-Identifier: MIT
 """The pricer: what the loop asks of it and what it returns."""
 
+from __future__ import annotations
+
 import math
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field

@@ -4,6 +4,8 @@
 """What every master solver checks whatever its solver: the columns it receives. Written
 once, so that master solvers cannot drift apart."""
 
+from __future__ import annotations
+
 import numpy as np
 
 from .types import FloatArray, IntArray

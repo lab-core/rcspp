@@ -16,6 +16,8 @@ A master solver or a pricer written in Python is a subclass of :class:`MasterSol
 columns as a :class:`ColumnArrays`.
 """
 
+from __future__ import annotations
+
 from .._core.graph import ColumnArrays
 from .column_generation_loop import (
     ColumnGeneration,

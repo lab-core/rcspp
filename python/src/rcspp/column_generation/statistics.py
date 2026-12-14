@@ -3,6 +3,8 @@
 #  SPDX-License-Identifier: MIT
 """What a column generation run measures and what its hook sees."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass
 
 from .pricer import PricingStageInfo, PricingStatus

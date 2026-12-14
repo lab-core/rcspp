@@ -3,6 +3,8 @@
 #  SPDX-License-Identifier: MIT
 """The master solver: the LP solver that holds the master, behind four methods."""
 
+from __future__ import annotations
+
 import math
 from abc import ABC, abstractmethod
 from enum import Enum, auto
