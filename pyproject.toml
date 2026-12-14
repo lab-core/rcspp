@@ -82,6 +82,8 @@ known_first_party = ["rcspp"]
 [tool.pyright]
 # Strict, as the editors' Pylance; the package is read from the sources, its compiled core from
 # the virtual environment (whose stubs sit next to the sources, hence no missing-source warning).
+# For editors only: no CI job or hook runs it, and only rcspp.column_generation and its tests are
+# clean under it so far.
 typeCheckingMode = "strict"
 extraPaths = [
   "python/src",
