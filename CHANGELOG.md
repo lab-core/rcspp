@@ -491,8 +491,8 @@ New features are summarised, with a pointer to where they are documented.
     smoothing takes a few lines (the docs' example). The loop adds only the columns that improve
     at the LP's duals; a round that adds none is a mispricing, priced again without a new LP
     solve (`IterationInfo.number_of_mispricings`, `Statistics.number_of_mispricings`). Only a
-    round at the LP's duals proves the LP optimal, and after 10 mispricings in a row the loop
-    prices them itself, so a run always ends.
+    round at the LP's duals proves the LP optimal, and after `max_mispricings_per_iteration`
+    mispricings in a row (10 by default) the loop prices them itself, so a run always ends.
   - **The master solvers** keep the model an LP (integer variables are refused, and an LP solve
     raises `ValueError` on a variable marked integer since: mark them after the last run), put
     the user's options back after each solve that changes some (its time limit, say), take

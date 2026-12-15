@@ -45,16 +45,23 @@ class ColumnGenerationParams:
             copied), or ``None`` for the LP's own duals. The loop adds only the columns that
             improve at the LP's duals; a round that adds none is a mispricing, after which the
             stabilization is called again with the same LP, and the run is optimal only after a
-            round at the LP's duals. After 10 mispricings in a row the loop prices the LP's
-            duals itself, with a warning. An exception in it ends the run and is raised from
-            :meth:`ColumnGeneration.run`. Its time counts in :attr:`Statistics.total_seconds`
-            only. ``None`` (the default) prices the LP's duals.
+            round at the LP's duals. After ``max_mispricings_per_iteration`` mispricings in a
+            row the loop prices the LP's duals itself, with a warning. An exception in it ends
+            the run and is raised from :meth:`ColumnGeneration.run`. Its time counts in
+            :attr:`Statistics.total_seconds` only. ``None`` (the default) prices the LP's
+            duals.
+        max_mispricings_per_iteration: Mispricings in a row after which the loop prices the
+            LP's duals itself, warning once per run: so that a stabilization cannot stall a
+            run. The stabilization is called again from the next iteration. Each mispricing
+            costs a round of pricing; a smoothing with a high ``alpha`` may need more than
+            the default 10.
 
     Raises:
         ValueError: When ``max_iterations`` or ``timeout_s`` is NaN, when
-            ``reduced_cost_tolerance`` is negative or not finite, or when ``log_frequency``
-            is negative.
-        TypeError: When ``log_frequency`` is not an integer.
+            ``reduced_cost_tolerance`` is negative or not finite, when ``log_frequency`` is
+            negative, or when ``max_mispricings_per_iteration`` is below 1.
+        TypeError: When ``log_frequency`` or ``max_mispricings_per_iteration`` is not an
+            integer.
     """
 
     max_iterations: float = math.inf
@@ -63,6 +70,7 @@ class ColumnGenerationParams:
     log_frequency: int = 0
     on_iteration: Callable[[IterationInfo], bool | None] | None = None
     stabilization: Callable[[StabilizationContext], ArrayLike | None] | None = None
+    max_mispricings_per_iteration: int = 10
 
     def __post_init__(self) -> None:
         # Every comparison with NaN is false: a limit would never be reached.
@@ -79,13 +87,18 @@ class ColumnGenerationParams:
                 "ColumnGenerationParams: reduced_cost_tolerance must be finite and at least 0"
             )
 
-        # A float would never divide the iteration count evenly.
-        frequency = self.log_frequency
+        # Counts: a float log_frequency would never divide the iteration count evenly.
+        _check_integer("log_frequency", self.log_frequency, 0)
+        _check_integer("max_mispricings_per_iteration", self.max_mispricings_per_iteration, 1)
 
-        if isinstance(frequency, bool) or not isinstance(
-            frequency, int  # pyright: ignore[reportUnnecessaryIsInstance]
-        ):
-            raise TypeError("ColumnGenerationParams: log_frequency must be an integer")
 
-        if self.log_frequency < 0:
-            raise ValueError("ColumnGenerationParams: log_frequency must be at least 0")
+def _check_integer(name: str, value: int, minimum: int) -> None:
+    """Raises when the option ``name`` is not an integer (a bool is not) of at least
+    ``minimum``."""
+    if isinstance(value, bool) or not isinstance(
+        value, int  # pyright: ignore[reportUnnecessaryIsInstance]
+    ):
+        raise TypeError(f"ColumnGenerationParams: {name} must be an integer")
+
+    if value < minimum:
+        raise ValueError(f"ColumnGenerationParams: {name} must be at least {minimum}")

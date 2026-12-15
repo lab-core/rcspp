@@ -258,11 +258,12 @@ What the loop guarantees, whatever the stabilization returns:
 - Only a round at the LP's duals (`None`, or the same values) proves the LP optimal: a proof at
   other duals is a proof about those, not about the LP's. A round at the LP's duals is
   not checked: its columns are added as the pricers return them.
-- After 10 mispricings in a row, the loop prices the LP's duals itself and warns once per run on
-  the logger `rcspp.column_generation`; the stabilization is called again from the next
-  iteration. Return `None` sooner than that. The limit is there so that a stabilization cannot
-  stall a run, and it is not an option: a method that needs more than 10 rounds should move
-  toward the LP's duals faster, since each mispricing costs a whole round of pricing.
+- After `max_mispricings_per_iteration` mispricings in a row (`ColumnGenerationParams`, 10 by
+  default), the loop prices the LP's duals itself and warns once per run on the logger
+  `rcspp.column_generation`; the stabilization is called again from the next iteration. The
+  limit is there so that a stabilization cannot stall a run. Each mispricing costs a whole round
+  of pricing: a smoothing with a high `alpha` (0.95, say) may need a higher limit, and the
+  stabilization can return `None` sooner itself.
 - So the run always ends: the stabilization decides how fast, not whether.
 
 An iteration is still an LP solve: `on_iteration` and the log see each LP once, after its last

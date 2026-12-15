@@ -37,10 +37,6 @@ from .types import FloatArray, IntArray
 #: Where the progress log goes (``ColumnGenerationParams.log_frequency``).
 logger = logging.getLogger("rcspp.column_generation")
 
-# Mispricings in a row after which the loop prices the LP's duals itself: a safety net for a
-# stabilization that never returns None.
-_MAX_MISPRICINGS = 10
-
 # The columns of a batch the stabilized check drops whole: read-only, so one serves all.
 _NO_COLUMNS = ColumnArrays([], [], [0], [], [])
 
@@ -474,7 +470,7 @@ class ColumnGeneration:
                 stabilized: FloatArray | None = None
 
                 if params.stabilization is not None:
-                    if iteration_mispricings < _MAX_MISPRICINGS:
+                    if iteration_mispricings < params.max_mispricings_per_iteration:
                         context = StabilizationContext(
                             iteration=iterations,
                             lp_duals=lp_duals,
@@ -487,9 +483,10 @@ class ColumnGeneration:
                     elif not warned:
                         logger.warning(
                             "iteration %d: %d mispricings in a row, pricing at the LP's duals; "
-                            "the stabilization should return None sooner",
+                            "the stabilization should return None sooner, or "
+                            "max_mispricings_per_iteration be higher",
                             iterations,
-                            _MAX_MISPRICINGS,
+                            params.max_mispricings_per_iteration,
                         )
                         warned = True
 

@@ -809,8 +809,29 @@ def test_after_ten_mispricings_the_loop_prices_the_lp_duals_and_warns_once(
     assert warning.levelno == logging.WARNING
     assert warning.getMessage() == (
         "iteration 1: 10 mispricings in a row, pricing at the LP's duals; the stabilization "
-        "should return None sooner"
+        "should return None sooner, or max_mispricings_per_iteration be higher"
     )
+
+
+def test_the_mispricings_per_iteration_are_an_option() -> None:
+    toy = CoverWithTwoPaths()
+    result = toy.loop(lambda context: np.zeros(1), max_mispricings_per_iteration=3).run()
+
+    # Four rounds per iteration, the last one at the LP's duals.
+    assert result.status == ColumnGenerationStatus.Optimal
+    assert [info.number_of_mispricings for info in toy.seen] == [3, 3]
+    assert len(toy.pricer.seen_duals) == 8 and len(toy.contexts) == 6
+
+
+@pytest.mark.parametrize("limit", [1.5, True, "3"], ids=["float", "bool", "str"])
+def test_a_mispricing_limit_that_is_not_an_integer_is_refused(limit: object) -> None:
+    with pytest.raises(TypeError, match="max_mispricings_per_iteration must be an integer"):
+        ColumnGenerationParams(max_mispricings_per_iteration=limit)  # type: ignore[arg-type]
+
+
+def test_a_mispricing_limit_below_one_is_refused() -> None:
+    with pytest.raises(ValueError, match="max_mispricings_per_iteration must be at least 1"):
+        ColumnGenerationParams(max_mispricings_per_iteration=0)
 
 
 def test_a_time_limit_during_mispricings(monkeypatch: pytest.MonkeyPatch) -> None:
