@@ -96,11 +96,11 @@ def main(arguments: list[str] | None = None) -> None:
     lp_slacks: list[int] = []
 
     # The LP's slacks, read at an iteration that added no column: the last one. The model then
-    # still holds the LP's solution, which the integer solve replaces (and Gurobi drops once a
+    # still holds the LP's solution, which the final MIP replaces (and Gurobi drops once a
     # column is added). They mean something only when the run ends Optimal: after a time
     # limit, more columns could have replaced them.
     def read_slacks(info: IterationInfo) -> None:
-        if info.new_columns == 0:
+        if info.number_of_new_columns == 0:
             lp_slacks[:] = customers_on_slacks(model, instance, vehicle_types)
 
     model, cg = column_generation(
@@ -113,7 +113,7 @@ def main(arguments: list[str] | None = None) -> None:
         ng_size=options.ng,
         on_iteration=read_slacks,
     )
-    result = cg.run(solve_integer=options.integer)
+    result = cg.run(end_with_mip=options.integer)
 
     # No LP value when no LP was solved: a time limit before the first, or a solver error.
     if result.objective is None:
@@ -124,17 +124,17 @@ def main(arguments: list[str] | None = None) -> None:
     if lp_slacks and result.status == ColumnGenerationStatus.Optimal:
         print(f"The LP needs a slack for the customers {lp_slacks}: the fleet may be too small")
 
-    status = result.integer_status
+    status = result.final_mip_status
 
     if status is None:  # --no-integer
         return
 
-    if result.integer_objective is None:
-        print(f"Integer solve: {status.name}, no solution")
+    if result.final_mip_objective is None:
+        print(f"Final MIP: {status.name}, no solution")
         return
 
     routes, not_served = integer_plan(model, cg, instance, vehicle_types)
-    print(f"Integer solve: {status.name}, cost {result.integer_objective:.4f}")
+    print(f"Final MIP: {status.name}, cost {result.final_mip_objective:.4f}")
 
     if not_served:
         print(f"No vehicle serves the customers {not_served} in this plan")

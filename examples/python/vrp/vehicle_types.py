@@ -25,7 +25,6 @@ from rcspp._core.graph import AlgorithmParams
 from rcspp.column_generation import (
     ColumnGeneration,
     ColumnGenerationParams,
-    GraphPricer,
     IterationInfo,
     PricingStage,
 )
@@ -209,7 +208,7 @@ def column_generation(
         if vehicle_type.max_vehicles is not None:
             limit = add_row(model, "<=", float(vehicle_type.max_vehicles))
 
-        cg.add_pricer(GraphPricer(graph, [PricingStage("simple", search)]), convexity_row=limit)
+        cg.add_graph_pricer(graph, PricingStage("simple", search), convexity_row=limit)
 
     return model, cg
 
@@ -257,10 +256,10 @@ def integer_plan(
     model: Any, cg: ColumnGeneration, instance: Instance, vehicle_types: list[VehicleType]
 ) -> tuple[list[FleetRoute], list[int]]:
     """The routes of the model's solution, each with its vehicle type, and the customers
-    served by no route (their slack is used), after ``cg.run(solve_integer=True)`` found
+    served by no route (their slack is used), after ``cg.run(end_with_mip=True)`` found
     one.
 
-    The integer solve leaves the starting routes and the slacks continuous, but each covers
+    The final MIP leaves the starting routes and the slacks continuous, but each covers
     one customer alone, whose row is ``= 1`` and whose other routes are integer: so it is 0
     or 1 too.
     """
@@ -280,8 +279,8 @@ def integer_plan(
             routes.append((index, [customer.number]))
 
     for column in cg.columns:
-        if values[column.id] > 0.5:
-            routes.append((column.pricer, column.path_node_ids[1:-1]))
+        if values[column.column_id] > 0.5:
+            routes.append((column.pricer, list(column.path_node_ids[1:-1])))
 
     plan: list[FleetRoute] = []
 

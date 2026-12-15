@@ -149,7 +149,7 @@ def check_routes(
     type charges; with ``elementary``, it also visits each customer at most once."""
     for column in cg.columns:
         vehicle_type = vehicle_types[column.pricer]
-        customers = column.path_node_ids[1:-1]
+        customers = list(column.path_node_ids[1:-1])
         length = route_distance(instance, customers)
 
         if elementary:
@@ -168,15 +168,15 @@ def test_a_fleet_of_three_customers(master: str, case: str) -> None:
     vehicle_types, lp, best_plan, used_types = CASES[case]
     instance = three_customers()
     model, cg = column_generation(instance, vehicle_types, master)
-    result = cg.run(solve_integer=True)
+    result = cg.run(end_with_mip=True)
 
     assert result.status == ColumnGenerationStatus.Optimal
     assert result.objective == pytest.approx(lp, abs=TOLERANCE)
     check_routes(instance, vehicle_types, cg)
 
     # Over the routes generated, the best plan: here they hold one.
-    assert result.integer_status == SolverStatus.Optimal
-    assert result.integer_objective == pytest.approx(best_plan, abs=TOLERANCE)
+    assert result.final_mip_status == SolverStatus.Optimal
+    assert result.final_mip_objective == pytest.approx(best_plan, abs=TOLERANCE)
     routes, not_served = integer_plan(model, cg, instance, vehicle_types)
 
     assert not_served == []
@@ -197,9 +197,9 @@ def test_one_truck_cannot_serve_every_customer(master: str) -> None:
     assert cg.run().status == ColumnGenerationStatus.Optimal
     assert customers_on_slacks(model, instance, vehicle_types)
 
-    result = cg.run(solve_integer=True)
+    result = cg.run(end_with_mip=True)
 
-    assert result.integer_status == SolverStatus.Optimal
+    assert result.final_mip_status == SolverStatus.Optimal
     routes, not_served = integer_plan(model, cg, instance, vehicle_types)
 
     assert len(routes) == 1
@@ -241,14 +241,14 @@ def test_every_route_fits_its_type_on_c101_25(fleet: str) -> None:
     instance = read_solomon(find_instance("C101_25"))
     vehicle_types = FLEETS[fleet]
     model, cg = column_generation(instance, vehicle_types, "highspy")
-    result = cg.run(solve_integer=True)
+    result = cg.run(end_with_mip=True)
 
     assert result.status == ColumnGenerationStatus.Optimal
 
     # Solomon's time windows do not keep a route from visiting a customer twice.
     check_routes(instance, vehicle_types, cg, elementary=False)
 
-    assert result.integer_status == SolverStatus.Optimal
+    assert result.final_mip_status == SolverStatus.Optimal
     routes, not_served = integer_plan(model, cg, instance, vehicle_types)
 
     assert not_served == []
@@ -333,7 +333,7 @@ def test_command_line_default_fleet(capsys: pytest.CaptureFixture[str]) -> None:
 
     assert "truck: capacity 200, fixed cost 100, 1.2 per distance" in output
     assert "van: capacity 60, fixed cost 20, 1 per distance" in output
-    assert "Integer solve: Optimal, cost 485.7166" in output
+    assert "Final MIP: Optimal, cost 485.7166" in output
     assert "Fleet: 2 truck, 2 van" in output
 
 
@@ -358,7 +358,7 @@ def test_command_line_without_slacks(capsys: pytest.CaptureFixture[str]) -> None
 
 
 def test_command_line_time_limit_before_the_first_lp(capsys: pytest.CaptureFixture[str]) -> None:
-    """No LP value to print, and no slack read; the integer solve still runs, on the
+    """No LP value to print, and no slack read; the final MIP still runs, on the
     starting routes and slacks."""
     pytest.importorskip("highspy")
     solve_vehicle_types.main(["toy", "--fleet", "three-sizes", "--timeout", "0"])
@@ -366,7 +366,7 @@ def test_command_line_time_limit_before_the_first_lp(capsys: pytest.CaptureFixtu
 
     assert "TimeLimit: no LP solved" in output
     assert "The LP needs a slack" not in output
-    assert "Integer solve: Optimal" in output
+    assert "Final MIP: Optimal" in output
 
 
 def test_command_line_three_sizes(capsys: pytest.CaptureFixture[str]) -> None:
@@ -377,4 +377,4 @@ def test_command_line_three_sizes(capsys: pytest.CaptureFixture[str]) -> None:
     assert "truck: capacity 200, fixed cost 100, 1.2 per distance, at most 1" in output
     assert "bike: capacity 20, fixed cost 10, 1 per distance, routes up to 60 long" in output
     assert "Optimal: LP 476.8609" in output
-    assert "Integer solve" not in output
+    assert "Final MIP" not in output

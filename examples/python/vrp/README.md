@@ -128,13 +128,13 @@ C101_25: 25 customers
   truck: capacity 200, fixed cost 100, 1.2 per distance
   van: capacity 60, fixed cost 20, 1 per distance
   run started: 2 pricers, 0 generated columns so far, no time limit
-  iteration 1  0.01 s  master 0.002 s  pricing 0.008 s  columns +182 / 182  LP value 1632.2
+  iteration 1  0.02 s  master 0.002 s  adds 0.001 s  pricing 0.019 s  columns +182 / 182  LP value 1632.2
   ...
-  Optimal after 14 iterations, 0.06 s (master 0.02 s, pricing 0.04 s), 711 columns generated, LP value 475.039
-  integer solve started: 711 generated columns
-  integer solve Optimal, 0.16 s, value 485.717
+  Optimal after 14 iterations, 0.12 s (master 0.03 s, adds 0.01 s, pricing 0.08 s of which search 0.08 s), 711 columns generated, LP value 475.039
+  final MIP started: 711 generated columns
+  final MIP Optimal, 0.35 s, value 485.717
 Optimal: LP 475.0388
-Integer solve: Optimal, cost 485.7166
+Final MIP: Optimal, cost 485.7166
 Fleet: 2 truck, 2 van
        truck  cost   215.0617  distance   95.8847  load    190  [13, 17, 18, 19, 15, 16, 14, 12]
        truck  cost   171.3859  distance   59.4882  load    160  [5, 3, 7, 8, 10, 11, 9, 6, 4, 2, 1]
@@ -154,14 +154,14 @@ slack dearer than serving the customer on any one-customer route (10 times the d
 ```text
 Optimal: LP 1913.0642
 The LP needs a slack for the customers [2]: the fleet may be too small
-Integer solve: Optimal, cost 1913.0642
+Final MIP: Optimal, cost 1913.0642
 No vehicle serves the customers [2] in this plan
 ```
 
 - **The LP's slack** is a strong sign: no combination of the routes, within the vehicle limits, serves the customer
   for less than its slack. It is not a proof, since the slack has a finite cost. The example reads it at the last
   iteration, which adds no column, and prints it only when the run ends `Optimal`: after a time limit it says nothing.
-- **The plan's slack** proves less: the integer solve picks among the routes generated only, and a plan serving
+- **The plan's slack** proves less: the final MIP picks among the routes generated only, and a plan serving
   everyone may need others.
 - **A proof** would take a second run, a "phase 1": every slack at cost 1, every route at cost 0 (graphs without a
   fixed cost or a cost per distance). Its LP is the least total slack: above 0, no plan serves every customer.
