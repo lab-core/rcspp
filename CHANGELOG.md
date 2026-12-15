@@ -445,8 +445,8 @@ New features are summarised, with a pointer to where they are documented.
   returns a `ColumnArrays` of the paths whose reduced cost is below `threshold`: their costs and
   reduced costs, their rows in CSC form (sorted, a repeated row summed), their arcs and nodes, the
   best reduced cost found and whether the solve proved it. No Python object per path, and no copy of
-  the arrays. `ColumnArrays(...)` builds the same from numpy arrays, checked, for a pricer written in
-  Python. The arrays are read-only, so the checks they passed hold.
+  the arrays. `ColumnArrays(...)` builds the same from numpy arrays, checked, for a pricer written
+  in Python. The arrays are read-only, so the checks they passed hold.
 - **The C++ pool classes have a public Python home**: `SolutionPool`, `FilteredSolutionPool`,
   `ColumnActivity` and `PricedColumn` are importable from `rcspp.pricing_pool`, with
   `DEFAULT_PRICE_THRESHOLD`. The docs no longer import from the private `rcspp._core`.

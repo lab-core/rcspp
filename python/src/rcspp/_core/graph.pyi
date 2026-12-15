@@ -298,7 +298,7 @@ class ColumnArrays:
         proven: bool = False,
     ) -> None:
         """
-        Columns built in Python, as SolveResult.column_arrays gives them: one cost and one reduced cost per column, its rows row_indices[column_starts[j]:column_starts[j + 1]] with the matching row_coefficients. The paths are optional: path_arc_starts with path_arc_ids, path_node_starts with path_node_ids, each pair given together; without them, no column has a path. Every array is checked and copied, and each column's rows put in order, a row listed twice given the sum of its entries. best_reduced_cost defaults to the lowest of reduced_costs (+inf without columns); proven says whether it is optimal. Raises ValueError on arrays that do not fit together.
+        Columns built in Python, as SolveResult.column_arrays gives them: one cost and one reduced cost per column, its rows row_indices[column_starts[j]:column_starts[j + 1]] with the matching row_coefficients. The paths are optional: path_arc_starts with path_arc_ids, path_node_starts with path_node_ids, each pair given together; without them, no column has a path. Every array is checked and copied, and each column's rows put in order, a row listed twice given the sum of its entries. best_reduced_cost defaults to the lowest of reduced_costs (+inf without columns); proven says whether no path is cheaper than the best of these columns or, without columns, whether no path is below the threshold asked for. Raises ValueError on arrays that do not fit together.
         """
 
     def __len__(self) -> int: ...
@@ -359,13 +359,13 @@ class ColumnArrays:
     @property
     def best_reduced_cost(self) -> float:
         """
-        The lowest reduced cost of any path of the solve, kept or not. From SolveResult.column_arrays(threshold), the threshold when no path is lower. From the constructor without a best_reduced_cost, the lowest of reduced_costs, +inf when there is no column.
+        The lowest reduced cost. From SolveResult.column_arrays(threshold), that of the columns, or the threshold when no path is below it. From the constructor, the value given, by default the lowest of reduced_costs, or +inf without columns.
         """
 
     @property
     def proven(self) -> bool:
         """
-        The solve's SolveResult.proven.
+        Whether no path is cheaper than the best column. Without columns, whether no path is below the threshold, for a solve whose upper bound is at least the threshold. It does not say that every path below the threshold is here: a search drops the paths others dominate. From SolveResult.column_arrays, the solve's SolveResult.proven; from the constructor, the value given.
         """
 
 class SolveResult:
@@ -379,7 +379,7 @@ class SolveResult:
     def status_string(self) -> str: ...
     def column_arrays(self, threshold: typing.SupportsFloat) -> ColumnArrays:
         """
-        The solutions whose cost is below threshold as columns, in arrays (a ColumnArrays), in one call, rows in order; a row listed twice in a column gets the sum of its entries.
+        The paths whose reduced cost (Solution.cost) is below threshold, as the columns of a ColumnArrays, built in one call. Each column's rows are in order, and a row listed twice gets the sum of its entries.
         """
 
     @property
