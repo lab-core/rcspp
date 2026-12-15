@@ -122,7 +122,9 @@ through `HighspyMasterSolver` or `GurobipyMasterSolver` (`pip install rcspp[high
 - **The options are yours**: the solves change a few, and put yours back after them. An LP solve
   sets its time limit, and under Gurobi uses primal simplex while `Method` is automatic. When the
   solver answers "infeasible or unbounded", to an LP or to the final MIP, it solves again to tell
-  the two apart: HiGHS with `presolve` off, Gurobi with `DualReductions` at 0.
+  the two apart: HiGHS with `presolve` off, Gurobi with `DualReductions` at 0. HiGHS also solves
+  again, from scratch, an LP whose solve failed. For HiGHS,
+  `ColumnGeneration(HighspyMasterSolver(model, retry_solves=False))` turns both off.
 - **After the run**, the model holds the generated columns: continuous, or integer when the
   final MIP came last. `cg.master_solver` is the master solver built over it: its
   `duals()` are the last LP's as the pricers saw them, and HiGHS's counts its
@@ -158,7 +160,7 @@ sequence of them, one `simple` stage by default. A stage is:
 
 - a `PricingStage(algorithm, params, direction)`: an algorithm with the arguments of
   `ResourceGraph.solve`; a tabu stage needs a finite `params.max_iterations`;
-- an algorithm's name (`"greedy"`), for a `PricingStage` with the defaults;
+- an algorithm, its name (`"greedy"`) or an `Algorithm`, for a `PricingStage` with the defaults;
 - or a function `stage(graph, request)` of yours (a `StageFunction`), e.g. several calls of
   `solve`: it searches the graph as the `StageRequest` asks and returns one of its `SolveResult`s.
 
@@ -177,6 +179,11 @@ the proof yourself, write your own pricer (below).
 
 `pricer.last_stage_index` tells which stage the last call ended with.
 
+A `GraphPricer` takes two more arguments, for which you build it and pass it to `cg.add_pricer`:
+`cost_index`, the cost component that holds the reduced costs (its index among the graph's `real`
+resources, 0 by default), and `preprocess`, whether each search first reduces the graph (`True` by
+default).
+
 ### What a run proves and returns
 
 A run ends with one of these statuses (`ColumnGenerationStatus`):
@@ -190,6 +197,11 @@ A run ends with one of these statuses (`ColumnGenerationStatus`):
 | `TimeLimit`, `IterationLimit` | `ColumnGenerationParams.timeout_s` or `max_iterations` was reached                                                  |
 | `Stopped`                     | `on_iteration` returned `True` or numpy's `True` (on an iteration that proved the LP optimal, the run is `Optimal`) |
 | `SolverError`                 | an LP solve failed for another reason                                                                               |
+
+A column improves when its reduced cost, the dual of its pricer's convexity row included, is below
+minus `ColumnGenerationParams.reduced_cost_tolerance` (1e-9 by default), or minus the LP solver's own
+tolerance when that is larger: 1e-7 for HiGHS and 1e-6 for Gurobi, unless you changed it on the
+model. `Optimal` means optimal within that tolerance; for costs far from 1, use a larger one.
 
 The result also gives `objective` (the last LP's value), `number_of_iterations` and `statistics`:
 `number_of_generated_columns`, and the times of the loop (`total_seconds`, without the final MIP), of
@@ -241,11 +253,11 @@ again, but a new `ColumnGeneration(model)` refuses the model with a `ValueError`
 
 Another LP solver plugs in as a `MasterSolver` subclass: `add_columns(column_costs, column_starts,
 row_indices, row_coefficients)` (columns in compressed sparse column form, as below, returning the
-first new column's index), `solve(timeout_s)`, `duals()` and `objective()`; `dual_tolerance()` and `solve_integer()` are
-optional. After `solve_integer()`, `objective()` gives the best solution's value whatever the
-status, or `math.inf` when there is none. The master is seen as a minimization, with the duals as
-`d(objective)/d(rhs)`: `>= 0` on a `>=` row, `<= 0` on a `<=` row. Pass it to `ColumnGeneration`
-in place of the model.
+first new column's index), `solve(timeout_s)`, `duals()` and `objective()`; `dual_tolerance()` and
+`solve_integer()` are optional. After `solve_integer()`, `objective()` gives the best solution's
+value whatever the status, or `math.inf` when there is none. The master is seen as a minimization,
+with the duals as `d(objective)/d(rhs)`: `>= 0` on a `>=` row, `<= 0` on a `<=` row. Pass it to
+`ColumnGeneration` in place of the model.
 
 A pricer of your own subclasses `Pricer`: `price(duals, request)` returns a `PricingResult` with
 its columns as a `ColumnArrays` (built from numpy arrays: `ColumnArrays(column_costs, reduced_costs,
@@ -291,7 +303,9 @@ class MyPricer(Pricer):
 
 ## Your own loop
 
-The package is built on the parts below; use them directly for a loop of your own.
+The parts below are for a loop of your own. Like the loop below, the package calls
+`update_reduced_costs`, then searches below a threshold. It does not use `PricingPool`: it keeps no
+pool of columns to price again.
 
 ### Minimal Python CG loop
 

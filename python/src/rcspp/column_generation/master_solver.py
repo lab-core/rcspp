@@ -23,8 +23,7 @@ class SolverStatus(Enum):
 
 
 class MasterSolver(ABC):
-    """The LP solver holding the master, seen as a minimization with normalized duals
-    (>= row: dual >= 0, <= row: dual <= 0).
+    """The LP solver holding the master, seen as a minimization with normalized duals.
 
     Duals follow one convention: ``pi_i = d(objective)/d(rhs_i)``, so a ``>=`` row has
     ``pi >= 0``, a ``<=`` row ``pi <= 0`` and an ``=`` row a free sign. A master solver

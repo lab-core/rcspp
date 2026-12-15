@@ -2,7 +2,7 @@
 #  and contributors.
 #  SPDX-License-Identifier: MIT
 """Scripted master solvers and pricers for the tests of the pure-Python column
-generation layer.
+generation package.
 
 Each records what it is given and answers what the test scripts.
 """

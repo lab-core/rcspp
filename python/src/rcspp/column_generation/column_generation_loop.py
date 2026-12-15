@@ -108,7 +108,8 @@ class GeneratedColumns:
 
     #: The columns as their pricers returned them, with their costs (as a minimization, as
     #: :attr:`MasterColumn.cost`), their reduced costs when they were generated, their rows
-    #: without the convexity row's 1, and their paths.
+    #: without the convexity row's 1, and their paths. Their ``proven`` and
+    #: ``best_reduced_cost`` mean nothing here: the columns come from several pricing calls.
     columns: ColumnArrays
     #: Each column's index in the user's model (:attr:`MasterColumn.column_id`).
     column_ids: IntArray
@@ -160,6 +161,8 @@ class ColumnGeneration:
     Raises:
         TypeError: When ``model`` is none of these, or ``params`` not
             :class:`ColumnGenerationParams`.
+        ValueError: When the ``highspy`` or ``gurobipy`` model is not an LP, as
+            :class:`HighspyMasterSolver` and :class:`GurobipyMasterSolver` define it.
     """
 
     def __init__(
@@ -228,10 +231,13 @@ class ColumnGeneration:
         """Adds a :class:`GraphPricer` over ``graph``: ``add_pricer(GraphPricer(graph,
         stages), convexity_row)``.
 
+        For its other arguments (``cost_index``, ``preprocess``), build the
+        :class:`GraphPricer` and pass it to :meth:`add_pricer`.
+
         Args:
             graph: The pricing graph, as :class:`GraphPricer` takes it.
-            stages: An algorithm's name, a :class:`PricingStage`, a :class:`StageFunction`,
-                or a sequence of them; one ``simple`` stage by default.
+            stages: An algorithm (its name or an ``Algorithm``), a :class:`PricingStage`, a
+                :class:`StageFunction`, or a sequence of them; one ``simple`` stage by default.
             convexity_row: As :meth:`add_pricer` takes it.
 
         Returns:
@@ -294,7 +300,8 @@ class ColumnGeneration:
 
         The model must stay an LP during a run: mark variables integer (the user's own, or
         generated columns through :attr:`columns`) after the last run, and back to continuous
-        before running again.
+        before running again. An exception from a pricer, the master solver or the
+        ``on_iteration`` hook ends the run and is raised from here.
 
         Args:
             end_with_mip: Then solves the model once more, however the loop ended, with the
@@ -306,12 +313,20 @@ class ColumnGeneration:
                 generated columns stay integer until this loop's next run. A new
                 ``ColumnGeneration`` over the model refuses them: make them continuous first.
 
+        Returns:
+            How the run ended, the last LP's value, the counters and times and, with
+            ``end_with_mip``, the final MIP's status and value. The columns are in
+            :attr:`columns`.
+
         Raises:
             NotImplementedError: When ``end_with_mip`` is true and the master solver has no
                 integer solve, before the loop starts.
-            ValueError: When the master solver's duals are not one value per row; from the
-                provided master solvers, when the model is no longer an LP.
-            IndexError: When a pricer's convexity row is not a row of the master.
+            ValueError: When the master solver's duals are not one finite value per row, or
+                a column already has an entry in its pricer's convexity row; from the provided
+                master solvers, when the model is no longer an LP, or a column has a cost or a
+                coefficient that is not finite.
+            IndexError: When a pricer's convexity row is not a row of the master, or an arc's
+                or a column's row is not one.
             TypeError: When a solve of the master solver answers anything but a
                 :class:`SolverStatus`, its ``add_columns`` anything but an integer, or a pricer
                 anything but a :class:`PricingResult` holding a :class:`ColumnArrays`.

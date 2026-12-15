@@ -1,7 +1,7 @@
 #  Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment
 #  and contributors.
 #  SPDX-License-Identifier: MIT
-"""The pure-Python column generation layer: its types and the contract of its master solver and
+"""The pure-Python column generation package: its types and the contract of its master solver and
 pricer."""
 
 import ast

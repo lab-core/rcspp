@@ -19,11 +19,12 @@ class ColumnGenerationParams:
     Args:
         max_iterations: Maximum number of iterations (LP solves); no limit by default.
         timeout_s: Wall-clock limit of the run, in seconds.
-        reduced_cost_tolerance: A column improves when its reduced cost is below minus this.
-            The loop never uses less than the master solver's own tolerance
-            (:meth:`MasterSolver.dual_tolerance`): the LP solver would leave a column improving
-            by less out of its basis, and pricing would return it again and again. For costs
-            far from 1, use a larger tolerance.
+        reduced_cost_tolerance: A column improves when its reduced cost, the dual of its
+            pricer's convexity row included, is below minus this. The loop never uses less than
+            the master solver's own tolerance (:meth:`MasterSolver.dual_tolerance`, by default
+            1e-7 for HiGHS and 1e-6 for Gurobi): the LP solver would leave a column improving by
+            less out of its basis, and pricing would return it again and again. For costs far
+            from 1, use a larger tolerance.
         log_frequency: Log a line every this many iterations, the last one too, one when
             the run starts and one when it ends, and one before and after the final MIP,
             to the logger ``rcspp.column_generation`` at level INFO; 0 (the default) logs

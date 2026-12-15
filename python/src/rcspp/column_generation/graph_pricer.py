@@ -152,13 +152,13 @@ class GraphPricer(Pricer):
     only when it ran out of paths to try: a dive that tried every path is a proof, one cut
     short by its budget is not, and neither is a tabu search once it has made an arc tabu.
 
-    A stage is a :class:`PricingStage`, an algorithm's name for one with the defaults, or a
-    :class:`StageFunction` of the user's, e.g. several calls of ``solve``: ``stage(graph,
-    request)`` searches ``graph`` as the :class:`StageRequest` asks, honoring every field,
-    and returns a :class:`SolveResult`, whose ``proven`` is the stage's proof. Return a
-    result for the graph as the pricer gave it: a search on a graph changed by the function
-    proves nothing about the pricer's. To decide the proof yourself, write a :class:`Pricer`
-    subclass: its :attr:`PricingResult.proven` is yours to set.
+    A stage is a :class:`PricingStage`, an algorithm (its name or an ``Algorithm``) for one
+    with the defaults, or a :class:`StageFunction` of the user's, e.g. several calls of
+    ``solve``: ``stage(graph, request)`` searches ``graph`` as the :class:`StageRequest` asks,
+    honoring every field, and returns a :class:`SolveResult`, whose ``proven`` is the stage's
+    proof. Return a result for the graph as the pricer gave it: a search on a graph changed by
+    the function proves nothing about the pricer's. To decide the proof yourself, write a
+    :class:`Pricer` subclass: its :attr:`PricingResult.proven` is yours to set.
 
     The pricer keeps the graph alive; do not solve the graph elsewhere during a run.
 
@@ -166,12 +166,14 @@ class GraphPricer(Pricer):
         graph: The pricing graph; its first resource is the real cost.
         stages: The stages, from the cheapest to the most exact: one stage, or a sequence of
             them (``["greedy", "simple"]``); one ``simple`` stage by default.
-        cost_index: The cost component that holds the reduced costs.
-        preprocess: Whether each search reduces the graph first.
+        cost_index: The cost component that holds the reduced costs: its index among the
+            graph's ``real`` resources, 0 for the first.
+        preprocess: Whether each search first reduces the graph, as
+            :meth:`ResourceGraph.solve <rcspp.graph.ResourceGraph.solve>` does.
 
     Raises:
         TypeError: When ``graph`` is not a :class:`~rcspp.graph.ResourceGraph`, a stage is
-            neither a name, a :class:`PricingStage` nor callable, or ``cost_index`` is not
+            neither an algorithm, a :class:`PricingStage` nor callable, or ``cost_index`` is not
             an integer.
         ValueError: For a negative ``cost_index``, no stage, a stage whose algorithm or
             direction the graph refuses, or a ``tabu`` stage without a finite
