@@ -236,8 +236,8 @@ and at the end, and one before and after the final MIP, to the logger
 
 The LP's duals often swing from one iteration to the next, and column generation then takes
 many iterations to settle. A stabilization prices other duals instead, near the ones that worked
-before: `ColumnGenerationParams(stabilization=choose)` calls `choose(context)` before each round of
-pricing. It returns the duals to price, one per row (any array of floats: the loop copies it),
+before: `ColumnGenerationParams(stabilization=choose)` calls `choose(context)` (a `Stabilization`)
+before each round of pricing. It returns the duals to price, one per row (any array of floats: the loop copies it),
 or `None` for the LP's own. None is provided: you write the method.
 
 A round of pricing calls every pricer once, at one set of duals; an iteration has one round,

@@ -1,11 +1,15 @@
 #  Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment
 #  and contributors.
 #  SPDX-License-Identifier: MIT
-"""What a stabilization sees: the duals it may change before each round of pricing."""
+"""A stabilization, and what it sees: the duals it may change before each round of
+pricing."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Protocol
+
+from numpy.typing import ArrayLike
 
 from .._core.graph import ColumnArrays
 from .statistics import PricerInfo
@@ -49,3 +53,13 @@ class StabilizationContext:
     #: loop did not add because they did not improve at the LP's duals; empty at the run's
     #: first round.
     columns: tuple[ColumnArrays, ...]
+
+
+class Stabilization(Protocol):
+    """A stabilization as a function of the user's: ``stabilization(context)`` returns
+    the duals to price, one per row (any array of floats), or ``None`` for the LP's own
+    (:attr:`ColumnGenerationParams.stabilization`)."""
+
+    def __call__(self, context: StabilizationContext, /) -> ArrayLike | None:
+        """The duals to price before the round ``context`` describes."""
+        ...

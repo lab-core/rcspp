@@ -485,7 +485,7 @@ New features are summarised, with a pointer to where they are documented.
     `on_iteration` and a log (`log_frequency`) that see each iteration's times, columns, duals
     and mispricings, and what each pricer and stage did, a pricer's proof included
     (`PricerInfo.proven`).
-  - **Stabilization:** `ColumnGenerationParams.stabilization`, a function of the user's, chooses
+  - **Stabilization:** `ColumnGenerationParams.stabilization`, a function of the user's (`Stabilization`), chooses
     the duals to price before each round of pricing, from a `StabilizationContext` (the LP's
     duals and value, the round's number, and the last round's duals, whether they were
     stabilized, what each pricer did and the columns it returned); none is provided, and Neame's

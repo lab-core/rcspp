@@ -11,7 +11,6 @@ import os
 import re
 import sys
 import time
-from collections.abc import Callable
 from dataclasses import FrozenInstanceError, replace
 from types import SimpleNamespace
 from typing import Any, cast
@@ -44,6 +43,7 @@ from rcspp.column_generation import (  # noqa: E402
     PricingResult,
     PricingStatus,
     SolverStatus,
+    Stabilization,
     StabilizationContext,
     Statistics,
 )
@@ -577,8 +577,6 @@ DEAR = 15.0
 # The LP's dual before the cheap path is in; once it is, the dual is its cost.
 FIRST_DUAL = 10.0
 
-Stabilization = Callable[[StabilizationContext], Any]
-
 
 class CoverWithTwoPaths:
     """One row "cover >= 1", and a pricer that offers two paths covering it, of cost 5
@@ -1068,7 +1066,7 @@ NOT_NUMBERS = "expected None or an array of floats, got "
     ],
 )
 def test_bad_duals_from_the_stabilization_are_refused(
-    answer: object, error: type[Exception], message: str
+    answer: Any, error: type[Exception], message: str
 ) -> None:
     toy = CoverWithTwoPaths()
 
