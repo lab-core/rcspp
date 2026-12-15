@@ -49,11 +49,11 @@ class PricerInfo:
 
     #: How its call ended.
     status: PricingStatus
-    #: Whether its call proved that no column below its threshold exists beyond those it
-    #: returned: :attr:`PricingResult.proven`, or its columns' own when that is ``None``.
+    #: Whether its call is a proof at the duals it priced, as :attr:`PricingResult.proven`
+    #: defines it. It is that flag, or its columns' own when that is ``None``.
     proven: bool
-    #: Columns of its call the loop added: all it returned, but those a stabilized round
-    #: drops because they do not improve at the LP's duals.
+    #: Columns of its call the loop added. They are all it returned, but those a stabilized
+    #: round drops because they do not improve at the LP's duals.
     number_of_new_columns: int
     #: The most negative reduced cost of the columns it returned, its convexity dual included,
     #: at the duals it priced; ``None`` when it returned none.
@@ -87,8 +87,8 @@ class IterationInfo:
     pricing_seconds: float
     #: Rounds of pricing at stabilized duals that added no column at this iteration.
     number_of_mispricings: int
-    #: One entry per pricer, in the order they were added: the iteration's last round.
+    #: One entry per pricer, in the order they were added, for the iteration's last round.
     pricers: tuple[PricerInfo, ...]
-    #: The LP's duals, one per row (a copy): those the pricers received, unless the duals
-    #: were stabilized.
+    #: The LP's duals, one per row (a copy). The pricers received them, unless the duals were
+    #: stabilized.
     duals: FloatArray

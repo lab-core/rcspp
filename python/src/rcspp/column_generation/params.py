@@ -33,10 +33,10 @@ class ColumnGenerationParams:
         on_iteration: Called after every complete iteration (an LP solve, then pricing and
             the columns added) with an :class:`IterationInfo`, before the loop checks whether
             to stop. Returning ``True`` (or numpy's) stops the run, with the status ``Stopped``, or
-            ``Optimal`` on an iteration where no pricer found a column and every one proved
-            it; any other answer (``None`` too) lets it go on. To change the model, stop,
-            change it, and :meth:`ColumnGeneration.run` again. An exception in it ends the
-            run and is raised from :meth:`ColumnGeneration.run`. Its time counts in
+            ``Optimal`` on an iteration that proved the LP optimal; any other answer (``None``
+            too) lets it go on. To change the model, stop, change it, and
+            :meth:`ColumnGeneration.run` again. An exception in it ends the run and is raised
+            from :meth:`ColumnGeneration.run`. Its time counts in
             :attr:`Statistics.total_seconds` only.
         stabilization: Chooses the duals to price before each round of pricing, from a
             :class:`StabilizationContext`: one dual per row, or ``None`` for the LP's own.

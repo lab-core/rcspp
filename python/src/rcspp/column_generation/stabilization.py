@@ -32,9 +32,8 @@ class StabilizationContext:
 
     #: Iteration number (the LP solve), from 1 in this run.
     iteration: int
-    #: The round of pricing about to start, from 1 in this run: every round counts,
-    #: mispricings included. 1 is the run's first, where a stabilization with state of its
-    #: own starts afresh.
+    #: The round of pricing about to start, from 1 in this run, mispricings counted too. 1 is
+    #: the run's first, where a stabilization with state of its own starts afresh.
     pricing_round: int
     #: The LP's duals, one per row.
     lp_duals: FloatArray

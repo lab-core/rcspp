@@ -223,10 +223,9 @@ read often, from an `on_iteration` hook say.
 `ColumnGenerationParams(on_iteration=hook)` calls `hook(info)` after each iteration (an LP solve,
 then pricing and the columns added). `info`, an `IterationInfo`, gives the LP value, the columns
 added and the total, the times, the duals, and what each pricer did (`PricerInfo`: its status,
-whether it proved that no column below its threshold is missing, its columns, its best reduced cost,
-its time and its stages). Returning `True` stops the run with the
-status `Stopped`, or `Optimal` when that iteration proved the LP optimal; change the model if you
-need to, then `run()` again.
+whether its call is a proof at the duals it priced, its columns, its best reduced cost, its time
+and its stages). Returning `True` stops the run with the status `Stopped`, or `Optimal` when that
+iteration proved the LP optimal; change the model if you need to, then `run()` again.
 
 `ColumnGenerationParams(log_frequency=n)` logs a line when the run starts, every `n` iterations
 and at the end, and one before and after the final MIP, to the logger
@@ -347,10 +346,10 @@ its columns as a `ColumnArrays` (built from numpy arrays: `ColumnArrays(column_c
 column_starts, row_indices, row_coefficients, proven=...)`). `proven=True` says that no column has a
 lower reduced cost than the best one returned or, when none is returned, that none is below
 `request.reduced_cost_threshold`; the columns of a graph search (`SolveResult.column_arrays`) carry
-the search's own. The loop reads it only when no pricer returns a column, to end the run `Optimal`
-or `NotProven`. `PricingResult(proven=...)` overrides the columns' flag, without building them
-again; left at `None`, the columns' flag counts. The reduced costs leave out the convexity dual,
-which the threshold already holds. `duals` is read-only: copy it to change it.
+the search's own. The loop reads it only when no column is added at the LP's duals, to end the run
+`Optimal` or `NotProven`. `PricingResult(proven=...)` overrides the columns' flag, without building
+them again; left at `None`, the columns' flag counts. The reduced costs leave out the convexity
+dual, which the threshold already holds. `duals` is read-only: copy it to change it.
 
 The columns are in compressed sparse column form: column `j`'s rows are
 `row_indices[column_starts[j]:column_starts[j + 1]]`, with the matching `row_coefficients`, so
