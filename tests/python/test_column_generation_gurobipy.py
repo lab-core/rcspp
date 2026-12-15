@@ -1,9 +1,7 @@
 #  Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment
 #  and contributors.
 #  SPDX-License-Identifier: MIT
-"""The master solver over a gurobipy model: small models built as a user would build them
-(the cases of the example's test_cpp_column_generation_gurobipy.py, with batches of columns
-instead of a master problem).
+"""The master solver over a gurobipy model: small models built as a user would build them.
 
 Skipped without gurobipy or a Gurobi license.
 """

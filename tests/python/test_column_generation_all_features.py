@@ -5,13 +5,11 @@
 two vehicle types, each its own graph and convexity row, priced by several stages each
 (greedy, tabu, a bidirectional search with a half-way point, label buckets, the
 incumbent prune, ng-routes, a backward A* without preprocessing), from a start of the
-user's own variables, with the iteration hook and the integer solve after (the threads,
-which HiGHS fixes per process, are the benchmark's). The LP and the best plan are
-checked against every route enumerated.
+user's own variables, with the iteration hook and the integer solve after. The LP and
+the best plan are checked against every route enumerated.
 
-The benchmark's all-features test covers the features a benchmark file can set; this one adds
-what only code can: several pricers and the iteration hook. A new feature of the package that the
-benchmark cannot set adds itself here.
+A new feature of the package adds itself here. The solver's number of threads is left
+out: HiGHS fixes it per process.
 """
 
 import itertools
@@ -146,11 +144,12 @@ def cheapest_partition(left: frozenset[int], routes: list[Route]) -> float:
 
 
 def routing_graph(vehicle: VehicleType, memory: str) -> ResourceGraph:
-    """The vehicle's routes as a pricing graph: the depot is the source 0 and the sink n
-    + 1. Resources: the cost, the load, and the route's memory, ``"elementary"`` or.
+    """The vehicle's routes as a pricing graph.
 
-    ``"ng"`` (each customer remembers every other: the same routes, by another resource).
-    An arc into customer j covers master row j - 1.
+    The depot is the source 0 and the sink ``CUSTOMERS + 1``. An arc into customer j covers
+    master row j - 1. The resources are the cost, the load, and the route's memory:
+    ``"elementary"``, or ``"ng"`` where each customer remembers every other, which gives the
+    same routes by another resource.
     """
     sink = CUSTOMERS + 1
     graph = ResourceGraph()

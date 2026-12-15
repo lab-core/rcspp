@@ -1,8 +1,7 @@
 #  Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment
 #  and contributors.
 #  SPDX-License-Identifier: MIT
-"""Pure-Python column generation end to end, with the values of the C++ end-to-end tests
-(examples/column_generation/tests/cpp/test_column_generation_end_to_end.hpp).
+"""Pure-Python column generation end to end.
 
 The master is a model the user built for their LP solver; each kind of model is a
 UserModel, and every test runs over each of them. A solver missing from this machine is

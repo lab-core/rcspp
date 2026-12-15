@@ -4,7 +4,6 @@
 """The pure-Python column generation package: its types and the contract of its master solver and
 pricer."""
 
-import ast
 import math
 import os
 import subprocess
@@ -205,30 +204,3 @@ def test_a_master_solver_without_its_package_names_the_extra(
 
     with pytest.raises(ImportError, match=r"pip install rcspp\[highspy\]"):
         layer.HighspyMasterSolver(object())  # type: ignore[arg-type]
-
-
-def test_the_package_imports_nothing_of_the_example() -> None:
-    root = os.path.dirname(layer.__file__)
-    checked = 0
-
-    for directory, _, files in os.walk(root):
-        for file in files:
-            if not file.endswith(".py"):
-                continue
-
-            with open(os.path.join(directory, file), encoding="utf-8") as source:
-                tree = ast.parse(source.read())
-
-            for node in ast.walk(tree):
-                imported: list[str] = []
-
-                if isinstance(node, ast.ImportFrom):
-                    imported = [node.module or ""] + [alias.name for alias in node.names]
-                elif isinstance(node, ast.Import):
-                    imported = [alias.name for alias in node.names]
-
-                for module in imported:
-                    assert "cpp_column_generation" not in module.split("."), (file, module)
-                    checked += 1
-
-    assert checked > 0

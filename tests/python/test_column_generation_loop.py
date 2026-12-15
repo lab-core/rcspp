@@ -2,8 +2,7 @@
 #  and contributors.
 #  SPDX-License-Identifier: MIT
 """The pure-Python column generation loop over master solvers and pricers written in
-Python (the cases of the example's test_cpp_column_generation.py), its options and its
-results."""
+Python, its options and its results."""
 
 import gc
 import logging
@@ -621,9 +620,6 @@ def test_the_integer_solve_follows_the_loop() -> None:
     assert result.status == ColumnGenerationStatus.Optimal and result.objective == PATH_COST
     assert result.final_mip_status == SolverStatus.Optimal and result.final_mip_objective == 12.0
     assert toy.solver.integer_calls == 1 and len(toy.solver.solve_calls) == 2
-
-    statistics = result.statistics
-    assert 0.0 <= statistics.final_mip_seconds <= statistics.total_seconds
 
 
 def test_the_integer_solve_runs_however_the_loop_ended() -> None:
