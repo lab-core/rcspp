@@ -3,6 +3,8 @@
 #  SPDX-License-Identifier: MIT
 """What a stabilization sees: the duals it may change before each round of pricing."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass
 
 from .statistics import PricerInfo
