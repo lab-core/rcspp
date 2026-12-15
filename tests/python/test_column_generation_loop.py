@@ -630,7 +630,7 @@ class CoverWithTwoPaths:
 
 def doubled_until_a_mispricing(context: StabilizationContext) -> FloatArray | None:
     """Twice the LP's duals, then the LP's own after a mispricing."""
-    return None if context.mispricings > 0 else 2.0 * context.lp_duals
+    return None if context.number_of_mispricings > 0 else 2.0 * context.lp_duals
 
 
 def test_a_stabilized_round_adds_only_the_columns_improving_at_the_lp_duals() -> None:
@@ -662,12 +662,12 @@ def test_a_round_that_adds_nothing_is_a_mispricing_without_an_lp_solve() -> None
     assert result.status == ColumnGenerationStatus.Optimal
     assert result.number_of_iterations == 2 and len(toy.solver.solve_calls) == 2
     assert [duals.tolist() for duals in toy.pricer.seen_duals] == [[20.0], [10.0], [5.0]]
-    assert result.statistics.mispricings == 1
+    assert result.statistics.number_of_mispricings == 1
 
     # The stabilization saw the same LP twice, the mispricings counted up.
     contexts = toy.contexts
     assert [context.iteration for context in contexts] == [1, 2, 2]
-    assert [context.mispricings for context in contexts] == [0, 0, 1]
+    assert [context.number_of_mispricings for context in contexts] == [0, 0, 1]
     assert [context.lp_duals.tolist() for context in contexts] == [[10.0], [5.0], [5.0]]
     assert [context.lp_objective for context in contexts] == [10.0, 5.0, 5.0]
 
@@ -684,8 +684,10 @@ def test_the_hook_sees_each_lp_solve_once_with_its_mispricings() -> None:
     result = toy.loop(doubled_until_a_mispricing).run()
 
     assert [info.iteration for info in toy.seen] == [1, 2]
-    assert [info.mispricings for info in toy.seen] == [0, 1]
-    assert result.statistics.mispricings == sum(info.mispricings for info in toy.seen)
+    assert [info.number_of_mispricings for info in toy.seen] == [0, 1]
+    assert result.statistics.number_of_mispricings == sum(
+        info.number_of_mispricings for info in toy.seen
+    )
 
     # The LP's duals, not those priced; the pricers of the last round, at the LP's duals,
     # which returned nothing (the first round returned the cheap path, of reduced cost -5).
@@ -712,7 +714,7 @@ def test_the_threshold_is_at_the_duals_priced_with_their_convexity_dual() -> Non
     solver.make_rows(1, 1.0)
     pricer = ScriptedPricer()
     params = ColumnGenerationParams(
-        stabilization=lambda context: None if context.mispricings else [5.0, 1.0]
+        stabilization=lambda context: None if context.number_of_mispricings else [5.0, 1.0]
     )
     cg = ColumnGeneration(solver, params)
     cg.add_pricer(pricer, solver.convexity_row(4.0))
@@ -752,7 +754,7 @@ def test_the_check_counts_the_convexity_dual_at_the_lp_duals() -> None:
 
     solver.on_solve = solve
     params = ColumnGenerationParams(
-        stabilization=lambda context: None if context.mispricings else [20.0, 0.0]
+        stabilization=lambda context: None if context.number_of_mispricings else [20.0, 0.0]
     )
     cg = ColumnGeneration(solver, params)
     cg.add_pricer(ScriptedPricer(respond), convexity_row)
@@ -760,7 +762,7 @@ def test_the_check_counts_the_convexity_dual_at_the_lp_duals() -> None:
 
     assert solver.columns == []
     assert result.status == ColumnGenerationStatus.Optimal
-    assert result.statistics.mispricings == 1
+    assert result.statistics.number_of_mispricings == 1
 
 
 def test_the_lp_duals_returned_by_value_make_an_exact_round() -> None:
@@ -782,7 +784,7 @@ def test_the_lp_duals_returned_by_value_make_an_exact_round() -> None:
     # The dear column first, then the cheap one, which the dear one did not price out.
     assert [column.cost for column in toy.solver.columns] == [DEAR, CHEAP]
     assert result.status == ColumnGenerationStatus.Optimal
-    assert result.statistics.mispricings == 0 and len(toy.contexts) == 3
+    assert result.statistics.number_of_mispricings == 0 and len(toy.contexts) == 3
 
 
 def test_after_ten_mispricings_the_loop_prices_the_lp_duals_and_warns_once(
@@ -795,8 +797,8 @@ def test_after_ten_mispricings_the_loop_prices_the_lp_duals_and_warns_once(
         result = toy.loop(lambda context: np.zeros(1)).run()
 
     assert result.status == ColumnGenerationStatus.Optimal
-    assert result.number_of_iterations == 2 and result.statistics.mispricings == 20
-    assert [info.mispricings for info in toy.seen] == [10, 10]
+    assert result.number_of_iterations == 2 and result.statistics.number_of_mispricings == 20
+    assert [info.number_of_mispricings for info in toy.seen] == [10, 10]
 
     # Eleven rounds per iteration, the last one at the LP's duals, found without asking.
     assert len(toy.pricer.seen_duals) == 22 and len(toy.contexts) == 20
@@ -828,8 +830,8 @@ def test_a_time_limit_during_mispricings(monkeypatch: pytest.MonkeyPatch) -> Non
 
     assert result.status == ColumnGenerationStatus.TimeLimit
     assert result.number_of_iterations == 1 and len(toy.pricer.seen_duals) == 3
-    assert [info.mispricings for info in toy.seen] == [3]
-    assert result.statistics.mispricings == 3
+    assert [info.number_of_mispricings for info in toy.seen] == [3]
+    assert result.statistics.number_of_mispricings == 3
 
     # The pricing time is every round's.
     assert toy.seen[0].pricing_seconds == 30.0
@@ -859,7 +861,7 @@ def test_the_hook_stopping_a_round_at_stabilized_duals_is_not_optimal(
     result = loop.run()
 
     assert result.status == ColumnGenerationStatus.Stopped
-    assert result.number_of_iterations == 1 and result.statistics.mispricings == 3
+    assert result.number_of_iterations == 1 and result.statistics.number_of_mispricings == 3
 
 
 def test_a_pricer_that_never_proves_ends_not_proven_after_the_fallback() -> None:
@@ -875,7 +877,7 @@ def test_a_pricer_that_never_proves_ends_not_proven_after_the_fallback() -> None
 
     # Each iteration falls back to the LP's duals; the second adds nothing, unproven.
     assert result.status == ColumnGenerationStatus.NotProven
-    assert result.number_of_iterations == 2 and result.statistics.mispricings == 20
+    assert result.number_of_iterations == 2 and result.statistics.number_of_mispricings == 20
 
 
 def test_the_context_is_read_only() -> None:
@@ -980,7 +982,7 @@ def test_the_context_keeps_its_duals_when_the_master_solver_reuses_its_array() -
     def smoothed(context: StabilizationContext) -> FloatArray | None:
         contexts.append(context)
 
-        if context.priced_duals is None or context.mispricings >= 3:
+        if context.priced_duals is None or context.number_of_mispricings >= 3:
             return None
 
         return 0.5 * context.priced_duals + 0.5 * context.lp_duals
@@ -999,7 +1001,7 @@ def test_the_context_keeps_its_duals_when_the_master_solver_reuses_its_array() -
 
     # So the duals were smoothed, which a mispricing shows.
     assert result.status == ColumnGenerationStatus.Optimal
-    assert result.statistics.mispricings > 0
+    assert result.statistics.number_of_mispricings > 0
 
 
 # The start of the message for an answer that is not numbers.
@@ -1034,7 +1036,7 @@ def test_bad_duals_from_the_stabilization_are_refused(
 
 def test_integer_duals_from_the_stabilization_are_numbers() -> None:
     toy = CoverWithTwoPaths()
-    result = toy.loop(lambda context: None if context.mispricings else [20]).run()
+    result = toy.loop(lambda context: None if context.number_of_mispricings else [20]).run()
 
     assert toy.pricer.seen_duals[0].dtype == np.float64
     assert toy.pricer.seen_duals[0].tolist() == [20.0]
@@ -1209,7 +1211,7 @@ def test_a_column_on_its_convexity_row_is_refused_even_when_dropped() -> None:
 
     solver.on_solve = solve
     params = ColumnGenerationParams(
-        stabilization=lambda context: None if context.mispricings else [20.0, 0.0]
+        stabilization=lambda context: None if context.number_of_mispricings else [20.0, 0.0]
     )
     cg = ColumnGeneration(solver, params)
     cg.add_pricer(ScriptedPricer(respond), convexity_row)

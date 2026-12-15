@@ -19,7 +19,7 @@ class Statistics:
     number_of_generated_columns: int
     #: Rounds of pricing at stabilized duals that added no column
     #: (:attr:`ColumnGenerationParams.stabilization`), over the whole run.
-    mispricings: int = 0
+    number_of_mispricings: int = 0
     #: Wall-clock time of the loop, in seconds, without the final MIP
     #: (:attr:`final_mip_seconds`). What the master, the column adds and the search leave is the
     #: loop's own work, the pricers' own work around their searches, the ``on_iteration`` hook,
@@ -86,7 +86,7 @@ class IterationInfo:
     #: Time of this iteration's pricer calls, in seconds, every round's.
     pricing_seconds: float
     #: Rounds of pricing at stabilized duals that added no column at this iteration.
-    mispricings: int
+    number_of_mispricings: int
     #: One entry per pricer, in the order they were added: the iteration's last round.
     pricers: tuple[PricerInfo, ...]
     #: The LP's duals, one per row (a copy): those the pricers received, unless the duals

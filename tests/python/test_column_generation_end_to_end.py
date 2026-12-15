@@ -465,7 +465,7 @@ def neame(alpha: float) -> Callable[[StabilizationContext], FloatArray | None]:
 
     def stabilization(context: StabilizationContext) -> FloatArray | None:
         # The run's first round, and after a few mispricings: the LP's own duals.
-        if context.priced_duals is None or context.mispricings >= 3:
+        if context.priced_duals is None or context.number_of_mispricings >= 3:
             return None
 
         return alpha * context.priced_duals + (1.0 - alpha) * context.lp_duals
@@ -496,9 +496,11 @@ def test_neame_smoothing_gives_the_same_lp(make_model: Callable[[], UserModel]) 
         assert result.objective == pytest.approx(Toy.lp, abs=TOLERANCE)
 
     # Not an exact count: it would change with the order the engine finds paths in.
-    assert plain.statistics.mispricings == 0
-    assert smoothed.statistics.mispricings >= 1
-    assert smoothed.statistics.mispricings == sum(info.mispricings for info in seen)
+    assert plain.statistics.number_of_mispricings == 0
+    assert smoothed.statistics.number_of_mispricings >= 1
+    assert smoothed.statistics.number_of_mispricings == sum(
+        info.number_of_mispricings for info in seen
+    )
 
 
 # MARK: Ctrl-C during an LP solve

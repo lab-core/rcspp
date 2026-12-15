@@ -241,10 +241,11 @@ pricing. It returns the duals to price, one per row (any array of floats: the lo
 or `None` for the LP's own. None is provided: you write the method.
 
 `context`, a `StabilizationContext`, gives the iteration, the LP's duals (`lp_duals`) and value,
-the mispricings so far at this iteration, the duals of the last round priced (`priced_duals`,
-`None` before the run's first round) and what each pricer did in that round (`pricers`, as
-`PricerInfo`s). Its arrays are read-only: copy one to change it. They never change afterwards,
-whatever the master solver does with its own: keep one from round to round without a copy.
+the mispricings so far at this iteration (`number_of_mispricings`), the duals of the last round
+priced (`priced_duals`, `None` before the run's first round) and what each pricer did in that
+round (`pricers`, as `PricerInfo`s). Its arrays are read-only: copy one to change it. They never
+change afterwards, whatever the master solver does with its own: keep one from round to round
+without a copy.
 
 What the loop guarantees, whatever the stabilization returns:
 
@@ -253,7 +254,7 @@ What the loop guarantees, whatever the stabilization returns:
 - The loop adds only the columns whose reduced cost **at the LP's duals** is negative, from their
   costs and entries; the others would not move the LP now and are dropped.
 - A round that adds no column is a **mispricing**: the LP is not solved again, and the
-  stabilization is called again with the same LP and `mispricings` one higher.
+  stabilization is called again with the same LP and `number_of_mispricings` one higher.
 - Only a round at the LP's duals (`None`, or the same values) proves the LP optimal: a proof at
   other duals is a proof about those, not about the LP's. A round at the LP's duals is
   not checked: its columns are added as the pricers return them.
@@ -265,10 +266,10 @@ What the loop guarantees, whatever the stabilization returns:
 - So the run always ends: the stabilization decides how fast, not whether.
 
 An iteration is still an LP solve: `on_iteration` and the log see each LP once, after its last
-round, with that round's pricers, and `IterationInfo.mispricings` counts its mispricings.
-`Statistics.mispricings` counts the run's; the log shows them when there are some. Each round's
-pricers get the run's time left; a time limit reached during mispricings ends the run
-`TimeLimit`. With a heuristic first stage, the stabilized duals may keep giving columns the LP's
+round, with that round's pricers, and `IterationInfo.number_of_mispricings` counts its
+mispricings. `Statistics.number_of_mispricings` counts the run's; the log shows them when there are
+some. Each round's pricers get the run's time left; a time limit reached during mispricings ends
+the run `TimeLimit`. With a heuristic first stage, the stabilized duals may keep giving columns the LP's
 duals reject, so the exact stage never runs: return `None` after a few mispricings, or the
 fallback ends it.
 
@@ -289,7 +290,7 @@ def neame(alpha):
 
     def stabilization(context):
         # The run's first round, and after a few mispricings: the LP's own duals.
-        if context.priced_duals is None or context.mispricings >= 3:
+        if context.priced_duals is None or context.number_of_mispricings >= 3:
             return None
 
         return alpha * context.priced_duals + (1.0 - alpha) * context.lp_duals

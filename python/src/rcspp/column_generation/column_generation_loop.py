@@ -417,7 +417,7 @@ class ColumnGeneration:
 
         status = ColumnGenerationStatus.SolverError
         objective: float | None = None
-        iterations = number_of_generated_columns = mispricings = 0
+        iterations = number_of_generated_columns = number_of_mispricings = 0
         wants_info = params.on_iteration is not None or params.log_frequency > 0
         last_info: IterationInfo | None = None
 
@@ -479,7 +479,7 @@ class ColumnGeneration:
                             iteration=iterations,
                             lp_duals=lp_duals,
                             lp_objective=objective,
-                            mispricings=iteration_mispricings,
+                            number_of_mispricings=iteration_mispricings,
                             priced_duals=priced_duals,
                             pricers=priced_pricers,
                         )
@@ -523,7 +523,7 @@ class ColumnGeneration:
             pricing_seconds += iteration_pricing_seconds
             search_seconds += iteration_search_seconds
             number_of_generated_columns += number_of_new_columns
-            mispricings += iteration_mispricings
+            number_of_mispricings += iteration_mispricings
 
             # Only a round at the LP's duals proves them optimal for the full master.
             converged = stabilized is None and number_of_new_columns == 0 and proven
@@ -538,7 +538,7 @@ class ColumnGeneration:
                     master_seconds=iteration_master_seconds,
                     column_add_seconds=adding_seconds,
                     pricing_seconds=iteration_pricing_seconds,
-                    mispricings=iteration_mispricings,
+                    number_of_mispricings=iteration_mispricings,
                     pricers=pricers,
                     duals=duals.copy(),
                 )
@@ -579,7 +579,7 @@ class ColumnGeneration:
             number_of_iterations=iterations,
             statistics=Statistics(
                 number_of_generated_columns=number_of_generated_columns,
-                mispricings=mispricings,
+                number_of_mispricings=number_of_mispricings,
                 total_seconds=time.perf_counter() - start,
                 master_seconds=master_seconds,
                 column_add_seconds=column_add_seconds,
@@ -996,7 +996,7 @@ def _log_iteration(info: IterationInfo) -> None:
         info.number_of_new_columns,
         info.number_of_columns,
         info.objective,
-        f"  mispricings {info.mispricings}" if info.mispricings > 0 else "",
+        f"  mispricings {info.number_of_mispricings}" if info.number_of_mispricings > 0 else "",
     )
 
 
@@ -1016,7 +1016,11 @@ def _log_end(result: ColumnGenerationResult) -> None:
         statistics.search_seconds,
         statistics.number_of_generated_columns,
         "-" if result.objective is None else f"{result.objective:.6g}",
-        f", mispricings {statistics.mispricings}" if statistics.mispricings > 0 else "",
+        (
+            f", mispricings {statistics.number_of_mispricings}"
+            if statistics.number_of_mispricings > 0
+            else ""
+        ),
     )
 
 

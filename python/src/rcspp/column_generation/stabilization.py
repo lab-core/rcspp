@@ -27,7 +27,7 @@ class StabilizationContext:
     #: Value of the master LP.
     lp_objective: float
     #: Rounds at this iteration that priced stabilized duals and added no column.
-    mispricings: int
+    number_of_mispricings: int
     #: The duals of the last round priced, at this iteration or the one before; ``None``
     #: before the run's first round.
     priced_duals: FloatArray | None
