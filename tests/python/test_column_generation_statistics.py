@@ -180,7 +180,7 @@ def test_the_search_is_the_sum_of_the_stages_without_a_hook() -> None:
             PricingStageInfo(
                 stage=0,
                 status=AlgorithmStatus.Complete,
-                number_of_new_columns=len(result.columns),
+                number_of_columns_returned=len(result.columns),
                 seconds=0.25,
             ),
         )
@@ -351,7 +351,8 @@ def test_a_graph_pricer_gives_its_stages_and_their_counts() -> None:
     for info in seen:
         (pricer,) = info.pricers
         (stage,) = pricer.stages
-        assert stage.stage == 0 and stage.number_of_new_columns == pricer.number_of_new_columns
+        assert stage.stage == 0
+        assert stage.number_of_columns_returned == pricer.number_of_new_columns
         assert stage.number_of_extended_labels is not None
         assert stage.bidirectional is None
 

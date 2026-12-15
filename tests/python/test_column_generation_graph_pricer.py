@@ -618,7 +618,7 @@ def test_the_result_lists_the_stages_run() -> None:
     assert (greedy.stage, simple.stage) == (0, 1)
     assert greedy.status == AlgorithmStatus.Truncated
     assert simple.status == AlgorithmStatus.Complete
-    assert (greedy.number_of_new_columns, simple.number_of_new_columns) == (0, 1)
+    assert (greedy.number_of_columns_returned, simple.number_of_columns_returned) == (0, 1)
     assert greedy.seconds >= 0.0 and simple.seconds >= 0.0
     assert greedy.number_of_extended_labels == 2 and greedy.bidirectional is None
     assert simple.number_of_extended_labels is not None and simple.number_of_extended_labels > 0
@@ -626,7 +626,7 @@ def test_the_result_lists_the_stages_run() -> None:
 
     # Nothing can beat the threshold: the first stage proves it, and only it ran.
     (proof,) = pricer.price(np.array([1.0, 1.0])).stages
-    assert proof.stage == 0 and proof.number_of_new_columns == 0
+    assert proof.stage == 0 and proof.number_of_columns_returned == 0
 
 
 def test_the_next_stage_returns_what_it_finds() -> None:

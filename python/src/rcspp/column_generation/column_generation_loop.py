@@ -553,9 +553,9 @@ class ColumnGeneration:
         proven = True
         pricing_seconds = search_seconds = adding_seconds = 0.0
 
-        for index, (pricer, convexity) in enumerate(self._pricers):
+        for index, (pricer, convexity_row) in enumerate(self._pricers):
             # A column improves when its reduced cost, convexity dual included, is negative.
-            convexity_dual = float(duals[convexity]) if convexity is not None else 0.0
+            convexity_dual = float(duals[convexity_row]) if convexity_row is not None else 0.0
             pricing_start = time.perf_counter()
             request = PricingRequest(
                 reduced_cost_threshold=convexity_dual - reduced_cost_tolerance,
@@ -613,16 +613,16 @@ class ColumnGeneration:
         column_starts = columns.column_starts
         row_indices = columns.row_indices
         row_coefficients = columns.row_coefficients
-        convexity = self._pricers[pricer][1]
+        convexity_row = self._pricers[pricer][1]
 
-        if convexity is not None:
-            if (row_indices == convexity).any():
+        if convexity_row is not None:
+            if (row_indices == convexity_row).any():
                 raise ValueError(
                     "ColumnGeneration: a column already has an entry in its pricer's convexity row"
                 )
 
             column_starts, row_indices, row_coefficients = _with_convexity_entries(
-                column_starts, row_indices, row_coefficients, convexity
+                column_starts, row_indices, row_coefficients, convexity_row
             )
 
         adding_start = time.perf_counter()
@@ -712,13 +712,16 @@ def _as_master_solver(model: object) -> MasterSolver:
 
 
 def _with_convexity_entries(
-    starts: IntArray, row_indices: IntArray, values: FloatArray, convexity_row: int
+    column_starts: IntArray,
+    row_indices: IntArray,
+    row_coefficients: FloatArray,
+    convexity_row: int,
 ) -> tuple[IntArray, IntArray, FloatArray]:
     """The columns with a 1 in their pricer's ``convexity_row``, after each column's own
     entries."""
     # Column j's entries move down by j, its 1 right after them.
-    count = len(starts) - 1
-    new_starts = starts + np.arange(count + 1)
+    count = len(column_starts) - 1
+    new_starts = column_starts + np.arange(count + 1)
     added = new_starts[1:] - 1
     kept = np.ones(len(row_indices) + count, dtype=bool)
     kept[added] = False
@@ -726,9 +729,9 @@ def _with_convexity_entries(
     all_rows = np.empty(len(kept), dtype=np.int64)
     all_rows[kept] = row_indices
     all_rows[added] = convexity_row
-    all_values = np.ones(len(kept))
-    all_values[kept] = values
-    return new_starts, all_rows, all_values
+    all_coefficients = np.ones(len(kept))
+    all_coefficients[kept] = row_coefficients
+    return new_starts, all_rows, all_coefficients
 
 
 # MARK: Statistics and the log
