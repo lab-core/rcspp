@@ -192,8 +192,8 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   `eecb5a6db`, the master solver readable; 8 `14f83c585`, `column_arrays()`; 9 `cf7310252`, the timing tests; 10
   `6955a6c94`, the docs; 11 `3c8c66d00`, pyright for editors), pushed, described, every thread answered, CI green.
   #150 rebased onto `3c8c66d00` (head `9e37afea5`, 13 commits, each with the colgen tests passing); R
-  `b7b5d645d`; 1 `3a4c3df24`; 2 written.
-  **Next:** the user's review of 2, then #150's commits 3-5.
+  `b7b5d645d`; 1 `3a4c3df24`; 2 `acc3e24ee`; 3 written.
+  **Next:** the user's review of 3, then #150's commits 4-5.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);
