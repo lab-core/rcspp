@@ -222,6 +222,27 @@ def test_k_best_admission_keeps_the_cheapest_labels():
         rg.solve(params=params, preprocess=False)
 
 
+@pytest.mark.parametrize("algorithm", ["tabu", "dominance_tabu", "dominance_improving_tabu"])
+def test_tabu_searches_need_a_finite_max_iterations(algorithm):
+    """With the default params, or with a time limit alone, a tabu search raises
+    ValueError.
+
+    The graph is left as it was: the same solve with a finite max_iterations then finds
+    the path.
+    """
+    rg = _make_load_graph()
+    with pytest.raises(ValueError, match="max_iterations must be set"):
+        rg.solve(algorithm)
+
+    params = AlgorithmParams()
+    params.timeout_s = 1.0
+    with pytest.raises(ValueError, match="max_iterations must be set"):
+        rg.solve(algorithm, params=params)
+
+    params.max_iterations = 10
+    assert [round(s.cost) for s in rg.solve(algorithm, params=params)] == [-1]
+
+
 def test_relaxed_and_k_best_admission_on_buckets():
     """The relaxed and k-best rules keep on buckets what they keep on lists.
 

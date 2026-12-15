@@ -204,8 +204,8 @@ struct BoundGuidedGreedy {
 /// (@c parts::TabuEpisodes). The dive drops a child reached along a tabu arc, unless every child
 /// is (@c parts::TabuChildFilter).
 ///
-/// @c max_iterations counts episodes, and must be finite. With no limit, the solve logs an error
-/// and runs no episode. With 0, it runs no episode either, and returns nothing.
+/// @c max_iterations counts episodes, and must be finite: with no limit, the solve throws
+/// @c std::invalid_argument. With 0, it runs no episode, and returns nothing.
 struct Tabu {
         template <typename ResourceType, typename Direction>
         using schedule =
@@ -227,7 +227,7 @@ struct Tabu {
 /// costs.
 ///
 /// @c max_iterations counts the episodes after the construction, and must be finite: with no
-/// limit, the solve logs an error and runs nothing. With 0, only the construction runs, and its
+/// limit, the solve throws @c std::invalid_argument. With 0, only the construction runs, and its
 /// path is returned.
 struct ImprovingTabu {
         template <typename ResourceType, typename Direction>

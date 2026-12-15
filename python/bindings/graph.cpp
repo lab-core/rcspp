@@ -95,13 +95,14 @@ void init_graph(py::module_& m) {
         "BoundGuidedGreedy is Greedy's dive with the children taken by cost plus that lower bound; "
         "use it with prune_by_threshold. Tabu repeats Greedy's dive in episodes, each stopping at "
         "its first path, whose arcs are then tabu for the next episodes. Its max_iterations counts "
-        "episodes and must be set: with no limit, Tabu runs nothing. DominanceDive is Greedy's "
-        "order with dominance: it keeps the labels at their nodes and compares them there, so it "
-        "reads admission_rule. With no max_iterations and the exact rule it finds the optimum, in "
-        "every direction; under a budget, it returns the paths it found so far. DominanceTabu is "
-        "Tabu with the same dominance, within each episode, and DominanceImprovingTabu is "
-        "ImprovingTabu (the C++ strategy, with a tenure that adapts) with it; they search forward "
-        "or backward, and their max_iterations counts episodes and must be set.")
+        "episodes and must be set: with no limit, solve() raises ValueError. DominanceDive is "
+        "Greedy's order with dominance: it keeps the labels at their nodes and compares them "
+        "there, so it reads admission_rule. With no max_iterations and the exact rule it finds the "
+        "optimum, in every direction; under a budget, it returns the paths it found so far. "
+        "DominanceTabu is Tabu with the same dominance, within each episode, and "
+        "DominanceImprovingTabu is ImprovingTabu (the C++ strategy, with a tenure that adapts) "
+        "with it; they search forward or backward, and their max_iterations counts episodes and "
+        "must be set.")
         .value("Simple", SolverAlgorithm::Simple)
         .value("Pushing", SolverAlgorithm::Pushing)
         .value("Pulling", SolverAlgorithm::Pulling)
@@ -304,10 +305,11 @@ void init_graph(py::module_& m) {
                        "pushing, astar, greedy, bound_guided_greedy and dominance_dive, an "
                        "iteration is one label taken; for pulling, one node visited. The count "
                        "starts again at each phase. For tabu and dominance_tabu, an iteration is "
-                       "one episode (a dive to a path), and max_iterations must be set: with no "
-                       "limit, or with 0, they run no episode. For dominance_improving_tabu, it "
-                       "counts the episodes after a first dive, which runs alone with 0. A solve "
-                       "it stops with labels still waiting ends 'truncated'.")
+                       "one episode (a dive to a path); with 0, they run none. For "
+                       "dominance_improving_tabu, it counts the episodes after a first dive, "
+                       "which runs alone with 0. The three tabu searches need it set: with no "
+                       "limit, solve() raises ValueError when it starts. A solve that "
+                       "max_iterations stops with labels still waiting ends 'truncated'.")
         .def_readwrite("timeout_s",
                        &PyAlgorithmParams::timeout_s,
                        "Wall-clock timeout in seconds; solve() returns early when elapsed >= "
