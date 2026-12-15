@@ -104,7 +104,9 @@ class HighspyMasterSolver(MasterSolver):
       the objective and the duals, so that the master is seen as a minimization.
     - **An LP:** integer, semi-continuous and semi-integer columns are refused, and the model
       must stay an LP during a run: mark variables integer after the last ``run()``, and back
-      to continuous before running again.
+      to continuous before running again. The columns an integer solve left integer count
+      too: this master solver makes them continuous at its next LP solve, but a new one
+      refuses the model.
     - **The solves:** what an LP solve and the integer solve do to the model (the generated
       columns' types, the options), :meth:`solve` and :meth:`solve_integer` say.
     - **Retries** (``retry_solves``, on by default): "infeasible or unbounded" is solved
@@ -219,12 +221,13 @@ class HighspyMasterSolver(MasterSolver):
         """Solves the master LP.
 
         The columns this master solver added become continuous again, after an integer
-        solve; the user's own columns are left untouched. The solve sets ``time_limit``
-        only, and puts the user's value back after it: HiGHS counts that limit over all the
-        model's solves, and highspy cannot zero that clock, so the limit is the time already
-        run plus this solve's. The simplex method is left to HiGHS (its ``simplex_strategy``):
-        by default it solves again from the last basis with dual simplex, without presolve,
-        also after added columns.
+        solve; the user's own columns are left untouched. The solve sets ``time_limit``, and
+        ``presolve`` to ``"off"`` when an "infeasible or unbounded" answer is solved again
+        (``retry_solves``); it puts the user's values back after it. HiGHS counts the time
+        limit over all the model's solves, and highspy cannot zero that clock, so the limit is
+        the time already run plus this solve's. The simplex method is left to HiGHS (its
+        ``simplex_strategy``): by default it solves again from the last basis with dual
+        simplex, without presolve, also after added columns.
 
         Args:
             timeout_s: The time limit of the solve, in seconds.
@@ -272,11 +275,12 @@ class HighspyMasterSolver(MasterSolver):
 
         Every column this master solver added becomes integer, those added since the last
         integer solve too, until the next LP solve; the user's own columns are left as they
-        are. The solve sets no option: it runs under the user's, ``time_limit`` included,
-        which HiGHS's MIP solver compares with a clock of its own. Set a time limit on the
-        model first: Ctrl-C waits for the end of the solve. An "infeasible or unbounded"
-        answer is solved again without presolve, with the whole ``time_limit`` again, so the
-        integer solve can take up to twice it; ``retry_solves=False`` turns that off.
+        are. The solve runs under the user's options, ``time_limit`` included, which HiGHS's
+        MIP solver compares with a clock of its own. Set a time limit on the model first:
+        Ctrl-C waits for the end of the solve. An "infeasible or unbounded" answer is solved
+        again with ``presolve`` set to ``"off"``, the user's value put back after it, and with
+        the whole ``time_limit`` again, so the integer solve can take up to twice it;
+        ``retry_solves=False`` turns that off.
 
         Returns:
             The solver's status.

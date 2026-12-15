@@ -119,8 +119,10 @@ through `HighspyMasterSolver` or `GurobipyMasterSolver` (`pip install rcspp[high
   general and quadratic constraints, several objectives and scenarios; a quadratic objective is
   accepted), and the model must stay an LP during a run (see the final MIP below). A
   maximizing model works too (below).
-- **The options are yours**: an LP solve sets only its time limit, and puts yours back after it.
-  Gurobi's LP solves use primal simplex while `Method` is automatic.
+- **The options are yours**: the solves change a few, and put yours back after them. An LP solve
+  sets its time limit, and under Gurobi uses primal simplex while `Method` is automatic. When the
+  solver answers "infeasible or unbounded", to an LP or to the final MIP, it solves again to tell
+  the two apart: HiGHS with `presolve` off, Gurobi with `DualReductions` at 0.
 - **After the run**, the model holds the generated columns: continuous, or integer when the
   final MIP came last. `cg.master_solver` is the master solver built over it: its
   `duals()` are the last LP's as the pricers saw them, and HiGHS's counts its
@@ -229,8 +231,11 @@ yourself if they must be, after the last `run()`, since the model must stay an L
 Mark them continuous again before running again: an LP solve that finds a variable integer (yours,
 or a generated column you marked through `cg.columns`) raises a `ValueError`. Under HiGHS that
 solve first runs as a MIP, within the run's time limit, however long that takes: checking before
-each LP solve would copy the model every time. The next LP solve makes the generated columns
-continuous again.
+each LP solve would copy the model every time.
+
+The generated columns stay integer after the final MIP. The next `cg.run()` makes them continuous
+again, but a new `ColumnGeneration(model)` refuses the model with a `ValueError`: make the columns of
+`cg.columns` continuous first, or go on with the same `cg`.
 
 ### Your own master solver or pricer
 

@@ -63,9 +63,11 @@ class GurobipyMasterSolver(MasterSolver):
     - **An LP:** the model has no integer, semi-continuous or semi-integer variable, SOS,
       general constraint or quadratic constraint, and not several objectives or scenarios
       (Gurobi gives no duals for those), and must stay an LP during a run: mark variables
-      integer after the last ``run()``, and back to continuous before running again. A
-      quadratic objective is accepted, since Gurobi gives its duals; the generated columns'
-      costs stay linear.
+      integer after the last ``run()``, and back to continuous before running again. The
+      columns an integer solve left integer count too: this master solver makes them
+      continuous at its next LP solve, but a new one refuses the model. A quadratic
+      objective is accepted, since Gurobi gives its duals; the generated columns' costs stay
+      linear.
     - **The solves:** what an LP solve and the integer solve do to the model (the generated
       columns' types, the parameters), :meth:`solve` and :meth:`solve_integer` say.
     - **Ctrl-C:** Gurobi catches it during a solve and stops with the status ``INTERRUPTED``;
@@ -161,8 +163,9 @@ class GurobipyMasterSolver(MasterSolver):
 
         The columns this master solver added become continuous again, after an integer
         solve; the user's own variables are left untouched. The solve sets ``TimeLimit``,
-        and uses primal simplex while ``Method`` is automatic; it puts the user's values
-        back after it.
+        and uses primal simplex while ``Method`` is automatic. An "infeasible or unbounded"
+        answer is solved again with ``DualReductions`` at 0, to tell the two apart, within
+        what is left of the time limit. The user's values are put back after the solve.
 
         Args:
             timeout_s: The time limit of the solve, in seconds.
@@ -207,8 +210,10 @@ class GurobipyMasterSolver(MasterSolver):
 
         Every column this master solver added becomes integer, those added since the last
         integer solve too, until the next LP solve; the user's own variables are left as
-        they are. The solve sets no parameter: it runs under the user's, so set a time limit
-        on the model first.
+        they are. The solve runs under the user's parameters, so set a time limit on the
+        model first. An "infeasible or unbounded" answer is solved again with
+        ``DualReductions`` at 0, within what is left of ``TimeLimit``; the user's values of
+        both are put back after it.
 
         Returns:
             The solver's status.

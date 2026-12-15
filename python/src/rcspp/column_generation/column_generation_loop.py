@@ -303,7 +303,8 @@ class ColumnGeneration:
                 loop's columns become integer; the user's own variables (starting columns,
                 slacks) stay as they are. The solve runs under the model's own settings: set
                 a time limit on the model first. The model then holds its solution, and the
-                generated columns stay integer until the next run's first LP solve.
+                generated columns stay integer until this loop's next run. A new
+                ``ColumnGeneration`` over the model refuses them: make them continuous first.
 
         Raises:
             NotImplementedError: When ``end_with_mip`` is true and the master solver has no
