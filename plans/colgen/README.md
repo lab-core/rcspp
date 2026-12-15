@@ -191,8 +191,8 @@ how to run them: `benchmark-results/colgen/HANDOFF.md`.
   `run(end_with_mip=...)` by `D-659`; 6 `95dcef784`, a pricer from any form and `add_graph_pricer`; 7
   `eecb5a6db`, the master solver readable; 8 `14f83c585`, `column_arrays()`; 9 `cf7310252`, the timing tests; 10
   `6955a6c94`, the docs; 11 `3c8c66d00`, pyright for editors), pushed, described, every thread answered, CI green.
-  #150 rebased onto `3c8c66d00` (head `9e37afea5`, 13 commits, each with the colgen tests passing); R written, uncommitted.
-  **Next:** the user's review of R, then #150's commits 1-5.
+  #150 rebased onto `3c8c66d00` (head `9e37afea5`, 13 commits, each with the colgen tests passing); R `b7b5d645d`; 1 written.
+  **Next:** the user's review of 1, then #150's commits 2-5.
 - **`T-2.1` parked (`D-516`, 2026-12-02):** #139 closed unmerged, its branch
   `feature/column-generation-pricing-schedule` rebased onto `main` `bdff154d` at `595a75a3` (worktree
   `C:\dev\rcspp-dev`), force-pushed 2026-12-04 after a `git range-diff` check (all 10 commits matched, none lost);
