@@ -560,7 +560,9 @@ class ResourceGraph:
                 ``'pushing'``, ``'pulling'``, ``'astar'`` (the exact labelling algorithms),
                 ``'greedy'``, ``'bound_guided_greedy'``, ``'tabu'``, ``'dominance_dive'``,
                 ``'dominance_tabu'``, ``'dominance_improving_tabu'`` (the heuristics, whose
-                budget is ``max_iterations``). See :class:`Algorithm` and
+                budget is ``max_iterations``). The three tabu searches need a finite
+                ``params.max_iterations``, their number of episodes: without one, the solve
+                raises ``ValueError``. See :class:`Algorithm` and
                 :doc:`the algorithms guide </advanced/algorithms>`.
             upper_bound: Prune paths with cost ≥ this value.
             params: :class:`AlgorithmParams` (defaults to ``AlgorithmParams()``).
