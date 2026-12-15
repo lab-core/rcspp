@@ -126,7 +126,7 @@ model.addLConstr(gp.LinExpr(), gp.GRB.LESS_EQUAL, 3.0)
 for row in rows:
     model.addVar(obj=1000.0, column=gp.Column([1.0], [row]))
 
-model.Params.TimeLimit = 60.0  # for the integer solve
+model.Params.TimeLimit = 60.0  # for the final MIP
 ```
 
 - **The rows are yours**, numbered from 0 in the model's order; a graph's arc rows refer to them.
@@ -325,8 +325,8 @@ def neame(alpha):
     return stabilization
 
 
-# On a new model, built as in the first example: after its integer solve, that one is no
-# longer an LP.
+# On a new model, built as in the first example: after its final MIP, that one is no longer
+# an LP.
 cg = ColumnGeneration(model, ColumnGenerationParams(stabilization=neame(0.5)))
 ```
 
