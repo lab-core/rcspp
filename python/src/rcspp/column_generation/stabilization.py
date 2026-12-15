@@ -56,9 +56,28 @@ class StabilizationContext:
 
 
 class Stabilization(Protocol):
-    """A stabilization as a function of the user's: ``stabilization(context)`` returns
-    the duals to price, one per row (any array of floats), or ``None`` for the LP's own
-    (:attr:`ColumnGenerationParams.stabilization`)."""
+    """A stabilization as a function of the user's
+    (:attr:`ColumnGenerationParams.stabilization`): ``stabilization(context)``, called
+    before each round of pricing, chooses the duals to price.
+
+    - **What it returns:** one dual per row, any array of finite floats, which the loop
+      copies; or ``None`` for the LP's own duals. Anything else raises: a ``TypeError``
+      for an answer that is not ``None`` or numbers, a ``ValueError`` for one that is not
+      one finite value per row.
+    - **What the loop does with it:** it adds only the columns that improve at the LP's
+      duals. A round that adds none is a mispricing: the LP is not solved again, and the
+      stabilization is called again with ``number_of_mispricings`` one higher. Only a
+      round at the LP's duals proves the LP optimal.
+    - **When to return None:** after a few mispricings, so that the iteration ends. After
+      :attr:`ColumnGenerationParams.max_mispricings_per_iteration` in a row, the loop
+      prices the LP's duals itself, with a warning.
+    - **When to reset:** at ``context.pricing_round == 1``, a run's first round, a
+      stabilization that keeps state of its own starts afresh; the loop keeps none from
+      one run to the next.
+    - **Errors and time:** an exception in it ends the run and is raised from
+      :meth:`ColumnGeneration.run`; its time counts in :attr:`Statistics.total_seconds`
+      only.
+    """
 
     def __call__(self, context: StabilizationContext, /) -> ArrayLike | None:
         """The duals to price before the round ``context`` describes."""

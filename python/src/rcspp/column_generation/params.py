@@ -38,16 +38,10 @@ class ColumnGenerationParams:
             change it, and :meth:`ColumnGeneration.run` again. An exception in it ends the
             run and is raised from :meth:`ColumnGeneration.run`. Its time counts in
             :attr:`Statistics.total_seconds` only.
-        stabilization: Chooses the duals to price (a :class:`Stabilization`), called before
-            each round of pricing with a :class:`StabilizationContext`: returns one dual per
-            row (any array of floats, copied), or ``None`` for the LP's own duals. The loop
-            adds only the columns that improve at the LP's duals; a round that adds none is a
-            mispricing, after which the stabilization is called again with the same LP, and
-            the run is optimal only after a round at the LP's duals. After
-            ``max_mispricings_per_iteration`` mispricings in a row the loop prices the LP's
-            duals itself, with a warning. An exception in it ends the run and is raised from
-            :meth:`ColumnGeneration.run`. Its time counts in :attr:`Statistics.total_seconds`
-            only. ``None`` (the default) prices the LP's duals.
+        stabilization: Chooses the duals to price before each round of pricing, from a
+            :class:`StabilizationContext`: one dual per row, or ``None`` for the LP's own.
+            Its rules are those of :class:`Stabilization`. ``None`` (the default) prices the
+            LP's duals.
         max_mispricings_per_iteration: Mispricings in a row after which the loop prices the
             LP's duals itself, warning once per run: so that a stabilization cannot stall a
             run. The stabilization is called again from the next iteration. Each mispricing
