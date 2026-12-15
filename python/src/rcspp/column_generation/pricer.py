@@ -15,18 +15,22 @@ from .types import FloatArray
 
 
 class PricingStatus(Enum):
-    """How a pricing call ended, for the statistics: :attr:`PricingResult.proven`, not
-    the status, says whether the call proved that no improving column exists."""
+    """How a pricing call ended, for the statistics.
 
-    #: The search finished: no column better than those returned exists.
+    Whether the call is a proof is :attr:`PricingResult.proven`, the only one of the two the
+    loop reads.
+    """
+
+    #: The search is a proof, as :attr:`PricingResult.proven` defines it.
     Optimal = auto()
-    #: The search stopped early, on a time, label or solution limit.
+    #: The search is not a proof. It stopped early, on a time, label or solution limit, or
+    #: finished but may have missed a cheaper path, as a tabu search can.
     SolverLimit = auto()
     #: The pricing problem has no path at all, so no column of any cost.
     Infeasible = auto()
     #: Nothing to price in this state, so no improving column either.
     NotApplicable = auto()
-    #: Anything else; proves nothing.
+    #: Anything else, or not given.
     Unknown = auto()
 
 
@@ -71,14 +75,20 @@ class PricingResult:
     #: The new columns: a graph search's ``SolveResult.column_arrays(threshold)``, or a
     #: :class:`ColumnArrays` built from numpy arrays.
     columns: ColumnArrays = field(default_factory=_no_columns)
-    #: Whether no column below the request's threshold exists beyond those returned;
+    #: Whether the call is a proof that no column has a lower reduced cost than the best one
+    #: returned or, when none is returned, that none is below the request's threshold. It does
+    #: not say that every column below the threshold is returned, since a search drops the paths
+    #: that others dominate.
+    #:
     #: ``None`` (the default) for the columns' own flag, ``columns.proven``, which a graph
     #: search's ``column_arrays`` sets from the search. Set it to give the proof a rule of
-    #: your own without building the columns again. The loop adds the columns and solves the
-    #: master again; when no pricer returns a column, the run is optimal only if every
-    #: pricer proved it, and ends ``NotProven`` otherwise (``TimeLimit`` when its time is
-    #: up). A :class:`~rcspp.column_generation.GraphPricer` stage proves when its search's
-    #: ``SolveResult.proven`` does.
+    #: your own without building the columns again. A
+    #: :class:`~rcspp.column_generation.GraphPricer` sets it from its last search's
+    #: ``SolveResult.proven``.
+    #:
+    #: The loop reads it when no pricer returns a column: the run is then optimal only if every
+    #: pricer's call is a proof, and ends ``NotProven`` otherwise (``TimeLimit`` when its time
+    #: is up).
     proven: bool | None = None
     #: How the call ended, for the statistics.
     status: PricingStatus = PricingStatus.Unknown
@@ -104,6 +114,6 @@ class Pricer(ABC):
             request: The threshold and the time limit.
 
         Returns:
-            The columns found, whether no other column below the threshold exists
-            (:attr:`PricingResult.proven`), the status and the stages run.
+            The columns found, whether the call is a proof (:attr:`PricingResult.proven`), the
+            status and the stages run.
         """

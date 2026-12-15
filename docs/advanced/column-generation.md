@@ -160,14 +160,18 @@ sequence of them, one `simple` stage by default. A stage is:
 - or a function `stage(graph, request)` of yours (a `StageFunction`), e.g. several calls of
   `solve`: it searches the graph as the `StageRequest` asks and returns one of its `SolveResult`s.
 
-A stage proves that no path below the threshold exists, beyond those it returned, when its
-search's result says so (`SolveResult.proven`). The engine sets it for every algorithm: a search
-is a proof when it finished and dropped no label that could hide a path. So an exact search
-proves unless a limit cut it short, and a heuristic proves only when it ran out of paths to try: a
-dive that tried every path is a proof, one cut short by its budget is not, and neither is a tabu
-search once it made an arc tabu. A function stage proves what the result it returns proves:
-return a result for the graph as the pricer gave it, since a search on a graph you changed proves
-nothing about the pricer's. To decide the proof yourself, write your own pricer (below).
+A stage proves that no path is cheaper than the best one it returned or, when it returned none,
+that none is below the threshold. It does when its search's result says so (`SolveResult.proven`).
+The engine sets it for every algorithm: a search is a proof when it finished and dropped no label
+that could hide a cheaper path. So an exact search proves unless a limit cut it short, and a
+heuristic proves only when it ran out of paths to try: a dive that tried every path is a proof, one
+cut short by its budget is not, and neither is a tabu search once it made an arc tabu. A proof does
+not say that every path below the threshold was returned, since a search drops the paths that others
+dominate.
+
+A function stage proves what the result it returns proves: return a result for the graph as the
+pricer gave it, since a search on a graph you changed proves nothing about the pricer's. To decide
+the proof yourself, write your own pricer (below).
 
 `pricer.last_stage_index` tells which stage the last call ended with.
 
@@ -240,11 +244,13 @@ in place of the model.
 
 A pricer of your own subclasses `Pricer`: `price(duals, request)` returns a `PricingResult` with
 its columns as a `ColumnArrays` (built from numpy arrays: `ColumnArrays(column_costs, reduced_costs,
-column_starts, row_indices, row_coefficients, proven=...)`). `proven=True` says that no column
-below `request.reduced_cost_threshold` exists beyond those returned; the columns of a graph search
-(`SolveResult.column_arrays`) carry the search's own. `PricingResult(proven=...)` overrides the
-columns' flag, without building them again; left at `None`, the columns' flag counts. The reduced
-costs leave out the convexity dual, which the threshold already holds.
+column_starts, row_indices, row_coefficients, proven=...)`). `proven=True` says that no column has a
+lower reduced cost than the best one returned or, when none is returned, that none is below
+`request.reduced_cost_threshold`; the columns of a graph search (`SolveResult.column_arrays`) carry
+the search's own. The loop reads it only when no pricer returns a column, to end the run `Optimal`
+or `NotProven`. `PricingResult(proven=...)` overrides the columns' flag, without building them
+again; left at `None`, the columns' flag counts. The reduced costs leave out the convexity dual,
+which the threshold already holds.
 
 The columns are in compressed sparse column form: column `j`'s rows are
 `row_indices[column_starts[j]:column_starts[j + 1]]`, with the matching `row_coefficients`, so

@@ -143,12 +143,12 @@ class GraphPricer(Pricer):
     that none exists, or when the request's time is up. :attr:`last_stage_index` tells which
     stage the last call ended with.
 
-    A stage proves that no path below the threshold exists beyond those it returned when
-    its search says so (``SolveResult.proven``), which the engine sets for every algorithm:
-    a search is a proof when it finished and dropped no label that could hide a path. A
-    heuristic is one only when it ran out of paths to try: a dive that tried every path is
-    a proof, one cut short by its budget is not, and neither is a tabu search once it has
-    made an arc tabu.
+    A stage proves that no path is cheaper than the best one it returned or, when it returned
+    none, that none is below the threshold. It does when its search says so
+    (``SolveResult.proven``), which the engine sets for every algorithm: a search is a proof
+    when it finished and dropped no label that could hide a cheaper path. A heuristic is one
+    only when it ran out of paths to try: a dive that tried every path is a proof, one cut
+    short by its budget is not, and neither is a tabu search once it has made an arc tabu.
 
     A stage is a :class:`PricingStage`, an algorithm's name for one with the defaults, or a
     :class:`StageFunction` of the user's, e.g. several calls of ``solve``: ``stage(graph,

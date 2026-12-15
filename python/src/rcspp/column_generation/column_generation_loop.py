@@ -41,7 +41,7 @@ class ColumnGenerationStatus(Enum):
 
     #: Proven: no improving column exists.
     Optimal = auto()
-    #: No new column, but some pricer did not prove it found the best ones.
+    #: No new column, but some pricer did not prove that none improves.
     NotProven = auto()
     #: The master LP, with the columns it has so far, has no feasible solution. This does not
     #: prove the problem infeasible: add starting columns or slack variables to the model.
@@ -527,7 +527,7 @@ class ColumnGeneration:
         wants_info: bool,
     ) -> tuple[int, bool, tuple[PricerInfo, ...], float, float, float]:
         """Prices every pricer once and adds what they find: the number of columns added,
-        whether pricing proved that no column improves, what each pricer did when
+        whether every pricer's call is a proof, what each pricer did when
         ``wants_info`` (empty otherwise), the time of the pricers' calls, that of their
         searches (their stages') and that of the master solver adding the columns."""
         pricers: list[PricerInfo] = []
