@@ -312,7 +312,8 @@ class ColumnGeneration:
                 provided master solvers, when the model is no longer an LP.
             IndexError: When a pricer's convexity row is not a row of the master.
             TypeError: When a solve of the master solver answers anything but a
-                :class:`SolverStatus`.
+                :class:`SolverStatus`, its ``add_columns`` anything but an integer, or a pricer
+                anything but a :class:`PricingResult` holding a :class:`ColumnArrays`.
         """
         # Checked first: an error after a long loop would waste it.
         if end_with_mip and type(self._master_solver).solve_integer is MasterSolver.solve_integer:
@@ -545,6 +546,13 @@ class ColumnGeneration:
 
             priced = pricer.price(duals, request)
             seconds = time.perf_counter() - pricing_start
+
+            # Checked: a pricer written in Python may return anything.
+            if not isinstance(cast(object, priced), PricingResult):
+                raise TypeError(
+                    f"Pricer.price: expected a PricingResult, got {type(priced).__name__}"
+                )
+
             pricing_seconds += seconds
             search_seconds += sum(stage.seconds for stage in priced.stages)
 
@@ -572,7 +580,8 @@ class ColumnGeneration:
         in the pricer's convexity row, and records them; returns the time of that call.
 
         Raises:
-            TypeError: When ``columns`` is not a :class:`ColumnArrays`.
+            TypeError: When ``columns`` is not a :class:`ColumnArrays`, or the master solver
+                does not return an index.
             ValueError: When a column already has an entry in the convexity row.
         """
         if not isinstance(columns, ColumnArrays):  # pyright: ignore[reportUnnecessaryIsInstance]
@@ -603,6 +612,15 @@ class ColumnGeneration:
             columns.column_costs, column_starts, row_indices, row_coefficients
         )
         adding_seconds = time.perf_counter() - adding_start
+
+        # Checked: a wrong index would fail only when the columns are read, after the run.
+        try:
+            first = operator.index(first)
+        except TypeError:
+            raise TypeError(
+                "MasterSolver.add_columns: expected the first new column's index, got "
+                f"{type(first).__name__}"
+            ) from None
 
         self._batches.append((pricer, first, columns))
         self._number_of_columns += len(columns)

@@ -38,7 +38,9 @@ class ColumnGenerationParams:
             :attr:`Statistics.total_seconds` only.
 
     Raises:
-        ValueError: When ``log_frequency`` is negative.
+        ValueError: When ``max_iterations`` or ``timeout_s`` is NaN, when
+            ``reduced_cost_tolerance`` is negative or not finite, or when ``log_frequency``
+            is negative.
         TypeError: When ``log_frequency`` is not an integer.
     """
 
@@ -49,6 +51,20 @@ class ColumnGenerationParams:
     on_iteration: Callable[[IterationInfo], bool | None] | None = None
 
     def __post_init__(self) -> None:
+        # Every comparison with NaN is false: a limit would never be reached.
+        if math.isnan(self.max_iterations):
+            raise ValueError("ColumnGenerationParams: max_iterations must not be NaN")
+
+        if math.isnan(self.timeout_s):
+            raise ValueError("ColumnGenerationParams: timeout_s must not be NaN")
+
+        # No reduced cost is below a threshold of NaN or -inf: the search would keep no path
+        # and still prove, and the run would end Optimal.
+        if not math.isfinite(self.reduced_cost_tolerance) or self.reduced_cost_tolerance < 0.0:
+            raise ValueError(
+                "ColumnGenerationParams: reduced_cost_tolerance must be finite and at least 0"
+            )
+
         # A float would never divide the iteration count evenly.
         frequency = self.log_frequency
 

@@ -705,6 +705,32 @@ def test_a_python_exception_leaves_run() -> None:
         toy.loop().run()
 
 
+def test_a_pricer_that_returns_something_else_is_refused() -> None:
+    not_a_result: Any = None
+
+    with pytest.raises(TypeError, match="^Pricer.price: expected a PricingResult, got NoneType$"):
+        run_with_answer(not_a_result)
+
+
+def test_a_master_solver_that_returns_no_column_index_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    solver = solver_with_rows(1)
+
+    def without_index(*arrays: Any) -> None:
+        return None
+
+    monkeypatch.setattr(solver, "add_columns", without_index)
+    loop = ColumnGeneration(solver, ColumnGenerationParams(max_iterations=1))
+    loop.add_pricer(offering(make_columns([make_path(1.0, [(0, 1.0)], 0.0)])))
+    message = "^MasterSolver.add_columns: expected the first new column's index, got NoneType$"
+
+    with pytest.raises(TypeError, match=message):
+        loop.run()
+
+    assert loop.columns == []
+
+
 def test_a_hook_exception_leaves_run() -> None:
     toy = CoverOneRow()
 
@@ -841,6 +867,21 @@ def test_the_defaults_of_the_params() -> None:
 
     with pytest.raises(TypeError):
         ColumnGenerationParams(5)  # type: ignore[call-arg]  # pyright: ignore[reportCallIssue]
+
+
+@pytest.mark.parametrize("name", ["max_iterations", "timeout_s", "reduced_cost_tolerance"])
+def test_a_nan_option_is_refused(name: str) -> None:
+    # A NaN tolerance would end a run Optimal without its columns: no reduced cost is below it.
+    options: dict[str, Any] = {name: math.nan}
+
+    with pytest.raises(ValueError, match=f"^ColumnGenerationParams: {name} must"):
+        ColumnGenerationParams(**options)
+
+
+@pytest.mark.parametrize("tolerance", [-1e-9, math.inf])
+def test_a_negative_or_infinite_tolerance_is_refused(tolerance: float) -> None:
+    with pytest.raises(ValueError, match="reduced_cost_tolerance must be finite and at least 0"):
+        ColumnGenerationParams(reduced_cost_tolerance=tolerance)
 
 
 def test_the_statistics_and_the_result_are_frozen_records() -> None:
