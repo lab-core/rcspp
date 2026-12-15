@@ -39,6 +39,9 @@ The column generation loop over a highspy or gurobipy model, its pricers and its
    :undoc-members:
    :show-inheritance:
 
+.. autodata:: rcspp.column_generation.graph_pricer.Stages
+   :no-value:
+
 rcspp.pricing\_pool
 -------------------
 

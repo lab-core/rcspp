@@ -22,15 +22,15 @@ class Statistics:
     #: loop's own work, the pricers' own work around their searches, the ``on_iteration`` hook
     #: and the log.
     total_seconds: float
-    #: Time in the master solver's LP solves during the loop, in seconds: the solves, and the
-    #: objective and the duals read after each. Not the columns added
+    #: Time in the master solver's LP solves during the loop, in seconds, the reading of the
+    #: objective and the duals after each included. Not the columns added
     #: (:attr:`column_add_seconds`).
     master_seconds: float
     #: Time in the master solver adding the columns, in seconds.
     column_add_seconds: float
     #: Time in the pricers' calls, in seconds.
     pricing_seconds: float
-    #: Time of the pricers' searches, in seconds: the sum of their stages' time
+    #: Time of the pricers' searches, in seconds. It is the sum of their stages' time
     #: (:attr:`PricingStageInfo.seconds`), part of :attr:`pricing_seconds`. A pricer without
     #: stages adds nothing to it.
     search_seconds: float
@@ -70,8 +70,8 @@ class IterationInfo:
     number_of_columns: int
     #: Time since the run started, in seconds.
     elapsed_seconds: float
-    #: Time in the master solver's LP solve at this iteration, in seconds: the solve, and
-    #: the objective and the duals read.
+    #: Time in the master solver's LP solve at this iteration, in seconds, the reading of the
+    #: objective and the duals included.
     master_seconds: float
     #: Time in the master solver adding the columns after pricing, in seconds.
     column_add_seconds: float

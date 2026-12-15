@@ -72,7 +72,7 @@ def _no_columns() -> ColumnArrays:
 class PricingResult:
     """What one pricing call returns."""
 
-    #: The new columns: a graph search's ``SolveResult.column_arrays(threshold)``, or a
+    #: The new columns, from a graph search's ``SolveResult.column_arrays(threshold)`` or as a
     #: :class:`ColumnArrays` built from numpy arrays.
     columns: ColumnArrays = field(default_factory=_no_columns)
     #: Whether the call is a proof that no column has a lower reduced cost than the best one

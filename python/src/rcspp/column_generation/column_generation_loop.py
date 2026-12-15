@@ -39,14 +39,14 @@ logger = logging.getLogger("rcspp.column_generation")
 class ColumnGenerationStatus(Enum):
     """How a run ended."""
 
-    #: Proven: no improving column exists.
+    #: No improving column exists, and every pricer proved it.
     Optimal = auto()
     #: No new column, but some pricer did not prove that none improves.
     NotProven = auto()
     #: The master LP, with the columns it has so far, has no feasible solution. This does not
     #: prove the problem infeasible: add starting columns or slack variables to the model.
     RestrictedMasterInfeasible = auto()
-    #: The master LP is unbounded: some column can be used without limit at a negative cost.
+    #: The master LP is unbounded. Some column can be used without limit at a negative cost.
     #: More columns cannot bound it, so the problem itself is unbounded; look for a missing
     #: convexity row or bound.
     Unbounded = auto()
@@ -67,11 +67,11 @@ class ColumnGenerationResult:
 
     #: How the run ended.
     status: ColumnGenerationStatus
-    #: Value of the last master LP solved (``None`` when none was), as a minimization: for a
-    #: maximizing model, the negated value of the model (its own -4 gives 4.0), and so is
+    #: Value of the last master LP solved (``None`` when none was), as a minimization. For a
+    #: maximizing model, it is the negated value of the model (its own -4 gives 4.0), and so is
     #: :attr:`final_mip_objective`.
     objective: float | None
-    #: Number of iterations: the completed LP solves (a failed last solve is not counted).
+    #: Number of completed LP solves (a failed last solve is not counted).
     number_of_iterations: int
     #: Counters and times.
     statistics: Statistics
@@ -92,7 +92,7 @@ class MasterColumn:
     column_id: int
     #: The index of its pricer, as :meth:`ColumnGeneration.add_pricer` returned it.
     pricer: int
-    #: Its cost, as a minimization: for a maximizing model, the negated cost the column
+    #: Its cost, as a minimization. For a maximizing model, it is the negated cost the column
     #: has in the model (the graph's arc costs are then the negated profits).
     cost: float
     #: The nodes of its path; empty when the pricer gave none.
@@ -106,7 +106,7 @@ class GeneratedColumns:
     """Every column the loop generated, as :meth:`ColumnGeneration.column_arrays` gives
     them: in the order they came in, as arrays, all read-only."""
 
-    #: The columns as their pricers returned them: their costs (as a minimization, as
+    #: The columns as their pricers returned them, with their costs (as a minimization, as
     #: :attr:`MasterColumn.cost`), their reduced costs when they were generated, their rows
     #: without the convexity row's 1, and their paths.
     columns: ColumnArrays
@@ -245,8 +245,9 @@ class ColumnGeneration:
 
     @property
     def columns(self) -> list[MasterColumn]:
-        """The columns the loop generated, in the order they came in: each with its
-        index in the user's model, its pricer, its cost and its path.
+        """The columns the loop generated, in the order they came in.
+
+        Each has its index in the user's model, its pricer, its cost and its path.
 
         A new list at each read, of columns built once: only those that came in since
         the last read are new.
@@ -277,12 +278,11 @@ class ColumnGeneration:
         return list(columns)
 
     def column_arrays(self) -> GeneratedColumns:
-        """Every column the loop generated, as :attr:`columns` lists them, but as
-        arrays:
+        """Every column the loop generated, in the order of :attr:`columns`, as arrays.
 
-        cheap to read often (from an iteration hook, say), where :attr:`columns` builds one
-        object per column at each read. Built at the first call after new columns came in,
-        then the same object until more come.
+        Cheaper to read often (from an iteration hook, say) than :attr:`columns`, which keeps
+        one object per column and copies their list at each read. Built at the first call after
+        new columns came in, then the same object until more come.
         """
         if self._generated_columns is None:
             self._generated_columns = _joined(self._batches)
@@ -365,9 +365,11 @@ class ColumnGeneration:
 
     @property
     def master_solver(self) -> MasterSolver:
-        """The master solver the loop works through: the one given, or the
-        :class:`HighspyMasterSolver` or :class:`GurobipyMasterSolver` built over the model
-        given (its :attr:`~HighspyMasterSolver.number_of_retried_solves`, say).
+        """The master solver the loop works through.
+
+        It is the one given, or the :class:`HighspyMasterSolver` or
+        :class:`GurobipyMasterSolver` built over the model given, to read its
+        :attr:`~HighspyMasterSolver.number_of_retried_solves`, say.
 
         Its :meth:`~MasterSolver.duals` are those of the last LP solve as the pricers saw
         them (negated for a maximizing model); after a run that added columns since, or after

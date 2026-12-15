@@ -77,9 +77,11 @@ class PricingStage:
     direction: str | SearchDirection | None = None
 
 
-# The stages a pricer takes: an algorithm's name, a stage, a stage function, or a sequence of
-# them. Strings, so that the docs' mocked Algorithm is never put in a union.
+# Strings, so that the docs' mocked Algorithm is never put in a union.
 _Stage: TypeAlias = "str | Algorithm | PricingStage | StageFunction"
+
+#: The stages a :class:`GraphPricer` takes, one or a sequence of them. A stage is an algorithm
+#: (its name or an ``Algorithm``), a :class:`PricingStage` or a :class:`StageFunction`.
 Stages: TypeAlias = "_Stage | Sequence[_Stage]"
 
 
