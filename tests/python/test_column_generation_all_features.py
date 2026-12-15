@@ -6,7 +6,7 @@ two vehicle types, each its own graph and convexity row, priced by several stage
 (greedy, tabu, a bidirectional search with a half-way point, label buckets, the
 incumbent prune, ng-routes, a backward A* without preprocessing), from a start of the
 user's own variables, with the iteration hook, Neame's smoothing of the duals, and the
-integer solve after. The LP and the best plan are checked against every route enumerated.
+final MIP after. The LP and the best plan are checked against every route enumerated.
 
 A new feature of the package adds itself here. The solver's number of threads is left
 out: HiGHS fixes it per process.

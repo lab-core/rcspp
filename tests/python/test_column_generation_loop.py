@@ -1178,7 +1178,9 @@ def test_a_partial_drop_keeps_each_column_whole(dropped: int) -> None:
     assert [column.entries for column in solver.columns] == [
         THREE_ENTRIES[column] for column in kept
     ]
-    assert [column.path_arc_ids for column in cg.columns] == [tuple(THREE_ARCS[column]) for column in kept]
+    assert [column.path_arc_ids for column in cg.columns] == [
+        tuple(THREE_ARCS[column]) for column in kept
+    ]
     assert [column.path_node_ids for column in cg.columns] == [
         tuple(THREE_NODES[column]) for column in kept
     ]

@@ -598,8 +598,8 @@ class ColumnGeneration:
         return result
 
     def _check_duals(self, duals: FloatArray) -> None:
-        """Checks the master solver's duals: one finite value per row, and every pricer's
-        convexity row among those rows.
+        """Checks the master solver's duals: one finite value per row, and every
+        pricer's convexity row among those rows.
 
         Raises:
             ValueError: When the duals are not one finite value per row.
