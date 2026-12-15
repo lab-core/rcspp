@@ -679,6 +679,29 @@ def test_a_round_that_adds_nothing_is_a_mispricing_without_an_lp_solve() -> None
     assert contexts[2].pricers[0].number_of_new_columns == 0
 
 
+def test_the_context_sees_the_last_rounds_columns_and_its_number() -> None:
+    toy = CoverWithTwoPaths()
+    toy.loop(doubled_until_a_mispricing).run()
+    contexts = toy.contexts
+
+    # Three rounds, the first two at stabilized duals: 20, then 10.
+    assert [context.pricing_round for context in contexts] == [1, 2, 3]
+    assert [context.stabilized for context in contexts] == [False, True, True]
+
+    # The columns as the pricer returned them: at 20 both paths, the dear one not added; at
+    # 10 the cheap one, which the LP's duals then rejected.
+    assert contexts[0].columns == ()
+    assert [columns.column_costs.tolist() for columns in contexts[1].columns] == [[CHEAP, DEAR]]
+    assert [columns.column_costs.tolist() for columns in contexts[2].columns] == [[CHEAP]]
+
+
+def test_duals_equal_to_the_lps_are_not_stabilized() -> None:
+    toy = CoverWithTwoPaths()
+    toy.loop(lambda context: context.lp_duals.copy()).run()
+
+    assert [context.stabilized for context in toy.contexts] == [False, False]
+
+
 def test_the_hook_sees_each_lp_solve_once_with_its_mispricings() -> None:
     toy = CoverWithTwoPaths()
     result = toy.loop(doubled_until_a_mispricing).run()
@@ -1080,8 +1103,9 @@ def test_a_second_run_starts_the_context_afresh() -> None:
     loop.run()
 
     context = toy.contexts[first_of_second]
-    assert context.iteration == 1
-    assert context.priced_duals is None and context.pricers == ()
+    assert context.iteration == 1 and context.pricing_round == 1
+    assert context.priced_duals is None and context.pricers == () and context.columns == ()
+    assert not context.stabilized
 
 
 def test_columns_without_paths_go_through_the_check() -> None:

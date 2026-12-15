@@ -240,12 +240,17 @@ before: `ColumnGenerationParams(stabilization=choose)` calls `choose(context)` b
 pricing. It returns the duals to price, one per row (any array of floats: the loop copies it),
 or `None` for the LP's own. None is provided: you write the method.
 
-`context`, a `StabilizationContext`, gives the iteration, the LP's duals (`lp_duals`) and value,
-the mispricings so far at this iteration (`number_of_mispricings`), the duals of the last round
-priced (`priced_duals`, `None` before the run's first round) and what each pricer did in that
-round (`pricers`, as `PricerInfo`s). Its arrays are read-only: copy one to change it. They never
-change afterwards, whatever the master solver does with its own: keep one from round to round
-without a copy.
+A round of pricing calls every pricer once, at one set of duals; an iteration has one round,
+plus one more per mispricing (below). `context`, a `StabilizationContext`, gives the iteration,
+the round about to start (`pricing_round`, from 1 in the run, mispricings included), the LP's
+duals (`lp_duals`) and value, the mispricings so far at this iteration
+(`number_of_mispricings`), and the previous round only, which may belong to the iteration
+before: its duals (`priced_duals`), whether they were stabilized (`stabilized`), what each
+pricer did (`pricers`, as `PricerInfo`s) and each pricer's columns as it returned them, those
+the loop did not add included (`columns`, as `ColumnArrays`). At the run's first round there is
+no previous round: `priced_duals` is `None`, `stabilized` false, `pricers` and `columns` empty.
+Its arrays are read-only: copy one to change it. They never change afterwards, whatever the
+master solver does with its own: keep one from round to round without a copy.
 
 What the loop guarantees, whatever the stabilization returns:
 
@@ -276,9 +281,9 @@ fallback ends it.
 
 The stabilization's answer is checked: anything but `None` or an array of floats raises a
 `TypeError`, an array that is not one finite value per row a `ValueError`; an exception in it
-ends the run and is raised from `run()`. `run()` again starts the context afresh (no
-`priced_duals`), but the stabilization keeps any state it holds itself: build a new one for each
-run, or reset it when `context.priced_duals is None`.
+ends the run and is raised from `run()`. `run()` again starts the context afresh
+(`pricing_round` 1, no `priced_duals`), but the stabilization keeps any state it holds itself:
+build a new one for each run, or reset it when `context.pricing_round == 1`.
 
 Neame's smoothing, for example, prices a mix of the duals priced last and the LP's:
 

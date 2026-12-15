@@ -419,8 +419,11 @@ class ColumnGeneration:
 
         # The last round priced, which the stabilization sees; and whether its fallback
         # warned yet.
+        pricing_rounds = 0
         priced_duals: FloatArray | None = None
+        priced_stabilized = False
         priced_pricers: tuple[PricerInfo, ...] = ()
+        priced_columns: tuple[ColumnArrays, ...] = ()
         warned = False
 
         while True:
@@ -473,11 +476,14 @@ class ColumnGeneration:
                     if iteration_mispricings < params.max_mispricings_per_iteration:
                         context = StabilizationContext(
                             iteration=iterations,
+                            pricing_round=pricing_rounds + 1,
                             lp_duals=lp_duals,
                             lp_objective=objective,
                             number_of_mispricings=iteration_mispricings,
                             priced_duals=priced_duals,
+                            stabilized=priced_stabilized,
                             pricers=priced_pricers,
+                            columns=priced_columns,
                         )
                         stabilized = _stabilized_duals(params.stabilization(context), duals)
                     elif not warned:
@@ -493,7 +499,15 @@ class ColumnGeneration:
                 # The pricers get read-only duals: what they price is what the next
                 # stabilization sees.
                 priced_duals = lp_duals if stabilized is None else _read_only(stabilized)
-                number_of_new_columns, proven, pricers, seconds, searched, added = self._price(
+                (
+                    number_of_new_columns,
+                    proven,
+                    pricers,
+                    pricer_columns,
+                    seconds,
+                    searched,
+                    added,
+                ) = self._price(
                     priced_duals,
                     None if stabilized is None else lp_duals,
                     start,
@@ -503,7 +517,10 @@ class ColumnGeneration:
                 adding_seconds += added
                 iteration_pricing_seconds += seconds
                 iteration_search_seconds += searched
+                pricing_rounds += 1
+                priced_stabilized = stabilized is not None
                 priced_pricers = pricers
+                priced_columns = pricer_columns
 
                 # A round at the LP's duals, or one that added columns, ends the iteration.
                 if stabilized is None or number_of_new_columns > 0:
@@ -625,11 +642,12 @@ class ColumnGeneration:
         start: float,
         reduced_cost_tolerance: float,
         wants_info: bool,
-    ) -> tuple[int, bool, tuple[PricerInfo, ...], float, float, float]:
+    ) -> tuple[int, bool, tuple[PricerInfo, ...], tuple[ColumnArrays, ...], float, float, float]:
         """Prices every pricer once at ``duals`` and adds what they find: the number of
-        columns added, whether every pricer's call is a proof at ``duals``, what each pricer
-        did when ``wants_info`` (empty otherwise), the time of the pricers' calls, that of
-        their searches (their stages') and that of the master solver adding the columns.
+        columns added, whether every pricer's call is a proof at ``duals``, what each
+        pricer did when ``wants_info`` (empty otherwise), each pricer's columns as it
+        returned them, the time of the pricers' calls, that of their searches (their
+        stages') and that of the master solver adding the columns.
 
         When ``duals`` are stabilized, ``lp_duals`` are the LP's: only the columns that
         improve at them are added.
@@ -640,6 +658,7 @@ class ColumnGeneration:
             ValueError: When a column already has an entry in its pricer's convexity row.
         """
         pricers: list[PricerInfo] = []
+        pricer_columns: list[ColumnArrays] = []
         number_of_new_columns = 0
         proven = True
         pricing_seconds = search_seconds = adding_seconds = 0.0
@@ -680,6 +699,8 @@ class ColumnGeneration:
                     "ColumnGeneration: a column already has an entry in its pricer's convexity row"
                 )
 
+            pricer_columns.append(columns)
+
             # Stabilized duals: a column that does not improve at the LP's would not move the
             # LP now.
             if lp_duals is not None:
@@ -699,6 +720,7 @@ class ColumnGeneration:
             number_of_new_columns,
             proven,
             tuple(pricers),
+            tuple(pricer_columns),
             pricing_seconds,
             search_seconds,
             adding_seconds,

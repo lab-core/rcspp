@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .._core.graph import ColumnArrays
 from .statistics import PricerInfo
 from .types import FloatArray
 
@@ -16,20 +17,35 @@ class StabilizationContext:
     """What the stabilization (:attr:`ColumnGenerationParams.stabilization`) sees before
     each round of pricing.
 
+    A round of pricing calls every pricer once, at one set of duals. An iteration (an LP
+    solve) has one round, plus one more per mispricing. The fields on the previous round
+    describe that round only, which may belong to the iteration before; at the run's first
+    round there is none.
+
     Its arrays are read-only: copy one to change it. They never change afterwards: keep one
     from round to round without a copy.
     """
 
     #: Iteration number (the LP solve), from 1 in this run.
     iteration: int
+    #: The round of pricing about to start, from 1 in this run: every round counts,
+    #: mispricings included. 1 is the run's first, where a stabilization with state of its
+    #: own starts afresh.
+    pricing_round: int
     #: The LP's duals, one per row.
     lp_duals: FloatArray
     #: Value of the master LP.
     lp_objective: float
     #: Rounds at this iteration that priced stabilized duals and added no column.
     number_of_mispricings: int
-    #: The duals of the last round priced, at this iteration or the one before; ``None``
-    #: before the run's first round.
+    #: The previous round's duals; ``None`` at the run's first round.
     priced_duals: FloatArray | None
-    #: What each pricer did in that round; empty before the run's first round.
+    #: Whether the previous round priced stabilized duals, not the LP's (duals equal to the
+    #: LP's are the LP's); ``False`` at the run's first round.
+    stabilized: bool
+    #: What each pricer did in the previous round; empty at the run's first round.
     pricers: tuple[PricerInfo, ...]
+    #: Each pricer's columns in the previous round, as it returned them, including those the
+    #: loop did not add because they did not improve at the LP's duals; empty at the run's
+    #: first round.
+    columns: tuple[ColumnArrays, ...]

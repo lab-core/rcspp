@@ -487,7 +487,8 @@ New features are summarised, with a pointer to where they are documented.
     (`PricerInfo.proven`).
   - **Stabilization:** `ColumnGenerationParams.stabilization`, a function of the user's, chooses
     the duals to price before each round of pricing, from a `StabilizationContext` (the LP's
-    duals and value, the duals priced last, what each pricer did); none is provided, and Neame's
+    duals and value, the round's number, and the last round's duals, whether they were
+    stabilized, what each pricer did and the columns it returned); none is provided, and Neame's
     smoothing takes a few lines (the docs' example). The loop adds only the columns that improve
     at the LP's duals; a round that adds none is a mispricing, priced again without a new LP
     solve (`IterationInfo.number_of_mispricings`, `Statistics.number_of_mispricings`). Only a
