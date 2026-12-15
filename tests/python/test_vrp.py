@@ -237,15 +237,15 @@ def test_column_generation_on_the_tiny_instance(master: str) -> None:
     instance = tiny_instance()
     graph = pricing_graph(instance)
     model, cg = column_generation(instance, graph, master)
-    result = cg.run(solve_integer=True)
+    result = cg.run(end_with_mip=True)
 
     assert result.status == ColumnGenerationStatus.Optimal
-    assert result.integer_status == SolverStatus.Optimal
+    assert result.final_mip_status == SolverStatus.Optimal
 
     routes = integer_routes(model, cg, instance, graph)
 
     assert sorted(customer for route in routes for customer in route.customers) == [1, 2, 3]
-    assert result.integer_objective == pytest.approx(sum(route.cost for route in routes))
+    assert result.final_mip_objective == pytest.approx(sum(route.cost for route in routes))
 
 
 @pytest.mark.parametrize("master", MASTERS)
@@ -253,20 +253,20 @@ def test_column_generation_on_c101_25(master: str) -> None:
     instance = read_solomon(find_instance("C101_25"))
     graph = pricing_graph(instance)
     model, cg = column_generation(instance, graph, master)
-    result = cg.run(solve_integer=True)
+    result = cg.run(end_with_mip=True)
 
     assert result.status == ColumnGenerationStatus.Optimal
     assert result.objective == pytest.approx(191.8136197786562, rel=1e-6)
-    assert result.statistics.generated_columns == len(cg.columns)
+    assert result.statistics.number_of_generated_columns == len(cg.columns)
 
     # Every customer on exactly one route of the integer plan.
-    assert result.integer_status == SolverStatus.Optimal
+    assert result.final_mip_status == SolverStatus.Optimal
     routes = integer_routes(model, cg, instance, graph)
 
     assert sorted(customer for route in routes for customer in route.customers) == list(
         range(1, 26)
     )
-    assert result.integer_objective == pytest.approx(sum(route.cost for route in routes))
+    assert result.final_mip_objective == pytest.approx(sum(route.cost for route in routes))
 
 
 def test_the_starting_routes_cost_what_the_graph_costs() -> None:
@@ -290,7 +290,7 @@ def test_max_solutions_caps_each_pricing_call() -> None:
     assert result.status == ColumnGenerationStatus.Optimal
     assert result.objective == pytest.approx(191.8136197786562, rel=1e-6)
     # One pricer: at most 5 routes per iteration.
-    assert result.statistics.generated_columns <= 5 * result.iterations
+    assert result.statistics.number_of_generated_columns <= 5 * result.number_of_iterations
 
 
 # MARK: Command line
@@ -314,26 +314,26 @@ def test_command_line_full_run(
 
     assert "iteration 1 " in caplog.text
     assert "Optimal: LP 191.8136" in output
-    assert "Integer solve: Optimal, 3 routes, cost 191.8136" in output
+    assert "Final MIP: Optimal, 3 routes, cost 191.8136" in output
 
 
-def test_command_line_without_integer_solve(capsys: pytest.CaptureFixture[str]) -> None:
+def test_command_line_without_the_final_mip(capsys: pytest.CaptureFixture[str]) -> None:
     pytest.importorskip("highspy")
     solve_vrp.main(["C101_5", "--no-integer"])
     output = capsys.readouterr().out
 
     assert "Optimal: LP" in output
-    assert "Integer solve" not in output
+    assert "Final MIP" not in output
 
 
 def test_command_line_time_limit_before_the_first_lp(capsys: pytest.CaptureFixture[str]) -> None:
-    """No LP value to print; the integer solve still runs, on the starting routes."""
+    """No LP value to print; the final MIP still runs, on the starting routes."""
     pytest.importorskip("highspy")
     solve_vrp.main(["C101_5", "--timeout", "0"])
     output = capsys.readouterr().out
 
     assert "TimeLimit: no LP solved" in output
-    assert "Integer solve: Optimal, 5 routes" in output
+    assert "Final MIP: Optimal, 5 routes" in output
 
 
 def test_command_line_ng_routes_raise_the_bound(capsys: pytest.CaptureFixture[str]) -> None:

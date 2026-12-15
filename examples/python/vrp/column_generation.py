@@ -22,7 +22,6 @@ from rcspp._core.graph import AlgorithmParams
 from rcspp.column_generation import (
     ColumnGeneration,
     ColumnGenerationParams,
-    GraphPricer,
     PricingStage,
 )
 from rcspp.graph import ResourceGraph
@@ -123,16 +122,16 @@ def column_generation(
     if max_solutions is not None:
         search.max_solutions = max_solutions
 
-    cg.add_pricer(GraphPricer(graph, [PricingStage("simple", search)]))
+    cg.add_graph_pricer(graph, PricingStage("simple", search))
     return model, cg
 
 
 def integer_routes(
     model: Any, cg: ColumnGeneration, instance: Instance, graph: ResourceGraph
 ) -> list[Route]:
-    """The routes of the model's solution, after ``cg.run(solve_integer=True)`` found one.
+    """The routes of the model's solution, after ``cg.run(end_with_mip=True)`` found one.
 
-    The integer solve leaves the starting routes continuous, but each covers one customer
+    The final MIP leaves the starting routes continuous, but each covers one customer
     alone, whose row is ``= 1`` and whose other routes are integer: so it is 0 or 1 too.
     """
     if hasattr(model, "getSolution"):
@@ -149,7 +148,7 @@ def integer_routes(
     ]
 
     for column in cg.columns:
-        if values[column.id] > 0.5:
-            routes.append(Route(column.path_node_ids[1:-1], column.cost))
+        if values[column.column_id] > 0.5:
+            routes.append(Route(list(column.path_node_ids[1:-1]), column.cost))
 
     return routes

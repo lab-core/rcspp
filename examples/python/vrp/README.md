@@ -57,25 +57,25 @@ An instance is a file, or the name of one in `instances/`.
 ```text
 C101_25: 25 customers, capacity 200, 27 nodes, 650 arcs
   run started: 1 pricers, 0 generated columns so far, no time limit
-  iteration 1  0.02 s  master 0.012 s  pricing 0.005 s  columns +100 / 100  LP value 1132.2
-  iteration 2  0.02 s  master 0.002 s  pricing 0.002 s  columns +82 / 182  LP value 459.816
+  iteration 1  0.02 s  master 0.004 s  adds 0.000 s  pricing 0.012 s  columns +100 / 100  LP value 1132.2
+  iteration 2  0.02 s  master 0.001 s  adds 0.000 s  pricing 0.005 s  columns +82 / 182  LP value 459.816
   ...
-  iteration 21  0.05 s  master 0.001 s  pricing 0.001 s  columns +6 / 620  LP value 191.814
-  iteration 22  0.05 s  master 0.001 s  pricing 0.001 s  columns +0 / 620  LP value 191.814
-  Optimal after 22 iterations, 0.05 s (master 0.03 s, pricing 0.02 s), 620 columns generated, LP value 191.814
-  integer solve started: 620 generated columns
-  integer solve Optimal, 0.12 s, value 191.814
+  iteration 21  0.07 s  master 0.001 s  adds 0.000 s  pricing 0.002 s  columns +6 / 620  LP value 191.814
+  iteration 22  0.07 s  master 0.002 s  adds 0.000 s  pricing 0.002 s  columns +0 / 620  LP value 191.814
+  Optimal after 22 iterations, 0.07 s (master 0.02 s, adds 0.00 s, pricing 0.04 s of which search 0.04 s), 620 columns generated, LP value 191.814
+  final MIP started: 620 generated columns
+  final MIP Optimal, 0.19 s, value 191.814
 Optimal: LP 191.8136
-Integer solve: Optimal, 3 routes, cost 191.8136
+Final MIP: Optimal, 3 routes, cost 191.8136
      95.8847  [13, 17, 18, 19, 15, 16, 14, 12]
      59.4882  [5, 3, 7, 8, 10, 11, 9, 6, 4, 2, 1]
      36.4407  [20, 24, 25, 23, 22, 21]
 ```
 
 - **The graph:** the depot is node 0 and again node 26, the sink, where a route ends.
-- **The log**, one line per iteration (the package's, `log_frequency=1`): the time so far, in the master and in
-  pricing, the routes added and in all, and the master's LP value. The first LP is high: it starts from one route
-  per customer.
+- **The log**, one line per iteration (the package's, `log_frequency=1`): the time so far, in the master, in adding
+  the routes to it and in pricing, the routes added and in all, and the master's LP value. The first LP is high: it
+  starts from one route per customer.
 - **`Optimal`:** the last pricing proved that no route has a negative reduced cost, so the LP value is the relaxation's
   optimum and also a lower bound on any plan's distance. Other endings (`TimeLimit`, `NotProven`...) are described in
   `docs/advanced/column-generation.md`.
@@ -109,10 +109,10 @@ The tests are in `tests/python/test_vrp.py`.
 ## Going further
 
 - **A heuristic stage before the exact search.** Exact pricing is slow while the duals are poor. In
-  `column_generation`, give the `GraphPricer` a `PricingStage("greedy")` before the `"simple"` one: the exact search
+  `column_generation`, give `add_graph_pricer` a `PricingStage("greedy")` before the `"simple"` one: the exact search
   then runs only when the heuristic finds nothing.
 - **A fleet limit.** The instance's number of vehicles is not used. Add a row "at most that many routes" to the model,
   `<= instance.vehicles`, with a 1 for each starting route, and pass its index as
-  `cg.add_pricer(pricer, convexity_row=...)`: each generated route gets a 1 in it.
+  `cg.add_graph_pricer(graph, stages, convexity_row=...)`: each generated route gets a 1 in it.
 - **The master's model.** `master_model` builds a plain highspy or gurobipy model: add rows, variables or solver
-  options there before the run, a time limit for the integer solve for one.
+  options there before the run, a time limit for the final MIP for one.

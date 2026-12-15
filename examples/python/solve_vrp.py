@@ -98,7 +98,7 @@ def main(arguments: list[str] | None = None) -> None:
     model, cg = column_generation(
         instance, graph, options.master, options.max_solutions, options.timeout, log_frequency=1
     )
-    result = cg.run(solve_integer=options.integer)
+    result = cg.run(end_with_mip=options.integer)
 
     # No LP value when no LP was solved: a time limit before the first, or a solver error.
     if result.objective is None:
@@ -106,19 +106,19 @@ def main(arguments: list[str] | None = None) -> None:
     else:
         print(f"{result.status.name}: LP {result.objective:.4f}")
 
-    status = result.integer_status
+    status = result.final_mip_status
 
     if status is None:  # --no-integer
         return
 
-    if result.integer_objective is None:
-        print(f"Integer solve: {status.name}, no solution")
+    if result.final_mip_objective is None:
+        print(f"Final MIP: {status.name}, no solution")
         return
 
     routes = integer_routes(model, cg, instance, graph)
     print(
-        f"Integer solve: {status.name}, {len(routes)} routes, "
-        f"cost {result.integer_objective:.4f}"
+        f"Final MIP: {status.name}, {len(routes)} routes, "
+        f"cost {result.final_mip_objective:.4f}"
     )
 
     for route in routes:
