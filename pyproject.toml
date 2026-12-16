@@ -7,7 +7,7 @@ build-backend = "scikit_build_core.build"
 
 [project]
 name = "rcspp"
-version = "0.0.2.dev1"
+version = "0.1.0.dev0"
 description = "Resource Constrained Shortest Path Problem library with C++ and Python bindings."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -22,6 +22,8 @@ classifiers = [
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
   "Programming Language :: C++",
   "Operating System :: Microsoft :: Windows",
   "Operating System :: MacOS",
@@ -54,14 +56,24 @@ cmake.args = [
 ]
 
 [tool.cibuildwheel]
-build = ["cp311-*", "cp312-*"]
+build = ["cp311-*", "cp312-*", "cp313-*", "cp314-*"]
 skip = ["pp*", "*-musllinux_*", "*-win32", "*_i686"]
 build-verbosity = 1
-test-command = "python -c \"import rcspp; from rcspp.graph import ResourceGraph\""
+# The tests run from a copy of these folders, not from the repository: there they would import
+# python/src instead of the wheel. test_vrp.py tests the VRP example and test_docs_imports.py the
+# docs, not the package. The gurobipy tests skip themselves.
+test-sources = ["tests/python"]
+test-requires = ["pytest"]
+test-extras = ["highspy"]
+test-command = "python -m pytest tests/python --ignore=tests/python/test_vrp.py --ignore=tests/python/test_docs_imports.py"
 
 [tool.cibuildwheel.linux]
 archs = ["x86_64"]
 manylinux-x86_64-image = "manylinux_2_28"
+
+[tool.cibuildwheel.macos]
+# The runners have 3 cores and 7 GB: more than two of the heavy graph files at a time swap.
+environment = { CMAKE_BUILD_PARALLEL_LEVEL = "2" }
 
 [tool.cibuildwheel.windows]
 archs = ["AMD64"]
