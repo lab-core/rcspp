@@ -18,7 +18,7 @@ from typing import Any
 
 from vrp.column_generation import add_row, add_variable, new_model, solution_values
 from vrp.graph import pricing_graph
-from vrp.instance import Customer, Instance, distance
+from vrp.instance import Instance, distance, reaches_alone
 
 # rcspp.graph exports AlgorithmParams too, but by a loop that type checkers cannot follow.
 from rcspp._core.graph import AlgorithmParams
@@ -90,24 +90,11 @@ def describe(vehicle_type: VehicleType, instance: Instance) -> str:
 # MARK: The master
 
 
-def reaches_alone(instance: Instance, customer: Customer) -> bool:
-    """Whether the route depot, customer, depot keeps to the time windows, as the pricing
-    graph checks them: the customer reached before its window closes (waiting for it to
-    open), and the depot again before it closes."""
-    depot = instance.depot
-    length = distance(depot, customer)
-    arrival = max(depot.ready_time + depot.service_time + length, customer.ready_time)
-    return (
-        arrival <= customer.due_time
-        and arrival + customer.service_time + length <= depot.due_time
-    )
-
-
 def starting_types(instance: Instance, vehicle_types: list[VehicleType]) -> list[int | None]:
     """For each customer, the type of its starting route, depot to customer and back: the
     cheapest type that can drive it and has no vehicle limit (a limited type could not
     drive one route per customer). ``None`` when no such type can, or when the route misses
-    a time window (:func:`reaches_alone`): the customer starts from a slack instead."""
+    a time window (:func:`vrp.instance.reaches_alone`): the customer starts from a slack instead."""
     starting: list[int | None] = []
 
     for customer in instance.customers[1:]:
