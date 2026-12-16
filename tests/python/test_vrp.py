@@ -22,6 +22,7 @@ sys.path.insert(0, os.path.join(_HERE, "..", "..", "examples", "python"))
 
 import solve_vrp  # noqa: E402
 from vrp.column_generation import (  # noqa: E402
+    Route,
     column_generation,
     integer_routes,
     master_model,
@@ -30,6 +31,7 @@ from vrp.graph import ng_neighborhoods, pricing_graph, sink  # noqa: E402
 from vrp.instance import (  # noqa: E402
     Customer,
     Instance,
+    distance,
     find_instance,
     reaches_alone,
     read_solomon,
@@ -87,6 +89,24 @@ def tiny_instance(capacity: float = 50.0) -> Instance:
 
 def customers_of(route: Solution, instance: Instance) -> list[int]:
     return [node for node in route.path_node_ids if node not in (0, sink(instance))]
+
+
+def check_route(route: Route, instance: Instance) -> None:
+    """The route, driven in the order of its customers, keeps to the capacity and to
+    every time window, the depot's at the end included, and costs its length."""
+    stops = [instance.depot, *(instance.customers[i] for i in route.customers), instance.depot]
+    time = instance.depot.ready_time
+    length = 0.0
+
+    for origin, destination in zip(stops, stops[1:]):
+        step = distance(origin, destination)
+        time = max(time + origin.service_time + step, destination.ready_time)
+        length += step
+
+        assert time <= destination.due_time + 1e-9
+
+    assert sum(stop.demand for stop in stops) <= instance.capacity
+    assert route.cost == pytest.approx(length)
 
 
 # MARK: Instance
@@ -167,6 +187,16 @@ def test_time_windows() -> None:
 
     for route in pricing_graph(instance).solve().solutions:
         assert 2 not in route.path_node_ids
+
+
+def test_a_route_is_back_before_the_depot_closes() -> None:
+    """Customer 1, 1 away, is served for 10: the route is back at 12."""
+    depot = Customer(0, 0.0, 0.0, 0.0, 0.0, 12.0, 0.0)
+    customers = [depot, customer(1, 1.0, 0.0)]
+    closes_early = [replace(depot, due_time=11.9), customers[1]]
+
+    assert len(pricing_graph(Instance("in time", 1, 100.0, customers)).solve()) == 1
+    assert len(pricing_graph(Instance("too late", 1, 100.0, closes_early)).solve()) == 0
 
 
 def test_a_route_leaves_when_the_depot_opens() -> None:
@@ -326,6 +356,10 @@ def test_column_generation_on_c101_25(master: str) -> None:
         range(1, 26)
     )
     assert result.final_mip_objective == pytest.approx(sum(route.cost for route in routes))
+
+    # The customers are in the order visited: driven backwards, a route would be late.
+    for route in routes:
+        check_route(route, instance)
 
 
 def test_the_starting_routes_cost_what_the_graph_costs() -> None:
