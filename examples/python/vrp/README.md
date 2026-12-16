@@ -113,7 +113,9 @@ The tests are in `tests/python/test_vrp.py`.
   `column_generation`, give `add_graph_pricer` a `PricingStage("greedy")` before the `"simple"` one: the exact search
   then runs only when the heuristic finds nothing.
 - **A fleet limit.** The instance's number of vehicles is not used. Add a row "at most that many routes" to the model,
-  `<= instance.vehicles`, with a 1 for each starting route, and pass its index as
-  `cg.add_graph_pricer(graph, stages, convexity_row=...)`: each generated route gets a 1 in it.
+  `<= instance.vehicles`, and pass its index as `cg.add_graph_pricer(graph, stages, convexity_row=...)`: each generated
+  route gets a 1 in it. The starting routes must go: one per customer is usually more than the vehicles. Make them
+  slacks instead, outside the new row and at a high cost (10 times the dearest starting route, say), so that the first
+  LP still has a solution. A slack at 1 in the plan is a customer not served, not a route.
 - **The master's model.** `master_model` builds a plain highspy or gurobipy model: add rows, variables or solver
   options there before the run, a time limit for the final MIP for one.
