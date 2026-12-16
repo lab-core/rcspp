@@ -438,11 +438,80 @@ New features are summarised, with a pointer to where they are documented.
   `complete` status does not rule out.
 - **`Algorithm::get_number_of_extended_labels()`**: the labels the last solve extended, a
   machine-independent measure of work.
+- **`SolveResult.number_of_extended_labels`** (C++ and Python): the same count on the result, so
+  Python can read it. Every algorithm counts, in every direction; a bidirectional solve adds its two
+  searches, and `DiversificationSearch` the work of its inner solves.
+- **A solve's paths as column arrays, in one call** (Python): `SolveResult.column_arrays(threshold)`
+  returns a `ColumnArrays` of the paths whose reduced cost is below `threshold`: their costs and
+  reduced costs, their rows in CSC form (sorted, a repeated row summed), their arcs and nodes, the
+  best reduced cost found and whether the solve proved it. No Python object per path, and no copy of
+  the arrays. `ColumnArrays(...)` builds the same from numpy arrays, checked, for a pricer written
+  in Python. The arrays are read-only, so the checks they passed hold.
+- **Column generation in Python** (`rcspp.column_generation`): a loop that solves the master LP,
+  prices its duals on resource graphs and adds the columns found, until no column improves. The
+  master is the user's own model, a `highspy.Highs` or a `gurobipy.Model` holding the rows (and any
+  starting columns or slacks of the user's), passed as is; another LP solver plugs in as a
+  `MasterSolver` subclass of four methods (`add_columns`, `solve`, `duals`, `objective`).
+
+  ```python
+  from rcspp.column_generation import ColumnGeneration
+
+  cg = ColumnGeneration(model)  # the user's highspy or gurobipy LP
+  cg.add_graph_pricer(graph, ["greedy", "simple"], convexity_row=0)
+  result = cg.run(end_with_mip=True)
+  ```
+
+  - **Pricers:** `GraphPricer` writes the reduced costs into a `ResourceGraph` whose arcs carry
+    master rows and runs its stages, cheapest first, until one finds a path or proves none
+    exists. A stage is a `PricingStage` (an algorithm, its params, a direction), an algorithm's
+    name, or a function of the user's (`StageFunction`); one stage or a sequence of them
+    (`add_graph_pricer(graph, stages)` builds the pricer); a stage proves when its search's
+    result does (`SolveResult.proven`), which a heuristic does only when it tried every path.
+    A pricer written in Python subclasses `Pricer`, gets the duals read-only, returns a
+    `ColumnArrays` and decides its own proof. A pricer's convexity row (a fleet size, say)
+    gets a 1 in each of its columns, and its dual is the pricer's threshold.
+  - **The run** ends `Optimal` only when every pricer proved that no improving column exists;
+    otherwise `NotProven`, or on a limit (`timeout_s`, `max_iterations`), an infeasible or
+    unbounded master, or `on_iteration` returning `True` (`Stopped`, unless that iteration
+    proved the LP optimal). `run()` again goes on from the columns it has.
+    `run(end_with_mip=True)` then solves the model once more with the generated columns
+    integer, under the model's own settings, and gives `final_mip_status` and
+    `final_mip_objective`, the best solution's value (after a time limit too).
+  - **What it gives:** the result's status, LP value, number of iterations and `Statistics`
+    (columns, and the time of the loop, of the master solver's LP solves and of its adding the
+    columns, of the pricers and of their searches, and of the final MIP, which the loop's time
+    leaves out); `cg.columns`, each generated column's index in the model (`column_id`), its
+    pricer, cost and path, and `cg.column_arrays()`, all of them as arrays; `cg.master_solver`;
+    `on_iteration` and a log (`log_frequency`) that see each iteration's times, columns, duals
+    and mispricings, and what each pricer and stage did, a pricer's proof included
+    (`PricerInfo.proven`).
+  - **Stabilization:** `ColumnGenerationParams.stabilization`, a function of the user's
+    (`Stabilization`), chooses the duals to price before each round of pricing, from a
+    `StabilizationContext` (the LP's duals and value, the round's number, and the last round's
+    duals, whether they were stabilized, what each pricer did and the columns it returned); none
+    is provided, and Neame's smoothing takes a few lines (the docs' example). The loop adds only
+    the columns that improve at the LP's duals; a round that adds none is a mispricing, priced
+    again without a new LP solve (`IterationInfo.number_of_mispricings`,
+    `Statistics.number_of_mispricings`). Only a round at the LP's duals proves the LP optimal,
+    and after `max_mispricings_per_iteration` mispricings in a row (10 by default) the loop
+    prices them itself, so a run always ends.
+  - **The master solvers** keep the model an LP (integer variables are refused, and an LP solve
+    raises `ValueError` on a variable marked integer since: mark them after the last run), put
+    the user's options back after each solve that changes some (its time limit, say), take
+    maximizing models, and handle Ctrl-C. Install them with `pip install rcspp[highspy]` or
+    `rcspp[gurobipy]`.
+
+  The classes' docstrings document it.
 - **The C++ pool classes have a public Python home**: `SolutionPool`, `FilteredSolutionPool`,
   `ColumnActivity` and `PricedColumn` are importable from `rcspp.pricing_pool`, with
   `DEFAULT_PRICE_THRESHOLD`. The docs no longer import from the private `rcspp._core`.
 - **`AlgorithmParams.prune_by_incumbent` in Python.** The C++ field was not bound, so Python
   users could not turn pruning by the incumbent on.
+- **Algorithm parameters can be copied** (Python): `copy.copy` and `copy.deepcopy` of
+  `AlgorithmParams` and `BucketAlgorithmParams` copy every field, also those Python does not see
+  (the C++ `should_stop` callback), and a bucket copy stays a `BucketAlgorithmParams`. A copy of
+  `rcspp.graph.BucketAlgorithmParams` has C++ parameters of its own, where Python's default copy
+  shared them.
 
 ### Fixed
 

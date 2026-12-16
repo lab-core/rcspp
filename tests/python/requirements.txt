@@ -4,3 +4,5 @@ pytest
 pytest-cov
 numpy
 scipy
+highspy
+sphinx>=7.4
