@@ -467,9 +467,9 @@ New features are summarised, with a pointer to where they are documented.
     name, or a function of the user's (`StageFunction`); one stage or a sequence of them
     (`add_graph_pricer(graph, stages)` builds the pricer); a stage proves when its search's
     result does (`SolveResult.proven`), which a heuristic does only when it tried every path.
-    A pricer written in Python subclasses `Pricer`, returns a `ColumnArrays` and decides its own
-    proof. A pricer's convexity row (a fleet size, say) gets a 1 in each of its columns, and its
-    dual is the pricer's threshold.
+    A pricer written in Python subclasses `Pricer`, gets the duals read-only, returns a
+    `ColumnArrays` and decides its own proof. A pricer's convexity row (a fleet size, say)
+    gets a 1 in each of its columns, and its dual is the pricer's threshold.
   - **The run** ends `Optimal` only when every pricer proved that no improving column exists;
     otherwise `NotProven`, or on a limit (`timeout_s`, `max_iterations`), an infeasible or
     unbounded master, or `on_iteration` returning `True` (`Stopped`, unless that iteration
@@ -483,7 +483,18 @@ New features are summarised, with a pointer to where they are documented.
     leaves out); `cg.columns`, each generated column's index in the model (`column_id`), its
     pricer, cost and path, and `cg.column_arrays()`, all of them as arrays; `cg.master_solver`;
     `on_iteration` and a log (`log_frequency`) that see each iteration's times, columns, duals
-    and what each pricer and stage did.
+    and mispricings, and what each pricer and stage did, a pricer's proof included
+    (`PricerInfo.proven`).
+  - **Stabilization:** `ColumnGenerationParams.stabilization`, a function of the user's
+    (`Stabilization`), chooses the duals to price before each round of pricing, from a
+    `StabilizationContext` (the LP's duals and value, the round's number, and the last round's
+    duals, whether they were stabilized, what each pricer did and the columns it returned); none
+    is provided, and Neame's smoothing takes a few lines (the docs' example). The loop adds only
+    the columns that improve at the LP's duals; a round that adds none is a mispricing, priced
+    again without a new LP solve (`IterationInfo.number_of_mispricings`,
+    `Statistics.number_of_mispricings`). Only a round at the LP's duals proves the LP optimal,
+    and after `max_mispricings_per_iteration` mispricings in a row (10 by default) the loop
+    prices them itself, so a run always ends.
   - **The master solvers** keep the model an LP (integer variables are refused, and an LP solve
     raises `ValueError` on a variable marked integer since: mark them after the last run), put
     the user's options back after each solve that changes some (its time limit, say), take

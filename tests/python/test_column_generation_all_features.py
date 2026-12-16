@@ -5,8 +5,8 @@
 two vehicle types, each its own graph and convexity row, priced by several stages each
 (greedy, tabu, a bidirectional search with a half-way point, label buckets, the
 incumbent prune, ng-routes, a backward A* without preprocessing), from a start of the
-user's own variables, with the iteration hook and the integer solve after. The LP and
-the best plan are checked against every route enumerated.
+user's own variables, with the iteration hook, Neame's smoothing of the duals, and the
+final MIP after. The LP and the best plan are checked against every route enumerated.
 
 A new feature of the package adds itself here. The solver's number of threads is left
 out: HiGHS fixes it per process.
@@ -30,6 +30,7 @@ from test_column_generation_end_to_end import (  # noqa: E402
     HighspyModel,
     UserModel,
     add_customer_rows,
+    neame,
     needs_gurobi,
     needs_highspy,
 )
@@ -269,9 +270,10 @@ def test_every_feature_together_gives_the_lp_and_a_plan(
     large = GraphPricer(routing_graph(LARGE, "elementary"), large_stages())
     small = GraphPricer(routing_graph(SMALL, "ng"), small_stages(), preprocess=False)
 
-    # The iteration hook: every iteration kept.
+    # The iteration hook: every iteration kept. The stabilization: one vector of duals for
+    # both pricers.
     seen: list[IterationInfo] = []
-    params = ColumnGenerationParams(on_iteration=seen.append)
+    params = ColumnGenerationParams(on_iteration=seen.append, stabilization=neame(0.5))
     loop = ColumnGeneration(model.solver(), params)
     loop.add_pricer(large, large_row)
     loop.add_pricer(small, small_row)

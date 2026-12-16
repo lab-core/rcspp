@@ -86,9 +86,10 @@ class PricingResult:
     #: :class:`~rcspp.column_generation.GraphPricer` sets it from its last search's
     #: ``SolveResult.proven``.
     #:
-    #: The loop reads it when no pricer returns a column: the run is then optimal only if every
-    #: pricer's call is a proof, and ends ``NotProven`` otherwise (``TimeLimit`` when its time
-    #: is up).
+    #: The loop reads it when no column is added at the LP's duals: the run is then optimal only
+    #: if every pricer's call is a proof, and ends ``NotProven`` otherwise (``TimeLimit`` when its
+    #: time is up). A proof at stabilized duals (:attr:`ColumnGenerationParams.stabilization`) is
+    #: about those duals, not the LP's: it never makes the run optimal.
     proven: bool | None = None
     #: How the call ended, for the statistics.
     status: PricingStatus = PricingStatus.Unknown
@@ -110,7 +111,7 @@ class Pricer(ABC):
         :class:`~rcspp.column_generation.MasterSolver` gives them.
 
         Args:
-            duals: The duals.
+            duals: The duals, read-only: copy them to change them.
             request: The threshold and the time limit.
 
         Returns:
