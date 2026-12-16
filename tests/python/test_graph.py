@@ -2,9 +2,12 @@
 #  and contributors.
 #  SPDX-License-Identifier: MIT
 
+import copy
 import math
 import os
 import sys
+from collections.abc import Callable
+from typing import Any, TypeAlias, TypeVar
 
 sys.path.insert(
     0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "python", "src")
@@ -16,6 +19,9 @@ np = pytest.importorskip("numpy")
 
 import networkx as nx  # noqa: E402
 
+from rcspp._core.graph import AlgorithmParams as CoreAlgorithmParams  # noqa: E402
+from rcspp._core.graph import BucketAlgorithmParams as CoreBucketAlgorithmParams  # noqa: E402
+from rcspp._core.graph import SearchDirection  # noqa: E402
 from rcspp.graph import BucketAlgorithmParams, ResourceGraph  # noqa: E402
 from rcspp.resource import (  # noqa: E402
     AdditionExtensionFunction,
@@ -928,6 +934,82 @@ def test_bucket_params_kwargs_forwarded():
     """BucketAlgorithmParams kwargs are forwarded to the underlying C++ object."""
     params = BucketAlgorithmParams(bucket_width=50, max_solutions=3)
     assert params.max_solutions == 3
+
+
+# MARK: Copies of the algorithm parameters
+
+# copy.copy or copy.deepcopy, as the tests take them.
+Copier: TypeAlias = Callable[[Any], Any]
+
+_CoreParams = TypeVar("_CoreParams", bound=CoreAlgorithmParams)
+
+
+def _public_fields(params: object) -> dict[str, object]:
+    """Every public field of params and its value, the methods left out."""
+    return {
+        name: getattr(params, name)
+        for name in dir(params)
+        if not name.startswith("_") and not callable(getattr(params, name))
+    }
+
+
+def _changed_core_params(params: _CoreParams) -> _CoreParams:
+    """Sets fields of the engine's params away from their defaults, and returns them."""
+    params.max_solutions = 7
+    params.timeout_s = 2.5
+    params.seed = 11
+    params.direction = SearchDirection.Backward
+    params.dominance_ignored_components = {1, 2}
+    return params
+
+
+@pytest.mark.parametrize("copier", [copy.copy, copy.deepcopy])
+def test_core_algorithm_params_copy_every_field_independently(copier: Copier) -> None:
+    """A copy of the engine's AlgorithmParams has every field, and changing one leaves
+    the other."""
+    params = _changed_core_params(CoreAlgorithmParams())
+    copied: CoreAlgorithmParams = copier(params)
+    assert type(copied) is CoreAlgorithmParams
+    assert copied is not params
+    assert _public_fields(copied) == _public_fields(params)
+    params.max_solutions = 1
+    params.dominance_ignored_components = set()
+    assert copied.max_solutions == 7
+    assert _public_fields(copied)["dominance_ignored_components"] == frozenset({1, 2})
+
+
+@pytest.mark.parametrize("copier", [copy.copy, copy.deepcopy])
+def test_core_bucket_params_copy_keeps_the_bucket_fields(copier: Copier) -> None:
+    """A copy of the engine's BucketAlgorithmParams stays one: the bucket fields are
+    copied too."""
+    params = _changed_core_params(CoreBucketAlgorithmParams())
+    params.bucket_width = 25
+    params.bucket_resource_type = "real"
+    copied: CoreBucketAlgorithmParams = copier(params)
+    assert type(copied) is CoreBucketAlgorithmParams
+    assert _public_fields(copied) == _public_fields(params)
+    params.bucket_width = 1
+    assert copied.bucket_width == 25
+    assert copied.max_solutions == 7
+
+
+@pytest.mark.parametrize("copier", [copy.copy, copy.deepcopy])
+def test_bucket_params_copy_does_not_share_the_engine_params(copier: Copier) -> None:
+    """A copy of BucketAlgorithmParams keeps its positions and has engine params of its
+    own."""
+    params = BucketAlgorithmParams(
+        bucket_width=40, bucket_resource_pos=0, sort_resource_pos=1, max_solutions=5
+    )
+    copied: BucketAlgorithmParams = copier(params)
+    assert type(copied) is BucketAlgorithmParams
+    assert copied._bucket_resource_pos == 0  # pyright: ignore[reportPrivateUsage]
+    assert copied._sort_resource_pos == 1  # pyright: ignore[reportPrivateUsage]
+
+    # Changed on the original, the engine params of the copy keep their values.
+    params.bucket_width = 1
+    params.max_solutions = 1
+    assert copied.bucket_width == 40
+    assert copied.max_solutions == 5
 
 
 # ── The extension's solve() and getters ──────────────────────────────────────
