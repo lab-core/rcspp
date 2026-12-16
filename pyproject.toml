@@ -60,10 +60,12 @@ build = ["cp311-*", "cp312-*", "cp313-*", "cp314-*"]
 skip = ["pp*", "*-musllinux_*", "*-win32", "*_i686"]
 build-verbosity = 1
 # The tests run from a copy of these folders, not from the repository: there they would import
-# python/src instead of the wheel. test_vrp.py tests the VRP example, not the package.
+# python/src instead of the wheel. test_vrp.py tests the VRP example and test_docs_imports.py the
+# docs, not the package. The gurobipy tests skip themselves.
 test-sources = ["tests/python"]
-test-requires = ["pytest", "numpy"]
-test-command = "python -m pytest tests/python --ignore=tests/python/test_vrp.py"
+test-requires = ["pytest"]
+test-extras = ["highspy"]
+test-command = "python -m pytest tests/python --ignore=tests/python/test_vrp.py --ignore=tests/python/test_docs_imports.py"
 
 [tool.cibuildwheel.linux]
 archs = ["x86_64"]
