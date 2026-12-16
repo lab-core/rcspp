@@ -70,7 +70,7 @@ def pricing_graph(
             distance resource.
         ng_size: With ng-routes, the size of each customer's neighbourhood: a route may not
             visit a customer again while it remembers it, and it forgets it on reaching a
-            customer outside its neighbourhood. 0 (the default) allows every cycle. The
+            customer whose neighbourhood does not hold it. 0 (the default) allows every cycle. The
             search slows down quickly as it grows: 8 is a good start, 16 about the most on 25
             customers. The number of customers forbids every cycle, as elementary routes,
             which finish only on about 10 customers.
