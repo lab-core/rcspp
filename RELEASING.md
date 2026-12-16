@@ -86,7 +86,8 @@ Before starting:
 ## Test builds
 
 Anyone with write access can publish a test build of any branch on TestPyPI, as often as needed: run the publish
-workflow from the Actions tab and pick the branch. There is no version to edit and no approval.
+workflow from the Actions tab and pick the branch. There is no version to edit and no approval. Building for a single
+Python version is faster.
 
 The workflow numbers the build `X.Y.Z.devN`. `N` is the run number, so every run gets a new version. `X.Y.Z` is the
 next `MINOR` after the last release, or the version in `pyproject.toml` if that one is not released yet. To install
@@ -133,8 +134,9 @@ For PyPI, these are checked before anything is built:
 - the tag is not `v` followed by the version in `pyproject.toml`;
 - the version is a `.dev` version;
 - the tagged commit is not on `main` or on a `release/*` branch;
-- the changelog has no section for a final version;
-- the version is already on PyPI.
+- the changelog has no section for the version, or nothing under `Unreleased` for a release candidate;
+- the version is already on PyPI;
+- the Coverage Gate has not passed on the tagged commit. If it is still running, re-run the job once it is done.
 
 ## When something goes wrong
 

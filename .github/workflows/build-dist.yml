@@ -1,0 +1,96 @@
+name: Build distributions
+
+# The source distribution and the wheels, built and tested in one place for CI Full and the publish
+# workflow. The wheels are built from the source distribution, so a file missing from it fails
+# here. What to build, and how each wheel is tested, is in [tool.cibuildwheel] of pyproject.toml.
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Version to build; empty for the one in pyproject.toml
+        type: string
+        default: ''
+      python:
+        description: Python version to build wheels for, such as 3.14, or all
+        type: string
+        default: all
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  sdist:
+    name: Source distribution
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+
+      # Only this build sees the version; nothing is committed.
+      - name: Set the version
+        if: inputs.version != ''
+        env:
+          VERSION: ${{ inputs.version }}
+        run: python scripts/release.py set-version "$VERSION"
+
+      - name: Build
+        run: |
+          python -m pip install build twine
+          python -m build --sdist
+          python -m twine check --strict dist/*
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-sdist
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  wheels:
+    name: Wheels / ${{ matrix.os }}
+    needs: sdist
+    runs-on: ${{ matrix.os }}
+    # Four Python versions of a heavy template build: Windows takes about 27 minutes to build them.
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist-sdist
+          path: dist
+
+      - name: Find the source distribution
+        id: sdist
+        run: echo "path=$(ls dist/*.tar.gz)" >> "$GITHUB_OUTPUT"
+
+      # CIBW_BUILD replaces the list of pyproject.toml, so it is set only for a single version.
+      - name: Choose one Python version
+        if: inputs.python != 'all'
+        env:
+          PYTHON: ${{ inputs.python }}
+        run: echo "CIBW_BUILD=cp${PYTHON/./}-*" >> "$GITHUB_ENV"
+
+      - name: Build and test the wheels
+        uses: pypa/cibuildwheel@f9b966cfadf4109556cadc5bb39ddb72d0ce664e # v4.3.5
+        with:
+          package-dir: ${{ steps.sdist.outputs.path }}
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-wheels-${{ matrix.os }}
+          path: wheelhouse/*.whl
+          if-no-files-found: error

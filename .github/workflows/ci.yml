@@ -2,7 +2,7 @@ name: Coverage Gate
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'release/**']
   # Every base branch, so a PR stacked on another feature branch is tested too.
   pull_request:
     # ready_for_review: draft pull requests skip the gate (see below), so it runs when one leaves

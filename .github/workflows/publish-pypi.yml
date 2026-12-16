@@ -1,123 +1,119 @@
-name: publish-pypi
+name: Publish
+
+# Two ways to publish (RELEASING.md describes the process):
+#   - run by hand, from any branch: a test build on TestPyPI, numbered X.Y.Z.dev<run number>;
+#   - push a v* tag: that release on PyPI, after the checks and an approval, then on GitHub.
+#
+# The trusted publishers on PyPI and TestPyPI name this file: renaming it breaks the uploads.
+run-name: ${{ github.event_name == 'push' && format('Release {0}', github.ref_name) || format('Test build of {0}', github.ref_name) }}
 
 on:
+  push:
+    tags: ['v*']
   workflow_dispatch:
     inputs:
-      repository:
-        description: 'Target package index'
+      python:
+        description: Python version to build for (one is faster)
         required: true
-        default: 'testpypi'
         type: choice
-        options:
-          - testpypi
-          - pypi
+        default: all
+        options: [all, '3.11', '3.12', '3.13', '3.14']
 
-env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+permissions:
+  contents: read
 
 jobs:
-  build_wheels:
-    name: Build wheels on ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-
-    steps:
-      - name: Checkout selected ref
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ github.ref }}
-          fetch-depth: 0
-          submodules: recursive
-
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.12'
-
-      - name: Build wheels
-        uses: pypa/cibuildwheel@v4.3.5
-        env:
-          CIBW_BUILD: cp311-* cp312-*
-          CIBW_SKIP: pp* *-musllinux_* *-win32 *_i686
-          CIBW_ARCHS_LINUX: x86_64
-          CIBW_ARCHS_WINDOWS: AMD64
-          # No generator pin: CMake picks the newest Visual Studio on the runner.
-
-      - name: Upload wheel artifacts
-        uses: actions/upload-artifact@v7
-        with:
-          name: wheels-${{ matrix.os }}
-          path: ./wheelhouse/*.whl
-
-  build_sdist:
-    name: Build sdist
+  check:
+    name: Check the version
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      checks: read  # whether the Coverage Gate passed on the commit
+    outputs:
+      test-version: ${{ steps.test-version.outputs.version }}
     steps:
-      - name: Checkout selected ref
-        uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.ref }}
+          # Every tag and branch: the checks read them.
           fetch-depth: 0
-          submodules: recursive
+          persist-credentials: false
 
-      - name: Set up Python
-        uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.12'
+          python-version: '3.13'
 
-      - name: Install build frontend
-        run: python -m pip install --upgrade build
+      - name: Check the tag
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: python scripts/release.py check-tag "$TAG"
 
-      - name: Build sdist
-        run: python -m build --sdist
+      - name: Number the test build
+        id: test-version
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          version=$(python scripts/release.py test-version "$GITHUB_RUN_NUMBER")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Test build: \`rcspp==$version\`" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload sdist artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: sdist
-          path: dist/*.tar.gz
+  build:
+    name: Build
+    needs: check
+    uses: ./.github/workflows/build-dist.yml
+    with:
+      version: ${{ needs.check.outputs.test-version }}
+      python: ${{ inputs.python || 'all' }}
 
   publish:
-    name: Publish to ${{ inputs.repository || 'testpypi' }}
-    needs: [build_wheels, build_sdist]
+    name: Publish to ${{ github.event_name == 'push' && 'PyPI' || 'TestPyPI' }}
+    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # The pypi environment holds the approval, and accepts v* tags only.
     environment:
-      name: ${{ inputs.repository || 'testpypi' }}
+      name: ${{ github.event_name == 'push' && 'pypi' || 'testpypi' }}
+      url: https://${{ github.event_name == 'push' && 'pypi.org' || 'test.pypi.org' }}/project/rcspp/
     permissions:
-      id-token: write
-
+      id-token: write  # trusted publishing: no token is stored
     steps:
-      - name: Validate publish target
-        run: |
-          echo "Selected ref: ${{ github.ref }}"
-          if [ "${{ inputs.repository || 'testpypi' }}" = "pypi" ] && [ "${{ github.ref }}" != "refs/heads/main" ]; then
-            echo "PyPI publishing is restricted to refs/heads/main."
-            exit 1
-          fi
-
-      - name: Download all artifacts
-        uses: actions/download-artifact@v8.0.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: '*'
+          pattern: dist-*
           merge-multiple: true
           path: dist
 
-      - name: Publish to TestPyPI
-        if: ${{ (inputs.repository || 'testpypi') == 'testpypi' }}
-        uses: pypa/gh-action-pypi-publish@release/v1
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
-          packages-dir: dist
-          repository-url: https://test.pypi.org/legacy/
+          repository-url: https://${{ github.event_name == 'push' && 'upload.pypi.org' || 'test.pypi.org' }}/legacy/
+          # Lets a re-run finish an upload that stopped half way. A version that was already
+          # published is refused by the check job.
           skip-existing: true
 
-      - name: Publish to PyPI
-        if: inputs.repository == 'pypi'
-        uses: pypa/gh-action-pypi-publish@release/v1
+  github-release:
+    name: Create the GitHub Release
+    if: github.event_name == 'push'
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          packages-dir: dist
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          python scripts/release.py notes "$TAG" > notes.md
+          prerelease=""
+          if [[ "$TAG" == *rc* ]]; then prerelease="--prerelease"; fi
+          gh release create "$TAG" --verify-tag --title "rcspp ${TAG#v}" --notes-file notes.md $prerelease
