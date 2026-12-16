@@ -45,6 +45,19 @@ def distance(first: Customer, second: Customer) -> float:
     return math.hypot(second.x - first.x, second.y - first.y)
 
 
+def reaches_alone(instance: Instance, customer: Customer) -> bool:
+    """Whether the route depot, customer, depot keeps to the time windows: the customer
+    reached before its window closes (waiting for it to open), and the depot again before it
+    closes."""
+    depot = instance.depot
+    length = distance(depot, customer)
+    arrival = max(depot.ready_time + depot.service_time + length, customer.ready_time)
+    return (
+        arrival <= customer.due_time
+        and arrival + customer.service_time + length <= depot.due_time
+    )
+
+
 def find_instance(path: str) -> Path:
     """The file ``path``, or a file of that name in the repository's ``instances/``.
 

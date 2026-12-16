@@ -8,7 +8,9 @@ import importlib.util
 import logging
 import os
 import random
+import re
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -25,7 +27,13 @@ from vrp.column_generation import (  # noqa: E402
     master_model,
 )
 from vrp.graph import ng_neighborhoods, pricing_graph, sink  # noqa: E402
-from vrp.instance import Customer, Instance, find_instance, read_solomon  # noqa: E402
+from vrp.instance import (  # noqa: E402
+    Customer,
+    Instance,
+    find_instance,
+    reaches_alone,
+    read_solomon,
+)
 
 from rcspp._core.graph import Solution  # noqa: E402
 from rcspp.column_generation import ColumnGenerationStatus, SolverStatus  # noqa: E402
@@ -223,6 +231,37 @@ def test_master_model_starts_with_one_route_per_customer() -> None:
     assert list(lp.row_lower_) == list(lp.row_upper_) == [1.0, 1.0, 1.0]
     assert list(lp.a_matrix_.index_) == [0, 1, 2]
     assert list(lp.col_cost_) == pytest.approx([2.0, 2.0, 2 * 2**0.5])
+
+
+def test_a_customer_that_no_route_can_serve_is_refused() -> None:
+    """Too heavy for the vehicle, reached too late, or back too late at the depot."""
+    depot, first, second, third = tiny_instance().customers
+    closes_early = replace(depot, due_time=11.5)  # 1 to customer 1, 10 of service, 1 back
+
+    for customers, refused in (
+        ([depot, first, replace(second, demand=51.0), third], [2]),
+        ([depot, first, second, replace(third, due_time=1.0)], [3]),
+        ([closes_early, first], [1]),
+    ):
+        instance = Instance("refused", 3, 50.0, customers)
+
+        with pytest.raises(ValueError, match=re.escape(f"the customers {refused}")):
+            master_model("highspy", instance, pricing_graph(instance))
+
+
+def test_reaches_alone_at_the_limits() -> None:
+    """A route that arrives exactly when a window closes keeps to it, after a wait
+    too."""
+    depot = Customer(0, 0.0, 0.0, 0.0, 0.0, 30.0, 0.0)
+    there = Customer(1, 5.0, 0.0, 1.0, 0.0, 5.0, 10.0)
+    instance = Instance("limits", 1, 10.0, [depot, there])
+
+    assert reaches_alone(instance, there)
+    assert not reaches_alone(instance, replace(there, due_time=4.9))
+
+    # It waits until 15, is served until 25, and is back at 30.
+    assert reaches_alone(instance, replace(there, ready_time=15.0, due_time=20.0))
+    assert not reaches_alone(instance, replace(there, ready_time=15.1, due_time=20.0))
 
 
 def test_unknown_master() -> None:

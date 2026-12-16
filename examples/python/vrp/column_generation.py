@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from vrp.graph import sink
-from vrp.instance import Instance
+from vrp.instance import Instance, reaches_alone
 
 # rcspp.graph exports AlgorithmParams too, but by a loop that type checkers cannot follow.
 from rcspp._core.graph import AlgorithmParams
@@ -55,11 +55,26 @@ def master_model(master: str, instance: Instance, graph: ResourceGraph) -> Any:
     the first LP has a solution. Add anything else to the model before the run: rows,
     variables, options.
 
-    Each starting route costs what ``graph``'s arcs cost (:func:`starting_costs`), and is
-    assumed feasible: the customer's demand within the capacity, the customer reached before
-    its window closes, and the depot again before it closes. Every instance in
-    ``instances/`` meets this; nothing checks it.
+    Each starting route costs what ``graph``'s arcs cost (:func:`starting_costs`), and must
+    keep to the instance's capacity and time windows. A tighter limit given to
+    :func:`vrp.graph.pricing_graph` (``capacity``, ``max_distance``) is not checked.
+
+    Raises:
+        ValueError: If a customer's starting route is not feasible: no other route could
+            serve that customer either.
     """
+    not_served = [
+        customer.number
+        for customer in instance.customers[1:]
+        if customer.demand > instance.capacity or not reaches_alone(instance, customer)
+    ]
+
+    if not_served:
+        raise ValueError(
+            f"{instance.name}: no route can serve the customers {not_served}: their demand is "
+            "over the capacity, or their time windows cannot be met"
+        )
+
     costs = starting_costs(instance, graph)
 
     if master == "highspy":

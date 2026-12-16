@@ -7,7 +7,8 @@ model, then picks an integer set of routes among those it generated.
 - **Master:** your own highspy or gurobipy model: one row per customer, "visited exactly once", and one starting
   route per customer (depot, customer, depot) as the model's own variables, so that the first LP has a solution.
   The package adds one column per route found, costing what its arcs cost in the graph, its distance here; the
-  starting routes are priced from the same arcs.
+  starting routes are priced from the same arcs. A customer that even its own route cannot serve (too heavy, or out of
+  reach in time) is refused with an error.
 - **Pricing:** a route is a path from the depot back to the depot in rcspp's `ResourceGraph`, within the vehicle's
   capacity and each customer's time window. Each iteration, the duals of the master become reduced costs on the arcs,
   and rcspp's exact search returns the routes with a negative reduced cost.
