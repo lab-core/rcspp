@@ -169,6 +169,26 @@ def test_time_windows() -> None:
         assert 2 not in route.path_node_ids
 
 
+def test_a_route_leaves_when_the_depot_opens() -> None:
+    """The depot opens at 100: customer 2, 5 away and due by 104, is on no route, though a
+    route leaving at 0 would reach it; due by 105, it is on one."""
+    depot = Customer(0, 0.0, 0.0, 0.0, 100.0, 1000.0, 0.0)
+
+    def customers_served(due_time: float) -> set[int]:
+        instance = Instance(
+            "late depot", 1, 100.0, [depot, customer(1, 1.0, 0.0), customer(2, 5.0, 0.0, due_time)]
+        )
+        graph = pricing_graph(instance)
+
+        # Large duals: every customer within reach is worth a visit.
+        graph.update_reduced_costs([100.0, 100.0])
+        routes = graph.solve().solutions
+        return {number for route in routes for number in customers_of(route, instance)}
+
+    assert customers_served(104.0) == {1}
+    assert customers_served(105.0) == {1, 2}
+
+
 def test_capacity() -> None:
     """With room for one customer, no route visits two."""
     instance = tiny_instance(capacity=15.0)

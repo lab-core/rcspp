@@ -108,7 +108,8 @@ def pricing_graph(
     graph.add_node(end, sink=True)
 
     # The arcs: from the depot or a customer to every other customer, and from every customer
-    # to the sink. The depot's arcs cover no row, and carry the fixed cost.
+    # to the sink. The depot's arcs cover no row, and carry the fixed cost and the time the depot
+    # opens: the search starts every route at time 0, whatever the depot's window.
     for origin in instance.customers:
         rows = [] if origin is depot else [(origin.number - 1, 1.0)]
         destinations = [(customer.number, customer) for customer in instance.customers[1:]]
@@ -122,11 +123,13 @@ def pricing_graph(
 
             length = distance(origin, destination)
             cost = cost_per_distance * length
+            time = origin.service_time + length
 
             if origin is depot:
                 cost += fixed_cost
+                time += depot.ready_time
 
-            consumption: list[float | set[int]] = [cost, origin.service_time + length, destination.demand]
+            consumption: list[float | set[int]] = [cost, time, destination.demand]
 
             if limits_distance:
                 consumption.append(length)
