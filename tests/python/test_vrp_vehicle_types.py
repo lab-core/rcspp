@@ -7,6 +7,7 @@ instances and from the command line."""
 
 import importlib.util
 import os
+import re
 import sys
 from dataclasses import replace
 
@@ -333,8 +334,20 @@ def test_command_line_default_fleet(capsys: pytest.CaptureFixture[str]) -> None:
 
     assert "truck: capacity 200, fixed cost 100, 1.2 per distance" in output
     assert "van: capacity 60, fixed cost 20, 1 per distance" in output
-    assert "Final MIP: Optimal, cost 485.7166" in output
-    assert "Fleet: 2 truck, 2 van" in output
+    assert "Optimal: LP 475.0388" in output
+
+    # The plan depends on the routes generated, and so on the LP solver: only what holds for
+    # any plan is checked. It costs the LP or more, and its routes add up to it.
+    plan = re.search(r"Final MIP: Optimal, cost ([\d.]+)", output)
+    fleet = re.search(r"Fleet: (\d+) truck, (\d+) van", output)
+    routes = re.findall(r"^ +(truck|van)  cost +([\d.]+)", output, re.MULTILINE)
+
+    assert plan is not None and fleet is not None
+    assert float(plan[1]) >= 475.0388
+    assert sum(float(cost) for _, cost in routes) == pytest.approx(float(plan[1]), abs=0.01)
+
+    types = [name for name, _ in routes]
+    assert [types.count("truck"), types.count("van")] == [int(fleet[1]), int(fleet[2])]
 
 
 def test_command_line_customer_not_served(capsys: pytest.CaptureFixture[str]) -> None:
