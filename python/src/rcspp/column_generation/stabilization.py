@@ -59,10 +59,10 @@ class Stabilization(Protocol):
     (:attr:`ColumnGenerationParams.stabilization`): ``stabilization(context)``, called
     before each round of pricing, chooses the duals to price.
 
-    - **What it returns:** one dual per row, any array of finite floats, which the loop
-      copies; or ``None`` for the LP's own duals. Anything else raises: a ``TypeError``
-      for an answer that is not ``None`` or numbers, a ``ValueError`` for one that is not
-      one finite value per row.
+    - **What it returns:** one dual per row, any array or list of finite numbers (floats or
+      integers), which the loop copies; or ``None`` for the LP's own duals. Anything else
+      raises: a ``TypeError`` for an answer that is not ``None`` or numbers, a ``ValueError``
+      for one that is not one finite value per row.
     - **What the loop does with it:** it adds only the columns that improve at the LP's
       duals. A round that adds none is a mispricing: the LP is not solved again, and the
       stabilization is called again with ``number_of_mispricings`` one higher. Only a

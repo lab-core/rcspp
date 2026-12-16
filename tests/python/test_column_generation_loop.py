@@ -1047,7 +1047,7 @@ def test_the_context_keeps_its_duals_when_the_master_solver_reuses_its_array() -
 
 
 # The start of the message for an answer that is not numbers.
-NOT_NUMBERS = "expected None or an array of floats, got "
+NOT_NUMBERS = "expected None or an array of numbers, got "
 
 
 @pytest.mark.parametrize(

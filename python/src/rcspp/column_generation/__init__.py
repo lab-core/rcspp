@@ -11,7 +11,8 @@ importing this package does not load it.
 A master solver or a pricer written in Python is a subclass of :class:`MasterSolver` or
 :class:`Pricer`. A :class:`GraphPricer` prices a :class:`~rcspp.graph.ResourceGraph`, and a
 :class:`ColumnGeneration` loop runs its pricers over a master solver. A pricer returns its
-columns as a :class:`ColumnArrays`.
+columns as a :class:`ColumnArrays`. A :class:`Stabilization`, a function of the user's, may choose
+other duals to price than the LP's.
 """
 
 from __future__ import annotations

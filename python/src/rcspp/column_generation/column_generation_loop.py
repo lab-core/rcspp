@@ -335,7 +335,7 @@ class ColumnGeneration:
             TypeError: When a solve of the master solver answers anything but a
                 :class:`SolverStatus`, its ``add_columns`` anything but an integer, a pricer
                 anything but a :class:`PricingResult` holding a :class:`ColumnArrays`, or the
-                stabilization anything but ``None`` or an array of floats.
+                stabilization anything but ``None`` or an array of numbers.
         """
         # Checked first: an error after a long loop would waste it.
         if end_with_mip and type(self._master_solver).solve_integer is MasterSolver.solve_integer:
@@ -887,7 +887,7 @@ def _stabilized_duals(answer: object, lp_duals: FloatArray) -> FloatArray | None
     if given is None or given.dtype.kind not in "iuf":
         dtype = "" if given is None else f" (dtype {given.dtype})"
         raise TypeError(
-            "ColumnGenerationParams.stabilization: expected None or an array of floats, got "
+            "ColumnGenerationParams.stabilization: expected None or an array of numbers, got "
             f"{type(answer).__name__}{dtype}"
         )
 

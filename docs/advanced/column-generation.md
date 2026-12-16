@@ -236,8 +236,8 @@ and at the end, and one before and after the final MIP, to the logger
 The LP's duals often swing from one iteration to the next, and column generation then takes
 many iterations to settle. A stabilization prices other duals instead, near the ones that worked
 before: `ColumnGenerationParams(stabilization=choose)` calls `choose(context)` (a `Stabilization`)
-before each round of pricing. It returns the duals to price, one per row (any array of floats: the loop copies it),
-or `None` for the LP's own. None is provided: you write the method.
+before each round of pricing. It returns the duals to price, one per row (any array or list of
+numbers: the loop copies it), or `None` for the LP's own. None is provided: you write the method.
 
 A round of pricing calls every pricer once, at one set of duals; an iteration has one round,
 plus one more per mispricing (below). `context`, a `StabilizationContext`, gives the iteration,
@@ -274,17 +274,19 @@ An iteration is still an LP solve: `on_iteration` and the log see each LP once, 
 round, with that round's pricers, and `IterationInfo.number_of_mispricings` counts its
 mispricings. `Statistics.number_of_mispricings` counts the run's; the log shows them when there are
 some. Each round's pricers get the run's time left; a time limit reached during mispricings ends
-the run `TimeLimit`. With a heuristic first stage, the stabilized duals may keep giving columns the LP's
-duals reject, so the exact stage never runs: return `None` after a few mispricings, or the
+the run `TimeLimit`. With a heuristic first stage, the stabilized duals may keep giving columns the
+LP's duals reject, so the exact stage never runs: return `None` after a few mispricings, or the
 fallback ends it.
 
-The stabilization's answer is checked: anything but `None` or an array of floats raises a
+The stabilization's answer is checked: anything but `None` or an array of numbers raises a
 `TypeError`, an array that is not one finite value per row a `ValueError`; an exception in it
 ends the run and is raised from `run()`. `run()` again starts the context afresh
 (`pricing_round` 1, no `priced_duals`), but the stabilization keeps any state it holds itself:
 build a new one for each run, or reset it when `context.pricing_round == 1`.
 
-Neame's smoothing, for example, prices a mix of the duals priced last and the LP's:
+Neame's smoothing, for example, prices a mix of the duals priced last and the LP's. Build `model`
+anew for it: the first example's final MIP left its model integer (see "The final MIP" below). Then
+add the pricers to `cg` and run it, as in that example.
 
 ```python
 from rcspp.column_generation import ColumnGeneration, ColumnGenerationParams
