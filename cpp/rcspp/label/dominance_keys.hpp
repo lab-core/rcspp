@@ -105,6 +105,7 @@ struct ComponentWiseDominanceOf<ResourceTypeComposition<ResourceTypes...>> {
 template <class ResourceType, class Direction>
 class DominanceKeys {
         static constexpr bool kComposed =
+            // NOLINTNEXTLINE(whitespace/newline): a one-line requires expression
             requires(const Label<ResourceType>& label) { label.get_resource().get_components(); };
 
         /// The composition's tuple of vectors of components, one vector per resource type.
@@ -346,10 +347,11 @@ class DominanceKeys {
                             result = body(
                                 BuiltInTest<T0, T1>{value_test<T0>(0), value_test<T1>(second_key)});
                         }
-                    };
+                    };  // NOLINT(readability/braces): a template lambda, which cpplint reads as a
+                        // block
                     (second.template operator()<Types>(), ...);
                 }
-            };
+            };  // NOLINT(readability/braces): a template lambda, which cpplint reads as a block
             (first.template operator()<Types>(), ...);
         }
 
@@ -409,7 +411,7 @@ class DominanceKeys {
                         ", which does not fit in a key: a key holds a trivially copyable value of "
                         "at most 8 bytes, such as a NumericalResource");
                 }
-            };
+            };  // NOLINT(readability/braces): a template lambda, which cpplint reads as a block
             (bind.template operator()<Types>(), ...);
         }
 
@@ -436,7 +438,7 @@ class DominanceKeys {
                     }
                     std::memcpy(&slot, static_cast<const void*>(&component.get_value()), sizeof(T));
                 }
-            };
+            };  // NOLINT(readability/braces): a template lambda, which cpplint reads as a block
             (read.template operator()<Types>(), ...);
             return slot;
         }
@@ -460,7 +462,7 @@ class DominanceKeys {
                     (of_type[index]->cost_kind() == CostKind::Value ? costs : rest_)
                         .emplace_back(Type, index);
                 }
-            };
+            };  // NOLINT(readability/braces): a template lambda, which cpplint reads as a block
             (add.template operator()<Types>(), ...);
             rest_.insert(rest_.end(), costs.begin(), costs.end());
         }
@@ -501,7 +503,7 @@ class DominanceKeys {
                     result = lhs_component <= rhs_component;
                 }
                 return true;
-            };
+            };  // NOLINT(readability/braces): a template lambda, which cpplint reads as a block
             static_cast<void>((test.template operator()<Types>() || ...));
             return result;
         }
