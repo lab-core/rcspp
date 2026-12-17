@@ -6,8 +6,8 @@
 // same searches in storing order, with and without a dominance function that declares a cost order:
 // the same extensions, labels and solutions, fewer dominance tests, and a wrong promise caught by
 // RCSPP_VERIFY_COST_ORDER (the Debug builds). Then the promise CompositionDominanceFunction infers
-// from the components and the cost function, and that storing order stays the default (the cost
-// order is chosen through the params' container).
+// from the components and the cost function, that storing order stays the default (the cost
+// order is chosen through the params' container), and the dominance keys.
 
 #include <gtest/gtest.h>
 
@@ -1117,5 +1117,206 @@ TEST(CostOrderInference, BidirectionalAndNgSearchesMatchStoringOrderWithAnInferr
             };
             cot::expect_same_solve<strategy::Simple>(*ng.graph, ng_set);
         }
+    }
+}
+
+// ── Dominance keys ───────────────────────────────────────────────────────────────────────────────
+
+namespace cost_order_test {
+
+/// The components of the random instances, numbered as dominance keys number them: the cost, the
+/// time window, then the capacity, all of type RealResource.
+constexpr size_t kTimeComponent = 1;
+constexpr size_t kCapacityComponent = 2;
+
+/// @brief An empty graph whose dominance declares @p tolerance, says it needs every component's
+///        dominance (it is the AND of the components', as its base), and counts into @p counts:
+///        dominance keys refuse pairs on it, but a pair they let through is compared in full,
+///        since it is not exactly CompositionDominanceFunction.
+template <typename... ResourceTypes>
+std::unique_ptr<ResourceGraph<ResourceTypes...>> component_wise_graph(
+    std::optional<double> tolerance, std::shared_ptr<Counts> counts = nullptr) {
+    auto declaring =
+        std::make_unique<DeclaringDominance<ResourceTypes...>>(tolerance, std::move(counts));
+    declaring->infer_from_components();
+    std::unique_ptr<DominanceFunction<ResourceTypeComposition<ResourceTypes...>>> dominance =
+        std::move(declaring);
+    return graph_with<ResourceTypes...>(std::move(dominance));
+}
+
+/// @brief @p graph solved by @p Strategy in storing order and in cost order with the dominance
+///        keys @p keys, with @p set's settings: the same status and solutions, as sets.
+template <typename Strategy, typename ParamsCallable, typename... ResourceTypes>
+void expect_same_solve_with_keys(ResourceGraph<ResourceTypes...>& graph, const ParamsCallable& set,
+                                 const std::vector<size_t>& keys) {
+    using GraphList = LabelList<ResourceTypeComposition<ResourceTypes...>>;
+    AlgorithmParams<GraphList> list_params;
+    AlgorithmParams<GraphList> keyed_params{GraphList(LabelOrder::Cost, keys)};
+    set(list_params);
+    set(keyed_params);
+    const auto expected =
+        graph.template solve<Strategy, GraphList>(list_params, /*preprocess=*/false);
+    const auto actual =
+        graph.template solve<Strategy, GraphList>(keyed_params, /*preprocess=*/false);
+    EXPECT_EQ(actual.status, expected.status);
+    EXPECT_EQ(solution_set(actual), solution_set(expected));
+}
+
+/// @brief Each direction, its clock set from @p built: forward, backward and bidirectional.
+template <typename Built, typename Callable>
+void for_each_direction(const Built& built, const Callable& run) {
+    for (const auto direction :
+         {SearchDirection::Forward, SearchDirection::Backward, SearchDirection::Bidirectional}) {
+        SCOPED_TRACE(direction == SearchDirection::Forward    ? "forward"
+                     : direction == SearchDirection::Backward ? "backward"
+                                                              : "bidirectional");
+        run(direction, [&](auto& params) {
+            params.direction = direction;
+            params.critical_resource_index = built.clock_index;
+            params.half_way_point = built.clock_upper_bound / 2.0;
+        });
+    }
+}
+
+}  // namespace cost_order_test
+
+/// @brief With keys on the time and the capacity, every direction finds the same solutions as
+///        storing order: on the default dominance (CompositionDominanceFunction, where a pair the
+///        keys let through is compared on the cost alone), and on a derived component-wise one
+///        (compared in full). The Debug builds also compare every refused pair, and every pair
+///        compared on the other components only, in full.
+TEST(DominanceKeys, SearchesMatchStoringOrderWithKeys) {
+    namespace cot = cost_order_test;
+    for (const auto& config : cot::random_configs()) {
+        SCOPED_TRACE(test_util::describe(config));
+        for (const bool default_dominance : {true, false}) {
+            SCOPED_TRACE(default_dominance ? "CompositionDominanceFunction" : "derived");
+            const auto built = test_util::build_instance(
+                config,
+                default_dominance ? nullptr
+                                  : cot::component_wise_graph<RealResource>(cot::kTolerance));
+            ASSERT_TRUE(built.clock_is_usable);
+            ASSERT_EQ(built.clock_index, cot::kTimeComponent);
+            const std::vector<size_t> keys{cot::kTimeComponent, cot::kCapacityComponent};
+            cot::for_each_direction(built, [&](SearchDirection direction, const auto& set) {
+                cot::expect_same_solve_with_keys<strategy::Simple>(*built.graph, set, keys);
+                if (direction != SearchDirection::Backward) {
+                    cot::expect_same_solve_with_keys<strategy::Pulling>(*built.graph, set, keys);
+                }
+            });
+        }
+    }
+}
+
+/// @brief On the ng instances, a time key leaves the ng memory and the cost to compare after a key
+///        pass: the same solutions as storing order in every direction.
+TEST(DominanceKeys, NgSearchesMatchStoringOrderWithATimeKey) {
+    namespace cot = cost_order_test;
+    for (auto config : cot::random_configs()) {
+        config.with_ng_path = true;
+        SCOPED_TRACE(test_util::describe(config));
+        const auto ng = test_util::build_ng_instance(config);
+        ASSERT_TRUE(ng.clock_is_usable);
+        cot::for_each_direction(ng, [&](SearchDirection /*direction*/, const auto& set) {
+            cot::expect_same_solve_with_keys<strategy::Simple>(*ng.graph, set, {ng.clock_index});
+        });
+    }
+}
+
+/// @brief A key on a component whose dominance is the model's own (here
+///        TrivialDominanceFunction, the capacity left out of dominance) calls that function, so it
+///        refuses nothing: the same solutions as storing order, beside a time key on a built-in
+///        ValueDominanceFunction (each key then calls its function through the vtable).
+TEST(DominanceKeys, AKeyCallsAnyDominanceFunction) {
+    namespace cot = cost_order_test;
+    for (auto config : cot::random_configs()) {
+        config.capacity_in_dominance = false;
+        SCOPED_TRACE(test_util::describe(config));
+        const auto built = test_util::build_instance(config);
+        ASSERT_TRUE(built.clock_is_usable);
+        cot::for_each_direction(built, [&](SearchDirection /*direction*/, const auto& set) {
+            cot::expect_same_solve_with_keys<strategy::Simple>(*built.graph,
+                                                               set,
+                                                               {cot::kCapacityComponent});
+            cot::expect_same_solve_with_keys<strategy::Simple>(
+                *built.graph,
+                set,
+                {cot::kTimeComponent, cot::kCapacityComponent});
+        });
+    }
+}
+
+/// @brief Keys save full dominance tests on a component-wise dominance, with the same solutions;
+///        on one that does not say it needs every component's, they refuse nothing, so the tests
+///        are those without keys.
+TEST(DominanceKeys, KeysSaveTestsOnlyWhereDominanceIsComponentWise) {
+    namespace cot = cost_order_test;
+    size_t saved = 0;
+    for (const auto& config : cot::random_configs()) {
+        SCOPED_TRACE(test_util::describe(config));
+        for (const bool component_wise : {true, false}) {
+            SCOPED_TRACE(component_wise ? "component-wise" : "not said");
+            const auto empty = [&](std::shared_ptr<cot::Counts> counts) {
+                return component_wise
+                           ? cot::component_wise_graph<RealResource>(cot::kTolerance, counts)
+                           : cot::declaring_graph<RealResource>(cot::kTolerance, counts);
+            };
+            auto plain = std::make_shared<cot::Counts>();
+            auto keyed = std::make_shared<cot::Counts>();
+            auto plain_built = test_util::build_instance(config, empty(plain));
+            auto keyed_built = test_util::build_instance(config, empty(keyed));
+            const auto expected = plain_built.graph->solve<strategy::Pulling, cot::List>(
+                AlgorithmParams<cot::List>(cot::by_cost()),
+                /*preprocess=*/false);
+            const auto actual = keyed_built.graph->solve<strategy::Pulling, cot::List>(
+                AlgorithmParams<cot::List>(cot::List(LabelOrder::Cost, {cot::kTimeComponent})),
+                /*preprocess=*/false);
+            EXPECT_EQ(cot::solution_set(actual), cot::solution_set(expected));
+            if constexpr (!kVerifyCostOrder) {  // the verification compares refused pairs too
+                if (component_wise) {
+                    EXPECT_LE(keyed->tests, plain->tests);
+                    saved += plain->tests - keyed->tests;
+                } else {
+                    EXPECT_EQ(keyed->tests, plain->tests);
+                }
+            }
+        }
+    }
+    if constexpr (!kVerifyCostOrder) {
+        EXPECT_GT(saved, 0U) << "a time key should save tests on these instances";
+    }
+}
+
+/// @brief Keys need the cost order, at most kMaxDominanceKeys of them, each named once; copies
+///        keep them. When a label is stored, a key naming no component, or a component whose value
+///        does not fit in a key (the ng bitset), is refused.
+TEST(DominanceKeys, KeysAreCheckedAndKept) {
+    namespace cot = cost_order_test;
+    EXPECT_THROW(cot::List(LabelOrder::Storing, {cot::kTimeComponent}), std::invalid_argument);
+    EXPECT_THROW(cot::List(LabelOrder::Cost, std::vector<size_t>(kMaxDominanceKeys + 1, 0)),
+                 std::invalid_argument);
+    EXPECT_THROW(cot::List(LabelOrder::Cost, {1, 1}), std::invalid_argument);
+    EXPECT_NO_THROW(cot::List(LabelOrder::Storing, std::vector<size_t>{}));
+
+    const cot::List keyed(LabelOrder::Cost, {cot::kTimeComponent});
+    EXPECT_EQ(keyed.copy().dominance_keys(), std::vector<size_t>{cot::kTimeComponent});
+    EXPECT_EQ(keyed.with_direction<BackwardDirection>().dominance_keys(),
+              std::vector<size_t>{cot::kTimeComponent});
+
+    auto config = cot::random_configs().front();
+    config.with_ng_path = true;
+    using NgList = LabelList<ResourceTypeComposition<RealResource, SizeTBitsetResource>>;
+    // The ng instances: the cost, the time window and the capacity (RealResource), then the ng
+    // memory (SizeTBitsetResource), component 3; there is no component 4.
+    constexpr size_t kNgComponent = 3;
+    for (const size_t key : {kNgComponent, kNgComponent + 1, size_t{99}}) {
+        SCOPED_TRACE("key component " + std::to_string(key));
+        auto ng = test_util::build_ng_instance(config);
+        const auto solve = [&] {
+            return ng.graph->solve<strategy::Simple, NgList>(
+                AlgorithmParams<NgList>(NgList(LabelOrder::Cost, {key})),
+                /*preprocess=*/false);
+        };
+        EXPECT_THROW((void)solve(), std::invalid_argument);
     }
 }

@@ -1204,6 +1204,52 @@ dominance function of your own declares `value_order_tolerance()` when its domin
 `a.get_value() <= b.get_value() + eps`. `RCSPP_VERIFY_COST_ORDER` checks an inferred promise as it
 does a declared one, and its message says which it was.
 
+**Dominance keys.** In cost order, a list can also keep, beside each label's cost, the values of a
+few components the model names, and refuse a pair on them without reading the stored label: most
+pairs on a hard instance are refused by the time alone. The model names the components; it states
+no rule. A key holds a copy of the component's value, and the list asks the node's own dominance
+function of that component about the two copies (`check_dominance` forward,
+`check_back_dominance` backward), so a key works with any dominance function, built-in or your
+own, and can be useless but never wrong:
+
+<!-- docs-check: skip -->
+
+```cpp
+// The components, numbered as dominance_ignored_components numbers them: by type, in the order
+// of the ResourceGraph's type parameters, then in registration order. Here 0 is the cost, 1 the
+// time and 2 the load, all RealResource.
+using List = LabelList<ResourceTypeComposition<RealResource>>;
+auto result = graph.solve<strategy::Pulling>(
+    AlgorithmParams<List>(List(LabelOrder::Cost, /*key_components=*/{1, 2})));
+```
+
+- **When it is exact.** A key refuses a pair when the component's own dominance refuses it, which
+  refuses the label's dominance when the composition's dominance needs every component's
+  (`requires_component_dominance()`, which `CompositionDominanceFunction` declares, and which a
+  derived function as strict or stricter declares by overriding it). When the composition's
+  dominance says false, the keys refuse nothing and every pair is compared in full.
+- **What a key can hold.** A value of at most 8 bytes that is trivially copyable, as a
+  `NumericalResource`'s is (`detail::kFitsInDominanceKey`). A set or bitset, such as the ng memory,
+  cannot be a key. A key naming a component the model does not have, or one whose value does not
+  fit, throws `std::invalid_argument` when the first label is stored; keys in storing order, more
+  than `kMaxDominanceKeys` (2, or `RCSPP_MAX_DOMINANCE_KEYS`) or a component named twice throw when
+  the list is built.
+- **How a key calls its function.** A key on an exact `ValueDominanceFunction` runs that
+  function's own `check_dominance` without the vtable; with at most two keys, both on
+  `ValueDominanceFunction`, a scan picks the code for their value types once, when it starts. A key
+  on any other function calls it through the vtable.
+- **After the keys.** When the composition's dominance is exactly `CompositionDominanceFunction`, a
+  pair every key lets through is compared on the other components only, those whose cost is their
+  value last: a key is the component's own test, on the same values, so the component would pass
+  again. Under any other composition dominance it is compared in full.
+- **Cost.** A list with keys keeps them in a vector beside its entries: 8 bytes a label per key
+  slot (`kMaxDominanceKeys` of them, 16 bytes by default). A list without keys keeps its 16-byte
+  entries and pays nothing. `RCSPP_VERIFY_COST_ORDER` compares every pair a key refuses, and every pair compared on the
+  other components only, in full, and throws `std::logic_error` on a difference.
+
+Choose components that refuse most pairs: the time, then the load, on a vehicle routing pricing
+problem. Keys are not available in Python yet.
+
 **Choosing it.** A `LabelList` in storing order stays the container a search uses when none is
 given. A model chooses the cost order through its params' container, in C++
 (`AlgorithmParams<LabelList<R>>(LabelList<R>(LabelOrder::Cost))`, which leaves the algorithm's type

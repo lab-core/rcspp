@@ -21,6 +21,7 @@
 #include "rcspp/algorithm/direction.hpp"
 #include "rcspp/algorithm/dominance_mask.hpp"
 #include "rcspp/algorithm/labelling/parts/stored_label.hpp"
+#include "rcspp/label/dominance_keys.hpp"
 #include "rcspp/label/label.hpp"
 #include "rcspp/label/label_dominance.hpp"
 #include "rcspp/utils/spare_nodes.hpp"
@@ -49,6 +50,8 @@ enum class LabelOrder : std::uint8_t {
 ///
 /// **In cost order** (@c LabelOrder::Cost), the labels are kept in a vector of (cost, label)
 /// entries sorted by cost, labels of equal cost in the order they were stored: 16 bytes a label.
+/// With dominance keys, a second vector beside it holds each label's keys: 8 bytes more for each
+/// of the @c kMaxDominanceKeys key slots (16 by default).
 /// When the model's dominance function promises that a dominance implies an order on the costs
 /// (@c DominanceFunction::cost_order_tolerance, @c eps), a label is only tested against the stored
 /// labels that can dominate it, those costing at most its cost + @c eps, and only removes those it
@@ -79,6 +82,20 @@ enum class LabelOrder : std::uint8_t {
 ///   (@ref orders_by_cost), and the solutions at an end node are recorded cheapest first.
 /// - A NaN cost is a model error; infinite costs sort last.
 ///
+/// **Dominance keys** (in cost order only). The model may name up to @c kMaxDominanceKeys
+/// components (@ref LabelList(LabelOrder, std::vector<size_t>)), numbered as
+/// @c dominance_ignored_components numbers them. The list keeps a copy of each one's value in the
+/// label's entry, and refuses, without reading the stored label, a pair that a key component's own
+/// dominance function refuses; only the pairs every key lets through are compared further. The
+/// model states no rule: the key is the component's dominance function, so any rule works, and a
+/// key can be useless but never wrong. It is exact whenever the composition's dominance needs every
+/// component's (@c DominanceFunction::requires_component_dominance, which
+/// @c CompositionDominanceFunction declares); otherwise the keys refuse nothing. See
+/// @c detail::DominanceKeys for how a key calls its function, and what a pair the keys let through
+/// is then compared on. A key component's value must fit in 8 bytes (@c
+/// detail::kFitsInDominanceKey), as a @c NumericalResource's does; a set or bitset cannot be a key.
+/// A good key is a component that refuses most pairs, such as the time.
+///
 /// The list keeps the node of every label it removes, for the labels it adds next
 /// (@c detail::SpareNodes); @ref clear empties it the same way. A list kept from solve to solve
 /// (@c parts::KeepAtNodes) then allocates a node only when it holds more labels than it ever did;
@@ -93,16 +110,37 @@ class LabelList {
     public:
         /// @param order The order the labels are kept in (@ref LabelOrder).
         explicit LabelList(LabelOrder order = LabelOrder::Storing) : order_(order) {}
+
+        /// @brief A list in cost order that keeps the values of the components @p key_components
+        ///        beside each label's cost, and refuses the pairs one of their dominance functions
+        ///        refuses (see "Dominance keys" above).
+        ///
+        /// @param order          @c LabelOrder::Cost when @p key_components is not empty.
+        /// @param key_components At most @c kMaxDominanceKeys component numbers, each once, tested
+        /// in
+        ///                       this order. Checked against the model when the first label is
+        ///                       stored.
+        /// @throws std::invalid_argument on keys in storing order, too many keys, or a component
+        ///         named twice; when a label is stored, on a key naming a component the model does
+        ///         not have, or one whose value does not fit in a key.
+        LabelList(LabelOrder order, std::vector<size_t> key_components)
+            : order_(order), keys_(std::move(key_components)) {
+            if (keys_.size() > 0 && order != LabelOrder::Cost) {
+                throw std::invalid_argument(
+                    "LabelList: dominance keys need the cost order (LabelOrder::Cost)");
+            }
+        }
         virtual ~LabelList() = default;
 
         /// @brief Returns an empty container with the same configuration.
         ///
         /// Inside the class, `LabelList` names this exact instantiation, so the copy keeps
         /// @c Direction.
-        [[nodiscard]] LabelList copy() const { return LabelList(order_); }
+        [[nodiscard]] LabelList copy() const { return LabelList(order_, dominance_keys()); }
 
         /// @brief Returns an empty list that compares labels in direction @p TargetDirection, in
-        ///        the same order (in cost order, it reads that direction's promise).
+        ///        the same order and with the same dominance keys (in cost order, it reads that
+        ///        direction's promise, and binds the keys to that direction's functions).
         ///
         /// A search in another direction keeps its labels in this copy (see
         /// @c detail::make_directed_container).
@@ -110,11 +148,16 @@ class LabelList {
         /// @tparam TargetDirection The direction policy of the copy.
         template <class TargetDirection>
         [[nodiscard]] LabelList<ResourceType, TargetDirection> with_direction() const {
-            return LabelList<ResourceType, TargetDirection>(order_);
+            return LabelList<ResourceType, TargetDirection>(order_, dominance_keys());
         }
 
         /// @brief The order the labels are kept in.
         [[nodiscard]] LabelOrder order() const { return order_; }
+
+        /// @brief The dominance keys' component numbers, in the order they are tested.
+        [[nodiscard]] const std::vector<size_t>& dominance_keys() const {
+            return keys_.components();
+        }
 
         /// @brief Whether the labels are kept, and read, in cost order: the join then reads them
         ///        as they are instead of sorting them.
@@ -173,14 +216,17 @@ class LabelList {
 
         /// @brief Removes every label, keeping the list's nodes (and in cost order the vector's
         ///        capacity) for the labels to come: the list is then as @ref copy would make it.
-        ///        In cost order, the next label stored reads the promise again. Virtual, as
+        ///        In cost order, the next label stored reads the promise and binds the dominance
+        ///        keys again. Virtual, as
         ///        @ref add_label is: a derived container clears what it adds, also when cleared
         ///        through a @c LabelList.
         virtual void clear() {
             spare_.take_all(&labels_);
             entries_.clear();
+            key_slots_.clear();
             tolerance_read_ = false;
             tolerance_.reset();
+            keys_.unbind();
             list_stale_ = false;
         }
 
@@ -218,7 +264,12 @@ class LabelList {
                 return dominates(lhs, rhs, mask);
             };
             if (order_ == LabelOrder::Cost) {
-                return remove_entries_from(entries_.begin(), label, dominates_masked);
+                return remove_entries_from(
+                    entries_.begin(),
+                    label,
+                    [&dominates_masked](const Label<ResourceType>& lhs, const Entry& entry) {
+                        return dominates_masked(lhs, *entry.label);
+                    });
             }
             return remove_dominated_labels_with(label, dominates_masked);
         }
@@ -274,6 +325,9 @@ class LabelList {
                 }
                 entries_.back().label->dominated = true;
                 entries_.pop_back();
+                if (keys_.active()) {
+                    key_slots_.pop_back();
+                }
                 list_stale_ = true;
                 return true;
             }
@@ -374,11 +428,19 @@ class LabelList {
         mutable std::list<Label<ResourceType>*> labels_;
 
     private:
-        /// One label stored in cost order, and its cost, read when it was stored.
+        using Keys = detail::DominanceKeys<ResourceType, Direction>;
+
+        /// One label stored in cost order, and its cost, read when it was stored. Its dominance
+        /// keys, when they are active, are at the same position in @c key_slots_.
         struct Entry {
                 double cost;
                 Label<ResourceType>* label;
         };
+
+        /// @brief The dominance keys of @p entry, an element of @c entries_ (the keys are active).
+        [[nodiscard]] const typename Keys::Slots& slots_of(const Entry& entry) const {
+            return key_slots_[static_cast<size_t>(&entry - entries_.data())];
+        }
 
         /// @brief Stores @p label in the vector at its cost, after the labels of equal cost.
         void store_by_cost(Label<ResourceType>* label) {
@@ -388,8 +450,15 @@ class LabelList {
             if (!tolerance_read_) {
                 read_tolerance(*label);
             }
-            entries_.insert(std::ranges::upper_bound(entries_, cost, {}, &Entry::cost),
-                            Entry{.cost = cost, .label = label});
+            if (keys_.size() > 0 && !keys_.bound()) {
+                keys_.bind(*label);
+            }
+            const auto at =
+                entries_.insert(std::ranges::upper_bound(entries_, cost, {}, &Entry::cost),
+                                Entry{.cost = cost, .label = label});
+            if (keys_.active()) {
+                key_slots_.insert(key_slots_.begin() + (at - entries_.begin()), keys_.read(*label));
+            }
             list_stale_ = true;
         }
 
@@ -403,6 +472,9 @@ class LabelList {
             });
             assert(it != last && "erase_label: the label is not stored in this container");
             if (it != last) {
+                if (keys_.active()) {
+                    key_slots_.erase(key_slots_.begin() + (it - entries_.begin()));
+                }
                 entries_.erase(it);
                 list_stale_ = true;
             }
@@ -426,16 +498,69 @@ class LabelList {
                     }
                 }
             }
-            return remove_entries_from(first, label, [](const auto& lhs, const auto& rhs) {
-                return dominates(lhs, rhs);
+            if (!keys_.active()) {
+                return remove_entries_from(first,
+                                           label,
+                                           [](const Label<ResourceType>& lhs, const Entry& entry) {
+                                               return dominates(lhs, *entry.label);
+                                           });
+            }
+            // The label's keys on the left: it is the candidate dominating label.
+            const typename Keys::Slots own = keys_.read(label);
+            return keys_.with_test([&](const auto& test) {
+                return remove_entries_from(
+                    first,
+                    label,
+                    [&](const Label<ResourceType>& lhs, const Entry& entry) {
+                        return keys_allow(test, lhs, own, *entry.label, slots_of(entry)) &&
+                               keys_.dominates_after_keys(lhs, *entry.label);
+                    });
             });
         }
 
         /// @brief @ref is_dominated in cost order (see there).
         [[nodiscard]] bool is_dominated_by_cost(const Label<ResourceType>& label) const {
-            const auto dominates_label = [&label](const Entry& entry) {
-                return entry.label != &label && dominates(*entry.label, label);
-            };
+            if (!keys_.active()) {
+                return is_dominated_by_cost_with(label, [&label](const Entry& entry) {
+                    return entry.label != &label && dominates(*entry.label, label);
+                });
+            }
+            // The label's keys on the right: it is the label tested.
+            const typename Keys::Slots own = keys_.read(label);
+            return keys_.with_test([&](const auto& test) {
+                return is_dominated_by_cost_with(label, [&](const Entry& entry) {
+                    return entry.label != &label &&
+                           keys_allow(test, *entry.label, slots_of(entry), label, own) &&
+                           keys_.dominates_after_keys(*entry.label, label);
+                });
+            });
+        }
+
+        /// @brief Whether every dominance key lets @p lhs, whose keys are @p lhs_keys, dominate
+        ///        @p rhs, whose keys are @p rhs_keys, @p test being the scan's key test. Under
+        ///        @c RCSPP_VERIFY_COST_ORDER, a refused pair is compared in full.
+        template <typename KeyTest>
+        [[nodiscard]] bool keys_allow(const KeyTest& test, const Label<ResourceType>& lhs,
+                                      const typename Keys::Slots& lhs_keys,
+                                      const Label<ResourceType>& rhs,
+                                      const typename Keys::Slots& rhs_keys) const {
+            for (size_t k = 0; k < keys_.size(); ++k) {
+                if (!test(k, lhs_keys[k], rhs_keys[k])) {
+                    if constexpr (kVerifyCostOrder) {
+                        if (dominates(lhs, rhs)) {
+                            throw_refused_dominance(k);
+                        }
+                    }
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /// @brief @ref is_dominated_by_cost with @p dominates_label the test of one entry.
+        template <typename DominatesEntry>
+        [[nodiscard]] bool is_dominated_by_cost_with(const Label<ResourceType>& label,
+                                                     const DominatesEntry& dominates_label) const {
             // One ulp wider than cost + eps, so that rounding the bound never skips a label the
             // promise allows.
             const double high = tolerance_.has_value()
@@ -462,24 +587,33 @@ class LabelList {
             return std::any_of(split, entries_.end(), dominates_label);
         }
 
-        /// @brief Removes, from @p first on, the stored labels @p dominates says @p label
-        ///        dominates, marking them, in one stable pass over the vector.
+        /// @brief Removes, from @p first on, the stored labels @p dominates (called with
+        ///        @p label and an entry) says @p label dominates, marking them, in one stable pass
+        ///        over the vector.
         template <typename DominatesCallable>
         size_t remove_entries_from(typename std::vector<Entry>::iterator first,
                                    const Label<ResourceType>& label,
                                    const DominatesCallable& dominates) {
+            // The keys, when active, move with their entries.
+            const bool with_keys = keys_.active();
             auto out = first;
             size_t removed = 0;
             for (auto in = first; in != entries_.end(); ++in) {
-                if (in->label != &label && dominates(label, *in->label)) {
+                if (in->label != &label && dominates(label, *in)) {
                     in->label->dominated = true;
                     ++removed;
                 } else {
                     if (out != in) {
                         *out = *in;
+                        if (with_keys) {
+                            key_slots_[out - entries_.begin()] = key_slots_[in - entries_.begin()];
+                        }
                     }
                     ++out;
                 }
+            }
+            if (with_keys) {
+                key_slots_.erase(key_slots_.begin() + (out - entries_.begin()), key_slots_.end());
             }
             entries_.erase(out, entries_.end());
             if (removed > 0) {
@@ -549,14 +683,28 @@ class LabelList {
                 "second's cost + the tolerance");
         }
 
+        /// @brief Throws: dominance key @p k refused a pair that dominates, which means the
+        ///        composition's dominance does not need every component's although it says so.
+        [[noreturn]] void throw_refused_dominance(size_t k) const {
+            throw std::logic_error(
+                "LabelList: dominance key component " + std::to_string(keys_.components()[k]) +
+                " refused a pair that dominates" + (Direction::backward ? " backward" : "") +
+                ": the composition's dominance function says it needs every component's "
+                "dominance (requires_component_dominance), but it accepted a pair that "
+                "component's dominance function refuses");
+        }
+
         mutable detail::SpareNodes<Label<ResourceType>*>
             spare_;                   ///< the nodes the list no longer uses
         LabelOrder order_;            ///< the order the labels are kept in
         std::vector<Entry> entries_;  ///< in cost order: the labels, by cost, then storing order
+        std::vector<typename Keys::Slots>
+            key_slots_;  ///< in cost order with active keys: each entry's keys, at its position
         std::optional<double>
             tolerance_;                ///< in cost order: the promise read for this solve, if any
         bool tolerance_read_ = false;  ///< in cost order: whether a label was stored since clear
         mutable bool list_stale_ = false;  ///< in cost order: the list must be built again
+        Keys keys_;                        ///< in cost order: the dominance keys, if any
 };
 
 }  // namespace rcspp
