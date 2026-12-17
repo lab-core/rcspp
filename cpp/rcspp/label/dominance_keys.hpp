@@ -320,9 +320,12 @@ class DominanceKeys {
                 }
         };
 
+        /// The built-in test of key @p k. Its function was stored as a @c DominanceFunction<T>*,
+        /// so it is converted back to that type before the downcast.
         template <typename T>
         [[nodiscard]] ValueTest<T> value_test(size_t k) const {
-            return ValueTest<T>{static_cast<ValueDominanceFunction<T>*>(function_[k]),
+            auto* function = static_cast<DominanceFunction<T>*>(function_[k]);
+            return ValueTest<T>{static_cast<ValueDominanceFunction<T>*>(function),
                                 Direction::backward && reversed_[k]};
         }
 
@@ -511,7 +514,7 @@ class DominanceKeys {
         std::vector<size_t> components_;                ///< the key components, by component number
         std::array<size_t, kMaxDominanceKeys> type_{};  ///< each key's resource type
         std::array<size_t, kMaxDominanceKeys> index_{};    ///< each key's index within its type
-        std::array<void*, kMaxDominanceKeys> function_{};  ///< each key's function object
+        std::array<void*, kMaxDominanceKeys> function_{};  ///< each key's DominanceFunction<T>*
         std::array<bool (*)(void*, std::uint64_t, std::uint64_t), kMaxDominanceKeys>
             virtual_test_{};  ///< each key's test through the vtable
         std::array<signed char, kMaxDominanceKeys>
