@@ -21,9 +21,10 @@ sys.path.insert(0, os.path.join(_HERE, "..", "..", "examples", "python"))
 import solve_vehicle_types  # noqa: E402
 from vrp.column_generation import column_generation as single_type_column_generation  # noqa: E402
 from vrp.graph import pricing_graph  # noqa: E402
-from vrp.instance import Customer, Instance, find_instance, read_solomon  # noqa: E402
+from vrp.instance import Customer, Instance, distance, find_instance, read_solomon  # noqa: E402
 from vrp.vehicle_types import (  # noqa: E402
     FLEETS,
+    FleetRoute,
     VehicleType,
     column_generation,
     customers_on_slacks,
@@ -34,6 +35,7 @@ from vrp.vehicle_types import (  # noqa: E402
 
 from rcspp.column_generation import (  # noqa: E402
     ColumnGeneration,
+    ColumnGenerationResult,
     ColumnGenerationStatus,
     SolverStatus,
 )
@@ -163,6 +165,25 @@ def check_routes(
         assert column.cost == pytest.approx(vehicle_type.route_cost(length))
 
 
+def check_plan_route(route: FleetRoute, instance: Instance) -> None:
+    """The route, driven in the order of its customers, keeps to every time window, the
+    depot's at the end included, and its distance, load and cost are its customers'."""
+    stops = [instance.depot, *(instance.customers[i] for i in route.customers), instance.depot]
+    time = instance.depot.ready_time
+    length = 0.0
+
+    for origin, destination in zip(stops, stops[1:]):
+        step = distance(origin, destination)
+        time = max(time + origin.service_time + step, destination.ready_time)
+        length += step
+
+        assert time <= destination.due_time + TOLERANCE
+
+    assert route.distance == pytest.approx(length)
+    assert route.load == sum(stop.demand for stop in stops)
+    assert route.cost == pytest.approx(route.vehicle_type.route_cost(length))
+
+
 @pytest.mark.parametrize("master", MASTERS)
 @pytest.mark.parametrize("case", CASES)
 def test_a_fleet_of_three_customers(master: str, case: str) -> None:
@@ -257,6 +278,10 @@ def test_every_route_fits_its_type_on_c101_25(fleet: str) -> None:
         range(1, 26)
     )
 
+    # The customers are in the order visited: driven backwards, a route would be late.
+    for route in routes:
+        check_plan_route(route, instance)
+
 
 def test_a_limited_type_starts_from_slacks() -> None:
     pytest.importorskip("highspy")
@@ -266,6 +291,17 @@ def test_a_limited_type_starts_from_slacks() -> None:
     # Three trucks are enough for C101_25: the plain VRP's LP uses fewer.
     assert result.status == ColumnGenerationStatus.Optimal
     assert result.objective == pytest.approx(191.8136197786562, rel=1e-6)
+
+
+def test_a_customer_starts_on_the_cheapest_type_that_can_drive_it() -> None:
+    """The van costs 5 less per route.
+
+    With routes up to 11, it cannot drive to customer 3 and back (12).
+    """
+    instance = three_customers()
+
+    assert starting_types(instance, [TRUCK, VAN]) == [1, 1, 1]
+    assert starting_types(instance, [TRUCK, replace(VAN, max_distance=11.0)]) == [1, 1, 0]
 
 
 def test_a_customer_out_of_reach_in_time_starts_from_a_slack() -> None:
@@ -283,6 +319,15 @@ def test_a_customer_out_of_reach_in_time_starts_from_a_slack() -> None:
     customers = [depot, *instance.customers[1:]]
 
     assert starting_types(replace(instance, customers=customers), [TRUCK]) == [None] * 3
+
+
+def test_a_slack_costs_10_times_the_dearest_route_to_one_customer() -> None:
+    """The dearest is the truck's to customer 3: 10, and 12 of distance."""
+    pytest.importorskip("highspy")
+    limited = [replace(TRUCK, max_vehicles=1), replace(VAN, max_vehicles=1)]
+    model, _ = column_generation(three_customers(), limited, "highspy")
+
+    assert list(model.getLp().col_cost_) == pytest.approx([220.0] * 3)
 
 
 def test_a_slack_costs_at_least_1() -> None:
@@ -359,6 +404,25 @@ def test_command_line_customer_not_served(capsys: pytest.CaptureFixture[str]) ->
 
     assert "The LP needs a slack for the customers [2]" in output
     assert "No vehicle serves the customers [2] in this plan" in output
+
+
+def test_command_line_no_lp_slack_after_a_time_limit(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The LP of `toy` uses customer 2's slack, but the run says that it was cut short:
+    other routes could have replaced the slack."""
+    pytest.importorskip("highspy")
+    run = ColumnGeneration.run
+
+    def cut_short(self: ColumnGeneration, end_with_mip: bool = False) -> ColumnGenerationResult:
+        return replace(run(self, end_with_mip), status=ColumnGenerationStatus.TimeLimit)
+
+    monkeypatch.setattr(ColumnGeneration, "run", cut_short)
+    solve_vehicle_types.main(["toy", "--fleet", "three-sizes"])
+    output = capsys.readouterr().out
+
+    assert "TimeLimit: LP 1913.0642" in output
+    assert "The LP needs a slack" not in output
 
 
 def test_command_line_without_slacks(capsys: pytest.CaptureFixture[str]) -> None:
