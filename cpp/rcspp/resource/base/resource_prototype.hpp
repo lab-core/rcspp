@@ -264,6 +264,18 @@ class ResourcePrototype {
         /// @return Node identifier.
         [[nodiscard]] auto get_node_id() const -> size_t { return node_id_; }
 
+        /// @brief The dominance function object this resource's dominance calls.
+        ///
+        /// A label's resource shares its node's function objects (the label factory resets it
+        /// from the node's resource), so every label at a node returns the same object. A
+        /// @c LabelList with dominance keys calls it on copies of the components' values.
+        ///
+        /// @return The function object, owned by this resource or by the resource it was reset
+        ///         from.
+        [[nodiscard]] auto get_dominance_function() const -> DominanceFunction<ResourceType>* {
+            return dominance_function_;
+        }
+
         // Read-only access to the stored resource value
         /// @brief Returns a const reference to the stored resource value.
         ///

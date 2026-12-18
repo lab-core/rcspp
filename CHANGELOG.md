@@ -385,6 +385,28 @@ New features are summarised, with a pointer to where they are documented.
   in cost order, so the module instantiates the searches once), read by `ResourceGraph.solve` and
   `ResourceGraph.solver`. `BucketAlgorithmParams` keep `LabelBuckets`,
   and a solve with them raises `ValueError` for another choice.
+- **Dominance keys for a `LabelList` in cost order.** `LabelList<R>(LabelOrder::Cost,
+  key_components)` keeps, beside each label's cost, a copy of the values of up to
+  `kMaxDominanceKeys` components (2 by default, `RCSPP_MAX_DOMINANCE_KEYS`), numbered as
+  `dominance_ignored_components` numbers them, and refuses without reading the stored label a pair
+  that one of those components' own dominance functions refuses (`check_dominance` forward,
+  `check_back_dominance` backward). The model states no rule, so any dominance function works and a
+  key cannot be wrong. It refuses pairs only when the composition's dominance needs every
+  component's (`requires_component_dominance()`); otherwise every pair is compared in full. A key on
+  an exact `ValueDominanceFunction` runs its code without the vtable, picked once per scan when the
+  list has at most two such keys. When the composition's dominance is exactly
+  `CompositionDominanceFunction`, a pair the keys let through is compared on the other components
+  only, those whose cost is their value last. A key holds a trivially copyable value of at most 8
+  bytes (`detail::kFitsInDominanceKey`), so the ng memory cannot be one. A list with keys keeps them in a
+  vector beside its entries (8 bytes a label per key slot, 16 by default); a list without keys is
+  unchanged. Keys in
+  storing order, too many keys or a component named twice throw `std::invalid_argument` when the
+  list is built; a key naming no component, or one whose value does not fit, when the first label
+  is stored. `copy()` and `with_direction()` keep the keys, and `dominance_keys()` returns them.
+  `ResourcePrototype::get_dominance_function()` returns a resource's dominance function object.
+  Under `RCSPP_VERIFY_COST_ORDER` the list compares every refused pair, and every pair compared on
+  the other components only, in full. C++ only for now. See "Label lists in cost order" in
+  `docs/advanced/algorithms.md`.
 - **How the labelling algorithms are built** (`docs/advanced/algorithms.md`) covers the heuristics,
   drivers, arc masks, the admission rules, the threshold prune and the proof record, with every
   strategy as an assembly of parts; `AGENT.md`'s file map lists the kernel's files.
