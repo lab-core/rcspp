@@ -14,6 +14,10 @@ from collections.abc import Iterable, Mapping
 
 from . import _core as _ext
 
+# The modules _get_fn searches for typed classes: rcspp._core.resource, then the C++ extensions
+# that add resource types (rcspp.graph._register_extension).
+_FUNCTION_MODULES: list = [_ext.resource]
+
 # ── Generic resource-function descriptors ─────────────────────────────────────
 # These are resolved to the correct typed C++ object when add_xxx_resource is
 # called on a ResourceGraph. Naming convention: C++ classes are registered as
@@ -52,10 +56,12 @@ def _get_fn(fn_name: str, resource_type: str):
     Raises:
         TypeError: If no matching class is found in the C++ extension module.
     """
-    cls = getattr(_ext.resource, f"{fn_name}_{resource_type}", None)
-    if cls is None:
-        raise TypeError(f"{fn_name} is not available for resource type '{resource_type}'")
-    return cls
+    for module in _FUNCTION_MODULES:
+        cls = getattr(module, f"{fn_name}_{resource_type}", None)
+        if cls is not None:
+            return cls
+
+    raise TypeError(f"{fn_name} is not available for resource type '{resource_type}'")
 
 
 # ── Numerical + container: trivial ───────────────────────────────────────────

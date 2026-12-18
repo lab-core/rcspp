@@ -1,7 +1,6 @@
 project(rcspp VERSION 0.1 LANGUAGES CXX)
 
-# Gather all C++ sources/headers for the library -------------------------------
-file(GLOB_RECURSE SOURCE_FILES "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
+# Gather all C++ headers of the library -------------------------------
 file(GLOB_RECURSE HEADERS_FILES "${CMAKE_CURRENT_SOURCE_DIR}/*.hpp")
 
 # Generate the umbrella header rcspp.hpp ---------------------------------------
@@ -54,21 +53,15 @@ endif()
 # after the target is declared. To keep this edit minimal we will remember to add
 # add_dependencies(${LIB} generate_umbrella_header) right after the add_library call below.
 
-# Compile the dynamic library --------------------------------------------------
-set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS ON)
+# Header-only library ----------------------------------------------------------
+# rcspp has no source file: an INTERFACE target carries the include directory and the C++
+# standard to rcspp's tests, _core.pyd and the installed package.
 set(LIB ${PROJECT_NAME})
 
-# OBJECT library: compiled once, shared by rcspp shared lib and _core.pyd.
-# Linking _core.pyd against rcspp_objects bakes the symbols in directly so the
-# Python extension has no runtime dependency on rcspp.dll.
-add_library(rcspp_objects OBJECT ${SOURCE_FILES})
-add_dependencies(rcspp_objects generate_umbrella_header)
-set_target_properties(rcspp_objects PROPERTIES POSITION_INDEPENDENT_CODE ON)
-target_compile_features(rcspp_objects PUBLIC cxx_std_23)
-target_include_directories(rcspp_objects PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
-
-add_library(${LIB} SHARED ${HEADERS_FILES})
-target_link_libraries(${LIB} PRIVATE rcspp_objects)
+add_library(${LIB} INTERFACE)
 add_dependencies(${LIB} generate_umbrella_header)
-set_target_properties(${LIB} PROPERTIES VERSION ${PROJECT_VERSION})
-target_compile_features(${LIB} PUBLIC cxx_std_23)
+target_compile_features(${LIB} INTERFACE cxx_std_23)
+target_include_directories(${LIB} INTERFACE
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/..>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+)

@@ -19,7 +19,8 @@ jobs:
   build_wheels:
     name: Build wheels on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    # Four Python versions of a heavy template build: Windows takes about 22 minutes.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -41,10 +42,13 @@ jobs:
       - name: Build wheels
         uses: pypa/cibuildwheel@v4.3.5
         env:
-          CIBW_BUILD: cp311-* cp312-*
+          CIBW_BUILD: cp311-* cp312-* cp313-* cp314-*
           CIBW_SKIP: pp* *-musllinux_* *-win32 *_i686
           CIBW_ARCHS_LINUX: x86_64
           CIBW_ARCHS_WINDOWS: AMD64
+          # The macOS runners have 3 cores and 7 GB: with one compile per core plus two, the heavy
+          # graph translation units swap. Two at a time keep them in memory.
+          CIBW_ENVIRONMENT_MACOS: CMAKE_BUILD_PARALLEL_LEVEL=2
           # No generator pin: CMake picks the newest Visual Studio on the runner.
 
       - name: Upload wheel artifacts

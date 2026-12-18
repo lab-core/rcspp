@@ -10,8 +10,9 @@
 #include <map>
 #include <set>
 
+#include "rcspp/python/resource_bindings.hpp"
+#include "rcspp/python/resource_types.hpp"
 #include "rcspp/rcspp.hpp"
-#include "resource_types.hpp"
 
 namespace py = pybind11;
 
@@ -23,11 +24,7 @@ void init_resource(py::module_& m) {
     // ── Abstract bases for every resource type ────────────────────────────────
     // Registered first so derived classes can reference them.
 
-#define BIND_ABSTRACT_BASES(name, scalar, RT)                                               \
-    py::class_<ExtensionFunction<RT>, py::smart_holder>(m, "ExtensionFunction_" #name);     \
-    py::class_<FeasibilityFunction<RT>, py::smart_holder>(m, "FeasibilityFunction_" #name); \
-    py::class_<CostFunction<RT>, py::smart_holder>(m, "CostFunction_" #name);               \
-    py::class_<DominanceFunction<RT>, py::smart_holder>(m, "DominanceFunction_" #name);
+#define BIND_ABSTRACT_BASES(name, scalar, RT) rcspp::python::bind_function_bases<RT>(m, #name);
     RCSPP_ALL_RESOURCES(BIND_ABSTRACT_BASES)
 #undef BIND_ABSTRACT_BASES
 
@@ -35,53 +32,8 @@ void init_resource(py::module_& m) {
     // MapRef_<name> and both time-window classes are included here so they are
     // automatically registered for every numerical resource type.
 
-    // clang-format off
-#define BIND_NUMERICAL_FUNCTIONS(name, scalar, RT)                                              \
-    py::class_<AdditionExtensionFunction<RT>, ExtensionFunction<RT>, py::smart_holder>(         \
-        m, "AdditionExtensionFunction_" #name)                                                  \
-        .def(py::init<>());                                                                     \
-    py::class_<ValueCostFunction<RT>, CostFunction<RT>, py::smart_holder>(                      \
-        m, "ValueCostFunction_" #name)                                                          \
-        .def(py::init<>());                                                                     \
-    py::class_<TrivialCostFunction<RT>, CostFunction<RT>, py::smart_holder>(                    \
-        m, "TrivialCostFunction_" #name)                                                        \
-        .def(py::init<>());                                                                     \
-    py::class_<ValueDominanceFunction<RT>, DominanceFunction<RT>, py::smart_holder>(            \
-        m, "ValueDominanceFunction_" #name)                                                     \
-        .def(py::init<>());                                                                     \
-    py::class_<MinMaxFeasibilityFunction<RT>, FeasibilityFunction<RT>, py::smart_holder>(       \
-        m, "MinMaxFeasibilityFunction_" #name)                                                  \
-        .def(py::init<scalar, scalar>(), py::arg("min_value"), py::arg("max_value"));           \
-    py::class_<TrivialFeasibilityFunction<RT>, FeasibilityFunction<RT>, py::smart_holder>(      \
-        m, "TrivialFeasibilityFunction_" #name)                                                 \
-        .def(py::init<>());                                                                     \
-    py::class_<TimeWindowExtensionFunction<RT>, ExtensionFunction<RT>, py::smart_holder>(       \
-        m, "TimeWindowExtensionFunction_" #name)                                                \
-        .def(py::init([](const py::dict& d, scalar default_max_value) {                        \
-                 std::map<size_t, std::pair<scalar, scalar>> map;                               \
-                 for (const auto& [k, v] : d) {                                                 \
-                     auto tup = v.cast<py::tuple>();                                            \
-                     map.emplace(k.cast<size_t>(),                                              \
-                                 std::make_pair(tup[0].cast<scalar>(), tup[1].cast<scalar>())); \
-                 }                                                                               \
-                 return TimeWindowExtensionFunction<RT>(std::move(map), default_max_value);     \
-             }),                                                                                 \
-             py::arg("tw_by_node"),                                                              \
-             py::arg("default_max_value") = std::numeric_limits<scalar>::max() / 2);            \
-    py::class_<TimeWindowFeasibilityFunction<RT>, FeasibilityFunction<RT>, py::smart_holder>(   \
-        m, "TimeWindowFeasibilityFunction_" #name)                                              \
-        .def(py::init([](const py::dict& d, scalar default_max_value) {                        \
-                 std::map<size_t, std::pair<scalar, scalar>> map;                               \
-                 for (const auto& [k, v] : d) {                                                 \
-                     auto tup = v.cast<py::tuple>();                                            \
-                     map.emplace(k.cast<size_t>(),                                              \
-                                 std::make_pair(tup[0].cast<scalar>(), tup[1].cast<scalar>())); \
-                 }                                                                               \
-                 return TimeWindowFeasibilityFunction<RT>(std::move(map), default_max_value);   \
-             }),                                                                                 \
-             py::arg("tw_by_node"),                                                              \
-             py::arg("default_max_value") = std::numeric_limits<scalar>::max() / 2);
-    // clang-format on
+#define BIND_NUMERICAL_FUNCTIONS(name, scalar, RT) \
+    rcspp::python::bind_numerical_functions<RT, scalar>(m, #name);
     RCSPP_NUMERICAL_RESOURCES(BIND_NUMERICAL_FUNCTIONS)
 #undef BIND_NUMERICAL_FUNCTIONS
 

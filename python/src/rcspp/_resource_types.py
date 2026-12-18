@@ -19,6 +19,22 @@ ALL = NUMERICAL + CONTAINER
 _ORDER: dict[str, int] = {name: i for i, name in enumerate(ALL)}
 
 
+def add_type(name: str) -> None:
+    """Add a resource type from an extension, after every type known so far.
+
+    An extension's graph classes put the built-in types first (``ResourceGraph<RealResource,
+    MyFloatResource>``), so its types come after them in the canonical order.
+
+    Raises:
+        ValueError: If a type of that name is already known.
+    """
+    if name in _ORDER:
+        raise ValueError(f"Resource type {name!r} is already registered")
+
+    ALL.append(name)
+    _ORDER[name] = len(_ORDER)
+
+
 def canonical(*types: str) -> tuple[str, ...]:
     """Return types sorted into canonical C++ template-slot order.
 

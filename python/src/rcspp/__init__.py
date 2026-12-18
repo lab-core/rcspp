@@ -66,11 +66,28 @@ from ._core.graph import (  # noqa: E402
 from .graph import ResourceGraph  # noqa: E402
 from .logger import LogLevel, get_log_level, init_logger, set_log_level  # noqa: E402
 
+
+def get_include() -> str:
+    """Return the directory of rcspp's C++ headers (``#include <rcspp/rcspp.hpp>``)."""
+    import os
+
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "include")
+
+
+def get_cmake_dir() -> str:
+    """Return the directory of rcspp's CMake package, for ``-Drcspp_DIR=...``."""
+    import os
+
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "share", "cmake", "rcspp")
+
+
 __all__ = [
     "AlgorithmStatus",
     "BidirectionalStats",
     "ResourceGraph",
     "available_memory_bytes",
+    "get_cmake_dir",
+    "get_include",
     "SolveResult",
     "check_interrupted",
     "graph",
