@@ -16,6 +16,7 @@
 #include "resource/test_backward_dominance.hpp"
 #include "resource/test_composition_apply.hpp"
 #include "resource/test_cost_cache.hpp"
+#include "resource/test_finite_state.hpp"
 #include "resource/test_join_rules.hpp"
 #include "resource/test_node_bounds.hpp"
 #include "resource/test_penalized_resource.hpp"

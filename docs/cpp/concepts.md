@@ -313,6 +313,63 @@ add_penalized_range_resource<Load>(*graph, {.max = Q});             // a hard ca
   it. The graph preprocessing leaves minimums out (`is_feasible_for_reduction`), so it keeps the
   paths that meet them.
 
+## Finite-state resources
+
+A **state moved by a table** follows a rule on the sequence of arcs a path takes: at most two
+nights in a row, no early shift right after a late one, a penalty for a run that starts on a
+weekend. Three pieces, of which one is a resource type (C++ only):
+
+- **`FiniteStateMachine`**, the table: states `0 .. n - 1` (0 is the initial state) and letters.
+  A letter gives, for each state, the next state and a penalty of at least 0, or
+  `FiniteStateMachine::kDead` when the move is forbidden. Letters that move every state alike are
+  one letter (`add_letter` returns the first one's id). An arc that stands for several letters in a
+  row takes the letter of their `word`. `minimized()` merges the states no word can tell apart and
+  drops those no path reaches; every letter keeps its id. A machine is built once, then shared,
+  read-only (`share_finite_state_machine`, a `SharedFiniteStateMachine`), as node bounds are.
+- **`FiniteStateResource`**, the value type: a label's state and the penalties its moves charged
+  (L0's `PenalizedResource` layout, with a tag of its own). On an arc, the value is the letter.
+- **`add_finite_state_resource(graph, machine)`** registers `FiniteStateExtensionFunction` (the
+  state moves by the arc's letter, the penalty grows by the move's), `LiveStateFeasibilityFunction`
+  (the state is not dead), `FiniteStateDominanceFunction` (the same state, and no more penalty,
+  which a graph from `make_total_cost_graph` leaves to the total cost), and as the cost
+  `PenaltyCostFunction`, or `TrivialCostFunction` for a **hard machine**, which charges nothing
+  and only forbids: its cost is then known to be 0, and the solve keeps its completion bound and
+  inferred cost order.
+
+A soft machine needs a graph from `make_total_cost_graph`, whose cost includes its penalties:
+`add_finite_state_resource` throws on any other. The resource is **forward only**: a
+penalty depends on the state, which a backward label does not know, so a backward or bidirectional
+solve refuses it. The graph preprocessing gets no test from it (`is_feasible_for_reduction` accepts
+every state): whether a letter kills a state depends on the state a path brings, which the
+preprocessing does not know.
+
+<!-- docs-check: file-scope -->
+```cpp
+// A nurse's shifts, one arc per day: at most two nights in a row (hard), and a run of nights
+// costs 1 when it starts (soft). The state counts the nights in a row: 0, 1 or 2.
+inline auto make_rota() {
+    FiniteStateMachine table(3);
+    const int day = table.add_letter({{0, 0.0}, {0, 0.0}, {0, 0.0}});
+    const int night = table.add_letter({{1, 1.0}, {2, 0.0}, {FiniteStateMachine::kDead, 0.0}});
+    const int two_days = table.word({day, day});  // an arc that stands for two days
+
+    auto rota = make_total_cost_graph<RealResource, FiniteStateResource>();
+    presets::add_cost_resource<RealResource>(*rota);
+    add_finite_state_resource(*rota, share_finite_state_machine(std::move(table)));
+    for (size_t node = 0; node < 4; ++node) {
+        rota->add_node(node, node == 0, node == 3);
+    }
+    rota->add_arc<RealResource, FiniteStateResource>({-3.0, night}, 0, 1, -3.0);
+    rota->add_arc<RealResource, FiniteStateResource>({-3.0, night}, 1, 2, -3.0);
+    rota->add_arc<RealResource, FiniteStateResource>({-3.0, night}, 2, 3, -3.0);  // a third: dead
+    rota->add_arc<RealResource, FiniteStateResource>({-1.0, two_days}, 1, 3, -1.0);
+    return rota;  // the best path: 0-1-3, a night then two days, -4 plus the run's 1
+}
+```
+
+Builders for the common machines (forbidden sequences, bounded runs, counts per period) come
+with L3; dominance between different states, with L4.
+
 ---
 
 ## Arc consumption

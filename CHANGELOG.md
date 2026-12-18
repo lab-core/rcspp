@@ -331,6 +331,15 @@ New features are summarised, with a pointer to where they are documented.
 
 ### Added
 
+- **A state moved by a table: finite-state resources.** `FiniteStateMachine` (states, 0 the
+  initial one; letters that move each state and charge a penalty, or forbid the move; `word` for an
+  arc that stands for several letters; `minimized()`), `FiniteStateResource` (a label's state and
+  its penalties; an arc's letter), `FiniteStateExtensionFunction`, `LiveStateFeasibilityFunction`,
+  `FiniteStateDominanceFunction` (the same state, no more penalty), and
+  `add_finite_state_resource`, which registers them with `PenaltyCostFunction`, or
+  `TrivialCostFunction` for a machine that only forbids; a machine with penalties needs a graph
+  from `make_total_cost_graph`, else it throws. Forward only; C++ only. See "Finite-state
+  resources" in `docs/cpp/concepts.md`.
 - **Soft and hard bounds with one rule, and a one-line switch between them.** `Penalty<V>` (what
   a violation costs, as a function of the excess, infeasible beyond a limit: an abstract class with
   the shapes `Penalty<V>::hard()`, `LinearPenalty<V>::make(slope, up_to)`,
