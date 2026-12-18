@@ -367,8 +367,72 @@ inline auto make_rota() {
 }
 ```
 
-Builders for the common machines (forbidden sequences, bounded runs, counts per period) come
-with L3; dominance between different states, with L4.
+### Builders of common machines
+
+Four builders return a common machine, minimised, and the ids of its letters (a `BuiltMachine`:
+`machine` and `letters`). The ids are known only once the machine is built, since letters that
+move every state alike are one letter. Bounds on a count are a `CountBounds`: `lower` and `upper`,
+and the `Penalty<int>` of a shortfall (`below`) and of an excess (`above`), hard by default, as a
+range's sides are.
+
+| Builder | Rule | Letters |
+|---|---|---|
+| `make_bounded_runs(bounds, options)` | the length of each run of a counted letter | `count`, `reset`, `keep` |
+| `make_period_count(bounds)` | the number of periods with a worked day, each counted once | `work`, `close`, `end`, `keep` |
+| `make_period_runs(bounds, options)` | each run of consecutive periods with a worked day | `work`, `close`, `end`, `keep` |
+| `make_forbidden_sequence(elements, alphabet_size, penalty)` | the occurrences of a sequence of sets of symbols | one per symbol, `keep` |
+
+- **The maximum** is charged as the count grows, by the excess's increment: a soft maximum pays each
+  unit of excess at once, a hard one forbids it.
+- **The minimum** is charged when a run ends (`reset`; for period runs, a period not worked or
+  `end`), or at `end` for a period count, so the arcs into the sink take `reset` or `end`. A run's
+  minimum skips empty runs and, with `RunOptions::enforce_lower_at_start` off, the run under way
+  when the path starts. `RunOptions::initial_length` is that run's length (a history).
+- **A forbidden sequence** counts every occurrence, overlapping ones too, and charges the number by
+  its `Penalty<int>` (an excess over 0): `Penalty<int>::hard()` forbids the first.
+- **`keep`** changes nothing: an arc the rule does not see. A symbol in no element of a sequence
+  breaks an occurrence under way; `keep` does not.
+
+`add_bounded_runs_resource`, `add_period_count_resource`, `add_period_runs_resource` and
+`add_forbidden_sequence_resource` build the machine and register it in one call, returning the
+letters, for arcs of one letter each. An arc that stands for several letters takes their `word`:
+build the machine, add the words, then `add_finite_state_resource`. Like the machines they build,
+they are forward only.
+
+<!-- docs-check: file-scope -->
+```cpp
+// Days of early (E) or night (N) shifts, or off (O): runs of 2 to 4 worked days, each day past
+// 4 costing 10 and each missing day 5; no early shift right after a night (hard).
+inline auto make_shifts() {
+    enum : int { kEarly, kNight, kOff };
+    // Both machines are components of the FiniteStateResource type: add_arc names one type per
+    // component.
+    auto shifts = make_total_cost_graph<RealResource, FiniteStateResource>();
+    presets::add_cost_resource<RealResource>(*shifts);
+    const auto runs = add_bounded_runs_resource(*shifts,
+                                                {.lower = 2,
+                                                 .below = LinearPenalty<int>::make(5.0),
+                                                 .upper = 4,
+                                                 .above = LinearPenalty<int>::make(10.0)});
+    const auto turns =
+        add_forbidden_sequence_resource(*shifts, {{kNight}, {kEarly}}, 3, Penalty<int>::hard());
+    for (size_t node = 0; node < 4; ++node) {
+        shifts->add_node(node, node == 0, node == 3);
+    }
+    shifts->add_arc<RealResource, FiniteStateResource, FiniteStateResource>(
+        {-2.0, runs.count, turns.symbols[kNight]}, 0, 1, -2.0);
+    shifts->add_arc<RealResource, FiniteStateResource, FiniteStateResource>(
+        {-2.0, runs.count, turns.symbols[kEarly]}, 1, 2, -2.0);  // after a night: forbidden
+    shifts->add_arc<RealResource, FiniteStateResource, FiniteStateResource>(
+        {-1.0, runs.count, turns.symbols[kNight]}, 1, 2, -1.0);
+    shifts->add_arc<RealResource, FiniteStateResource, FiniteStateResource>(
+        {0.0, runs.reset, turns.keep}, 2, 3, 0.0);  // the end: the last run's minimum
+    // The best path: two nights, -3 (an early shift after the night, -4, is forbidden).
+    return shifts;
+}
+```
+
+Dominance between different states comes with L4.
 
 ---
 

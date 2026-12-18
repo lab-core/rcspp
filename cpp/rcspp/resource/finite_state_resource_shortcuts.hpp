@@ -5,9 +5,12 @@
 #pragma once
 
 #include <memory>
+#include <set>
 #include <stdexcept>
 #include <utility>
+#include <vector>
 
+#include "rcspp/resource/concrete/finite_state_builders.hpp"
 #include "rcspp/resource/concrete/finite_state_machine.hpp"
 #include "rcspp/resource/concrete/finite_state_resource.hpp"
 #include "rcspp/resource/concrete/functions/cost/penalty_cost_function.hpp"
@@ -20,8 +23,9 @@
 #include "rcspp/resource/total_cost_resource_graph.hpp"
 
 /// @file finite_state_resource_shortcuts.hpp
-/// @brief One call to register a state moved by a @c FiniteStateMachine. Forward only, so it lives
-///        here, not in @c presets.hpp, whose presets all have a backward reading.
+/// @brief One call to register a state moved by a @c FiniteStateMachine, or by one of the common
+///        machines of @c finite_state_builders.hpp. Forward only, so they live here, not in
+///        @c presets.hpp, whose presets all have a backward reading.
 
 namespace rcspp {
 
@@ -72,6 +76,75 @@ void add_finite_state_resource(GraphType& graph, const SharedFiniteStateMachine&
         std::make_unique<LiveStateFeasibilityFunction>(),
         std::move(cost),
         std::make_unique<FiniteStateDominanceFunction>(kComparison));
+}
+
+/// @brief Registers bounds on each run of a counted letter (@c make_bounded_runs), for arcs of one
+///        letter each.
+///
+/// An arc that stands for several letters takes the letter of their word: build the machine with
+/// @c make_bounded_runs, add the words, then call @ref add_finite_state_resource. A soft rule needs
+/// a graph from @c make_total_cost_graph, as @ref add_finite_state_resource does, and throws on any
+/// other.
+///
+/// @tparam GraphType The graph type, deduced.
+/// @param graph   The graph to register the resource on.
+/// @param bounds  The bounds on a run's length.
+/// @param options The first run's exemption and length.
+/// @return The letters, to give each arc its value.
+template <typename GraphType>
+auto add_bounded_runs_resource(GraphType& graph, const CountBounds& bounds, RunOptions options = {})
+    -> RunLetters {
+    auto built = make_bounded_runs(bounds, options);
+    add_finite_state_resource(graph, share_finite_state_machine(std::move(built.machine)));
+    return built.letters;
+}
+
+/// @brief Registers bounds on the number of periods with a worked day (@c make_period_count), for
+///        arcs of one letter each (as @ref add_bounded_runs_resource).
+///
+/// @tparam GraphType The graph type, deduced.
+/// @param graph  The graph to register the resource on.
+/// @param bounds The bounds on the number of periods worked.
+/// @return The letters, to give each arc its value.
+template <typename GraphType>
+auto add_period_count_resource(GraphType& graph, const CountBounds& bounds) -> PeriodLetters {
+    auto built = make_period_count(bounds);
+    add_finite_state_resource(graph, share_finite_state_machine(std::move(built.machine)));
+    return built.letters;
+}
+
+/// @brief Registers bounds on each run of consecutive periods with a worked day
+///        (@c make_period_runs), for arcs of one letter each (as @ref add_bounded_runs_resource).
+///
+/// @tparam GraphType The graph type, deduced.
+/// @param graph   The graph to register the resource on.
+/// @param bounds  The bounds on a run's length, in periods.
+/// @param options The first run's exemption and length, in periods.
+/// @return The letters, to give each arc its value.
+template <typename GraphType>
+auto add_period_runs_resource(GraphType& graph, const CountBounds& bounds, RunOptions options = {})
+    -> PeriodLetters {
+    auto built = make_period_runs(bounds, options);
+    add_finite_state_resource(graph, share_finite_state_machine(std::move(built.machine)));
+    return built.letters;
+}
+
+/// @brief Registers a sequence of letters to avoid (@c make_forbidden_sequence), for arcs of one
+///        letter each (as @ref add_bounded_runs_resource).
+///
+/// @tparam GraphType The graph type, deduced.
+/// @param graph         The graph to register the resource on.
+/// @param elements      The sequence: each element a set of symbols.
+/// @param alphabet_size The number of symbols.
+/// @param penalty       The cost of the number of occurrences.
+/// @return The letters, to give each arc its value.
+template <typename GraphType>
+auto add_forbidden_sequence_resource(GraphType& graph, const std::vector<std::set<int>>& elements,
+                                     int alphabet_size, const SharedPenalty<int>& penalty)
+    -> SequenceLetters {
+    auto built = make_forbidden_sequence(elements, alphabet_size, penalty);
+    add_finite_state_resource(graph, share_finite_state_machine(std::move(built.machine)));
+    return built.letters;
 }
 
 }  // namespace rcspp
