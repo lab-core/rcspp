@@ -8,7 +8,6 @@
 
 from __future__ import annotations
 
-import copy
 import math
 import operator
 import time
@@ -17,7 +16,7 @@ from dataclasses import dataclass
 from typing import Any, Protocol, TypeAlias, cast
 
 from .._core.graph import Algorithm, AlgorithmParams, SearchDirection, SolveResult
-from ..graph import BucketAlgorithmParams, ResourceGraph, _algorithm, _chosen_direction
+from ..graph import BucketAlgorithmParams, ResourceGraph, Solver, _algorithm, _chosen_direction
 from .pricer import Pricer, PricingRequest, PricingResult, PricingStageInfo, PricingStatus
 from .types import FloatArray
 
@@ -64,7 +63,7 @@ class PricingStage:
     Args:
         algorithm: The algorithm, a name (``"simple"``, ``"greedy"``...) or an ``Algorithm``.
         params: Its :class:`AlgorithmParams` or :class:`BucketAlgorithmParams`; ``None``
-            for the defaults. Copied when the pricer is built: changing them afterwards
+            for the defaults. Read once, when the pricer is built: changing them afterwards
             changes nothing. The time limit of a pricing call caps ``params.timeout_s``.
             A tabu stage (``tabu``, ``dominance_tabu``, ``dominance_improving_tabu``) needs a
             finite ``max_iterations``, which the defaults are not.
@@ -115,22 +114,19 @@ def _as_stages(stages: Stages | None, caller: str) -> tuple[PricingStage | Stage
     return tuple(resolved)
 
 
-def _algorithm_search(
-    algorithm: Algorithm, params: AlgorithmParams, direction: SearchDirection
-) -> StageFunction:
-    """The search of an algorithm stage: ``solve`` with ``params``, its time limit capped by
-    the request's."""
-    timeout_s = params.timeout_s
+def _algorithm_search(solver: Solver, timeout_s: float) -> StageFunction:
+    """The search of an algorithm stage: a solve of its solver, the stage's time limit
+    ``timeout_s`` capped by the request's."""
 
     def search(graph: ResourceGraph, request: StageRequest) -> SolveResult:
-        params.timeout_s = min(timeout_s, request.timeout_s)
-        return graph.solve(
-            algorithm,
-            request.upper_bound,
-            params,
-            request.preprocess,
-            request.cost_index,
-            direction,
+        return cast(
+            SolveResult,
+            solver.solve(
+                request.upper_bound,
+                request.preprocess,
+                request.cost_index,
+                timeout_s=min(timeout_s, request.timeout_s),
+            ),
         )
 
     return search
@@ -159,6 +155,12 @@ class GraphPricer(Pricer):
     proof. Return a result for the graph as the pricer gave it: a search on a graph changed by
     the function proves nothing about the pricer's. To decide the proof yourself, write a
     :class:`Pricer` subclass: its :attr:`PricingResult.proven` is yours to set.
+
+    Each algorithm stage keeps one :class:`~rcspp.graph.Solver` for the pricer's life, built
+    with the pricer: a call reuses the labels of the calls before it instead of allocating them
+    again. Between calls, a stage holds the labels of its largest search, whatever
+    ``params.release_after_solve`` says; ``params.max_retained_labels`` bounds them (0 releases
+    them after every call).
 
     The pricer keeps the graph alive; do not solve the graph elsewhere during a run.
 
@@ -328,14 +330,12 @@ class GraphPricer(Pricer):
             return stage
 
         algorithm = _algorithm(stage.algorithm)
-        given = stage.params if stage.params is not None else AlgorithmParams()
+        params = stage.params if stage.params is not None else AlgorithmParams()
 
         # A bucket stage's resources are resolved against the graph's: its C++ params, a
         # bucket AlgorithmParams.
-        if isinstance(given, BucketAlgorithmParams):
-            given = cast(AlgorithmParams, given._to_cpp(self._internals._full_registration_order))
-
-        params = copy.copy(given)
+        if isinstance(params, BucketAlgorithmParams):
+            params = cast(AlgorithmParams, params._to_cpp(self._internals._full_registration_order))
 
         # The tabu searches refuse the default number of iterations: they log an error and
         # search nothing, so the stage would hand every call over to the next one.
@@ -354,7 +354,10 @@ class GraphPricer(Pricer):
                 "backward"
             )
 
-        return _algorithm_search(algorithm, params, direction)
+        # One solver for the pricer's life, which reads the params once, here: each call reuses
+        # the labels of the calls before it, instead of a new algorithm allocating them again.
+        solver: Solver = self._internals.solver(algorithm, params, direction)
+        return _algorithm_search(solver, params.timeout_s)
 
 
 def _to_pricing_result(searched: SolveResult, threshold: float) -> PricingResult:
