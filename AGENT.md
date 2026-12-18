@@ -393,8 +393,11 @@ letters moving each state with a penalty, or to `kDead`; `word`, `minimized()`),
 `make_bounded_runs`, `make_period_count`, `make_period_runs`, `make_forbidden_sequence` return a
 `BuiltMachine` (minimised machine + letter ids), with bounds as `CountBounds` (a `SharedPenalty<int>`
 per side; a penalty whose cost per unit keeps growing needs a limit); the `add_*_resource`
-shortcuts register one and return its letters. See "Finite-state resources" in
-`docs/cpp/concepts.md`.
+shortcuts register one and return its letters. Dominance across states: `FiniteStateCorrections`
+(most extra one state may pay over another, +∞ if it cannot follow it; per word length) and
+`CorrectedFiniteStateDominanceFunction` (`p1 + corr <= p2`; zero corrections only through the
+total cost), opted into with `FiniteStateOptions{.corrected_dominance = true, .letters_left =
+...}`. See "Finite-state resources" in `docs/cpp/concepts.md`.
 
 ---
 

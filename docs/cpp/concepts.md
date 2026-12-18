@@ -432,7 +432,47 @@ inline auto make_shifts() {
 }
 ```
 
-Dominance between different states comes with L4.
+### Dominance between different states
+
+`FiniteStateDominanceFunction` compares labels in the same state only. A machine's
+**corrections** let labels in different states compare: `correction(s1, s2)` is the most a label
+in `s1` may still pay more than one in `s2` on any word that follows (at least 0; +∞ when some word
+allowed from `s2` is forbidden from `s1`), so a label in `s1` that has paid `p1` is never worse
+than one in `s2` that has paid `p2` when `p1 + correction(s1, s2) <= p2`.
+
+- **`FiniteStateCorrections`** (`make_finite_state_corrections(machine, max_length)`, shared) holds
+  them, computed from the machine by a recurrence on the letters, `states² × letters` per round,
+  until no value grows; a pair that keeps growing lies on a cycle of words that pays `s1` more
+  each time round, and gets +∞. A machine without penalties has corrections 0 or +∞: 0 where every
+  word allowed from `s2` is allowed from `s1`.
+- **Over words of at most `L` letters** the corrections are smaller: near the end of a horizon a
+  path has few letters left to read. The tables are kept for `L = 0 .. max_length`.
+- **`CorrectedFiniteStateDominanceFunction`** tests `p1 + correction(s1, s2) <= p2`, per node over
+  the letters a path from the node may still read when given. Under `make_total_cost_graph`, where
+  the penalties are compared through the total cost, it accepts a pair only when its correction is
+  0: `s1` never pays more, whatever follows. Its fast check accepts every pair, so it is not for the
+  bucket axis of `LabelBuckets`.
+
+`add_finite_state_resource` and the builders' shortcuts register it with a `FiniteStateOptions`:
+`{.corrected_dominance = true}`, and `.letters_left`, the most letters a path from each node may
+still read (a word counting as its length; nodes not listed may read any number).
+
+<!-- docs-check: given auto rota = make_total_cost_graph<RealResource, FiniteStateResource>(); -->
+```cpp
+// Runs of 2 to 3 days, soft; on a 4-day horizon whose day d is node d + 1, a path from node n
+// still reads 5 - n letters (the days left and the arc into the sink).
+add_bounded_runs_resource(*rota,
+                         {.lower = 2,
+                          .below = LinearPenalty<int>::make(5.0),
+                          .upper = 3,
+                          .above = LinearPenalty<int>::make(10.0)},
+                         {},
+                         {.corrected_dominance = true,
+                          .letters_left = {{0, 5}, {1, 4}, {2, 3}, {3, 2}, {4, 1}}});
+```
+
+The corrections are sound over every word; a graph may allow fewer, so a model that knows its graph
+may find smaller ones.
 
 ---
 
