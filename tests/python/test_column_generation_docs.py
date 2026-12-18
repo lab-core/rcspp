@@ -14,10 +14,17 @@ names the page does not define and is not run. The block marked
 import contextlib
 import importlib.util
 import io
+import os
 import re
+import sys
 from pathlib import Path
 
 import pytest
+
+# rcspp from the source tree, which the page's blocks import.
+sys.path.insert(
+    0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "python", "src")
+)
 
 PAGE = Path(__file__).resolve().parents[2] / "docs" / "advanced" / "column-generation.md"
 SECTION = "## The column generation package"
