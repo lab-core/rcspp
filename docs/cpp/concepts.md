@@ -311,7 +311,9 @@ add_penalized_range_resource<Load>(*graph, {.max = Q});             // a hard ca
   loses feasible paths under a minimum (a smaller value is the one less able to reach it). Such a
   model is **forward only**: a backward label cannot check a floor, and the model checks refuse
   it. The graph preprocessing leaves minimums out (`is_feasible_for_reduction`), so it keeps the
-  paths that meet them.
+  paths that meet them. From Python, which has no penalised types,
+  `presets.add_range_resource(rg, "int", maximum, minimum=3, min_at=sinks)` registers the same
+  functions on an `"int"` or `"real"` slot.
 
 ## Finite-state resources
 

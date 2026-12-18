@@ -162,18 +162,25 @@ class MinMaxFeasibilityFunction(_GenericFunctionDescriptor):
     """Feasibility function that enforces a [min, max] bound on a resource value.
 
     A label is feasible when its resource value lies within the closed interval
-    ``[min_value, max_value]``. Applicable to numerical resource types only.
+    ``[min_value, max_value]``, or within its node's own pair when *min_max_by_node* gives
+    one. Applicable to numerical resource types only.
+
+    A minimum above 0 at some node makes the model forward only: a backward label cannot check
+    a floor, so a backward or bidirectional solve refuses it.
     """
 
-    def __init__(self, min_value, max_value):
+    def __init__(self, min_value, max_value, min_max_by_node: Mapping[int, tuple] | None = None):
         """Initialize the feasibility bounds.
 
         Args:
             min_value: Lower bound (inclusive) on the resource value.
             max_value: Upper bound (inclusive) on the resource value.
+            min_max_by_node: ``{node_id: (min, max)}``, the bounds at those nodes in place of
+                the two above.
         """
         self.min_value = min_value
         self.max_value = max_value
+        self.min_max_by_node = dict(min_max_by_node or {})
 
     def create(self, resource_type: str):
         """Instantiate a MinMaxFeasibilityFunction for *resource_type*.
@@ -185,7 +192,51 @@ class MinMaxFeasibilityFunction(_GenericFunctionDescriptor):
         Returns:
             A typed C++ MinMaxFeasibilityFunction instance.
         """
-        return _get_fn("MinMaxFeasibilityFunction", resource_type)(self.min_value, self.max_value)
+        return _get_fn("MinMaxFeasibilityFunction", resource_type)(
+            self.min_value, self.max_value, self.min_max_by_node
+        )
+
+
+class MinMaxDominanceFunction(_GenericFunctionDescriptor):
+    """Dominance for a value that must reach a minimum: a smaller value dominates, unless it may
+    still have to reach a minimum the other value has reached.
+
+    ``lhs`` dominates ``rhs`` when ``lhs <= rhs``, and ``lhs`` is at least the largest minimum
+    of the bounds (at any node: a label does not know which nodes it can still reach) or the
+    two values are equal. Without the second condition, :class:`ValueDominanceFunction` may drop
+    the only label that can still reach a minimum. With no minimum above 0, it is
+    :class:`ValueDominanceFunction`.
+
+    Pass the bounds given to :class:`MinMaxFeasibilityFunction`. Sound for loads of at least 0.
+    Applicable to numerical resource types only.
+    """
+
+    def __init__(self, min_value, max_value, min_max_by_node: Mapping[int, tuple] | None = None):
+        """Initialize from the feasibility bounds.
+
+        Args:
+            min_value: The minimum at nodes without their own.
+            max_value: The maximum at nodes without their own (not read).
+            min_max_by_node: ``{node_id: (min, max)}``, as given to
+                :class:`MinMaxFeasibilityFunction`.
+        """
+        self.min_value = min_value
+        self.max_value = max_value
+        self.min_max_by_node = dict(min_max_by_node or {})
+
+    def create(self, resource_type: str):
+        """Instantiate a MinMaxDominanceFunction for *resource_type*.
+
+        Args:
+            resource_type: Numerical resource type string (e.g. ``"real"``,
+                ``"int"``).
+
+        Returns:
+            A typed C++ MinMaxDominanceFunction instance.
+        """
+        return _get_fn("MinMaxDominanceFunction", resource_type)(
+            self.min_value, self.max_value, self.min_max_by_node
+        )
 
 
 class TimeWindowExtensionFunction(_GenericFunctionDescriptor):
@@ -504,6 +555,7 @@ _overridden = {
     "TrivialFeasibilityFunction",
     "TrivialCostFunction",
     "MinMaxFeasibilityFunction",
+    "MinMaxDominanceFunction",
     "TimeWindowExtensionFunction",
     "TimeWindowFeasibilityFunction",
     "CapacityExtensionFunction",

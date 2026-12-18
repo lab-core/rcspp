@@ -41,6 +41,8 @@ __all__: list[str] = [
     "IntersectionFeasibilityFunction_bitset",
     "IntersectionFeasibilityFunction_int_set",
     "IntersectionFeasibilityFunction_real_set",
+    "MinMaxDominanceFunction_int",
+    "MinMaxDominanceFunction_real",
     "MinMaxFeasibilityFunction_int",
     "MinMaxFeasibilityFunction_real",
     "NgPathExtensionFunction_bitset",
@@ -155,6 +157,27 @@ class MinMaxFeasibilityFunction_real(FeasibilityFunction_real):
         self,
         min_value: typing.SupportsFloat | typing.SupportsIndex,
         max_value: typing.SupportsFloat | typing.SupportsIndex,
+        min_max_by_node: collections.abc.Mapping[
+            typing.SupportsInt | typing.SupportsIndex,
+            tuple[
+                typing.SupportsFloat | typing.SupportsIndex,
+                typing.SupportsFloat | typing.SupportsIndex,
+            ],
+        ] = {},
+    ) -> None: ...
+
+class MinMaxDominanceFunction_real(DominanceFunction_real):
+    def __init__(
+        self,
+        min_value: typing.SupportsFloat | typing.SupportsIndex,
+        max_value: typing.SupportsFloat | typing.SupportsIndex,
+        min_max_by_node: collections.abc.Mapping[
+            typing.SupportsInt | typing.SupportsIndex,
+            tuple[
+                typing.SupportsFloat | typing.SupportsIndex,
+                typing.SupportsFloat | typing.SupportsIndex,
+            ],
+        ] = {},
     ) -> None: ...
 
 class TrivialFeasibilityFunction_real(FeasibilityFunction_real):
@@ -191,6 +214,25 @@ class MinMaxFeasibilityFunction_int(FeasibilityFunction_int):
         self,
         min_value: typing.SupportsInt | typing.SupportsIndex,
         max_value: typing.SupportsInt | typing.SupportsIndex,
+        min_max_by_node: collections.abc.Mapping[
+            typing.SupportsInt | typing.SupportsIndex,
+            tuple[
+                typing.SupportsInt | typing.SupportsIndex, typing.SupportsInt | typing.SupportsIndex
+            ],
+        ] = {},
+    ) -> None: ...
+
+class MinMaxDominanceFunction_int(DominanceFunction_int):
+    def __init__(
+        self,
+        min_value: typing.SupportsInt | typing.SupportsIndex,
+        max_value: typing.SupportsInt | typing.SupportsIndex,
+        min_max_by_node: collections.abc.Mapping[
+            typing.SupportsInt | typing.SupportsIndex,
+            tuple[
+                typing.SupportsInt | typing.SupportsIndex, typing.SupportsInt | typing.SupportsIndex
+            ],
+        ] = {},
     ) -> None: ...
 
 class TrivialFeasibilityFunction_int(FeasibilityFunction_int):

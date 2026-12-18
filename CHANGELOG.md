@@ -331,6 +331,12 @@ New features are summarised, with a pointer to where they are documented.
 
 ### Added
 
+- **The hard range from Python.** `presets.add_range_resource(rg, "int", maximum, minimum,
+  min_at)`: a total of at most `maximum` at every node and at least `minimum` at the nodes of
+  `min_at` (the sinks), on an `"int"` or `"real"` slot; with a minimum of 0, it is
+  `add_capacity_resource`. A minimum above 0 makes the model forward only. Its pieces are bound
+  too: `MinMaxDominanceFunction`, and per-node bounds (`min_max_by_node`) on
+  `MinMaxFeasibilityFunction`. See the presets section of `docs/advanced/algorithms.md`.
 - **Dominance between different states of a finite-state machine.** `FiniteStateCorrections`
   (`make_finite_state_corrections`) computes, for each pair of states, the most a label in one may
   still pay more than a label in the other on any word that follows (+∞ when it cannot follow it),
