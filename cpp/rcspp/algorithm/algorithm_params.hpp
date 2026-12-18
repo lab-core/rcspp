@@ -9,6 +9,7 @@
 #include <functional>
 #include <limits>
 #include <set>
+#include <stdexcept>
 #include <utility>
 
 #include "rcspp/algorithm/labelling/parts/admission/admission.hpp"
@@ -58,6 +59,20 @@ struct AlgorithmBaseParams {
                     "max_solutions to a lower value.\n");
             }
             check_admission();
+        }
+
+        /// @brief Throws unless @c max_iterations is finite. Called at the start of each solve by
+        ///        the searches that would otherwise have no end: the tabu searches, which count
+        ///        episodes with it, and @c DiversificationSearch, which counts inner solves.
+        ///
+        /// @throws std::invalid_argument when @c max_iterations is @ref kNoLimit or more.
+        void require_finite_max_iterations() const {
+            if (max_iterations >= kNoLimit) {
+                throw std::invalid_argument(
+                    "max_iterations must be set to a finite value for the tabu searches and "
+                    "Diversification: it is the number of episodes (or inner solves) they run, and "
+                    "it has no limit by default");
+            }
         }
 
         /// @brief True if these params alone may keep a solve from being a proof: a limit on the
@@ -179,8 +194,11 @@ struct AlgorithmBaseParams {
         ///   solve may make up to `max_phases × max_iterations`. A bidirectional search counts
         ///   the iterations of both sides together.
         /// - the tabu searches: one episode (one dive to a path; `ImprovingTabu`'s first dive is
-        ///   not counted); the labels a dive takes are not counted. Must be finite.
-        /// - `DiversificationSearch`: one solve of the inner algorithm. Must be finite.
+        ///   not counted); the labels a dive takes are not counted.
+        /// - `DiversificationSearch`: one solve of the inner algorithm.
+        ///
+        /// The tabu searches and `DiversificationSearch` need a finite value: with no limit, their
+        /// solve throws `std::invalid_argument` when it starts.
         ///
         /// A solve it stops with labels still waiting ends @c AlgorithmStatus::Truncated.
         size_t max_iterations = kNoLimit;

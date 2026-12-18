@@ -15,6 +15,7 @@
 #include <map>
 #include <memory>
 #include <set>
+#include <stdexcept>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -244,15 +245,11 @@ TEST(GreedyAlgorithmTest, RecordsASinkReachedByBacktracking) {
 // strategy::Tabu tests
 // ============================================================================
 
-/// @brief strategy::Tabu with default params (max_iterations=kNoLimit)
-///        returns immediately with empty result and logs an error.
-TEST(TabuSearchAlgorithmTest, DefaultParamsReturnsEmpty) {
+/// @brief strategy::Tabu refuses the default params, whose max_iterations has no limit.
+TEST(TabuSearchAlgorithmTest, DefaultMaxIterationsThrows) {
     auto g = make_linear_graph();
-    // Default AlgorithmBaseParams has max_iterations = kNoLimit, for which
-    // parts::TabuEpisodes refuses to run.
-    const auto result = g->solve<strategy::Tabu>(AlgorithmBaseParams{});
-    EXPECT_TRUE(result.solutions.empty())
-        << "TabuSearch with kNoLimit iterations must return empty";
+    EXPECT_THROW(static_cast<void>(g->solve<strategy::Tabu>(AlgorithmBaseParams{})),
+                 std::invalid_argument);
 }
 
 /// @brief strategy::Tabu with finite max_iterations finds the path.
@@ -358,11 +355,11 @@ TEST(TabuSearchAlgorithmTest, ForbiddenTabuExcludesArcs) {
 // strategy::ImprovingTabu tests
 // ============================================================================
 
-/// @brief strategy::ImprovingTabu with kNoLimit max_iterations returns empty.
-TEST(ImprovingTabuSearchTest, DefaultMaxIterationsReturnsEmpty) {
+/// @brief strategy::ImprovingTabu refuses the default params, whose max_iterations has no limit.
+TEST(ImprovingTabuSearchTest, DefaultMaxIterationsThrows) {
     auto g = make_linear_graph();
-    const auto result = g->solve<strategy::ImprovingTabu>(AlgorithmBaseParams{});
-    EXPECT_TRUE(result.solutions.empty());
+    EXPECT_THROW(static_cast<void>(g->solve<strategy::ImprovingTabu>(AlgorithmBaseParams{})),
+                 std::invalid_argument);
 }
 
 /// @brief ImprovingTabu finds the single path on a linear graph.
@@ -469,11 +466,17 @@ TEST(TabuStatusTest, TabuWithZeroIterationsRunsNoEpisode) {
 // DiversificationSearch tests
 // ============================================================================
 
-/// @brief DiversificationSearch with kNoLimit max_iterations returns empty.
-TEST(DiversificationSearchTest, DefaultMaxIterationsReturnsEmpty) {
+/// @brief DiversificationSearch refuses the default params, whose max_iterations has no limit,
+///        even when a time limit would end the solve before its first inner solve.
+TEST(DiversificationSearchTest, DefaultMaxIterationsThrows) {
     auto g = make_linear_graph();
-    const auto result = g->solve<strategy::Diversification<>>(AlgorithmBaseParams{});
-    EXPECT_TRUE(result.solutions.empty());
+    AlgorithmBaseParams params;
+    EXPECT_THROW(static_cast<void>(g->solve<strategy::Diversification<>>(params)),
+                 std::invalid_argument);
+
+    params.timeout_s = 0.0;
+    EXPECT_THROW(static_cast<void>(g->solve<strategy::Diversification<>>(params)),
+                 std::invalid_argument);
 }
 
 /// @brief DiversificationSearch finds the single path on a linear graph.

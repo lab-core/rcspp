@@ -632,7 +632,8 @@ did): the episode that makes an arc tabu also ages the list, so a tenure of 1 ma
 dive releases a child reached along a tabu arc, unless every child is (aspiration by default): it
 can always go on. The graph is
 not edited: the tabu arcs are the soft arcs of the search's mask. `max_iterations` counts
-episodes, and must be finite. An episode that runs out of paths while no arc is tabu has proved
+episodes, and must be finite: with no limit, the default, the solve raises `ValueError`
+(`std::invalid_argument` in C++). An episode that runs out of paths while no arc is tabu has proved
 that no path exists below the upper bound, and ends the solve; any other result is not a proof
 (`result.proven` is false).
 
@@ -702,7 +703,8 @@ pool of diverse solutions. After each solve, the arcs of the path found are left
 `tabu_tenure` − 1 solves, plus an adaptive extra, so that each solve looks for a different path.
 The arcs are left out through the inner algorithm's arc mask: the graph is not copied or edited,
 so arc ids, and the order in which a node's arcs are tried, stay the graph's. `max_iterations`
-counts the inner solves, and must be finite.
+counts the inner solves, and must be finite: with no limit, the default, the solve throws
+`std::invalid_argument`.
 
 The inner strategy can be any strategy that searches forward: `Diversification<strategy::AStar>`,
 `<strategy::DominanceDive>` or `<strategy::Tabu>`, for example. Each inner solve keeps one path,

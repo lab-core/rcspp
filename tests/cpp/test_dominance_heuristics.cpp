@@ -13,6 +13,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -238,6 +239,18 @@ TEST(DominanceTabuTest, ReadsTheKBestRule) {
                                                  exact->get_number_of_extended_labels();
     }
     EXPECT_TRUE(fewer_somewhere) << "KBest never changed the work: the rule was not read";
+}
+
+/// @brief The tabu searches with dominance refuse the default params, whose max_iterations has no
+///        limit, as Tabu and ImprovingTabu do.
+TEST(DominanceTabuTest, DefaultMaxIterationsThrows) {
+    namespace dh = dominance_heuristics_test;
+    auto g = dh::make_dominated_second_path_graph();
+    const AlgorithmBaseParams params;
+    EXPECT_THROW(static_cast<void>(g->solve<strategy::DominanceTabu>(params)),
+                 std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(g->solve<strategy::DominanceImprovingTabu>(params)),
+                 std::invalid_argument);
 }
 
 /// @brief Dominance does not carry over from one episode to the next. The first episode finds the

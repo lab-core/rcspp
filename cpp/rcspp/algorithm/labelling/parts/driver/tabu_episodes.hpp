@@ -10,7 +10,6 @@
 #include "rcspp/algorithm/algorithm_params.hpp"
 #include "rcspp/algorithm/arc_mask.hpp"
 #include "rcspp/algorithm/labelling/parts/driver/driver.hpp"
-#include "rcspp/algorithm/limits.hpp"
 #include "rcspp/algorithm/proof_record.hpp"
 #include "rcspp/algorithm/tabu/tabu_arcs.hpp"
 
@@ -81,15 +80,13 @@ class TabuEpisodes {
         ///        each run ending at its first path.
         ///
         /// @param search The driven search.
-        /// @return Whether to run: false when @c max_iterations is 0, or not finite (logged).
+        /// @return Whether to run: false when @c max_iterations is 0.
+        /// @throws std::invalid_argument when @c max_iterations is not finite.
         template <typename SearchType>
         bool begin(SearchType& search) {
+            params_->require_finite_max_iterations();
             tabu_detail::begin(tabu_, search);
             search.end_runs_at_end_node();
-            if (params_->max_iterations >= kNoLimit) {
-                LOG_ERROR("max_iterations must be set to a finite value for strategy::Tabu.\n");
-                return false;
-            }
             return params_->max_iterations > 0;
         }
 

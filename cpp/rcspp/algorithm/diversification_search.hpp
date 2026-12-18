@@ -14,7 +14,6 @@
 #include "rcspp/algorithm/algorithm.hpp"
 #include "rcspp/algorithm/algorithm_params.hpp"
 #include "rcspp/algorithm/arc_mask.hpp"
-#include "rcspp/algorithm/limits.hpp"
 #include "rcspp/algorithm/make_algorithm.hpp"
 #include "rcspp/algorithm/proof_record.hpp"
 #include "rcspp/algorithm/tabu/tabu_arcs.hpp"
@@ -99,7 +98,10 @@ class DiversificationSearch : public Algorithm<ResourceType, LabelContainerType>
     protected:
         /// @brief Starts the solve: builds the inner algorithm for the graph's size, and starts
         ///        its arc mask as a copy of the mask this algorithm was given (all open if none).
+        ///
+        /// @throws std::invalid_argument when @c max_iterations is not finite.
         void initialize(const Graph<ResourceType>* graph, double cost_upper_bound) override {
+            this->params_.require_finite_max_iterations();
             Algorithm<ResourceType, LabelContainerType>::initialize(graph, cost_upper_bound);
             build_inner(inner_iteration_budget(graph->get_number_of_nodes()));
             tabu_.begin(*graph, this->get_arc_mask());
@@ -131,15 +133,6 @@ class DiversificationSearch : public Algorithm<ResourceType, LabelContainerType>
         /// @brief Solves the inner algorithm again and again, up to max_iterations times or until
         ///        max_solutions paths are found, or until it finds none.
         void main_loop() override {
-            // check stopping criteria
-            if (this->params_.max_iterations >= kNoLimit) {
-                LOG_ERROR(
-                    "max_iterations needs to be set to a finite value for DiversificationSearch in "
-                    "order to "
-                    "stop.\n");
-                return;
-            }
-
             size_t i = 0;
             while (!this->should_end_loop(i)) {
                 ++i;

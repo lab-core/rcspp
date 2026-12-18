@@ -236,6 +236,12 @@ New features are summarised, with a pointer to where they are documented.
   `DominanceAlgorithm`'s write-only counters
   (`nb_infeasible_labels_`, `nb_update_non_dom_iter_`, `nb_extend_iter_`, `total_extend_time_`,
   `total_update_non_dom_time_`).
+- **The tabu searches and Diversification refuse a solve with no `max_iterations`.** It is their
+  number of episodes (or inner solves), and has no limit by default. Such a solve now throws
+  `std::invalid_argument` (`ValueError` in Python) when it starts; it logged an error and returned
+  no path, with status `Truncated`. This holds for `Tabu`, `ImprovingTabu`, `DominanceTabu`,
+  `DominanceImprovingTabu` and `Diversification`, even with a time limit. `max_iterations = 0` is
+  still accepted.
 
 ### Added
 
