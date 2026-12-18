@@ -116,11 +116,11 @@ class LabellingAlgorithm : public Algorithm<ResourceType, LabelContainerType> {
         }
 
         void initialize_labels() override {
-            // Give every label back to the pool. At the start of a solve the pool is already
-            // empty (Algorithm::initialize clears it), so this releases nothing. It matters when
-            // a driver starts another run (Driven::reseed): every label of the previous run goes
-            // back to the pool, including those the pool holds until the labels extended from
-            // them are released (pending_release).
+            // Give every label back to the pool. At the start of a solve this changes nothing:
+            // Algorithm::initialize has already made every pooled label reusable, or destroyed
+            // them all. It matters when a driver starts another run (Driven::reseed): every label
+            // of the previous run goes back to the pool, including those the pool holds until the
+            // labels extended from them are released (pending_release).
             this->label_pool_.release_all_labels();
             search_.create_start_labels(*this->graph_, &this->label_pool_);
         }
