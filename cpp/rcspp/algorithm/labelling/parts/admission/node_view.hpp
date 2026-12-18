@@ -60,8 +60,16 @@ class NodeView {
         /// @return Whether a label was removed.
         bool evict_costliest_above(double cost) { return container_->remove_costliest_above(cost); }
 
-        /// @brief The labels stored at the node.
-        [[nodiscard]] size_t size() const { return container_->get_labels().size(); }
+        /// @brief The number of labels stored at the node: the container's @c size() if it
+        ///        declares one (a @c LabelList in cost order counts them without building its
+        ///        list), the size of its labels otherwise.
+        [[nodiscard]] size_t size() const {
+            if constexpr (requires { container_->size(); }) {
+                return container_->size();
+            } else {
+                return container_->get_labels().size();
+            }
+        }
 
     private:
         ContainerType* container_;

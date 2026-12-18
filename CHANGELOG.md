@@ -328,6 +328,38 @@ New features are summarised, with a pointer to where they are documented.
 
 ### Added
 
+- **`LabelList` in cost order, and a cost order a dominance function can declare.** A
+  composition dominance function may declare `cost_order_tolerance()` (and
+  `back_cost_order_tolerance()` for backward labels): an `eps >= 0` such that a dominance implies
+  `a.get_cost() <= b.get_cost() + eps`; both return `std::nullopt` by default, a promise of
+  nothing. `LabelList` takes the order it keeps its labels in (`LabelOrder`, default `Storing`, as
+  before): `LabelList<R>(LabelOrder::Cost)` keeps each node's labels in a vector sorted by cost,
+  labels of equal cost in the order they were stored, and with a declaration tests a label only
+  against the stored labels its cost allows: those costing at most its cost + `eps` can dominate
+  it, those costing at least its cost − `eps` can be dominated; it looks for a dominating label
+  from the costliest of the first down, since a dominating label usually costs about as much as the
+  label it dominates. Without one it tests every stored label, as in storing order, in another
+  order. A search takes it as its params' container
+  (`AlgorithmParams<LabelList<R>>(LabelList<R>(LabelOrder::Cost))`), so the algorithm's type does
+  not change; `copy()` and `with_direction()` keep the order. With a true declaration every node
+  keeps the labels it keeps in storing order, and the searches extend the same labels. In cost
+  order a label is stored at no list position (`add_label` returns none; it is erased by the
+  label, `erase_label(const parts::StoredLabel&)`, which `LabelList` now declares, erasing at the
+  position in storing order); `get_labels()` builds the list from the vector, cheapest first, when
+  the labels changed since it last did, reusing its nodes, so an iterator into it may point at
+  another label after the container changes. `size()` counts the labels without building it, and
+  `NodeView::size()` calls a container's `size()` when it declares one. The bidirectional join
+  reads a container whose `orders_by_cost()` is true without sorting it.
+  The join now sorts the other containers' labels stably, so labels of equal cost are paired in
+  their container's order (it was unspecified): a `LabelList` may return another of several
+  equal-cost joined paths than before. A wrong declaration makes an exact search slower, never
+  wrong (under a cap on the labels kept or extended, it may change which are kept); built with
+  `RCSPP_VERIFY_COST_ORDER` (`rcspp::kVerifyCostOrder`; on in the Debug builds of the test suite),
+  the container also tests the pairs it skips and throws on one that is a dominance. A negative
+  tolerance is refused. `KeepAtNodes::labels_at` returns what the container's `get_labels()`
+  returns. The masked and direction-aware dominance of the containers is
+  shared in `rcspp/label/label_dominance.hpp`. See "Label lists in cost order" in
+  `docs/advanced/algorithms.md`.
 - **How the labelling algorithms are built** (`docs/advanced/algorithms.md`) covers the heuristics,
   drivers, arc masks, the admission rules, the threshold prune and the proof record, with every
   strategy as an assembly of parts; `AGENT.md`'s file map lists the kernel's files.
