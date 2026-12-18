@@ -184,6 +184,12 @@ A `GraphPricer` takes two more arguments, for which you build it and pass it to 
 resources, 0 by default), and `preprocess`, whether each search first reduces the graph (`True` by
 default).
 
+Each algorithm stage keeps one solver for the pricer's life, built with the pricer (see "One solver
+per pricing problem" below): a call reuses the labels of the calls before it instead of allocating
+them again. A stage's params are read once, when the pricer is built. Between calls, a stage holds
+the labels of its largest search; `params.max_retained_labels` bounds them (0 releases them after
+every call).
+
 ### What a run proves and returns
 
 A run ends with one of these statuses (`ColumnGenerationStatus`):
@@ -446,7 +452,8 @@ while True:
 
 `rg.solve()` builds a new algorithm at every call, and with it every label of the search. A
 pricing problem is solved again at every iteration, so keep one solver for it instead: each of its
-solves reuses the labels of the solves before it rather than allocating new ones.
+solves reuses the labels of the solves before it rather than allocating new ones. A `GraphPricer`
+does so for each of its algorithm stages; this is for a loop of your own.
 
 ```python
 pricing = rg.solver("pulling")  # once, before the loop

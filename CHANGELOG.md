@@ -538,7 +538,9 @@ New features are summarised, with a pointer to where they are documented.
     result does (`SolveResult.proven`), which a heuristic does only when it tried every path.
     A pricer written in Python subclasses `Pricer`, gets the duals read-only, returns a
     `ColumnArrays` and decides its own proof. A pricer's convexity row (a fleet size, say)
-    gets a 1 in each of its columns, and its dual is the pricer's threshold.
+    gets a 1 in each of its columns, and its dual is the pricer's threshold. Each algorithm
+    stage of a `GraphPricer` keeps one `Solver`, so a call reuses the labels of the calls
+    before it (`params.max_retained_labels` bounds them).
   - **The run** ends `Optimal` only when every pricer proved that no improving column exists;
     otherwise `NotProven`, or on a limit (`timeout_s`, `max_iterations`), an infeasible or
     unbounded master, or `on_iteration` returning `True` (`Stopped`, unless that iteration
