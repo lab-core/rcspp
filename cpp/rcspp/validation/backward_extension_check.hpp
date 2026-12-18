@@ -132,14 +132,16 @@ class BackwardExtensionCheck final : public ModelCheck<ResourceType> {
             // A backward label's cost must be the forward cost of its part of the path: the join
             // adds it to a forward label's cost, a backward label reaching a source is a complete
             // path at that cost, and the cost-bound prune counts it as part of the path's cost.
-            // This holds only for an additive cost.
-            if (!node->resource->is_cost_additive()) {
+            // This holds for an additive cost, and for a cost whose halves each pay what they
+            // complete and the join the rest (CostKind::Joined, CostFunction::join_cost).
+            if (!node->resource->is_cost_joinable()) {
                 problems->emplace_back(
                     "the model's cost function is not additive: the join adds the two halves' "
                     "costs, which is exact only when every component the cost reads has a "
-                    "zero cost (TrivialCostFunction) or a value cost (ValueCostFunction) under an "
-                    "accumulating extension that does not clamp; a threshold's backward value is a "
-                    "bound, not a cost, and a clamped sum (a floor) is not a sum");
+                    "zero cost (TrivialCostFunction), a value cost (ValueCostFunction) under an "
+                    "accumulating extension that does not clamp, or a cost the join completes "
+                    "(CostKind::Joined); a threshold's backward value is a bound, not a cost, and "
+                    "a clamped sum (a floor) is not a sum");
             } else {
                 // Declared additive is not enough: check it by running the extension both ways.
                 check_reversal(graph, problems);
@@ -157,12 +159,18 @@ class BackwardExtensionCheck final : public ModelCheck<ResourceType> {
         /// and the prunes read a backward label's cost as its suffix's. So for each pair of arcs
         /// `a`, `b` (@c arc_pair_probe::for_each_arc_pair), the backward start extended back
         /// along `b` then `a` must cost what the forward start extended along `a` then `b` costs
-        /// (@c arc_pair_probe::is_close). An addition passes; a maximum (a bottleneck) passes too,
-        /// as it reads the same in either order; a floor or a ceiling on an addition does not,
-        /// though it may declare @c DirectionalResourceKind::Accumulate. A clamp the extension
-        /// declares (@c ExtensionFunction::is_clamped) never reaches this check: the model is
-        /// refused before it, as its cost is not additive. The check reads the composed cost, the
-        /// quantity the search compares. The model's own arcs are a sample, not a proof.
+        /// (@c arc_pair_probe::is_close). For a cost the join completes (@c CostKind::Joined), the
+        /// backward label is first joined with the forward start, as at a source
+        /// (@c detail::SourceJoin), and only feasible pairs whose `b` enters a sink and `a` does
+        /// not are compared: a backward label starts at a sink, a forward cost elsewhere may still
+        /// miss what a sink charges, the forward search never leaves a sink, and a path it refuses
+        /// has no cost to match. An addition passes;
+        /// a maximum (a bottleneck) passes too, as it reads the same in either order; a floor or a
+        /// ceiling on an addition does not, though it may declare
+        /// @c DirectionalResourceKind::Accumulate. A clamp the extension declares
+        /// (@c ExtensionFunction::is_clamped) never reaches this check: the model is refused before
+        /// it, as its cost is not additive. The check reads the composed cost, the quantity the
+        /// search compares. The model's own arcs are a sample, not a proof.
         ///
         /// A composition that cannot extend backward is reported elsewhere; this check then skips.
         ///
@@ -181,6 +189,7 @@ class BackwardExtensionCheck final : public ModelCheck<ResourceType> {
             Resource<ResourceType> back_first(*node->resource);
             Resource<ResourceType> back_second(*node->resource);
             const auto removed = threshold_probe::index_removed_arcs(graph);
+            const bool joined = !node->resource->is_cost_additive();
             try {
                 arc_pair_probe::for_each_arc_pair(
                     graph,
@@ -190,6 +199,12 @@ class BackwardExtensionCheck final : public ModelCheck<ResourceType> {
                             first_arc.destination->resource == nullptr ||
                             second_arc.origin->resource == nullptr ||
                             second_arc.destination->resource == nullptr) {
+                            return true;
+                        }
+                        // A joined cost is read on paths into a sink, which the forward search
+                        // never leaves: an arc paired with itself would pass one twice.
+                        if (joined &&
+                            (!second_arc.destination->sink || first_arc.destination->sink)) {
                             return true;
                         }
                         // Forward: from the start value along the first arc, then the second.
@@ -207,8 +222,18 @@ class BackwardExtensionCheck final : public ModelCheck<ResourceType> {
                         back_second.reset(*first_arc.origin->resource);
                         first_arc.extender->extend_back(back_first, &back_second);
 
+                        // A cost the join completes is compared on feasible paths only: a path the
+                        // forward search refuses has no cost to match (a dead machine owes
+                        // infinity from the start).
+                        if (joined && (!first.is_feasible() || !second.is_feasible())) {
+                            return true;
+                        }
                         const double forward_cost = second.get_cost();
-                        const double backward_cost = back_second.get_cost();
+                        double backward_cost = back_second.get_cost();
+                        if (joined) {
+                            // Joined with the forward start, as at a source.
+                            backward_cost += start.get_cost() + start.join_cost(back_second);
+                        }
                         if (arc_pair_probe::is_close(backward_cost, forward_cost)) {
                             return true;
                         }

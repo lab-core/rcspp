@@ -331,6 +331,48 @@ New features are summarised, with a pointer to where they are documented.
 
 ### Added
 
+- **A cost the join completes.** A cost function may declare `CostKind::Joined` and override
+  `CostFunction::join_cost(forward, backward)`: each half of a path pays what it completes on its
+  own, and the join what the pair owes on top (at least 0). Backward and bidirectional solves accept
+  such a cost: the bidirectional join adds the pair's join cost (still pruning on the two halves,
+  a lower bound), and a backward label at a source is priced joined with the source's forward start
+  label, where it is recorded, where it lowers the incumbent, and in a driven run. The completion
+  bound does not accept it (`prune_by_threshold` refuses the model; `prune_by_incumbent` compares
+  the cost alone). `CompositionCostFunction` sums its components' join costs and
+  `ComponentCostFunction` passes on its one component's, so the join adds only what the graph's cost
+  counts; a composition cost function of your own adds nothing at the join and refuses such a
+  component unless it overrides `is_joinable` and `join_cost`. Models whose cost is additive are
+  solved as before. See "A cost the join completes" in `docs/cpp/concepts.md`.
+- **Soft ranges read backward.** A rule that charges a total once for its largest excess
+  (`Charge::Worst`), with the same upper bound and upper side at every node and at most one
+  minimum, charged (`PenaltyBounds::reads_backward`, as `add_penalized_range_resource` makes with a
+  soft side), is now accepted by backward and bidirectional searches: `PenaltyExtensionFunction`
+  declares `DirectionalResourceKind::Accumulate` for it and, going backward, pays the growth of
+  the suffix's own excess; the new `JoinedPenaltyCostFunction` (`CostKind::Joined`) charges at the
+  join what the two totals owe together, the minimum's shortfall among it; the feasibility
+  function's window is `PenaltyBounds::join_bounds()`. The minimum must apply at every sink and
+  nowhere else. Other soft rules stay forward only. See "Soft and hard bounds" in
+  `docs/cpp/concepts.md`.
+- **`JoinCheck` probes a joined cost.** For a cost the join completes, a bidirectional solve's
+  model checks compare, on the model's pairs of arcs into a sink, the forward cost of the path with
+  its two halves joined where they meet ("the join does not cost what the forward search does"),
+  which tells a soft minimum missing at a sink. `BackwardExtensionCheck`'s reversal probe no
+  longer pairs an arc into a sink with itself for such a cost (a path through a sink, which no
+  search builds, charged the sink twice).
+- **Finite-state machines with penalties read backward.** Given the graph's sources
+  (`FiniteStateOptions::sources`), a soft machine is now accepted by backward and bidirectional
+  searches, as a hard one: `FiniteStateReversal` holds, for a backward label, what the rest of its
+  path still owes from each forward state (the sets of states of a hard machine are the vectors of
+  0 and infinity); the backward label pays the least of it as it goes
+  (`FiniteStateReversal::move_back`), and the join what the forward state owes beyond it, through
+  the new `FiniteStateCostFunction` (`CostKind::Joined`), which `add_finite_state_resource`
+  registers for a soft machine given sources. A machine on which two states read arbitrarily long
+  words at costs that drift apart has infinitely many backward states, and is refused
+  (`std::length_error`); the builders' machines are not. `FiniteStateReversal` no longer refuses a
+  machine with penalties, and the shortcut no longer refuses sources for one.
+  `make_period_count`'s `end` now starts the count over: a word read after `end` counts afresh
+  (paths that read `end` on their last arc only, as documented, cost what they did). Keeping the
+  count gave its soft minimum infinitely many backward states.
 - **Hard finite-state machines read backward.** A machine without penalties given the graph's
   sources (`FiniteStateOptions::sources`, on `add_finite_state_resource` and the builders'
   shortcuts) is accepted by backward and bidirectional searches: a backward label holds the set of

@@ -17,6 +17,7 @@
 #include "rcspp/algorithm/labelling/half_way.hpp"
 #include "rcspp/algorithm/labelling/parts/admission/admission.hpp"
 #include "rcspp/algorithm/solution.hpp"
+#include "rcspp/algorithm/source_join.hpp"
 #include "rcspp/graph/graph.hpp"
 #include "rcspp/label/label_pool.hpp"
 
@@ -80,6 +81,9 @@ struct SearchContext {
         /// A bidirectional side: the half-way point, past which a label is kept unextended
         /// (@ref HalfWay). Null for a single-direction search.
         const HalfWay<ResourceType>* half_way = nullptr;
+        /// The cost of the path a backward label at a source holds (@ref SourceJoin): read by
+        /// the take rule of a backward search, when such a label lowers the incumbent.
+        const SourceJoin<ResourceType>* source_join = nullptr;
         /// True if each run stops at the first path it finds. Set by a driver
         /// (@c Driven::end_runs_at_end_node). The take rule then records an end-node label as
         /// soon as it is taken, whatever the retention, and @ref should_end_run ends the run.

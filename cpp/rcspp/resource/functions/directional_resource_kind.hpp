@@ -22,8 +22,9 @@ enum class DirectionalResourceKind {
     ArcValue,      ///< a set filled from the arc's value, the same in both directions
     ArcEndpoints,  ///< a set filled from the arc's endpoints; backward swaps origin and destination
     Automaton,     ///< a state moved by a table (a finite-state machine); backward holds what the
-                   ///< rest of the path allows, by the extension's own backward table, and the
-                   ///< join is the feasibility function's own test (JoinRule::Custom)
+                   ///< rest of the path allows, by the extension's own backward table, the join
+                   ///< is the feasibility function's own test (JoinRule::Custom), and what the
+                   ///< pair owes on top of its halves the cost's (CostKind::Joined)
 };
 
 /// @brief Whether backward dominance under @p kind is the forward comparison, swapped.

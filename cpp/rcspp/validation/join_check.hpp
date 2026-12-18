@@ -5,6 +5,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cmath>
 #include <string>
 #include <type_traits>
 #include <vector>
@@ -13,6 +14,7 @@
 #include "rcspp/resource/base/resource.hpp"
 #include "rcspp/resource/functions/cost/cost_function.hpp"
 #include "rcspp/resource/functions/directional_resource_kind.hpp"
+#include "rcspp/resource/functions/extension/extension_function.hpp"
 #include "rcspp/resource/functions/feasibility/feasibility_function.hpp"
 #include "rcspp/resource/resource_traits.hpp"
 #include "rcspp/validation/arc_pair_probe.hpp"
@@ -31,7 +33,10 @@ namespace rcspp {
 ///  - an accumulating component whose two halves the join adds although its extension is not a
 ///    sum, or whose backward labels do not start at the type default (@ref check_accumulations);
 ///  - a composition feasibility function with no join test, probed only when this check found
-///    nothing else, since an undeclared join rule would make the probe throw for that.
+///    nothing else, since an undeclared join rule would make the probe throw for that;
+///  - for a cost the join completes (@c CostKind::Joined), a path into a sink whose two halves,
+///    joined, do not cost what the forward search pays for it (@ref check_joined_costs), probed
+///    only when nothing else was found.
 ///
 /// It reports nothing for a model with no node resource: @c BackwardExtensionCheck refuses that.
 ///
@@ -66,6 +71,9 @@ class JoinCheck final : public ModelCheck<ResourceType> {
                 } catch (const NoBackwardFeasibility& error) {
                     problems->emplace_back(error.what());
                 }
+            }
+            if (problems->size() == reported_before && !node->resource->is_cost_additive()) {
+                check_joined_costs(graph, *node->resource, problems);
             }
         }
 
@@ -236,6 +244,98 @@ class JoinCheck final : public ModelCheck<ResourceType> {
                     // Go on while a component is still to check.
                     return std::ranges::find(*checked, true) != checked->end();
                 });
+        }
+
+        /// @brief The join's cost check: for a cost the join completes (@c CostKind::Joined), the
+        ///        two halves of a path into a sink, joined, must cost what the forward search pays
+        ///        for the path.
+        ///
+        /// For each pair of consecutive arcs `u -> v`, `v -> t` of the model whose second enters a
+        /// sink `t` (@c arc_pair_probe::for_each_arc_pair), a forward label from `u`'s start value
+        /// extended along the first meets at `v` a backward label started at `t` and extended back
+        /// along the second. When the forward search accepts the path and the join the pair, the
+        /// forward half's cost, plus the backward half's, plus their join cost, must be the forward
+        /// label's cost at `t` (@c arc_pair_probe::is_close). A cost that charges at the join what
+        /// a sink charges, as a soft range's minimum, then tells a sink where it does not apply.
+        /// Paths into other nodes are not compared: a forward cost there may still miss what a
+        /// sink charges. The model's own arcs are a sample, not a proof.
+        ///
+        /// Costs two passes over the arcs, with three steps and one join per pair into a sink.
+        ///
+        /// @param graph    The graph.
+        /// @param any      Any node's resource.
+        /// @param problems Receives the first mismatch found.
+        static void check_joined_costs(const Graph<ResourceType>& graph,
+                                       const Resource<ResourceType>& any,
+                                       std::vector<std::string>* problems) {
+            Resource<ResourceType> start(any);
+            Resource<ResourceType> first(any);
+            Resource<ResourceType> second(any);
+            Resource<ResourceType> back_start(any);
+            Resource<ResourceType> back_first(any);
+            const auto removed = threshold_probe::index_removed_arcs(graph);
+            try {
+                arc_pair_probe::for_each_arc_pair(
+                    graph,
+                    removed,
+                    [&](const Arc<ResourceType>& first_arc, const Arc<ResourceType>& second_arc) {
+                        if (first_arc.destination != second_arc.origin ||
+                            !second_arc.destination->sink ||
+                            first_arc.origin->resource == nullptr ||
+                            first_arc.destination->resource == nullptr ||
+                            second_arc.destination->resource == nullptr) {
+                            return true;
+                        }
+                        // Forward: from the start value along the first arc, then the second.
+                        start.reset(*first_arc.origin->resource);
+                        first.reset(*first_arc.destination->resource);
+                        first_arc.extender->extend(start, &first);
+                        second.reset(*second_arc.destination->resource);
+                        second_arc.extender->extend(first, &second);
+                        const double forward_cost = second.get_cost();
+                        // A path the forward search refuses has no cost to match.
+                        if (!first.is_feasible() || !second.is_feasible() ||
+                            !std::isfinite(forward_cost)) {
+                            return true;
+                        }
+                        // Backward: from the sink's start, back along the second arc.
+                        back_start.reset(*second_arc.destination->resource);
+                        second_arc.extender->start_back(&back_start);
+                        back_first.reset(*second_arc.origin->resource);
+                        second_arc.extender->extend_back(back_start, &back_first);
+                        if (!back_first.is_feasible() || !first.can_be_joined(back_first)) {
+                            return true;
+                        }
+                        const double forward_half = first.get_cost();
+                        const double backward_half = back_first.get_cost();
+                        const double join_cost = first.join_cost(back_first);
+                        const double joined_cost = forward_half + backward_half + join_cost;
+                        if (arc_pair_probe::is_close(joined_cost, forward_cost)) {
+                            return true;
+                        }
+                        problems->push_back(
+                            "the join does not cost what the forward search does: along " +
+                            std::to_string(first_arc.origin->id) + " -> " +
+                            std::to_string(first_arc.destination->id) + " -> " +
+                            std::to_string(second_arc.destination->id) +
+                            " (a sink), the forward search costs the path " +
+                            std::to_string(forward_cost) + "; joined at " +
+                            std::to_string(first_arc.destination->id) +
+                            ", the forward half costs " + std::to_string(forward_half) +
+                            ", the backward half " + std::to_string(backward_half) +
+                            " and the join " + std::to_string(join_cost) + ", " +
+                            std::to_string(joined_cost) +
+                            " in all. A cost the join completes (CostKind::Joined) must charge at "
+                            "the join what a path owes beyond its two halves; a soft range's "
+                            "minimum, for one, is charged there as at a sink, so it must apply at "
+                            "every sink and nowhere else (add_penalized_range_resource's min_at)");
+                        return false;
+                    });
+            } catch (const NoBackwardExtension& /*error*/) {
+                // Reported by BackwardExtensionCheck.
+            } catch (const NoBackwardFeasibility& /*error*/) {
+                // Reported by the probe of the composition's join test.
+            }
         }
 
         /// @brief The start check of @ref check_accumulations: at each sink, a checked component

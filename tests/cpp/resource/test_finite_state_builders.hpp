@@ -181,7 +181,11 @@ inline auto simulate_period_count(const CountBounds& bounds, const Word& word)
             if (!bounds.below->allows(double(bounds.lower - count))) {
                 return std::nullopt;
             }
-            paid += f(bounds.below, double(bounds.lower - count));
+            // The minimum is checked, and the count starts over.
+            paid += f(bounds.below, double(bounds.lower - count)) +
+                    f(bounds.above, double(count - bounds.upper));
+            count = 0;
+            counted = false;
         }
     }
     return paid + f(bounds.above, double(count - bounds.upper));

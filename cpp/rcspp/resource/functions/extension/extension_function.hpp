@@ -142,8 +142,9 @@ class ExtensionFunction {
         ///    bound;
         ///  - @c ArcValue, @c ArcEndpoints: the set seen on the suffix;
         ///  - @c Automaton: what the suffix allows, in the extension's own backward terms (for a
-        ///    machine, the set of forward states that may read it, @c FiniteStateReversal); the
-        ///    feasibility function's @c can_be_joined then tests a forward and a backward value.
+        ///    machine, what it still owes from each forward state, @c FiniteStateReversal); the
+        ///    feasibility function's @c can_be_joined then tests a forward and a backward value,
+        ///    and a cost of kind @c CostKind::Joined prices them (@c CostFunction::join_cost).
         ///
         /// @p extender_value is the arc's consumption, the same as going forward. The value a
         /// label starts with at the sink is set by @c start_back.

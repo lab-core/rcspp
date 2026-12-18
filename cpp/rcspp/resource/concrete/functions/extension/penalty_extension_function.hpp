@@ -15,6 +15,7 @@
 #include "rcspp/general/clonable.hpp"
 #include "rcspp/resource/concrete/penalized_resource.hpp"
 #include "rcspp/resource/concrete/penalty_bounds.hpp"
+#include "rcspp/resource/functions/directional_resource_kind.hpp"
 #include "rcspp/resource/functions/extension/extension_function.hpp"
 
 namespace rcspp {
@@ -64,8 +65,12 @@ struct AddLoad {
 /// constraints: the feasibility functions are today's, on the hard bounds, and
 /// @c MinMaxDominanceFunction and @c PenaltyCostFunction are generic.
 ///
-/// Forward only: the charges depend on everything before them, so the extension declares no
-/// directional kind, and backward and bidirectional solves refuse it.
+/// Forward only in general: the charges depend on everything before them, so the extension
+/// declares no directional kind, and backward and bidirectional solves refuse it. A soft range
+/// (@c PenaltyBounds::reads_backward) with the default step reads backward: it declares
+/// @c DirectionalResourceKind::Accumulate, and @ref extend_back adds the load and pays the growth
+/// of the suffix's own excess, `above(b' - upper) - above(b - upper)`, no shortfall; the join pays
+/// the rest (@c JoinedPenaltyCostFunction).
 ///
 /// @tparam ResourceType A resource that carries a penalty (@ref CarriesPenalty), such as a
 ///                      @c PenalizedResource.
@@ -92,6 +97,19 @@ class PenaltyExtensionFunction : public Clonable<PenaltyExtensionFunction<Resour
             upper_ = rule_->bounds()->default_upper();
         }
 
+        /// @brief @c DirectionalResourceKind::Accumulate for a soft range read with the default
+        ///        step (@ref reads_backward); @c Unspecified, forward only, otherwise.
+        [[nodiscard]] auto directional_resource_kind() const -> DirectionalResourceKind override {
+            return reads_backward() ? DirectionalResourceKind::Accumulate
+                                    : DirectionalResourceKind::Unspecified;
+        }
+
+        /// @brief Whether a backward search can read this extension: the rule reads backward
+        ///        (@c PenaltyBounds::reads_backward) and the step adds the load (@ref AddLoad).
+        [[nodiscard]] auto reads_backward() const -> bool {
+            return std::is_same_v<Step, AddLoad> && rule_->reads_backward();
+        }
+
         void extend(const ResourceType& resource, const ResourceType& arc_value,
                     ResourceType* extended) override {
             const ValueType value = resource.get_value();
@@ -109,12 +127,24 @@ class PenaltyExtensionFunction : public Clonable<PenaltyExtensionFunction<Resour
             } else {
                 // The largest excess over the default upper bound grows with the value: pay the
                 // growth. Per-node upper bounds are hard here (PenaltyBounds checks it).
-                const Penalty<ValueType>& above = *rule_->default_sides().above;
-                const auto default_upper = static_cast<double>(rule_->bounds()->default_upper());
-                penalty += above.cost(static_cast<double>(next) - default_upper) -
-                           above.cost(static_cast<double>(value) - default_upper);
+                penalty += growth_of_excess(value, next);
             }
             extended->set_value(next, penalty);
+        }
+
+        /// @brief Going backward, for a soft range (@ref reads_backward): the suffix's total plus
+        ///        the load, and its penalty plus the growth of its own excess over the upper bound.
+        ///        No shortfall: the join charges it, with what the two halves' excesses owe
+        ///        together. Otherwise, the forward step.
+        void extend_back(const ResourceType& resource, const ResourceType& arc_value,
+                         ResourceType* extended) override {
+            if (!reads_backward()) {
+                extend(resource, arc_value, extended);
+                return;
+            }
+            const ValueType value = resource.get_value();
+            const ValueType next = Step::apply(value, arc_value.get_value());
+            extended->set_value(next, resource.penalty() + growth_of_excess(value, next));
         }
 
         /// @brief The rule.
@@ -128,6 +158,15 @@ class PenaltyExtensionFunction : public Clonable<PenaltyExtensionFunction<Resour
         }
 
     private:
+        /// @brief What the excess over the default upper bound costs more at @p next than at
+        ///        @p value.
+        [[nodiscard]] auto growth_of_excess(ValueType value, ValueType next) const -> double {
+            const Penalty<ValueType>& above = *rule_->default_sides().above;
+            const auto default_upper = static_cast<double>(rule_->bounds()->default_upper());
+            return above.cost(static_cast<double>(next) - default_upper) -
+                   above.cost(static_cast<double>(value) - default_upper);
+        }
+
         SharedPenaltyBounds<ValueType> rule_;
         const PenaltySides<ValueType>* sides_ = nullptr;  ///< the destination's sides
         ValueType lower_{};                               ///< the destination's lower bound

@@ -202,6 +202,28 @@ class Resource : public ResourcePrototype<Resource<ResourceType>, ResourceType> 
             }
         }
 
+        /// @brief Whether a backward or bidirectional solve may read this component's cost: it is
+        ///        additive (@ref is_cost_additive), or of kind @c CostKind::Joined, whose halves
+        ///        each pay what they complete and the join the rest (@ref join_cost).
+        ///
+        /// @return `true` when the join may price this component.
+        [[nodiscard]] auto is_cost_joinable() const -> bool {
+            return is_cost_additive() || this->cost_function_->cost_kind() == CostKind::Joined;
+        }
+
+        /// @brief What a path owes on top of this forward resource's and @p back_resource's costs
+        ///        when they meet at a node (@c CostFunction::join_cost); 0 unless the cost is of
+        ///        kind @c CostKind::Joined.
+        ///
+        /// @param back_resource The backward resource meeting this one.
+        /// @return The cost the join adds.
+        [[nodiscard]] auto join_cost(const Resource& back_resource) const -> double {
+            if (this->cost_function_->cost_kind() != CostKind::Joined) {
+                return 0.0;
+            }
+            return this->cost_function_->join_cost(this->value_, back_resource.value_);
+        }
+
         /// @brief What this resource's cost function computes.
         ///
         /// Read by @c JoinCheck: an accumulating component whose cost is its value must have an

@@ -75,7 +75,8 @@ Built-in resource types: `RealResource` (double), `IntResource` (int),
 `UIntResource`, `SetResource<T>`, `BitsetResource`, and `PenalizedResource<R, Tag>`
 (`PenalizedIntResource`, `PenalizedRealResource`, `PenalizedUIntResource`: the numerical
 resource `R` plus `penalty()`, the penalties paid for it; C++ only; today's functions work on it
-and leave the penalty at 0, and a cost that reads the penalty is forward only).
+and leave the penalty at 0, and a cost that reads the penalty is forward only, but for a soft
+range or a machine given its sources).
 
 ### Labels
 
@@ -374,6 +375,8 @@ meets by collecting more) overrides it to leave the minimum out, as `MinMax`, `S
 | `TrivialCostFunction<T>` | 0 |
 | `ValueCostFunction<T>` | `double(value)` |
 | `PenaltyCostFunction<T>` | the penalty of a `PenalizedResource` (not additive: forward only) |
+| `FiniteStateCostFunction` | a machine's penalty read both ways; the join charges what the forward state owes (`CostKind::Joined`) |
+| `JoinedPenaltyCostFunction<T>` | a soft range's penalty read both ways; the join charges what the two totals owe together (`CostKind::Joined`) |
 
 Soft and hard bounds (C++ only): `Penalty<V>` (abstract; `Penalty<V>::hard()`,
 `LinearPenalty`, `PiecewiseLinearPenalty`, `QuadraticPenalty`, each by its `make`, shared as
@@ -384,9 +387,13 @@ Soft and hard bounds (C++ only): `Penalty<V>` (abstract; `Penalty<V>::hard()`,
 all wait or none does; otherwise `PenaltyExtensionFunction`, forward only; the graph's cost must
 include the penalties: `make_total_cost_graph`, else they throw), `MinMaxDominanceFunction` (sound with a positive
 minimum; the hard path uses it under a hard minimum above 0, the hard range, which is forward
-only), and `make_total_cost_graph` (cost = sum of components; `TotalCostDominanceFunction`).
+only), and `make_total_cost_graph` (cost = sum of components; `TotalCostDominanceFunction`). A
+soft range reads backward (`PenaltyBounds::reads_backward`: `Charge::Worst`, one upper side, at
+most one minimum, charged): each half pays its own excess, the join
+(`JoinedPenaltyCostFunction`) the crossing excess and the shortfall, so its minimum must apply at
+every sink and nowhere else; `JoinCheck` probes a joined cost on arc pairs into a sink.
 
-Finite-state resources (C++ only; forward only, unless hard and given the sources): a
+Finite-state resources (C++ only; forward only, unless given the sources): a
 `FiniteStateMachine` (states, 0 initial;
 letters moving each state with a penalty, or to `kDead`; `word`, `minimized()`), shared with
 `share_finite_state_machine`; `FiniteStateResource` holds a label's state (an arc's letter);
@@ -400,11 +407,15 @@ shortcuts register one and return its letters. Dominance across states: `FiniteS
 (most extra one state may pay over another, +∞ if it cannot follow it; per word length) and
 `CorrectedFiniteStateDominanceFunction` (`p1 + corr <= p2`; zero corrections only through the
 total cost), opted into with `FiniteStateOptions{.corrected_dominance = true, .letters_left =
-...}`. Backward and bidirectional, for a hard machine: `FiniteStateOptions{.sources = {...}}` (the
-graph's sources) builds its `FiniteStateReversal` (a backward label holds the set of states that
-may read the rest; join: forward state in the set; backward dominance: inclusion) and its
-extension declares `DirectionalResourceKind::Automaton`. See "Finite-state resources" in
-`docs/cpp/concepts.md`.
+...}`. Backward and bidirectional: `FiniteStateOptions{.sources = {...}}` (the graph's sources)
+builds its `FiniteStateReversal` (a backward label holds what the rest still owes from each
+state, infinity where it dies: for a hard machine, the set of states that may read it; join: the
+forward state owes a finite amount, charged by `FiniteStateCostFunction` for a soft machine;
+backward dominance: owes no more from any state) and its extension declares
+`DirectionalResourceKind::Automaton`. A cost may be completed by the join: `CostKind::Joined` with
+`CostFunction::join_cost(forward, backward)` (at least 0), added by the bidirectional join and to
+a backward label at a source; no completion bound. See "Finite-state resources" and "A cost the
+join completes" in `docs/cpp/concepts.md`.
 
 ---
 

@@ -19,6 +19,7 @@
 #include "rcspp/resource/concrete/finite_state_machine.hpp"
 #include "rcspp/resource/concrete/finite_state_resource.hpp"
 #include "rcspp/resource/concrete/finite_state_reversal.hpp"
+#include "rcspp/resource/concrete/functions/cost/finite_state_cost_function.hpp"
 #include "rcspp/resource/concrete/functions/cost/penalty_cost_function.hpp"
 #include "rcspp/resource/concrete/functions/dominance/corrected_finite_state_dominance_function.hpp"
 #include "rcspp/resource/concrete/functions/dominance/finite_state_dominance_function.hpp"
@@ -31,8 +32,8 @@
 
 /// @file finite_state_resource_shortcuts.hpp
 /// @brief One call to register a state moved by a @c FiniteStateMachine, or by one of the common
-///        machines of @c finite_state_builders.hpp. Forward only unless a hard machine is given
-///        the graph's sources (@c FiniteStateOptions::sources), so they live here, not in
+///        machines of @c finite_state_builders.hpp. Forward only unless the machine is given the
+///        graph's sources (@c FiniteStateOptions::sources), so they live here, not in
 ///        @c presets.hpp, whose presets all have a backward reading.
 
 namespace rcspp {
@@ -51,9 +52,8 @@ struct FiniteStateOptions {
         std::map<size_t, int> letters_left;
         /// The graph's sources, to read the machine backward: a backward or bidirectional search
         /// (@c DirectionalResourceKind::Automaton, by the machine's @c FiniteStateReversal).
-        /// Empty, the default, for forward only. A machine with penalties is read forward only.
-        /// They must be the graph's sources: a backward label at a source is a finished path,
-        /// accepted when the machine reads it from state 0.
+        /// Empty, the default, for forward only. They must be the graph's sources: a backward
+        /// label at a source is a finished path, accepted when the machine reads it from state 0.
         std::set<size_t> sources;
 };
 
@@ -66,12 +66,12 @@ struct FiniteStateOptions {
 /// forbids: its cost is then known to be 0, and the model keeps its completion bound and inferred
 /// cost order).
 ///
-/// **Backward**, for a machine without penalties given the graph's sources
-/// (@c FiniteStateOptions::sources): the three functions also read the machine backward by its
-/// @c FiniteStateReversal (built here, with at most
+/// **Backward**, given the graph's sources (@c FiniteStateOptions::sources): the functions also
+/// read the machine backward by its @c FiniteStateReversal (built here, with at most
 /// @c FiniteStateReversal::kDefaultMaxBackStates backward states), so a backward or bidirectional
-/// solve accepts the resource. Otherwise **forward only**: a penalty depends on the state, which a
-/// backward label does not know, so a backward or bidirectional solve refuses the resource.
+/// solve accepts the resource. A machine with penalties then takes @c FiniteStateCostFunction as
+/// its cost: a backward label pays the least the rest of its path costs from any state, and the
+/// join (or a source) what the forward state owes beyond it. Otherwise **forward only**.
 ///
 /// **A soft machine needs a graph from @c make_total_cost_graph**, whose cost includes the
 /// penalties: on any other, this throws (rcspp's default graph counts the first component only, and
@@ -84,9 +84,10 @@ struct FiniteStateOptions {
 /// @param machine The machine; must not be null.
 /// @param options How labels are compared.
 /// @throws std::invalid_argument when @p machine is null, has penalties on a graph not made by
-///         @c make_total_cost_graph, letters left are given without the corrected dominance, a
-///         number of letters left is negative, or sources are given for a machine with penalties.
-/// @throws std::length_error when sources are given for a machine with too many backward states.
+///         @c make_total_cost_graph, letters left are given without the corrected dominance, or a
+///         number of letters left is negative.
+/// @throws std::length_error when sources are given for a machine with too many backward states
+///         (a machine with penalties whose states' costs drift apart has infinitely many).
 template <typename GraphType>
 void add_finite_state_resource(GraphType& graph, const SharedFiniteStateMachine& machine,
                                const FiniteStateOptions& options = {}) {
@@ -107,18 +108,15 @@ void add_finite_state_resource(GraphType& graph, const SharedFiniteStateMachine&
     }
     SharedFiniteStateReversal reversal;
     if (!options.sources.empty()) {
-        if (machine->has_penalties()) {
-            throw std::invalid_argument(
-                "add_finite_state_resource: a machine with penalties is read forward only; give "
-                "no sources");
-        }
         reversal = make_finite_state_reversal(*machine);
     }
     constexpr PenaltyComparison kComparison = is_total_cost_graph_v<GraphType>
                                                   ? PenaltyComparison::ThroughTotalCost
                                                   : PenaltyComparison::Compared;
     std::unique_ptr<CostFunction<FiniteStateResource>> cost;
-    if (machine->has_penalties()) {
+    if (machine->has_penalties() && reversal != nullptr) {
+        cost = std::make_unique<FiniteStateCostFunction>(reversal);
+    } else if (machine->has_penalties()) {
         cost = std::make_unique<PenaltyCostFunction<FiniteStateResource>>();
     } else {
         cost = std::make_unique<TrivialCostFunction<FiniteStateResource>>();

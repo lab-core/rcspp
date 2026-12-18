@@ -31,6 +31,7 @@
 #include "rcspp/algorithm/search_direction.hpp"
 #include "rcspp/algorithm/solution.hpp"
 #include "rcspp/algorithm/solve_result.hpp"
+#include "rcspp/algorithm/source_join.hpp"
 #include "rcspp/graph/graph.hpp"
 #include "rcspp/label/label_list.hpp"
 #include "rcspp/label/label_pool.hpp"
@@ -405,6 +406,7 @@ class Algorithm {
                 proof_.record(ProofLoss::ArcsMasked);
             }
             refresh_completion_bound_validity(*graph);
+            source_join_.bind(*graph);
             if (params_.prune_by_incumbent && !completion_bound_valid_) {
                 proof_.record(ProofLoss::IncumbentPrune);
                 warn_about_share_shortfall();
@@ -628,8 +630,9 @@ class Algorithm {
         ///
         /// A backward label is extended from a sink toward the sources: its path runs from the
         /// label's own node (here a source) to the sink its search started from, which is the
-        /// destination of the path's last arc. A path costing at least the upper bound is dropped
-        /// (@ref record_path).
+        /// destination of the path's last arc. Its cost is the label's, joined with the source's
+        /// forward start label for a cost the join completes (@c detail::SourceJoin). A path
+        /// costing at least the upper bound is dropped (@ref record_path).
         ///
         /// @param label A backward label at a source.
         void record_backward_solution(const Label<ResourceType>& label) {
@@ -639,7 +642,7 @@ class Algorithm {
                 return;
             }
             const size_t end_node_id = graph_->get_arc(arc_ids.back())->destination->id;
-            record_path(label.get_cost(), std::move(arc_ids), end_node_id);
+            record_path(source_join_.path_cost(label), std::move(arc_ids), end_node_id);
         }
 
         /// @brief Builds the context one search of this solve reads (@c detail::SearchContext).
@@ -681,6 +684,7 @@ class Algorithm {
                     params_.prune_by_incumbent && completion_bound_valid_,
                 .number_of_abandoned_labels = number_of_abandoned_labels,
                 .half_way = half_way,
+                .source_join = &source_join_,
             };
         }
 
@@ -835,6 +839,13 @@ class Algorithm {
         /// @brief The arc ids of the path @p label holds, in path order (from the source).
         virtual std::vector<size_t> get_path_arc_ids(const Label<ResourceType>& label) = 0;
 
+        /// @brief The cost of the path @p label, a label at an end node, holds: its own cost; a
+        ///        backward LabellingAlgorithm joins it with the source's start label
+        ///        (@c detail::SourceJoin).
+        virtual double get_path_cost(const Label<ResourceType>& label) const {
+            return label.get_cost();
+        }
+
         /// @brief Records the path a forward label at an end node holds, from a source to the
         ///        label's node, unless it costs at least the upper bound (@ref record_path).
         ///
@@ -987,6 +998,8 @@ class Algorithm {
         ///        (@ref refresh_completion_bound_validity).
         bool completion_bound_valid_ = false;
         bool cost_declared_additive_ = false;  ///< see @ref is_cost_additive
+        /// @brief Prices a backward label at a source; bound at @ref initialize.
+        detail::SourceJoin<ResourceType> source_join_;
         /// @brief Where an arc was seen adding less than its share, if anywhere.
         std::optional<detail::ShareShortfall> share_shortfall_;
         /// @brief The graph @ref completion_bound_valid_ was computed for, so that it can be kept

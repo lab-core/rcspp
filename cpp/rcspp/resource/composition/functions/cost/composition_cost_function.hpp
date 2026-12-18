@@ -50,6 +50,39 @@ class CompositionCostFunction
             return additive;
         }
 
+        /// @brief Whether a backward or bidirectional solve may read this cost: every component's
+        ///        cost must be additive or completed by the join.
+        ///
+        /// @param resource_composition Any node's resource.
+        /// @return See @c Resource::is_cost_joinable.
+        [[nodiscard]] auto is_joinable(
+            const Resource<ResourceTypeComposition<ResourceTypes...>>& resource_composition) const
+            -> bool override {
+            bool joinable = true;
+            resource_composition.for_each_component(
+                [&](const auto& res_comp) { joinable = joinable && res_comp.is_cost_joinable(); });
+            return joinable;
+        }
+
+        /// @brief The sum of the components' join costs (@c Resource::join_cost).
+        ///
+        /// @param forward  The forward label's resource.
+        /// @param backward The backward label's resource.
+        /// @return The cost the join adds.
+        [[nodiscard]] auto join_cost(
+            const Resource<ResourceTypeComposition<ResourceTypes...>>& forward,
+            const Resource<ResourceTypeComposition<ResourceTypes...>>& backward) const
+            -> double override {
+            double total = 0.0;
+            static_cast<void>(forward.for_each_component_and(
+                backward,
+                [&](const auto& forward_component, const auto& backward_component) {
+                    total += forward_component.join_cost(backward_component);
+                    return true;
+                }));
+            return total;
+        }
+
         /// @brief The cost order of the sum, when at most one component's cost may be nonzero:
         ///        that component's @c Resource::component_cost_order_tolerance (or
         ///        @c back_component_cost_order_tolerance), or 0 when every cost is zero.

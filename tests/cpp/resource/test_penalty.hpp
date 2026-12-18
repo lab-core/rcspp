@@ -197,10 +197,20 @@ void add_rule(GraphType& graph, const rcspp::SharedPenaltyBounds<V>& rule) {
         rcspp::add_penalized_resource<ResourceType>(graph, rule);
         return;
     }
+    // A soft range reads backward: the join tests the halves' sum and pays what they owe together.
+    auto extension = std::make_unique<rcspp::PenaltyExtensionFunction<ResourceType>>(rule);
+    const bool reads_backward = extension->reads_backward();
+    std::unique_ptr<rcspp::CostFunction<ResourceType>> cost;
+    if (reads_backward) {
+        cost = std::make_unique<rcspp::JoinedPenaltyCostFunction<ResourceType>>(rule);
+    } else {
+        cost = std::make_unique<rcspp::PenaltyCostFunction<ResourceType>>();
+    }
     graph.template add_resource<ResourceType>(
-        std::make_unique<rcspp::PenaltyExtensionFunction<ResourceType>>(rule),
-        std::make_unique<rcspp::MinMaxFeasibilityFunction<ResourceType, V>>(rule->hard_bounds()),
-        std::make_unique<rcspp::PenaltyCostFunction<ResourceType>>(),
+        std::move(extension),
+        std::make_unique<rcspp::MinMaxFeasibilityFunction<ResourceType, V>>(
+            reads_backward ? rule->join_bounds() : rule->hard_bounds()),
+        std::move(cost),
         std::make_unique<rcspp::MinMaxDominanceFunction<ResourceType, V>>(
             rule->requirement_bounds(),
             rcspp::PenaltyComparison::Compared));

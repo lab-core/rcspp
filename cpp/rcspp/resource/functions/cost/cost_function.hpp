@@ -20,13 +20,18 @@ class Resource;
 /// @brief What a cost function computes, as far as a backward search and the join need to know.
 ///
 /// A backward label's cost, and the join of a forward and a backward label's costs, are right only
-/// for an additive cost: one that sums over arcs. The kind lets @c BackwardExtensionCheck check
-/// that without evaluating the function.
+/// for an additive cost: one that sums over arcs, or for a cost the join completes
+/// (@c Joined). The kind lets @c BackwardExtensionCheck check that without evaluating the
+/// function.
 enum class CostKind {
     Unspecified,  ///< not declared: a backward or bidirectional solve refuses a cost that reads it
     Zero,         ///< always zero, so additive
     Value,        ///< the resource's value, additive only under an accumulation that is a sum;
                   ///< exactly the value: the cost order inferred from the dominance relies on it
+    Joined,       ///< each half pays what it completes on its own, and the join the rest
+                  ///< (@c CostFunction::join_cost, at least 0): backward and bidirectional
+                  ///< solves accept it, the completion bound does not (an arc's share depends
+                  ///< on the label it extends)
 };
 
 /// @brief Abstract base class defining the cost function for a resource type.
@@ -54,6 +59,26 @@ class CostFunction {
         ///
         /// @return The kind declared by this cost function.
         [[nodiscard]] virtual CostKind cost_kind() const { return CostKind::Unspecified; }
+
+        /// @brief What a path owes on top of its two halves' costs, when a forward label in
+        ///        @p forward and a backward label in @p backward meet at a node.
+        ///
+        /// A cost of kind @c CostKind::Joined charges each half what it completes on its own: a
+        /// penalty that depends on both halves (a run, a pattern or a total across the meeting
+        /// node) is paid here, by the bidirectional join, and by a backward label reaching a
+        /// source, which is joined with the source's forward start label. It must be at least 0,
+        /// so that the two halves' costs stay a lower bound (the join prunes on them), and
+        /// finite whenever the feasibility function's @c can_be_joined accepts the pair.
+        ///
+        /// Read only under @c CostKind::Joined; defaults to 0.
+        ///
+        /// @param forward  The forward label's value.
+        /// @param backward The backward label's value.
+        /// @return The cost the join adds, at least 0.
+        [[nodiscard]] virtual auto join_cost(const ResourceType& /*forward*/,
+                                             const ResourceType& /*backward*/) const -> double {
+            return 0.0;
+        }
 
         /// @brief Creates a polymorphic copy of this cost function.
         ///
@@ -122,6 +147,40 @@ class CostFunction<ResourceTypeComposition<ResourceTypes...>> {
         [[nodiscard]] virtual auto is_additive(
             const Resource<ResourceTypeComposition<ResourceTypes...>>& /*resource*/) const -> bool {
             return false;
+        }
+
+        /// @brief Whether a backward or bidirectional solve may read this cost: it is additive
+        ///        (@ref is_additive), or each half pays what it completes and @ref join_cost the
+        ///        rest.
+        ///
+        /// Checked by @c BackwardExtensionCheck. Only an additive cost gives the completion bound
+        /// (@ref is_additive). Defaults to @ref is_additive: a function that sums components'
+        /// costs overrides both this and @ref join_cost (@c CompositionCostFunction).
+        ///
+        /// @param resource Any node's resource, to read the components' declarations from.
+        /// @return @c true if the cost is additive or completed by the join.
+        [[nodiscard]] virtual auto is_joinable(
+            const Resource<ResourceTypeComposition<ResourceTypes...>>& resource) const -> bool {
+            return is_additive(resource);
+        }
+
+        /// @brief What a path owes on top of its two halves' costs when the forward label
+        ///        @p forward and the backward label @p backward meet at a node: the sum of the
+        ///        join costs of the components this function reads
+        ///        (@c CostFunction<ResourceType>::join_cost).
+        ///
+        /// Added by the bidirectional join to an accepted pair's cost, and to the cost of a
+        /// backward label reaching a source, joined with the source's forward start label. At
+        /// least 0. Defaults to 0, as for an additive cost.
+        ///
+        /// @param forward  The forward label's resource.
+        /// @param backward The backward label's resource.
+        /// @return The cost the join adds.
+        [[nodiscard]] virtual auto join_cost(
+            const Resource<ResourceTypeComposition<ResourceTypes...>>& /*forward*/,
+            const Resource<ResourceTypeComposition<ResourceTypes...>>& /*backward*/) const
+            -> double {
+            return 0.0;
         }
 
         /// @brief The cost order a component-wise dominance gives this cost: an @c eps such that,

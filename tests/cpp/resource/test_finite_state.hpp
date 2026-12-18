@@ -362,6 +362,16 @@ void add_machine(GraphType& graph, const rcspp::SharedFiniteStateMachine& machin
         rcspp::add_finite_state_resource(graph, machine, options);
         return;
     }
+    rcspp::SharedFiniteStateReversal reversal;
+    if (!options.sources.empty()) {
+        reversal = rcspp::make_finite_state_reversal(*machine);
+    }
+    std::unique_ptr<rcspp::CostFunction<FiniteStateResource>> cost;
+    if (reversal != nullptr) {
+        cost = std::make_unique<rcspp::FiniteStateCostFunction>(reversal);
+    } else {
+        cost = std::make_unique<rcspp::PenaltyCostFunction<FiniteStateResource>>();
+    }
     std::unique_ptr<rcspp::DominanceFunction<FiniteStateResource>> dominance;
     if (options.corrected_dominance) {
         int longest = 0;
@@ -373,15 +383,24 @@ void add_machine(GraphType& graph, const rcspp::SharedFiniteStateMachine& machin
             rcspp::PenaltyComparison::Compared,
             options.letters_left.empty()
                 ? nullptr
-                : std::make_shared<const std::map<size_t, int>>(options.letters_left));
+                : std::make_shared<const std::map<size_t, int>>(options.letters_left),
+            reversal);
     } else {
         dominance = std::make_unique<rcspp::FiniteStateDominanceFunction>(
-            rcspp::PenaltyComparison::Compared);
+            rcspp::PenaltyComparison::Compared,
+            reversal);
+    }
+    std::unique_ptr<rcspp::FeasibilityFunction<FiniteStateResource>> feasibility;
+    if (reversal != nullptr) {
+        feasibility =
+            std::make_unique<rcspp::LiveStateFeasibilityFunction>(reversal, options.sources);
+    } else {
+        feasibility = std::make_unique<rcspp::LiveStateFeasibilityFunction>();
     }
     graph.template add_resource<FiniteStateResource>(
-        std::make_unique<rcspp::FiniteStateExtensionFunction>(machine),
-        std::make_unique<rcspp::LiveStateFeasibilityFunction>(),
-        std::make_unique<rcspp::PenaltyCostFunction<FiniteStateResource>>(),
+        std::make_unique<rcspp::FiniteStateExtensionFunction>(machine, reversal),
+        std::move(feasibility),
+        std::move(cost),
         std::move(dominance));
 }
 

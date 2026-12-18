@@ -20,10 +20,12 @@
 #include "resource/test_finite_state_builders.hpp"     // after test_finite_state.hpp
 #include "resource/test_finite_state_corrections.hpp"  // after the two above
 #include "resource/test_finite_state_reversal.hpp"     // after test_finite_state.hpp
+#include "resource/test_join_cost.hpp"                 // after test_finite_state_reversal.hpp
 #include "resource/test_join_rules.hpp"
 #include "resource/test_node_bounds.hpp"
 #include "resource/test_penalized_resource.hpp"
 #include "resource/test_penalty.hpp"
+#include "resource/test_soft_range_backward.hpp"  // after test_penalty.hpp, test_join_cost.hpp
 #include "resource/test_threshold_extension_form.hpp"
 #include "test_backward_api.hpp"
 #include "test_backward_checks.hpp"
