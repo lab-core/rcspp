@@ -6,7 +6,11 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <cstddef>
+#include <list>
 #include <memory>
+#include <random>
 #include <tuple>
 #include <vector>
 
@@ -245,6 +249,127 @@ TEST(LabelBuckets, SuggestRange) {
     EXPECT_EQ(bl.suggest_bucket_width(35), 2u);
     // Edge: target=0 returns unchanged bucket_width_.
     EXPECT_EQ(bl.suggest_bucket_width(0), 10u);
+}
+
+// A bucket's labels are kept in cost order, so its first label is the cheapest, not the earliest.
+// The bucket's lower edge is set when it opens and does not follow the first label: here a later,
+// cheaper label comes first, and the earlier label must still be found as a dominator.
+TEST(LabelBuckets, LowerEdgeStaysWhenACheaperLabelComesFirst) {
+    BucketLabelList bl(10, 0, 1);
+    auto early = make_label(0, 0.0, 5.0);    // opens the bucket [0, 10)
+    auto cheaper = make_label(1, 5.0, 1.0);  // same bucket, first in cost order
+    bl.add_label(early.get());
+    bl.add_label(cheaper.get());
+    ASSERT_EQ(bl.get_labels().front()->id, 1u);
+
+    // early(0, 5) dominates query(3, 6); cheaper(5, 1) does not (5 > 3).
+    auto query = make_label(2, 3.0, 6.0);
+    EXPECT_TRUE(bl.is_dominated(*query));
+}
+
+// The same when the bucket's first label is erased: the next label in cost order may be later
+// than another label of the bucket.
+TEST(LabelBuckets, LowerEdgeStaysWhenTheFirstLabelIsErased) {
+    BucketLabelList bl(10, 0, 1);
+    auto first = make_label(0, 0.0, 1.0);  // opens the bucket [0, 10), first in cost order
+    auto late = make_label(1, 8.0, 2.0);   // second in cost order
+    auto early = make_label(2, 2.0, 3.0);  // third in cost order
+    auto first_pos = bl.add_label(first.get());
+    bl.add_label(late.get());
+    bl.add_label(early.get());
+    bl.erase_label(first_pos);
+    ASSERT_EQ(bl.get_labels().front()->id, 1u);
+
+    // early(2, 3) dominates query(5, 4); late(8, 2) does not (8 > 5).
+    auto query = make_label(3, 5.0, 4.0);
+    EXPECT_TRUE(bl.is_dominated(*query));
+}
+
+namespace {
+
+/// @brief Runs one random sequence of admissions and erasures on @p buckets and on @p list, and
+///        expects both to answer every dominance test alike and to keep the same labels.
+///
+/// The values are whole numbers over a few bucket widths, so equal values, labels on a bucket's
+/// edge, cheaper labels arriving later and erased first labels are all frequent.
+template <typename BucketsType, typename ListType>
+void expect_same_answers_as_a_list(BucketsType buckets, ListType list, unsigned seed) {
+    using Position = std::list<Label<RComp>*>::iterator;
+    struct Stored {
+            Label<RComp>* in_buckets;
+            Label<RComp>* in_list;
+            Position buckets_pos;
+            Position list_pos;
+    };
+    std::mt19937 rng(seed);
+    std::uniform_int_distribution<int> value(0, 40);
+    std::uniform_int_distribution<int> action(0, 4);
+    std::vector<std::unique_ptr<Label<RComp>>> owned;
+    std::vector<Stored> stored;
+    const auto ids = [](const std::list<Label<RComp>*>& labels) {
+        std::vector<size_t> out;
+        for (const auto* label : labels) {
+            out.push_back(label->id);
+        }
+        std::ranges::sort(out);
+        return out;
+    };
+
+    for (size_t step = 0; step < 400; ++step) {
+        if (!stored.empty() && action(rng) == 0) {
+            std::uniform_int_distribution<size_t> pick(0, stored.size() - 1);
+            const size_t k = pick(rng);
+            buckets.erase_label(stored[k].buckets_pos);
+            list.erase_label(stored[k].list_pos);
+            stored.erase(stored.begin() + static_cast<std::ptrdiff_t>(k));
+        } else {
+            const double first = value(rng);
+            const double second = value(rng);
+            auto for_buckets = make_label(step, first, second);
+            auto for_list = make_label(step, first, second);
+            const bool dominated = list.is_dominated(*for_list);
+            ASSERT_EQ(buckets.is_dominated(*for_buckets), dominated)
+                << "seed " << seed << ", step " << step << ", label (" << first << ", " << second
+                << ")";
+            if (!dominated) {
+                const size_t removed = list.remove_dominated_labels(*for_list);
+                ASSERT_EQ(buckets.remove_dominated_labels(*for_buckets), removed)
+                    << "seed " << seed << ", step " << step;
+                for (const auto& s : stored) {
+                    ASSERT_EQ(s.in_buckets->dominated, s.in_list->dominated)
+                        << "seed " << seed << ", step " << step << ", label " << s.in_list->id;
+                }
+                std::erase_if(stored, [](const Stored& s) { return s.in_list->dominated; });
+                stored.push_back({for_buckets.get(),
+                                  for_list.get(),
+                                  buckets.add_label(for_buckets.get()),
+                                  list.add_label(for_list.get())});
+                owned.push_back(std::move(for_buckets));
+                owned.push_back(std::move(for_list));
+            }
+        }
+        ASSERT_EQ(ids(buckets.get_labels()), ids(list.get_labels()))
+            << "seed " << seed << ", step " << step;
+    }
+}
+
+}  // namespace
+
+// Buckets only skip labels that cannot dominate or be dominated: on any sequence of admissions and
+// erasures they answer as a LabelList does, and keep the same labels.
+TEST(LabelBuckets, AnswersAsALabelListDoes) {
+    for (unsigned seed = 1; seed <= 20; ++seed) {
+        expect_same_answers_as_a_list(BucketLabelList(10, 0, 1), LabelList<RComp>(), seed);
+    }
+}
+
+// The same for the backward containers.
+TEST(LabelBuckets, AnswersAsALabelListDoesBackward) {
+    for (unsigned seed = 1; seed <= 20; ++seed) {
+        expect_same_answers_as_a_list(BucketLabelList(10, 0, 1).with_direction<BackwardDirection>(),
+                                      LabelList<RComp>().with_direction<BackwardDirection>(),
+                                      seed);
+    }
 }
 
 namespace {

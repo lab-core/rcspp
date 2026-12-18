@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <iterator>
 #include <list>
+#include <memory>
 #include <unordered_map>
 #include <vector>
 
@@ -68,35 +69,44 @@ class LabelBuckets : public LabelList<ResourceType, Direction> {
         using LabelPosition = std::list<Label<ResourceType>*>::iterator;
         using BucketIdx = size_t;
 
+        /// @brief The labels whose bucket resource lies in [lower_edge, lower_edge + range), in
+        ///        sort-resource order, from @c begin to @c end in the list.
+        ///
+        /// The lower edge is a copy of the bucket resource of the label that opened the bucket,
+        /// and it stays while the bucket lives. The first label is the first in sort-resource
+        /// order, which may lie anywhere in the range: the edge never follows it. The skips of
+        /// @ref is_dominated and @ref remove_dominated_labels rely on every label of a bucket
+        /// lying in its range.
         template <class ComponentType>
         struct Bucket {
-                Bucket(const LabelPosition& pos, const ComponentType* value, double range)
-                    : begin(pos), end(std::next(pos)), begin_value(value), range(range) {}
+                Bucket(const LabelPosition& pos, const ComponentType& edge, double range)
+                    : begin(pos),
+                      end(std::next(pos)),
+                      lower_edge(std::make_shared<const ComponentType>(edge)),
+                      range(range) {}
 
                 LabelPosition begin, end;
-                const ComponentType* begin_value;
+                /// Shared rather than held by value: a resource cannot be assigned, and the
+                /// buckets' vector moves its elements by assignment.
+                std::shared_ptr<const ComponentType> lower_edge;
                 double range;
 
                 /// @brief True when @p value is strictly before this bucket's range.
                 [[nodiscard]] bool is_before_bucket(const ComponentType& value) const {
-                    return !Direction::is_lower(*begin_value, value);
+                    return !Direction::is_lower(*lower_edge, value);
                 }
 
-                /// @brief True when @p value is strictly after this bucket's range.
+                /// @brief True when @p value is at or after the end of this bucket's range.
                 [[nodiscard]] bool is_after_bucket(const ComponentType& value) const {
-                    return Direction::is_lower(*begin_value, value, -range);
+                    return Direction::is_lower(*lower_edge, value, -range);
                 }
 
-                /// @brief True when @p value falls within [begin_value, begin_value + range].
+                /// @brief True when @p value falls within [lower_edge, lower_edge + range).
                 [[nodiscard]] bool is_within_bucket(const ComponentType& value) const {
                     return !is_before_bucket(value) && !is_after_bucket(value);
                 }
 
-                void update_begin(const LabelPosition& new_begin,
-                                  const ComponentType* new_min_value) {
-                    begin = new_begin;
-                    begin_value = new_min_value;
-                }
+                void update_begin(const LabelPosition& new_begin) { begin = new_begin; }
 
                 void update_end(const LabelPosition& new_end) { end = new_end; }
         };
@@ -149,7 +159,7 @@ class LabelBuckets : public LabelList<ResourceType, Direction> {
                 if (buckets_[idx].is_before_bucket(lbr)) {
                     // lbr precedes this bucket's range — open a new bucket before it.
                     auto pos = this->labels_.insert(buckets_[idx].begin, label);
-                    insert_bucket(idx, pos, &lbr);
+                    insert_bucket(idx, pos);
                     return pos;
                 }
                 // Within range: if the next bucket also claims lbr, prefer the later one.
@@ -167,14 +177,15 @@ class LabelBuckets : public LabelList<ResourceType, Direction> {
                 }
                 auto pos = this->labels_.insert(it, label);
                 if (it == buckets_[idx].begin) {
-                    update_bucket_begin(idx, pos, nullptr, &lbr);
+                    // The label comes first in sort order; the bucket keeps its lower edge.
+                    update_bucket_begin(idx, pos);
                 }
                 return pos;
             }
 
             // lbr lies after all existing buckets — open a new one at the end.
             auto pos = this->labels_.insert(this->labels_.end(), label);
-            insert_bucket(buckets_.size(), pos, &lbr);
+            insert_bucket(buckets_.size(), pos);
             return pos;
         }
 
@@ -367,7 +378,7 @@ class LabelBuckets : public LabelList<ResourceType, Direction> {
             const auto& lbr = get_bucket_resource(label);
             const auto& lsr = get_sort_resource(label);
 
-            // O(log B): stop before buckets whose begin_value already exceeds lbr.
+            // O(log B): stop before the buckets whose lower edge exceeds lbr: all their labels do.
             const BucketIdx end_idx = find_first_before(lbr);
 
             for (BucketIdx idx = 0; idx < end_idx; ++idx) {
@@ -469,17 +480,14 @@ class LabelBuckets : public LabelList<ResourceType, Direction> {
 
         // ── Bucket maintenance ───────────────────────────────────────────────────
 
-        /// @brief Inserts a new bucket at @p idx, shifting all later bucket indices.
+        /// @brief Inserts a new bucket at @p idx, shifting all later bucket indices. Its only label
+        ///        is the one at @p begin, whose bucket resource becomes the bucket's lower edge.
         ///
         /// The `begin_label_to_bucket_idx_` map is updated (O(B)) before the vector
         /// insert so that all stored indices remain correct.
-        void insert_bucket(BucketIdx idx, const LabelPosition& begin,
-                           const Resource<BucketResource>* begin_bucket_resource = nullptr) {
+        void insert_bucket(BucketIdx idx, const LabelPosition& begin) {
             if (idx > 0) {
                 buckets_[idx - 1].update_end(begin);
-            }
-            if (begin_bucket_resource == nullptr) {
-                begin_bucket_resource = &get_bucket_resource(**begin);
             }
             // Shift all map entries at index >= idx upward before the vector insert.
             for (auto& [lbl, bidx] : begin_label_to_bucket_idx_) {
@@ -489,7 +497,7 @@ class LabelBuckets : public LabelList<ResourceType, Direction> {
             }
             buckets_.emplace(buckets_.begin() + static_cast<std::ptrdiff_t>(idx),
                              begin,
-                             begin_bucket_resource,
+                             get_bucket_resource(**begin),
                              bucket_width_);
             begin_label_to_bucket_idx_[*begin] = idx;
 
@@ -519,26 +527,21 @@ class LabelBuckets : public LabelList<ResourceType, Direction> {
             }
         }
 
-        /// @brief Advances the begin of bucket @p idx to @p new_begin.
+        /// @brief Advances the begin of bucket @p idx to @p new_begin. The bucket keeps its lower
+        ///        edge.
         ///
-        /// @param erased_begin          Old begin label when the old iterator has
-        ///                              already been invalidated (see remove_bucket).
-        ///                              Pass nullptr when the iterator is still valid.
-        /// @param begin_bucket_resource Resource of @p new_begin; computed lazily if
-        ///                              nullptr.
+        /// @param erased_begin Old begin label when the old iterator has
+        ///                     already been invalidated (see remove_bucket).
+        ///                     Pass nullptr when the iterator is still valid.
         void update_bucket_begin(BucketIdx idx, const LabelPosition& new_begin,
-                                 Label<ResourceType>* erased_begin = nullptr,
-                                 const Resource<BucketResource>* begin_bucket_resource = nullptr) {
+                                 Label<ResourceType>* erased_begin = nullptr) {
             Label<ResourceType>* old_begin =
                 (erased_begin != nullptr) ? erased_begin : *buckets_[idx].begin;
             begin_label_to_bucket_idx_.erase(old_begin);
             if (idx > 0) {
                 buckets_[idx - 1].update_end(new_begin);
             }
-            if (begin_bucket_resource == nullptr) {
-                begin_bucket_resource = &get_bucket_resource(**new_begin);
-            }
-            buckets_[idx].update_begin(new_begin, begin_bucket_resource);
+            buckets_[idx].update_begin(new_begin);
             begin_label_to_bucket_idx_[*new_begin] = idx;
         }
 };
