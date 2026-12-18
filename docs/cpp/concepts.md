@@ -247,5 +247,41 @@ Before the main label loop, the solver (when `preprocess=true`) runs:
 3. **Connectivity check** — ensures source and sink are connected; marks
    reachable subsets.
 
-Removed arcs are restored automatically after `solve()` returns so the graph
-can be reused in a column-generation loop.
+The shortest-path preprocessor's removals are restored after `solve()` returns, so the graph can
+be reused in a column-generation loop with new duals. The feasibility preprocessor's are kept,
+since no change of costs makes such an arc usable; it runs again after the graph is modified.
+
+**What the feasibility preprocessor tests.** It gives each node the values one arc from the nodes
+before it (each extended from that node's own value), extends them across each arc leaving the
+node, and removes the arc when the feasibility function's `is_feasible_for_reduction` rejects them
+all. With extensions that never lower a value, those are the smallest values a path brings, so the
+test must be **downward closed**: whenever it accepts a value, it accepts every smaller one. A
+maximum is; a minimum is not (a path meets it by collecting more than one arc does).
+`is_feasible_for_reduction` defaults to `is_feasible`; `MinMaxFeasibilityFunction` and
+`SizeFeasibilityFunction` test only their maximum there, and `IntersectionFeasibilityFunction`
+accepts every value when its values are required. A custom feasibility function with a minimum
+should do the same:
+
+<!-- docs-check: file-scope -->
+```cpp
+// A total that must reach a minimum and never exceed a maximum.
+class TotalWithin : public Clonable<TotalWithin, FeasibilityFunction<IntResource>> {
+    public:
+        TotalWithin(int minimum, int maximum) : minimum_(minimum), maximum_(maximum) {}
+
+        [[nodiscard]] auto is_feasible(const IntResource& resource) -> bool override {
+            return resource.get_value() >= minimum_ && resource.get_value() <= maximum_;
+        }
+
+        [[nodiscard]] auto is_feasible_for_reduction(const IntResource& resource)
+            -> bool override {
+            return resource.get_value() <= maximum_;  // the minimum is left out
+        }
+
+    private:
+        int minimum_;
+        int maximum_;
+};
+```
+
+Accepting more than `is_feasible` is always sound: the preprocessor only removes fewer arcs.

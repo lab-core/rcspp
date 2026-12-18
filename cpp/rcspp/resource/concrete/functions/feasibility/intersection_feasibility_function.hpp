@@ -132,6 +132,17 @@ class IntersectionFeasibilityFunction
             return resource.intersects(values_.get_value()) ^ forbidden_;
         }
 
+        /// @brief The graph preprocessing's test: forbidden values as in @ref is_feasible; with
+        ///        required values, `true`. A path collects a required value on its way, which the
+        ///        values the preprocessing tests may not hold, so testing it there would remove
+        ///        arcs that feasible paths take.
+        ///
+        /// @param resource A value the preprocessing extended across an arc.
+        /// @return @ref is_feasible's answer for forbidden values, `true` for required ones.
+        auto is_feasible_for_reduction(const ContainerResourceType& resource) -> bool override {
+            return !forbidden_ || is_feasible(resource);
+        }
+
         /// @brief How the join tests this function: @c Custom under the self-forbidden condition
         ///        (each node forbids only itself), @c AlwaysTrue when it constrains nothing,
         ///        @c Unspecified otherwise, since a backward label cannot check a condition on the

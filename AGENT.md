@@ -347,6 +347,12 @@ pairing the wrong one with a forbidden-set feasibility is refused by the model c
 | `SizeFeasibilityFunction<T>(min, max)` | `min ≤ size ≤ max` |
 | `IntersectionFeasibilityFunction<T>(sets)` | forbidden (default): `∩ = ∅`; required: `∩ ≠ ∅` |
 
+The graph preprocessing (`preprocess=true`) removes, for good, an arc after which the smallest
+values a path brings all fail `is_feasible_for_reduction` (defaults to `is_feasible`). That test
+must be downward closed: a custom feasibility function with a minimum (or any condition a path
+meets by collecting more) overrides it to leave the minimum out, as `MinMax`, `Size` and
+`Intersection` (required values) do.
+
 ### Dominance
 
 | Class | Condition |

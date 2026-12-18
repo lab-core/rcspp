@@ -86,6 +86,16 @@ class SizeFeasibilityFunction
             return size >= min_size_ && size <= max_size_;
         }
 
+        /// @brief The graph preprocessing's test: the maximum size only. A path meets a minimum
+        ///        size by collecting more than the values the preprocessing tests, so testing it
+        ///        there would remove arcs that feasible paths take.
+        ///
+        /// @param resource A value the preprocessing extended across an arc.
+        /// @return `true` if `resource.size() <= max_size_`.
+        auto is_feasible_for_reduction(const ResourceType& resource) -> bool override {
+            return resource.size() <= max_size_;
+        }
+
         /// @brief Whether the joined path's element count can stay within the cap.
         ///
         /// Counts the union of the two sets, not the sum, since halves may share elements. Only

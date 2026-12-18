@@ -15,9 +15,15 @@ namespace rcspp {
 
 /// @brief Preprocessor that removes arcs along which no feasible resource extension exists.
 ///
-/// For every node, `FeasibilityPreprocessor` computes a set of initial resource states
-/// reachable from any source node.  An arc is then removed if none of those initial states
-/// can be extended through the arc to produce a feasible resource at the destination node.
+/// For every node, `FeasibilityPreprocessor` computes a set of initial resource states: the
+/// source's own value, or the values one arc from the nodes before it, each extended from that
+/// node's own value. An arc is then removed if none of those initial states can be extended
+/// through the arc to a value that passes the feasibility function's
+/// @c is_feasible_for_reduction at the destination node.
+///
+/// The initial states are the smallest values a path brings (with extensions that never lower a
+/// value), so the removal is sound for a test that is downward closed: a maximum, not a minimum.
+/// @c is_feasible_for_reduction leaves the minimums out (see @c FeasibilityFunction).
 ///
 /// @tparam ResourceType The resource type used in the graph.
 template <typename ResourceType>
@@ -59,10 +65,8 @@ class FeasibilityPreprocessor : public Preprocessor<ResourceType> {
                     auto new_resource = resource_factory_->copy_resource(*node);
                     arc->extender->extend(*previous_resource, new_resource.get());
 
-                    // find the smallest feasible resource
-                    // ensure to always have an initial resource value that can be feasible for some
-                    // resources with a min for example
-                    if (new_resource->is_feasible()) {
+                    // keep the values that a feasible path may still extend
+                    if (new_resource->is_feasible_for_reduction()) {
                         initial_resources.emplace_back(std::move(new_resource));
                     }
                 }
@@ -80,7 +84,7 @@ class FeasibilityPreprocessor : public Preprocessor<ResourceType> {
             auto extended_resource = resource_factory_->copy_resource(*arc.destination);
             for (auto& resource : initial_resources_by_node_id_[arc.origin->id]) {
                 arc.extender->extend(*resource, extended_resource.get());
-                if (extended_resource->is_feasible()) {
+                if (extended_resource->is_feasible_for_reduction()) {
                     // found a feasible extension, do not remove the arc
                     return false;
                 }

@@ -374,6 +374,14 @@ class Resource<ResourceTypeComposition<ResourceTypes...>>
             return this->feasibility_function_->is_feasible(*this);
         }
 
+        /// @brief The graph preprocessing's test: whether a path through this resource may still
+        ///        be feasible.
+        ///
+        /// @return Result of the feasibility function's `is_feasible_for_reduction` check.
+        [[nodiscard]] auto is_feasible_for_reduction() const -> bool {
+            return this->feasibility_function_->is_feasible_for_reduction(*this);
+        }
+
         /// @brief Returns `true` if this resource satisfies all backward-direction constraints.
         ///
         /// @return Result of the feasibility function's `is_back_feasible` check.

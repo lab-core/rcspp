@@ -670,6 +670,20 @@ New features are summarised, with a pointer to where they are documented.
 
 ### Fixed
 
+- **The graph preprocessing no longer removes arcs that feasible paths take under a minimum.**
+  With `preprocess=true` (the default), the feasibility reduction tested each arc from the values
+  one arc from the nodes before it, the smallest a path brings, and removed an arc after which
+  none was feasible; the removals are kept for every later solve. A minimum is hardest to meet
+  there, so a `MinMaxFeasibilityFunction` with a positive minimum under an accumulating extension
+  (at a node or everywhere), a `SizeFeasibilityFunction` with a minimum size, and an
+  `IntersectionFeasibilityFunction` with required values lost feasible paths: on the path 0-1-2-3
+  loading 1 per arc with at least 3 at the sink, the reduction removed arc 2-3 and the solve found
+  nothing. The reduction now asks `FeasibilityFunction::is_feasible_for_reduction` (new; defaults
+  to `is_feasible`), which must be downward closed (accepting a value, it accepts every smaller
+  one); these three functions leave their minimum out there (maximums, and forbidden values, are
+  tested as before, so routing models lose none of the reduction). A user's feasibility function
+  with a minimum should override it the same way. `CompositionFeasibilityFunction` asks each
+  component; a hand-written composition feasibility function keeps `is_feasible`.
 - **`Algorithm(n)` with a value no algorithm has raises `ValueError`** in Python. It returned an
   empty result with status `complete`. Value 6, the retired `Algorithm.Bidirectional`, is one of
   them: use `direction="bidirectional"`. `Algorithm.BoundGuidedGreedy` is 7.

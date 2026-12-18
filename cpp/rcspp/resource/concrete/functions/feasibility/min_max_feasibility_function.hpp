@@ -85,6 +85,17 @@ class MinMaxFeasibilityFunction
             return resource.geq(min_) && resource.leq(max_);
         }
 
+        /// @brief The graph preprocessing's test: the maximum only. A path meets a minimum by
+        ///        collecting more than the values the preprocessing tests, so testing it there
+        ///        would remove arcs that feasible paths take.
+        ///
+        /// @param resource A value the preprocessing extended across an arc.
+        /// @return `true` if the resource value is at most the maximum.
+        [[nodiscard]] auto is_feasible_for_reduction(const ResourceType& resource)
+            -> bool override {
+            return resource.leq(max_);
+        }
+
         /// @brief How the join tests this resource, which depends on the paired extension:
         ///
         ///  - @c Threshold: the backward value is a ceiling, so @c ValueOrder
