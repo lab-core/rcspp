@@ -466,9 +466,10 @@ constructed for you, so they cannot disagree:
 | Preset | What it is | C++ | Python |
 |---|---|---|---|
 | cost | unbounded accumulation; the objective | `presets::add_cost_resource<R>` | `presets.add_cost_resource` |
-| window | per-node `[earliest, latest]`; a threshold | `presets::add_window_resource<R>` | `presets.add_window_resource` |
+| window | per-node `[earliest, latest]`; a threshold | `presets::add_window_resource<R>`; soft: `add_penalized_window_resource<R>` | `presets.add_window_resource`; soft: `late=` |
 | capacity | bounded accumulation — capacity, duration | `presets::add_capacity_resource<R>` | `presets.add_capacity_resource` |
-| range | a capacity with a minimum at some nodes (the sinks); forward only | `add_penalized_range_resource<R>`, hard sides | `presets.add_range_resource` |
+| range | a capacity with a minimum at some nodes (the sinks); forward only under a hard minimum above 0 | `add_penalized_range_resource<R>` | `presets.add_range_resource`; soft: `below=`, `above=` |
+| rule on a sequence | bounded runs, periods counted, runs of periods, a forbidden sequence; forward only unless given the sources | `add_bounded_runs_resource`, `add_period_count_resource`, `add_period_runs_resource`, `add_forbidden_sequence_resource` | the same names in `presets`; they return the letters |
 | ng-path | memory read from the arc's endpoints + forbidden sets | `presets::add_ng_path_resource<R>` | *not available* |
 | elementary | ng-path with nothing ever forgotten | `presets::add_elementary_resource<R>` | *not available* |
 
@@ -514,7 +515,8 @@ Three asymmetries worth knowing. Python presets take the resource type as an arg
 preset takes a uniform capacity only, and no floor: a floor is `presets.add_range_resource`'s,
 which registers `MinMaxDominanceFunction` (value dominance loses the paths that reach a minimum)
 and is forward only; in C++ it is `add_penalized_range_resource` with its default hard sides,
-which also takes soft ones (see "A hard minimum above 0" in the C++ concepts). And Python has **no**
+which also takes soft ones (see "A hard minimum above 0" in the C++ concepts), as the Python preset
+does (`below=`, `above=`). And Python has **no**
 ng-path preset — neither `NgPathExtensionFunction` nor `IntersectionFeasibilityFunction` is
 exposed to Python, so an ng-path model cannot be assembled from Python at all today, with or
 without a preset.

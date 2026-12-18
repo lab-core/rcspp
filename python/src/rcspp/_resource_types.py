@@ -14,9 +14,17 @@ NUMERICAL = ["real", "int"]
 CONTAINER = ["real_set", "int_set", "bitset"]
 ALL = NUMERICAL + CONTAINER
 
+# The penalised types: a value that carries a penalty (python/bindings/resource_types.hpp,
+# RCSPP_PENALIZED_RESOURCES). Bound in the total-cost graph only, and registered by the presets
+# only, so not in ALL: there is no add_<type>_resource for them.
+PENALIZED = ["penalized_real", "penalized_int", "finite_state"]
+
+# The penalised type that carries a value of each numerical type.
+PENALIZED_OF = {"real": "penalized_real", "int": "penalized_int"}
+
 # ── Canonical ordering ────────────────────────────────────────────────────────
-# Matches the C++ ResourceGraph<...> template-parameter order.
-_ORDER: dict[str, int] = {name: i for i, name in enumerate(ALL)}
+# Matches the C++ ResourceGraph<...> template-parameter order of every bound class.
+_ORDER: dict[str, int] = {name: i for i, name in enumerate(NUMERICAL + PENALIZED + CONTAINER)}
 
 
 def canonical(*types: str) -> tuple[str, ...]:

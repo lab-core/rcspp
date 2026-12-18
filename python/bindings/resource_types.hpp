@@ -36,4 +36,12 @@
 #define RCSPP_ALL_RESOURCES(X)   \
     RCSPP_NUMERICAL_RESOURCES(X) \
     RCSPP_CONTAINER_RESOURCES(X)
+
+// The penalised types: a value that carries a penalty. Bound in the total-cost graph only, and
+// registered only by the presets (rcspp.presets, through the C++ shortcuts): no function classes,
+// no add_<py_name>_resource. Not in RCSPP_ALL_RESOURCES for that reason.
+// Format: X(py_name, value_type, CppResourceType, value_py_name)
+#define RCSPP_PENALIZED_RESOURCES(X)                               \
+    X(penalized_real, double, PenalizedRealResource, real)        \
+    X(penalized_int,  int,    PenalizedIntResource,  int)
 // clang-format on

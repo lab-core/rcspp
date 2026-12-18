@@ -22,7 +22,9 @@ namespace rcspp {
 /// The graph for soft constraints: rcspp's default graph counts the objective component only, so
 /// it would ignore their penalties. Otherwise a @c ResourceGraph in every way; the penalty
 /// shortcuts (@c add_penalized_resource) recognise it and register dominances that leave the
-/// penalties to the total cost. Built by @ref make_total_cost_graph.
+/// penalties to the total cost. They know it by its type, when compiling: held as a
+/// @c ResourceGraph (a reference or pointer to the base), it is a graph like any other to them, and
+/// they refuse a rule that charges. Built by @ref make_total_cost_graph.
 ///
 /// @tparam ResourceTypes The resource types; the objective is the first component of the first.
 template <typename... ResourceTypes>

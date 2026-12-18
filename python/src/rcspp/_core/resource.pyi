@@ -48,6 +48,9 @@ __all__: list[str] = [
     "NgPathExtensionFunction_bitset",
     "NgPathExtensionFunction_int_set",
     "NgPathExtensionFunction_real_set",
+    "FiniteStateMachine",
+    "Penalty_int",
+    "Penalty_real",
     "SizeFeasibilityFunction_bitset",
     "SizeFeasibilityFunction_int_set",
     "SizeFeasibilityFunction_real_set",
@@ -398,3 +401,119 @@ class IntersectionFeasibilityFunction_bitset(FeasibilityFunction_bitset):
         ],
         forbidden: bool = True,
     ) -> None: ...
+
+class FiniteStateMachine:
+    """A builder's machine, for the finite-state presets of rcspp.presets."""
+
+    def has_penalties(self) -> bool: ...
+    def n_letters(self) -> int: ...
+    def n_states(self) -> int: ...
+
+class Penalty_int:
+    def __eq__(self, arg0: Penalty_int) -> bool: ...  # type: ignore[override]
+    def cost(self, excess: typing.SupportsFloat | typing.SupportsIndex) -> float:
+        """
+        What an excess costs: 0 for an excess of at most 0, the cost at the limit beyond it.
+        """
+
+    def is_hard(self) -> bool:
+        """
+        Whether no excess is allowed.
+        """
+
+    def kind(self) -> str:
+        """
+        The C++ class make returned: 'hard', 'linear', 'piecewise_linear' or 'quadratic'.
+        """
+
+    def limit(self) -> int | None:
+        """
+        The largest excess allowed, or None.
+        """
+
+def _linear_penalty_int(
+    slope: typing.SupportsFloat | typing.SupportsIndex,
+    up_to: typing.SupportsInt | typing.SupportsIndex | None = None,
+) -> Penalty_int: ...
+def _make_bounded_runs(
+    minimum: typing.SupportsInt | typing.SupportsIndex,
+    below: Penalty_int | None,
+    maximum: typing.SupportsInt | typing.SupportsIndex | None,
+    above: Penalty_int | None,
+    enforce_minimum_at_start: bool,
+    initial_length: typing.SupportsInt | typing.SupportsIndex,
+) -> tuple: ...
+def _make_forbidden_sequence(
+    elements: collections.abc.Sequence[
+        collections.abc.Set[typing.SupportsInt | typing.SupportsIndex]
+    ],
+    alphabet_size: typing.SupportsInt | typing.SupportsIndex,
+    penalty: Penalty_int | None,
+) -> tuple: ...
+def _make_period_count(
+    minimum: typing.SupportsInt | typing.SupportsIndex,
+    below: Penalty_int | None,
+    maximum: typing.SupportsInt | typing.SupportsIndex | None,
+    above: Penalty_int | None,
+) -> tuple: ...
+def _make_period_runs(
+    minimum: typing.SupportsInt | typing.SupportsIndex,
+    below: Penalty_int | None,
+    maximum: typing.SupportsInt | typing.SupportsIndex | None,
+    above: Penalty_int | None,
+    enforce_minimum_at_start: bool,
+    initial_length: typing.SupportsInt | typing.SupportsIndex,
+) -> tuple: ...
+def _piecewise_linear_penalty_int(
+    pieces: collections.abc.Sequence[
+        tuple[
+            typing.SupportsFloat | typing.SupportsIndex,
+            typing.SupportsInt | typing.SupportsIndex | None,
+        ]
+    ],
+) -> Penalty_int: ...
+def _quadratic_penalty_int(
+    a: typing.SupportsFloat | typing.SupportsIndex,
+    b: typing.SupportsFloat | typing.SupportsIndex = 0.0,
+    up_to: typing.SupportsInt | typing.SupportsIndex | None = None,
+) -> Penalty_int: ...
+
+class Penalty_real:
+    def __eq__(self, arg0: Penalty_real) -> bool: ...  # type: ignore[override]
+    def cost(self, excess: typing.SupportsFloat | typing.SupportsIndex) -> float:
+        """
+        What an excess costs: 0 for an excess of at most 0, the cost at the limit beyond it.
+        """
+
+    def is_hard(self) -> bool:
+        """
+        Whether no excess is allowed.
+        """
+
+    def kind(self) -> str:
+        """
+        The C++ class make returned: 'hard', 'linear', 'piecewise_linear' or 'quadratic'.
+        """
+
+    def limit(self) -> float | None:
+        """
+        The largest excess allowed, or None.
+        """
+
+def _linear_penalty_real(
+    slope: typing.SupportsFloat | typing.SupportsIndex,
+    up_to: typing.SupportsFloat | typing.SupportsIndex | None = None,
+) -> Penalty_real: ...
+def _piecewise_linear_penalty_real(
+    pieces: collections.abc.Sequence[
+        tuple[
+            typing.SupportsFloat | typing.SupportsIndex,
+            typing.SupportsFloat | typing.SupportsIndex | None,
+        ]
+    ],
+) -> Penalty_real: ...
+def _quadratic_penalty_real(
+    a: typing.SupportsFloat | typing.SupportsIndex,
+    b: typing.SupportsFloat | typing.SupportsIndex = 0.0,
+    up_to: typing.SupportsFloat | typing.SupportsIndex | None = None,
+) -> Penalty_real: ...

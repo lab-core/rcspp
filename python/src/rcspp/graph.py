@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, Any
 import networkx as nx
 
 from . import _core as _ext
-from ._resource_types import ALL, canonical
+from ._resource_types import ALL, PENALIZED, canonical
 from .resource import _GenericFunctionDescriptor
 
 if TYPE_CHECKING:
@@ -90,11 +90,15 @@ _ALL_RESOURCE_TYPES = ALL
 # graph.cpp automatically makes it available here — no Python changes needed.
 
 # Sorted longest-first so the greedy parser never confuses "real" with "real_set".
-_TYPE_NAMES: list[str] = sorted(ALL, key=len, reverse=True)
+_TYPE_NAMES: list[str] = sorted(ALL + PENALIZED, key=len, reverse=True)
 
 
 def _parse_rg_class(attr: str) -> tuple[str, ...] | None:
     """Parse a _*_resource_graph attribute name into a canonical Python-type tuple.
+
+    A total-cost graph's name starts with ``_tc_``: the graph of soft constraints, the only one
+    to hold the penalised types, so the smallest class that holds a model's types is a total-cost
+    one exactly when the model has a penalised type.
 
     Returns None when the name contains a C++ type not in the Python registry
     """
@@ -102,6 +106,8 @@ def _parse_rg_class(attr: str) -> tuple[str, ...] | None:
     if not (attr.startswith("_") and attr.endswith(suffix)):
         return None
     inner = attr[1 : -len(suffix)]
+    if inner.startswith("tc_"):
+        inner = inner[len("tc_") :]
     py_types: list[str] = []
     while inner:
         for name in _TYPE_NAMES:
@@ -120,7 +126,7 @@ def _parse_rg_class(attr: str) -> tuple[str, ...] | None:
 
 _RG_CLASS: dict[tuple[str, ...], str] = {}
 
-_py_type_set = set(ALL)
+_py_type_set = set(ALL + PENALIZED)
 for _attr in dir(_ext.graph):
     _types = _parse_rg_class(_attr)
     if _types is not None and all(t in _py_type_set for t in _types):
@@ -145,9 +151,12 @@ class ResourceGraph:
         Register the resources first, then add nodes and arcs, or import a NetworkX graph
         with :meth:`from_networkx`.
         """
-        self._pending: list[tuple] = []  # (canonical_type, ext, feas, cost, dom)
+        # (canonical_type, ext, feas, cost, dom), or (canonical_type, registrar) for a preset that
+        # registers through the C++ graph itself (_add_registrar).
+        self._pending: list[tuple] = []
         self._refs: list = []  # keep Python wrappers alive against GC
         self._graph = None  # actual C++ object, created lazily
+        self._build_error: Exception | None = None  # why building the C++ graph failed
         # Set after _ensure_graph():
         #   _graph_canonical    – full slot tuple of the chosen C++ class (canonical order)
         #   _registered_order   – types in the order the user called add_<type>_resource()
@@ -173,11 +182,43 @@ class ResourceGraph:
             return fn.create(canonical_type)
         return fn
 
+    def _add_registrar(self, resource_type: str, registrar, caller: str) -> None:
+        """Queue a registration that *registrar* makes on the built C++ graph.
+
+        For the presets of a penalised type: they call the C++ shortcuts, bound on the total-cost
+        graph, which pick the functions. The registration keeps its place among the others, and
+        so does its component in each arc's consumption.
+
+        Args:
+            resource_type: The type the registrar registers, such as ``"penalized_int"``.
+            registrar: Called with the C++ graph.
+            caller: The preset's name, for the errors.
+
+        Raises:
+            RuntimeError: The graph is already built.
+            ValueError: No resource is registered yet: the cost comes first.
+        """
+        if self._graph is not None:
+            raise RuntimeError(
+                f"Cannot call {caller} after the graph has been initialized (i.e. after the "
+                "first solve / update / get_node call). Add all resources before using the graph."
+            )
+        if not self._pending:
+            raise ValueError(
+                f"{caller}: the first registered resource must be the cost (add_cost_resource)."
+            )
+        self._pending.append((resource_type, registrar))
+
     # ── Lazy construction ─────────────────────────────────────────────────────
 
     def _ensure_graph(self):
         if self._graph is not None:
             return
+        if self._build_error is not None:
+            # The function objects already moved into the failed graph: it cannot be rebuilt.
+            raise RuntimeError(
+                f"The graph could not be built ({self._build_error}); make a new ResourceGraph."
+            ) from self._build_error
 
         # Preserve registration order (first occurrence of each type in _pending).
         reg_order: list[str] = []
@@ -221,10 +262,23 @@ class ResourceGraph:
         self._registered_order = tuple(reg_order)
         self._full_registration_order = full_reg_order
 
-        self._graph = getattr(_ext.graph, cls_name)()
-        for r_type, ext, feas, cost, dom in self._pending:
-            getattr(self._graph, f"add_{r_type}_resource")(ext, feas, cost, dom)
-            self._refs.extend([ext, feas, cost, dom])
+        graph = getattr(_ext.graph, cls_name)()
+        refs: list = []
+        try:
+            for entry in self._pending:
+                if len(entry) == 2:
+                    _, registrar = entry
+                    registrar(graph)
+                    continue
+                r_type, ext, feas, cost, dom = entry
+                getattr(graph, f"add_{r_type}_resource")(ext, feas, cost, dom)
+                refs.extend([ext, feas, cost, dom])
+        except Exception as error:
+            # A refusal (a registrar's C++ shortcut): no graph with part of the model is kept.
+            self._build_error = error
+            raise
+        self._graph = graph
+        self._refs.extend(refs)
         self._pending.clear()
 
     def _flush(self):
