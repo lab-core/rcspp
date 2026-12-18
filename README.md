@@ -3,8 +3,9 @@
 **RCSPP (Resource Constrained Shortest Path Problem)** is a C++ library
 (built as a shared library: DLL on Windows, .so on Linux, .dylib on macOS)
 for solving resource-constrained shortest path problems, with optional Python
-bindings (via [pybind11]). Moreover, the project includes an optional VRP
-column generation example (using Gurobi) to illustrate how to use the library.
+bindings (via [pybind11]). Moreover, the project includes vehicle routing
+examples solved by column generation, in C++ (using Gurobi) and in Python (using
+HiGHS or Gurobi), to illustrate how to use the library.
 
 ---
 
@@ -21,9 +22,11 @@ column generation example (using Gurobi) to illustrate how to use the library.
 - **Git** (to have pybind11 as a submodule)
 - **[pybind11]** (as a submodule – auto-included when you follow instructions below)
 
-### VRP
+### VRP examples
 
-- **Gurobi >= 12.03**
+- **Gurobi >= 12.03** for the C++ example
+- **highspy** (HiGHS, open source) or **gurobipy** (a licence) for the Python
+  example: `pip install ".[highspy]"` or `".[gurobipy]"`
 
 ---
 
@@ -56,7 +59,7 @@ git submodule update --init --recursive
 
 ## Getting the instances
 
-To download the instances that can be used with the VRP example, use the
+To download the instances that can be used with the VRP examples, use the
 following command:
 
 ```sh
@@ -88,9 +91,9 @@ cmake -DUSE_PYTHON=ON ..
 cmake --build .
 ```
 
-### Building the VRP example
+### Building the C++ VRP example
 
-To compile the VRP example, use the CMake option `USE_VRP=ON` (set to `OFF`
+To compile the C++ VRP example, use the CMake option `USE_VRP=ON` (set to `OFF`
 by default):
 
 ```sh
@@ -104,6 +107,9 @@ Note that these options can be combined:
 cmake -DUSE_PYTHON=ON -DUSE_VRP=ON ..
 cmake --build .
 ```
+
+The Python VRP example needs only the Python package and an LP solver, no CMake option:
+see [`examples/python/vrp/README.md`](examples/python/vrp/README.md).
 
 ---
 
