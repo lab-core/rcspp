@@ -56,6 +56,55 @@ dominates the corresponding resource of `L₂`.
 | `SetResource<int>` | `"int_set"` | `std::set<int>` | Visited customers |
 | `SetResource<double>` | `"real_set"` | `std::set<double>` | |
 | `UIntBitsetResource` (`BitsetResource<unsigned>`) | `"bitset"` | `std::vector<uint64_t>`, one bit per element | Compact visited-node tracking |
+| `PenalizedIntResource` (`PenalizedResource<IntResource>`) | — (C++ only) | `int`, plus `penalty()`, the penalty paid for it | Soft bounds on a count |
+| `PenalizedRealResource` (`PenalizedResource<RealResource>`) | — (C++ only) | `double`, plus `penalty()` | Soft time windows, soft bounds on a duration |
+| `PenalizedUIntResource` (`PenalizedResource<UIntResource>`) | — (C++ only) | `unsigned int`, plus `penalty()` | Forward models only |
+
+A **penalized resource** is a numerical resource that also carries the penalties of a soft
+constraint: `PenalizedResource<R>` derives from the numerical resource `R` and adds `penalty()`.
+Its extension function adds to the penalty as it extends (arriving late, going over a bound), and
+`PenaltyCostFunction` makes that penalty the component's cost, so that a `CompositionCostFunction`
+adds it to the label's cost.
+
+It **is** a numerical resource (`is_numerical_resource_v` is true): `get_value()` is the scalar,
+and `leq`, `geq` and `add` read the value alone. Every function written for a numerical resource
+works on it unchanged and leaves the penalty at 0: a hard constraint is today's functions on this
+type (`presets::add_window_resource<PenalizedRealResource>`, `add_capacity_resource`...),
+backward and bidirectional searches included, and making it soft changes the functions, not the
+type. Arcs and nodes give the value only (`std::tuple<T>`), and `set_value(value)` sets the penalty
+to 0; `set_value(value, penalty)` sets both. A second template argument, a tag, makes a type of its
+own with the same layout (`PenalizedResource<IntResource, MyTag>`), so that functions and
+compositions tell apart resources that store different things.
+
+- **Forward only.** A penalty depends on everything before it, so the cost is not additive: a
+  model whose cost reads it is solved forward only (a backward or bidirectional solve refuses it).
+- **A penalty is never negative.** An extension may only add a penalty of at least 0. The graph
+  preprocessing and the pruning bounds read the other cost components only: a negative penalty (a
+  reward) can make a solve with a finite upper bound miss the best path.
+- **Columns.** A solution's cost (`Solution::cost`, the label's) includes the penalties;
+  `Column::cost`, the sum of the path's arc costs, does not. In column generation, where the cost
+  component holds each arc's cost minus the duals of its rows, a column's true cost is the
+  solution's cost plus the duals of the column's rows: `Solution::cost` + Σ `duals[row.index]` ×
+  `row.coefficient` over `column.rows`. `SolutionPool` prices and stores columns by
+  `Column::cost`, so for a penalised model its costs leave the penalties out.
+
+<!-- docs-check: skip -->
+
+```cpp
+ResourceGraph<RealResource, PenalizedIntResource> graph(
+    std::make_unique<CompositionExtensionFunction<RealResource, PenalizedIntResource>>(),
+    std::make_unique<CompositionFeasibilityFunction<RealResource, PenalizedIntResource>>(),
+    std::make_unique<CompositionCostFunction<RealResource, PenalizedIntResource>>(),  // adds penalties
+    std::make_unique<CompositionDominanceFunction<RealResource, PenalizedIntResource>>());
+presets::add_cost_resource<RealResource>(graph);
+graph.add_resource<PenalizedIntResource>(
+    std::make_unique<MySoftBoundExtension>(),  // set_value(load, penalty past a bound)
+    std::make_unique<TrivialFeasibilityFunction<PenalizedIntResource>>(),
+    std::make_unique<PenaltyCostFunction<PenalizedIntResource>>(),
+    std::make_unique<MySoftBoundDominance>());
+graph.add_arc<RealResource, PenalizedIntResource>(
+    std::make_tuple(std::make_tuple(-3.5), std::make_tuple(2)), 0, 1, 1.0);  // the load: 2
+```
 
 ---
 
@@ -165,6 +214,7 @@ Built-in implementations:
 |---|---|
 | `TrivialCostFunction<T>` | `0.0` |
 | `ValueCostFunction<T>` | `static_cast<double>(resource.value)` |
+| `PenaltyCostFunction<T>` | the penalty of a penalized resource (`resource.penalty()`); not additive |
 
 A label's cost, the cost function of its composed resource, is evaluated once after its
 components change and kept until they change again: an extension, a reset, or any mutable access
