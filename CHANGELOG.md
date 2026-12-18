@@ -331,6 +331,25 @@ New features are summarised, with a pointer to where they are documented.
 
 ### Added
 
+- **Soft and hard bounds with one rule, and a one-line switch between them.** `Penalty<V>` (what
+  a violation costs, as a function of the excess, infeasible beyond a limit: an abstract class with
+  the shapes `Penalty<V>::hard()`, `LinearPenalty<V>::make(slope, up_to)`,
+  `PiecewiseLinearPenalty<V>::make(pieces)` and `QuadraticPenalty<V>::make(a, b, up_to)`; a shape
+  of one's own derives from it, and the rules check on the integers that it is convex,
+  `check_penalty`), `PenaltyBounds<V>` (per-node bounds; below,
+  wait, charge or refuse; above, charge or refuse, at each visit or once for the worst),
+  `PenaltyExtensionFunction` (the only soft-specific function), `MinMaxDominanceFunction`
+  (`MinMaxFeasibilityFunction`'s pair: sound with a positive minimum, where
+  `ValueDominanceFunction` loses feasible paths), `TotalCostDominanceFunction` and
+  `make_total_cost_graph` (a label dominance on the total cost, penalties included, checked to be
+  the sum of the components' costs), and the shortcuts `add_penalized_resource`,
+  `add_penalized_window_resource` and `add_penalized_range_resource`, which refuse a rule that
+  charges on a graph not made by `make_total_cost_graph`. With hard penalties the
+  shortcuts register today's functions, so a hard model solves as with the presets, backward and
+  bidirectionally; soft models are forward only. A hard minimum above 0 (the hard range: a total
+  that must reach 3 at the sink) registers `MinMaxDominanceFunction` in place of
+  `ValueDominanceFunction`, and makes the model forward only. C++ only. See "Soft and hard
+  bounds" in `docs/cpp/concepts.md`.
 - **A numerical resource that carries its penalties.** `PenalizedResource<R, Tag>` derives from
   the numerical resource `R` and adds `penalty()`, the penalties paid for it
   (`PenalizedIntResource`, `PenalizedRealResource`, `PenalizedUIntResource`), and

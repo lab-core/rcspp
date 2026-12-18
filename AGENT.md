@@ -373,6 +373,17 @@ meets by collecting more) overrides it to leave the minimum out, as `MinMax`, `S
 | `ValueCostFunction<T>` | `double(value)` |
 | `PenaltyCostFunction<T>` | the penalty of a `PenalizedResource` (not additive: forward only) |
 
+Soft and hard bounds (C++ only): `Penalty<V>` (abstract; `Penalty<V>::hard()`,
+`LinearPenalty`, `PiecewiseLinearPenalty`, `QuadraticPenalty`, each by its `make`, shared as
+`SharedPenalty<V>`; a convex cost of the excess),
+`PenaltyBounds<V>` (the rule: per-node bounds, what each side does, `Charge::EachVisit` or
+`Worst`), `add_penalized_resource` / `add_penalized_window_resource` /
+`add_penalized_range_resource` (today's functions when every side is hard and the lower sides
+all wait or none does; otherwise `PenaltyExtensionFunction`, forward only; the graph's cost must
+include the penalties: `make_total_cost_graph`, else they throw), `MinMaxDominanceFunction` (sound with a positive
+minimum; the hard path uses it under a hard minimum above 0, the hard range, which is forward
+only), and `make_total_cost_graph` (cost = sum of components; `TotalCostDominanceFunction`).
+
 ---
 
 ## Build

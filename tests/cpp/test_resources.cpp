@@ -19,6 +19,7 @@
 #include "resource/test_join_rules.hpp"
 #include "resource/test_node_bounds.hpp"
 #include "resource/test_penalized_resource.hpp"
+#include "resource/test_penalty.hpp"
 #include "resource/test_threshold_extension_form.hpp"
 #include "test_backward_api.hpp"
 #include "test_backward_checks.hpp"
