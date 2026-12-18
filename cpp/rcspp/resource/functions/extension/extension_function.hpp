@@ -140,7 +140,10 @@ class ExtensionFunction {
         ///  - @c Threshold: the most the prefix may reach at the origin. It must invert @c extend,
         ///    `extend(x, arc) <= b  <=>  x <= extend_back(b, arc)`, and clamp down to the origin's
         ///    bound;
-        ///  - @c ArcValue, @c ArcEndpoints: the set seen on the suffix.
+        ///  - @c ArcValue, @c ArcEndpoints: the set seen on the suffix;
+        ///  - @c Automaton: what the suffix allows, in the extension's own backward terms (for a
+        ///    machine, the set of forward states that may read it, @c FiniteStateReversal); the
+        ///    feasibility function's @c can_be_joined then tests a forward and a backward value.
         ///
         /// @p extender_value is the arc's consumption, the same as going forward. The value a
         /// label starts with at the sink is set by @c start_back.

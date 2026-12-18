@@ -386,7 +386,8 @@ include the penalties: `make_total_cost_graph`, else they throw), `MinMaxDominan
 minimum; the hard path uses it under a hard minimum above 0, the hard range, which is forward
 only), and `make_total_cost_graph` (cost = sum of components; `TotalCostDominanceFunction`).
 
-Finite-state resources (C++ only, forward only): a `FiniteStateMachine` (states, 0 initial;
+Finite-state resources (C++ only; forward only, unless hard and given the sources): a
+`FiniteStateMachine` (states, 0 initial;
 letters moving each state with a penalty, or to `kDead`; `word`, `minimized()`), shared with
 `share_finite_state_machine`; `FiniteStateResource` holds a label's state (an arc's letter);
 `add_finite_state_resource(graph, machine)` registers its four functions (cost
@@ -399,7 +400,11 @@ shortcuts register one and return its letters. Dominance across states: `FiniteS
 (most extra one state may pay over another, +∞ if it cannot follow it; per word length) and
 `CorrectedFiniteStateDominanceFunction` (`p1 + corr <= p2`; zero corrections only through the
 total cost), opted into with `FiniteStateOptions{.corrected_dominance = true, .letters_left =
-...}`. See "Finite-state resources" in `docs/cpp/concepts.md`.
+...}`. Backward and bidirectional, for a hard machine: `FiniteStateOptions{.sources = {...}}` (the
+graph's sources) builds its `FiniteStateReversal` (a backward label holds the set of states that
+may read the rest; join: forward state in the set; backward dominance: inclusion) and its
+extension declares `DirectionalResourceKind::Automaton`. See "Finite-state resources" in
+`docs/cpp/concepts.md`.
 
 ---
 

@@ -19,6 +19,7 @@
 #include "resource/test_finite_state.hpp"
 #include "resource/test_finite_state_builders.hpp"     // after test_finite_state.hpp
 #include "resource/test_finite_state_corrections.hpp"  // after the two above
+#include "resource/test_finite_state_reversal.hpp"     // after test_finite_state.hpp
 #include "resource/test_join_rules.hpp"
 #include "resource/test_node_bounds.hpp"
 #include "resource/test_penalized_resource.hpp"
