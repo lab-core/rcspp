@@ -409,8 +409,11 @@ def test_command_line_customer_not_served(capsys: pytest.CaptureFixture[str]) ->
 def test_command_line_no_lp_slack_after_a_time_limit(
     capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The LP of `toy` uses customer 2's slack, but the run says that it was cut short:
-    other routes could have replaced the slack."""
+    """No LP slack is printed after a time limit.
+
+    The LP of `toy` uses customer 2's slack, but the run was cut short: other routes could have
+    replaced the slack.
+    """
     pytest.importorskip("highspy")
     run = ColumnGeneration.run
 
