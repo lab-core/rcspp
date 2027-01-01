@@ -39,7 +39,7 @@ jobs:
           python-version: '3.12'
 
       - name: Build wheels
-        uses: pypa/cibuildwheel@v4.3.5
+        uses: pypa/cibuildwheel@v4.4.0
         env:
           CIBW_BUILD: cp311-* cp312-*
           CIBW_SKIP: pp* *-musllinux_* *-win32 *_i686
